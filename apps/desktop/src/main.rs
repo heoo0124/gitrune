@@ -10,8 +10,10 @@
 
 mod app;
 mod git;
+mod graph;
 mod groups;
 mod history;
+mod log;
 mod push;
 mod theme;
 mod views;
@@ -44,22 +46,36 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     // in the same layer stack.
     let mut layer: Vec<El> = views::menu::layer(app, &t, &k, app.menu);
 
-    let sidebar = rune::col()
-        .w(SIDEBAR_W)
-        .h_full()
-        .child(views::changes::build(app, &t, &k))
-        .child(views::commit::build(app, &t, &k));
+    // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
+    // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.
+    let body = match app.tab {
+        app::Tab::LocalChanges => {
+            let sidebar = rune::col()
+                .w(SIDEBAR_W)
+                .h_full()
+                .child(views::changes::build(app, &t, &k))
+                .child(views::commit::build(app, &t, &k));
+            rune::row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(sidebar)
+                .child(rune::el().w(1.0).h_full().fill(t.border))
+                .child(views::diff::build(app, &t, &k))
+        }
+        app::Tab::Log => views::log::build(app, &t, &k),
+    };
 
-    let body = rune::row()
+    // The tabs sit above the body, so switching between the two shapes is one click.
+    let tabs = views::changes::tab_bar(app, &t);
+
+    let base = rune::col()
         .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .child(sidebar)
-        .child(rune::el().w(1.0).h_full().fill(t.border))
-        .child(views::diff::build(app, &t, &k));
-
-    let base =
-        rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer)).child(body);
+        .h_full()
+        .fill(t.bg_app)
+        .child(views::titlebar::build(app, &t, &k, &mut layer))
+        .child(tabs)
+        .child(body);
     rune_kit::root(base, layer)
 }
 
@@ -98,12 +114,19 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
 
 fn on_key(app: &mut App, k: &KeyEvent, _tx: &mut Tx) -> bool {
     match &k.key {
+        // Up and Down move whichever list the current tab shows.
         Key::Down => {
-            app.move_selection(1);
+            match app.tab {
+                app::Tab::LocalChanges => app.move_selection(1),
+                app::Tab::Log => app.move_commit(1),
+            }
             true
         }
         Key::Up => {
-            app.move_selection(-1);
+            match app.tab {
+                app::Tab::LocalChanges => app.move_selection(-1),
+                app::Tab::Log => app.move_commit(-1),
+            }
             true
         }
         // ⌘↩ commits, as IDEA's commit window does.

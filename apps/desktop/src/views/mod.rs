@@ -4,5 +4,6 @@
 pub mod changes;
 pub mod commit;
 pub mod diff;
+pub mod log;
 pub mod menu;
 pub mod titlebar;

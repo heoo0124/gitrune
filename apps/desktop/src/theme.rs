@@ -40,6 +40,10 @@ pub struct Theme {
     pub vcs_untracked: Color,
     /// `--danger`: a failed commit-message check, and a destructive menu item.
     pub danger: Color,
+    /// `--link`, `--success` and `--warning`: the commit graph's lane colours.
+    pub link: Color,
+    pub success: Color,
+    pub warning: Color,
 }
 
 /// Parses one of `tokens.css`'s hex values; `fallback` stands in for a typo.
@@ -67,6 +71,9 @@ impl Theme {
             vcs_added: white,
             vcs_untracked: white,
             danger: white,
+            link: white,
+            success: white,
+            warning: white,
         };
         t.bg_app = c("#191a1c", white);
         t.bg_elev = c("#212326", white);
@@ -84,6 +91,9 @@ impl Theme {
         t.vcs_added = c("#73bd79", white);
         t.vcs_untracked = c("#e88f89", white);
         t.danger = c("#f57e84", white);
+        t.link = c("#71a1fe", white);
+        t.success = c("#6db083", white);
+        t.warning = c("#d59637", white);
         t
     }
 

@@ -9,8 +9,34 @@ use rune::TextEdit;
 
 use crate::git::{Change, MessageRules, Open};
 
+/// Which tool window the sidebar shows, as IDEA's Git tool window has tabs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    LocalChanges,
+    Log,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 2] = [Tab::LocalChanges, Tab::Log];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Tab::LocalChanges => "Local Changes",
+            Tab::Log => "Log",
+        }
+    }
+}
+
 pub struct App {
     pub open: Option<Open>,
+    /// The sidebar's tab.
+    pub tab: Tab,
+    /// The Log tab's commits, newest first, with their graph rows.
+    pub log_entries: Vec<crate::log::Entry>,
+    /// The focused commit in the Log tab.
+    pub log_selected: usize,
+    /// Why the log could not be read, shown in place of the table.
+    pub log_error: Option<String>,
     pub changes: Vec<Change>,
     /// One parsed diff per change, in the same order.
     pub diffs: Vec<DiffDocState>,
@@ -57,6 +83,10 @@ impl Default for App {
     fn default() -> Self {
         Self {
             open: None,
+            tab: Tab::LocalChanges,
+            log_entries: Vec::new(),
+            log_selected: 0,
+            log_error: None,
             changes: Vec::new(),
             diffs: Vec::new(),
             staged_diffs: Vec::new(),
@@ -90,6 +120,46 @@ impl App {
         }
         app.refresh();
         app
+    }
+
+    /// Switches the sidebar's tab, reading the log the first time it is shown.
+    ///
+    /// The log is read lazily: a commit walk costs more than a `git status`, and most visits to
+    /// this window never open it.
+    pub fn show_tab(&mut self, tab: Tab) {
+        self.tab = tab;
+        if tab == Tab::Log && self.log_entries.is_empty() {
+            self.reload_log();
+        }
+    }
+
+    pub fn reload_log(&mut self) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        match crate::log::read(&open.repo) {
+            Ok(entries) => {
+                self.log_selected = self.log_selected.min(entries.len().saturating_sub(1));
+                self.log_entries = entries;
+                self.log_error = None;
+            }
+            Err(e) => {
+                self.log_entries.clear();
+                self.log_error = Some(e);
+            }
+        }
+    }
+
+    pub fn select_commit(&mut self, i: usize) {
+        self.log_selected = i;
+    }
+
+    pub fn move_commit(&mut self, delta: isize) {
+        if self.log_entries.is_empty() {
+            return;
+        }
+        let last = self.log_entries.len() - 1;
+        self.log_selected = (self.log_selected as isize + delta).clamp(0, last as isize) as usize;
     }
 
     pub fn root_label(&self) -> String {

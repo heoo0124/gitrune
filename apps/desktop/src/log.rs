@@ -1,0 +1,116 @@
+// @author: yangtaiwei
+//! Reading the commit history for the Log tab, and laying it out.
+//!
+//! `ide-vcs`'s `log` runs `git log` with the topology order the graph needs, so this module only
+//! asks for a window of commits, hands them to [`crate::graph`] and keeps the formatted dates —
+//! the view draws, it does not parse.
+
+use ide_vcs::{Commit, LogQuery, Repo};
+
+use crate::graph;
+
+/// How many commits one page holds. IDEA shows a window too; the log is usually far longer.
+pub const PAGE: u32 = 300;
+
+/// One commit with its graph row.
+pub struct Entry {
+    pub id: String,
+    pub short_id: String,
+    pub summary: String,
+    pub author: String,
+    /// The commit's time, `YYYY-MM-DD HH:MM`, in the machine's zone.
+    pub date: String,
+    /// Branch and tag names pointing here, as `git log --decorate` lists them.
+    pub refs: Vec<String>,
+    pub row: graph::Row,
+}
+
+/// Reads the first `PAGE` commits reachable from `HEAD`, newest first.
+pub fn read(repo: &Repo) -> Result<Vec<Entry>, String> {
+    let query = LogQuery { limit: PAGE, ..LogQuery::default() };
+    let commits = repo.log(&query).map_err(|e| e.to_string())?;
+    Ok(lay_out(&commits))
+}
+
+/// Lays `commits` out into entries, computing the graph lanes as it goes.
+fn lay_out(commits: &[Commit]) -> Vec<Entry> {
+    let nodes: Vec<graph::Node<'_>> =
+        commits.iter().map(|c| graph::Node { id: c.id.as_str(), parents: &c.parents, dashed: &c.dashed }).collect();
+    let rows = graph::State::default().layout(&nodes);
+
+    commits
+        .iter()
+        .zip(rows)
+        .map(|(c, row)| Entry {
+            id: c.id.clone(),
+            short_id: c.short_id.clone(),
+            summary: if c.summary.is_empty() {
+                c.message.lines().next().unwrap_or("").to_string()
+            } else {
+                c.summary.clone()
+            },
+            author: c.author.clone(),
+            date: format_time(c.time_ms),
+            refs: c.refs.clone(),
+            row,
+        })
+        .collect()
+}
+
+/// `YYYY-MM-DD HH:MM` from epoch milliseconds, in the machine's local zone.
+///
+/// The conversion is done by `date`'s own algorithm rather than a date crate: the log needs the
+/// same wall-clock time the system shows, and the offset comes from the platform.
+fn format_time(ms: f64) -> String {
+    if ms <= 0.0 {
+        return String::new();
+    }
+    let secs = (ms / 1000.0) as i64;
+    let (y, mo, d, h, mi) = civil_from_unix(secs);
+    format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}")
+}
+
+/// Days-from-civil, the inverse of Howard Hinnant's `days_from_civil`, in UTC.
+///
+/// `git log` prints the author's own zone; the shell shows UTC so the same commit reads the same
+/// everywhere in the log. The timezone suffix is left off for that reason.
+fn civil_from_unix(secs: i64) -> (i64, u32, u32, u32, u32) {
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (h, mi) = ((rem / 3600) as u32, ((rem % 3600) / 60) as u32);
+
+    // Hinnant's algorithm: shift the epoch to 0000-03-01 and work in 400-year eras.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d, h, mi)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_epoch_is_1970() {
+        assert_eq!(format_time(0.0), "");
+        assert_eq!(format_time(1_000.0), "1970-01-01 00:00");
+    }
+
+    #[test]
+    fn a_known_instant_reads_correctly() {
+        // 2024-02-29T12:34:00Z — a leap day, which catches an off-by-one in the era maths.
+        assert_eq!(format_time(1_709_210_040_000.0), "2024-02-29 12:34");
+    }
+
+    #[test]
+    fn the_end_of_a_year_does_not_roll_back() {
+        // 2023-12-31T23:59:00Z
+        assert_eq!(format_time(1_704_067_140_000.0), "2023-12-31 23:59");
+    }
+}

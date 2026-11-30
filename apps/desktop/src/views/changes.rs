@@ -16,14 +16,33 @@ const GROUP_H: f32 = 26.0;
 /// How far each nesting level indents its heading.
 const INDENT: f32 = 14.0;
 
+/// IDEA's Git tool window tabs: Local Changes and Log.
+pub fn tab_bar(app: &App, t: &Theme) -> El {
+    let mut bar = rune::row().w_full().h(28.0).px(4.0).gap(2.0).fill(t.bg_elev);
+    for tab in crate::app::Tab::ALL {
+        let active = app.tab == tab;
+        bar = bar.child(
+            rune::row()
+                .key(format!("tab-{}", tab.label().replace(' ', "-")))
+                .h(22.0)
+                .px(9.0)
+                .items_center()
+                .radius(3.0)
+                .fill(if active { t.bg_popup } else { t.bg_elev })
+                .cursor(Cursor::Pointer)
+                .on_press(move |app: &mut App| app.show_tab(tab))
+                .child(
+                    rune::text(tab.label())
+                        .font(TextStyle::new(11.5, if active { 600.0 } else { 400.0 }))
+                        .color(if active { t.fg_strong } else { t.fg_muted }),
+                ),
+        );
+    }
+    bar
+}
+
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
-    let header = rune::row()
-        .w_full()
-        .h(GROUP_H)
-        .px(12.0)
-        .items_center()
-        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-        .child(rune::text("Changes").font(TextStyle::new(11.5, 600.0)).color(t.fg_secondary));
+    let header = rune::row().w_full().h(GROUP_H).px(12.0).items_center().border_sides([0.0, 0.0, 1.0, 0.0], t.border);
 
     let mut body = rune::col().w_full().py(2.0);
     if app.changes.is_empty() {
