@@ -598,6 +598,44 @@ impl App {
         self.push.is_some()
     }
 
+    /// Stages the picked rows, as IDEA's "Add to VCS"/stage does.
+    ///
+    /// A row already staged and edited again has both sides; staging it again moves the
+    /// working-tree part into the index.
+    pub fn stage_selected(&mut self) {
+        self.apply_to_selected("Staged", |repo, paths| repo.stage(paths));
+    }
+
+    /// Unstages the picked rows: the index goes back to HEAD, the working tree is untouched.
+    pub fn unstage_selected(&mut self) {
+        self.apply_to_selected("Unstaged", |repo, paths| repo.unstage(paths));
+    }
+
+    fn apply_to_selected(
+        &mut self,
+        verb: &str,
+        f: impl Fn(&ide_vcs::Repo, &[std::path::PathBuf]) -> ide_core::IdeResult<()>,
+    ) {
+        let rows = self.selected_rows();
+        if rows.is_empty() {
+            return;
+        }
+        let Some(open) = self.open.as_ref() else {
+            return;
+        };
+        let paths: Vec<std::path::PathBuf> =
+            rows.iter().filter_map(|&i| self.changes.get(i)).map(|c| c.path.clone()).collect();
+        match f(&open.repo, &paths) {
+            Ok(()) => {
+                let n = paths.len();
+                self.notice = Some(format!("{verb} {n} file{}", if n == 1 { "" } else { "s" }));
+                self.error = None;
+                self.refresh();
+            }
+            Err(e) => self.error = Some(e.to_string()),
+        }
+    }
+
     /// Rollback: discards the working-tree changes of the selected rows.
     ///
     /// `ide-vcs` restores tracked files from the index and deletes untracked ones; the caller

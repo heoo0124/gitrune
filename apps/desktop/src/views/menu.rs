@@ -111,6 +111,16 @@ fn change_menu(_t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
         .open(true)
         .at(point.x, point.y)
         .on_close(|app: &mut App| app.clear_menu())
+        // IDEA puts the index operations first: they are what a change list is for.
+        .item(MenuItem::new("Stage").on_select(|app: &mut App| {
+            app.clear_menu();
+            app.stage_selected();
+        }))
+        .item(MenuItem::new("Unstage").on_select(|app: &mut App| {
+            app.clear_menu();
+            app.unstage_selected();
+        }))
+        .separator()
         .item(MenuItem::new("Rollback…").danger(true).on_select(|app: &mut App| {
             app.clear_menu();
             app.rollback();
