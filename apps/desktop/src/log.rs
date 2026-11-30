@@ -82,11 +82,16 @@ fn lay_out(commits: &[Commit]) -> Vec<Entry> {
         .collect()
 }
 
-/// `YYYY-MM-DD HH:MM` from epoch milliseconds, in the machine's local zone.
+/// The current time in epoch milliseconds, for naming a shelf.
+pub fn now_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+}
+
+/// `YYYY-MM-DD HH:MM` from epoch milliseconds, in UTC.
 ///
 /// The conversion is done by `date`'s own algorithm rather than a date crate: the log needs the
 /// same wall-clock time the system shows, and the offset comes from the platform.
-fn format_time(ms: f64) -> String {
+pub fn format_time(ms: f64) -> String {
     if ms <= 0.0 {
         return String::new();
     }

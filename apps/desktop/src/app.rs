@@ -14,15 +14,17 @@ use crate::git::{Change, MessageRules, Open};
 pub enum Tab {
     LocalChanges,
     Log,
+    Shelf,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 2] = [Tab::LocalChanges, Tab::Log];
+    pub const ALL: [Tab; 3] = [Tab::LocalChanges, Tab::Log, Tab::Shelf];
 
     pub fn label(self) -> &'static str {
         match self {
             Tab::LocalChanges => "Local Changes",
             Tab::Log => "Log",
+            Tab::Shelf => "Shelf",
         }
     }
 }
@@ -81,6 +83,10 @@ pub struct App {
     pub branch_menu_open: bool,
     /// The running checkout, read by `poll` until it finishes.
     pub checkout: Option<crate::branches::Shared>,
+    /// The project's shelves, newest first.
+    pub shelves: Vec<crate::shelf::Entry>,
+    /// The running shelf operation, read by `poll` until it finishes.
+    pub shelf_op: Option<crate::shelf::Shared>,
     /// The running push, read by `poll` until it finishes.
     pub push: Option<crate::push::Shared>,
     pub message: TextEdit,
@@ -125,6 +131,8 @@ impl Default for App {
             branches: Vec::new(),
             branch_menu_open: false,
             checkout: None,
+            shelves: Vec::new(),
+            shelf_op: None,
             push: None,
             message: TextEdit::new(""),
             amend: false,
@@ -155,6 +163,87 @@ impl App {
         self.tab = tab;
         if tab == Tab::Log && self.log_entries.is_empty() {
             self.reload_log();
+        }
+        if tab == Tab::Shelf {
+            self.reload_shelves();
+        }
+    }
+
+    pub fn reload_shelves(&mut self) {
+        self.shelves = self.open.as_ref().map_or_else(Vec::new, |o| crate::shelf::read(&o.root));
+    }
+
+    /// Saves the picked files to a shelf, then reverts them from the working tree.
+    pub fn shelve_selected(&mut self, waker: rune::Waker) {
+        if self.shelf_op.is_some() {
+            return;
+        }
+        let Some(open) = &self.open else {
+            return;
+        };
+        let rows = self.selected_rows();
+        let paths: Vec<std::path::PathBuf> =
+            rows.iter().filter_map(|&i| self.changes.get(i)).map(|c| c.path.clone()).collect();
+        if paths.is_empty() {
+            return;
+        }
+        let (root, branch) = (open.root.clone(), self.current_branch());
+        self.shelf_op = Some(crate::shelf::shelve(root, branch, paths, waker));
+        self.notice = Some(String::from("Shelving…"));
+        self.error = None;
+    }
+
+    pub fn unshelve(&mut self, index: usize, remove: bool, waker: rune::Waker) {
+        if self.shelf_op.is_some() {
+            return;
+        }
+        let (Some(open), Some(entry)) = (&self.open, self.shelves.get(index)) else {
+            return;
+        };
+        let (root, id) = (open.root.clone(), entry.id.clone());
+        self.shelf_op = Some(crate::shelf::unshelve(root, id, remove, waker));
+        self.notice = Some(String::from("Unshelving…"));
+        self.error = None;
+    }
+
+    pub fn delete_shelf(&mut self, index: usize, waker: rune::Waker) {
+        if self.shelf_op.is_some() {
+            return;
+        }
+        let (Some(open), Some(entry)) = (&self.open, self.shelves.get(index)) else {
+            return;
+        };
+        let (root, id) = (open.root.clone(), entry.id.clone());
+        self.shelf_op = Some(crate::shelf::delete(root, id, waker));
+        self.error = None;
+    }
+
+    /// Collects a finished shelf operation. Called from `poll`.
+    pub fn poll_shelf_op(&mut self) -> bool {
+        let Some(shared) = &self.shelf_op else {
+            return false;
+        };
+        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+        match &*state {
+            crate::shelf::State::Running => false,
+            crate::shelf::State::Done(message) => {
+                let message = message.clone();
+                drop(state);
+                self.notice = Some(message);
+                self.error = None;
+                self.shelf_op = None;
+                self.refresh();
+                self.reload_shelves();
+                true
+            }
+            crate::shelf::State::Failed(e) => {
+                let e = e.clone();
+                drop(state);
+                self.error = Some(e);
+                self.notice = None;
+                self.shelf_op = None;
+                true
+            }
         }
     }
 
@@ -256,6 +345,7 @@ impl App {
             .unwrap_or_else(|| self.selected.min(changes.len().saturating_sub(1)));
         self.changes = changes;
         self.branches = crate::branches::read(&open.repo);
+        self.shelves = crate::shelf::read(&open.root);
         // Rows moved as files changed; keep the focus on a row that still exists.
         self.selection.clear();
         if !self.changes.is_empty() {
@@ -293,6 +383,7 @@ impl App {
             // Re-read on open: a commit, push or history operation may have moved things.
             if let Some(open) = &self.open {
                 self.branches = crate::branches::read(&open.repo);
+                self.shelves = crate::shelf::read(&open.root);
             }
         }
         self.branch_menu_open = !self.branch_menu_open;
@@ -344,6 +435,7 @@ impl App {
                 self.refresh();
                 if let Some(open) = &self.open {
                     self.branches = crate::branches::read(&open.repo);
+                    self.shelves = crate::shelf::read(&open.root);
                 }
                 self.reload_log();
                 true

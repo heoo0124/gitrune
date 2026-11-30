@@ -17,6 +17,7 @@ mod history;
 mod history_ops;
 mod log;
 mod push;
+mod shelf;
 mod theme;
 mod views;
 
@@ -66,6 +67,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
                 .child(views::diff::build(app, &t, &k))
         }
         app::Tab::Log => views::log::build(app, &t, &k),
+        app::Tab::Shelf => views::shelf::build(app, &t, &k),
     };
 
     // The tabs sit above the body, so switching between the two shapes is one click.
@@ -103,7 +105,7 @@ fn waker() -> rune::Waker {
 /// modal, and this is a plain window — so `focus_when_shown` waits until the field's first
 /// layout exists and focuses it then.
 fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
-    if app.poll_push() || app.poll_history_op() || app.poll_checkout() {
+    if app.poll_push() || app.poll_history_op() || app.poll_checkout() || app.poll_shelf_op() {
         return true;
     }
     if app.focused_message {
@@ -119,15 +121,19 @@ fn on_key(app: &mut App, k: &KeyEvent, _tx: &mut Tx) -> bool {
         // Up and Down move whichever list the current tab shows.
         Key::Down => {
             match app.tab {
-                app::Tab::LocalChanges => app.move_selection(1),
                 app::Tab::Log => app.move_commit(1),
+                // The change list and the shelf list both have one focus; neither moves on a
+                // tab that does not own it.
+                app::Tab::LocalChanges => app.move_selection(1),
+                app::Tab::Shelf => {}
             }
             true
         }
         Key::Up => {
             match app.tab {
-                app::Tab::LocalChanges => app.move_selection(-1),
                 app::Tab::Log => app.move_commit(-1),
+                app::Tab::LocalChanges => app.move_selection(-1),
+                app::Tab::Shelf => {}
             }
             true
         }

@@ -121,6 +121,10 @@ fn change_menu(_t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
             app.unstage_selected();
         }))
         .separator()
+        .item(MenuItem::new("Shelve Changes…").on_select(|app: &mut App| {
+            app.clear_menu();
+            app.shelve_selected(crate::waker());
+        }))
         .item(MenuItem::new("Rollback…").danger(true).on_select(|app: &mut App| {
             app.clear_menu();
             app.rollback();
