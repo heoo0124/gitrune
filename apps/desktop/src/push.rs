@@ -17,6 +17,35 @@ use std::sync::{Arc, Mutex};
 use ide_vcs::Repo;
 use rune::Waker;
 
+/// Which network action a worker runs.
+#[derive(Clone, Copy, Debug)]
+pub enum Action {
+    Push,
+    /// Update Project: pull the upstream, fast-forwarding when it can.
+    Pull,
+    /// Fetch every remote, pruning deleted branches.
+    Fetch,
+}
+
+impl Action {
+    pub fn label(self) -> &'static str {
+        match self {
+            Action::Push => "Pushed",
+            Action::Pull => "Updated",
+            Action::Fetch => "Fetched",
+        }
+    }
+
+    /// The present-participle the panel shows while the worker runs.
+    pub fn running(self) -> &'static str {
+        match self {
+            Action::Push => "Pushing…",
+            Action::Pull => "Updating…",
+            Action::Fetch => "Fetching…",
+        }
+    }
+}
+
 /// How far a push got.
 pub enum State {
     Running,
@@ -32,7 +61,7 @@ pub type Shared = Arc<Mutex<State>>;
 ///
 /// `set_upstream` is on so a branch pushed for the first time records its upstream, which is
 /// what makes the next push a plain `git push`.
-pub fn start(root: PathBuf, waker: Waker) -> Shared {
+pub fn start(root: PathBuf, action: Action, waker: Waker) -> Shared {
     let shared: Shared = Arc::new(Mutex::new(State::Running));
     let state = Arc::clone(&shared);
     std::thread::spawn(move || {
@@ -41,10 +70,17 @@ pub fn start(root: PathBuf, waker: Waker) -> Shared {
         let outcome = match Repo::discover(&root) {
             Ok(Some(repo)) => {
                 let cancel = ide_core::CancellationToken::new();
-                match repo.push(false, true, &cancel, &|line| {
+                let collect = |line: String| {
                     lines.lock().unwrap_or_else(|p| p.into_inner()).push(line);
-                }) {
-                    Ok(()) => Ok(summary(&lines.lock().unwrap_or_else(|p| p.into_inner()))),
+                };
+                let result = match action {
+                    // A pull keeps the working tree: `ide-vcs` stashes local changes around it.
+                    Action::Pull => repo.pull(false, &cancel, &collect),
+                    Action::Fetch => repo.fetch(&cancel, &collect),
+                    Action::Push => repo.push(false, true, &cancel, &collect),
+                };
+                match result {
+                    Ok(()) => Ok(summary(&lines.lock().unwrap_or_else(|p| p.into_inner()), action)),
                     Err(e) => Err(e.to_string()),
                 }
             }
@@ -64,6 +100,11 @@ pub fn start(root: PathBuf, waker: Waker) -> Shared {
 
 /// The last line git wrote, which is where `git push` puts its summary ("To …", "branch →"), or a
 /// plain "Pushed" when it said nothing.
-fn summary(lines: &[String]) -> String {
-    lines.iter().rev().map(|l| l.trim()).find(|l| !l.is_empty()).map_or_else(|| String::from("Pushed"), str::to_string)
+fn summary(lines: &[String], action: Action) -> String {
+    lines
+        .iter()
+        .rev()
+        .map(|l| l.trim())
+        .find(|l| !l.is_empty())
+        .map_or_else(|| action.label().to_string(), str::to_string)
 }

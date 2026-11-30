@@ -729,7 +729,17 @@ impl App {
 
     /// Pushes the current branch without committing: IDEA's Push action.
     pub fn push_only(&mut self, waker: rune::Waker) {
-        self.start_push(waker);
+        self.start_network(crate::push::Action::Push, waker);
+    }
+
+    /// Update Project: pulls the upstream, keeping local changes.
+    pub fn pull(&mut self, waker: rune::Waker) {
+        self.start_network(crate::push::Action::Pull, waker);
+    }
+
+    /// Fetch every remote without touching the working tree.
+    pub fn fetch(&mut self, waker: rune::Waker) {
+        self.start_network(crate::push::Action::Fetch, waker);
     }
 
     /// Commit and then push: the panel's second button.
@@ -740,17 +750,17 @@ impl App {
         if !self.commit() {
             return;
         }
-        self.start_push(waker);
+        self.start_network(crate::push::Action::Push, waker);
     }
 
-    fn start_push(&mut self, waker: rune::Waker) {
+    fn start_network(&mut self, action: crate::push::Action, waker: rune::Waker) {
         if self.push.is_some() {
             return;
         }
         let Some(open) = &self.open else {
             return;
         };
-        self.push = Some(crate::push::start(open.root.clone(), waker));
+        self.push = Some(crate::push::start(open.root.clone(), action, waker));
         self.error = None;
         self.notice = Some(String::from("Pushing…"));
     }
