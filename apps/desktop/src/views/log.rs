@@ -4,6 +4,8 @@
 //! The graph column is a `canvas_with`: each row paints its own half-edges from the [`graph::Row`]
 //! that `log` computed, so a branch is a real line converging on the commit it shares.
 
+use opencode_code_view::diff::{DiffDocState, DiffViewer};
+use opencode_ui::palette::pal;
 use rune::{El, LineCap, TextStyle};
 use rune_kit::Kit;
 
@@ -19,8 +21,9 @@ const LANE_W: f32 = 13.0;
 const NODE_D: f32 = 7.0;
 const LINE_W: f32 = 1.5;
 
+/// The Log tab: the commit list beside the focused commit's changes, as IDEA's Log window has
+/// the table and its details side by side.
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
-    let _ = k;
     if let Some(error) = &app.log_error {
         return rune::col()
             .w_full()
@@ -41,7 +44,85 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         list = list.child(commit_row(app, t, i, entry));
     }
 
-    rune::el().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(list)
+    let table = rune::col()
+        .w(520.0)
+        .h_full()
+        .child(rune::el().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(list));
+
+    // The commit list beside the focused commit's changes, as IDEA's Log window has the table
+    // and its details side by side.
+    rune::row()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .items_stretch()
+        .child(table)
+        .child(rune::el().w(1.0).h_full().fill(t.border))
+        .child(details(app, t, k))
+}
+
+/// The focused commit's message and changes.
+fn details(app: &App, t: &Theme, k: &Kit) -> El {
+    let Some(entry) = app.log_entries.get(app.log_selected) else {
+        return rune::col().w_full().grow(1.0);
+    };
+
+    // The subject, then the rest of the message when it has one, then who and when.
+    let mut head = rune::col()
+        .w_full()
+        .px(12.0)
+        .pt(10.0)
+        .pb(6.0)
+        .gap(2.0)
+        .child(rune::text(entry.summary.clone()).font(TextStyle::new(13.0, 600.0)).color(t.fg_strong).truncate());
+    let body_text: String = entry.message.lines().skip(1).collect::<Vec<_>>().join("\n");
+    if !body_text.trim().is_empty() {
+        head = head.child(
+            rune::text(body_text.trim().to_string()).font(TextStyle::new(11.5, 400.0)).color(t.fg_secondary).truncate(),
+        );
+    }
+    head = head.child(
+        rune::text(format!("{}  ·  {}  ·  {}", entry.author, entry.date, entry.short_id))
+            .font(TextStyle::new(11.0, 400.0))
+            .color(t.fg_muted),
+    );
+
+    let changed = if let Some(error) = &app.log_details_error {
+        empty_line(error, t, true)
+    } else if let Some(details) = &app.log_details {
+        if details.file_count == 0 {
+            empty_line("This commit changed no files", t, false)
+        } else {
+            let _ = k;
+            // `DiffViewer` already draws a header per file with its own counts, so the changed
+            // files and their diffs are one view rather than a list beside a diff.
+            let p = pal(true);
+            DiffViewer::new("commit-diff", |app: &App| app.commit_diff(), |app: &mut App| app.commit_diff_mut())
+                .sticky_headers(true)
+                .whole(true)
+                .build(app, p)
+        }
+    } else {
+        empty_line("Reading the commit…", t, false)
+    };
+
+    rune::col()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .child(head)
+        .child(rune::el().w_full().h(1.0).fill(t.border))
+        .child(rune::col().w_full().grow(1.0).min_h(0.0).child(changed))
+}
+
+fn empty_line(message: &str, t: &Theme, danger: bool) -> El {
+    rune::col().w_full().grow(1.0).center().child(
+        rune::text(message.to_string()).font(TextStyle::new(12.0, 400.0)).color(if danger {
+            t.danger
+        } else {
+            t.fg_muted
+        }),
+    )
 }
 
 fn commit_row(app: &App, t: &Theme, i: usize, entry: &Entry) -> El {

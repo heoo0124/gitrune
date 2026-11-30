@@ -6,6 +6,7 @@
 //! the view draws, it does not parse.
 
 use ide_vcs::{Commit, LogQuery, Repo};
+use opencode_code_view::diff::DiffDocState;
 
 use crate::graph;
 
@@ -17,12 +18,35 @@ pub struct Entry {
     pub id: String,
     pub short_id: String,
     pub summary: String,
+    /// The whole message, for the details pane.
+    pub message: String,
     pub author: String,
     /// The commit's time, `YYYY-MM-DD HH:MM`, in the machine's zone.
     pub date: String,
     /// Branch and tag names pointing here, as `git log --decorate` lists them.
     pub refs: Vec<String>,
     pub row: graph::Row,
+}
+
+/// One commit's changes, for the details pane.
+pub struct Details {
+    pub message: String,
+    /// Every file the commit touched, shown as one document: `DiffViewer` already draws a header
+    /// per file with its own counts, so the list and the diff are the same thing.
+    pub diff: DiffDocState,
+    pub file_count: usize,
+}
+
+/// Reads a commit's full patch.
+///
+/// `create_commits_patch` gives git's own multi-file patch, and `rune_kit::diff::parse` reads it
+/// directly — the same parser the change list's single-file diiffs go through, so a commit and a
+/// working-tree change look identical in the pane.
+pub fn details(repo: &Repo, id: &str) -> Result<Details, String> {
+    let patch = repo.create_commits_patch(&[id.to_string()], false).map_err(|e| e.to_string())?;
+    let files = rune_kit::diff::parse(&patch);
+    let file_count = files.len();
+    Ok(Details { message: String::new(), diff: DiffDocState::new(files), file_count })
 }
 
 /// Reads the first `PAGE` commits reachable from `HEAD`, newest first.
@@ -49,6 +73,7 @@ fn lay_out(commits: &[Commit]) -> Vec<Entry> {
             } else {
                 c.summary.clone()
             },
+            message: c.message.clone(),
             author: c.author.clone(),
             date: format_time(c.time_ms),
             refs: c.refs.clone(),

@@ -35,6 +35,13 @@ pub struct App {
     pub log_entries: Vec<crate::log::Entry>,
     /// The focused commit in the Log tab.
     pub log_selected: usize,
+    /// The focused commit's changes, read when the selection moves.
+    pub log_details: Option<crate::log::Details>,
+    /// Why the details could not be read.
+    pub log_details_error: Option<String>,
+    /// What the details pane reads when no commit is loaded. `DiffViewer` wants a reference, so
+    /// this keeps the empty case a real document rather than an `Option`.
+    pub log_empty_diff: DiffDocState,
     /// Why the log could not be read, shown in place of the table.
     pub log_error: Option<String>,
     pub changes: Vec<Change>,
@@ -86,6 +93,9 @@ impl Default for App {
             tab: Tab::LocalChanges,
             log_entries: Vec::new(),
             log_selected: 0,
+            log_details: None,
+            log_details_error: None,
+            log_empty_diff: DiffDocState::new(Vec::new()),
             log_error: None,
             changes: Vec::new(),
             diffs: Vec::new(),
@@ -142,6 +152,7 @@ impl App {
                 self.log_selected = self.log_selected.min(entries.len().saturating_sub(1));
                 self.log_entries = entries;
                 self.log_error = None;
+                self.load_details();
             }
             Err(e) => {
                 self.log_entries.clear();
@@ -150,8 +161,41 @@ impl App {
         }
     }
 
+    /// Focuses a commit and reads its changes.
+    ///
+    /// A commit's patch costs one `git show`, and it is only read for the row the user is on, so
+    /// moving the selection reloads it.
     pub fn select_commit(&mut self, i: usize) {
+        if self.log_selected == i && self.log_details.is_some() {
+            return;
+        }
         self.log_selected = i;
+        self.load_details();
+    }
+
+    fn load_details(&mut self) {
+        self.log_details = None;
+        self.log_details_error = None;
+        let (Some(open), Some(entry)) = (&self.open, self.log_entries.get(self.log_selected)) else {
+            return;
+        };
+        let id = entry.id.clone();
+        match crate::log::details(&open.repo, &id) {
+            Ok(details) => self.log_details = Some(details),
+            Err(e) => self.log_details_error = Some(e),
+        }
+    }
+
+    /// The focused commit's diff, or an empty document while it is being read.
+    pub fn commit_diff(&self) -> &DiffDocState {
+        self.log_details.as_ref().map_or(&self.log_empty_diff, |d| &d.diff)
+    }
+
+    pub fn commit_diff_mut(&mut self) -> &mut DiffDocState {
+        if self.log_details.is_some() {
+            return &mut self.log_details.as_mut().expect("checked").diff;
+        }
+        &mut self.log_empty_diff
     }
 
     pub fn move_commit(&mut self, delta: isize) {
@@ -159,7 +203,8 @@ impl App {
             return;
         }
         let last = self.log_entries.len() - 1;
-        self.log_selected = (self.log_selected as isize + delta).clamp(0, last as isize) as usize;
+        let next = (self.log_selected as isize + delta).clamp(0, last as isize) as usize;
+        self.select_commit(next);
     }
 
     pub fn root_label(&self) -> String {
