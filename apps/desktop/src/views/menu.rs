@@ -147,6 +147,13 @@ fn change_menu(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> V
             app.unstage_selected();
         }))
         .separator()
+        .item(MenuItem::new("Show History").on_select(move |app: &mut App| {
+            app.clear_menu();
+            let rel = app.changes.get(app.selected).map(|c| c.rel.clone());
+            if let Some(rel) = rel {
+                app.show_file_history(rel);
+            }
+        }))
         .item(MenuItem::new("Shelve Changes…").on_select(|app: &mut App| {
             app.clear_menu();
             app.shelve_selected(crate::waker());

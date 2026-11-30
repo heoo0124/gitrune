@@ -38,6 +38,8 @@ pub struct App {
     pub log_entries: Vec<crate::log::Entry>,
     /// The focused commit in the Log tab.
     pub log_selected: usize,
+    /// When set, the log lists only the commits that touched this repository-relative path.
+    pub log_path: Option<String>,
     /// The focused commit's changes, read when the selection moves.
     pub log_details: Option<crate::log::Details>,
     /// Why the details could not be read.
@@ -131,6 +133,7 @@ impl Default for App {
             tab: Tab::LocalChanges,
             log_entries: Vec::new(),
             log_selected: 0,
+            log_path: None,
             log_details: None,
             log_details_error: None,
             log_empty_diff: DiffDocState::new(Vec::new()),
@@ -283,7 +286,7 @@ impl App {
         let Some(open) = &self.open else {
             return;
         };
-        match crate::log::read(&open.repo) {
+        match crate::log::read_filtered(&open.repo, self.log_path.as_deref()) {
             Ok(entries) => {
                 self.log_selected = self.log_selected.min(entries.len().saturating_sub(1));
                 self.log_entries = entries;
@@ -486,6 +489,31 @@ impl App {
             }
             Err(e) => self.error = Some(e),
         }
+    }
+
+    /// Shows the history of one file: IDEA's "Show History" on a change row.
+    ///
+    /// The log keeps the file filter until the header's clear control is used, so following a
+    /// file's past does not require re-opening it between commits.
+    pub fn show_file_history(&mut self, rel: String) {
+        self.log_path = Some(rel);
+        self.log_selected = 0;
+        self.log_details = None;
+        self.log_entries.clear();
+        self.show_tab(Tab::Log);
+        self.reload_log();
+    }
+
+    /// Drops the file filter, so the log lists the whole branch again.
+    pub fn clear_file_history(&mut self) {
+        if self.log_path.is_none() {
+            return;
+        }
+        self.log_path = None;
+        self.log_selected = 0;
+        self.log_details = None;
+        self.log_entries.clear();
+        self.reload_log();
     }
 
     /// A conflicted row, for the menu to know whether to offer the accept items.

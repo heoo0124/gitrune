@@ -44,9 +44,32 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         list = list.child(commit_row(app, t, i, entry));
     }
 
-    let table = rune::col()
-        .w(520.0)
-        .h_full()
+    // The file filter, when one is on: which file's history this is, and a way back to the
+    // whole branch.
+    let mut table = rune::col().w(520.0).h_full();
+    if let Some(path) = &app.log_path {
+        table = table.child(
+            rune::row()
+                .w_full()
+                .h(28.0)
+                .px(8.0)
+                .gap(6.0)
+                .items_center()
+                .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+                .child(rune::text("History of ").font(TextStyle::new(11.5, 400.0)).color(t.fg_muted))
+                .child(rune::text(path.clone()).font(TextStyle::new(11.5, 500.0)).color(t.fg).truncate())
+                .child(rune::el().grow(1.0))
+                .child(
+                    rune_kit::Button::new("Show All")
+                        .variant(rune_kit::ButtonVariant::Ghost)
+                        .control_size(rune_kit::ControlSize::Small)
+                        .on_press(|app: &mut App| app.clear_file_history())
+                        .build(k)
+                        .key("log-show-all"),
+                ),
+        );
+    }
+    let table = table
         .child(rune::el().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(list));
 
     // The commit list beside the focused commit's changes, as IDEA's Log window has the table

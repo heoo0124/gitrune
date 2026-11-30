@@ -51,7 +51,21 @@ pub fn details(repo: &Repo, id: &str) -> Result<Details, String> {
 
 /// Reads the first `PAGE` commits reachable from `HEAD`, newest first.
 pub fn read(repo: &Repo) -> Result<Vec<Entry>, String> {
-    let query = LogQuery { limit: PAGE, ..LogQuery::default() };
+    read_filtered(repo, None)
+}
+
+/// Reads the commits that touched `path` (and, with `follow`, its earlier names).
+///
+/// This is IDEA's "Show History" on a file: the same list and graph, narrowed by git.
+pub fn read_filtered(repo: &Repo, path: Option<&str>) -> Result<Vec<Entry>, String> {
+    let query = LogQuery {
+        limit: PAGE,
+        path: path.map(|p| ide_core::IpcPath::from(repo.root().join(p))),
+        // A single file's history is far more useful when rename-following is on: a moved file
+        // would otherwise start at the move.
+        follow: path.is_some(),
+        ..LogQuery::default()
+    };
     let commits = repo.log(&query).map_err(|e| e.to_string())?;
     Ok(lay_out(&commits))
 }
