@@ -71,6 +71,10 @@ pub struct App {
     pub history_open: bool,
     /// Where the change list's context menu opened, in window points.
     pub menu: crate::views::menu::Point,
+    /// Where the Log's context menu opened, in window points.
+    pub log_menu: crate::views::menu::Point,
+    /// The running history operation, read by `poll` until it finishes.
+    pub history_op: Option<crate::history_ops::Shared>,
     /// The running push, read by `poll` until it finishes.
     pub push: Option<crate::push::Shared>,
     pub message: TextEdit,
@@ -110,6 +114,8 @@ impl Default for App {
             history: Vec::new(),
             history_open: false,
             menu: None,
+            log_menu: None,
+            history_op: None,
             push: None,
             message: TextEdit::new(""),
             amend: false,
@@ -265,6 +271,58 @@ impl App {
             self.anchor = i;
         }
         self.selected = i;
+    }
+
+    pub fn open_log_menu(&mut self, point: rune::PointerPress) {
+        self.log_menu = Some(point);
+    }
+
+    pub fn clear_log_menu(&mut self) {
+        self.log_menu = None;
+    }
+
+    /// Runs a history operation on the focused commit, on a worker thread.
+    pub fn run_history_op(&mut self, op: crate::history_ops::Operation, waker: rune::Waker) {
+        if self.history_op.is_some() {
+            return;
+        }
+        let (Some(open), Some(entry)) = (&self.open, self.log_entries.get(self.log_selected)) else {
+            return;
+        };
+        let (root, id) = (open.root.clone(), entry.id.clone());
+        self.history_op = Some(crate::history_ops::start(root, op, id, waker));
+        self.error = None;
+        self.notice = Some(format!("{}…", op.label().trim_end_matches('…')));
+    }
+
+    /// Collects a finished history operation. Called from `poll`.
+    pub fn poll_history_op(&mut self) -> bool {
+        let Some(shared) = &self.history_op else {
+            return false;
+        };
+        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+        match &*state {
+            crate::history_ops::State::Running => false,
+            crate::history_ops::State::Done(summary) => {
+                let summary = summary.clone();
+                drop(state);
+                self.notice = Some(summary);
+                self.error = None;
+                self.history_op = None;
+                // A history operation moves HEAD, so both the change list and the log are stale.
+                self.refresh();
+                self.reload_log();
+                true
+            }
+            crate::history_ops::State::Failed(e) => {
+                let e = e.clone();
+                drop(state);
+                self.error = Some(e);
+                self.notice = None;
+                self.history_op = None;
+                true
+            }
+        }
     }
 
     pub fn open_menu(&mut self, point: rune::PointerPress) {

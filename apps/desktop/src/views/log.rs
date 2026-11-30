@@ -4,9 +4,9 @@
 //! The graph column is a `canvas_with`: each row paints its own half-edges from the [`graph::Row`]
 //! that `log` computed, so a branch is a real line converging on the commit it shares.
 
-use opencode_code_view::diff::{DiffDocState, DiffViewer};
+use opencode_code_view::diff::DiffViewer;
 use opencode_ui::palette::pal;
-use rune::{El, LineCap, TextStyle};
+use rune::{El, LineCap, PointerPress, TextStyle, Tx};
 use rune_kit::Kit;
 
 use crate::app::App;
@@ -147,6 +147,11 @@ fn commit_row(app: &App, t: &Theme, i: usize, entry: &Entry) -> El {
         .fill(if focused { t.bg_selected } else { t.bg_elev })
         .cursor(rune::Cursor::Pointer)
         .on_press(move |app: &mut App| app.select_commit(i))
+        // A secondary press picks the commit and opens its menu, as the change list does.
+        .on_secondary_press(move |app: &mut App, p: PointerPress, _tx: &mut Tx| {
+            app.select_commit(i);
+            app.open_log_menu(p);
+        })
         .child(graph);
 
     // Branch and tag labels, as `git log --decorate` shows them.

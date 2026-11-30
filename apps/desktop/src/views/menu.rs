@@ -40,7 +40,67 @@ pub fn view_options(app: &App, k: &Kit, trigger: El, layer: &mut Vec<El>) -> El 
 /// The two actions that need a window this shell does not have yet — jumping to the source
 /// file and showing a file's diff in an editor — are left out rather than shown dead: the
 /// shell has no editor to open.
-pub fn layer(_app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
+pub fn layer(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
+    let mut out = change_menu(_t, k, point);
+    out.extend(log_menu(app, k, _t, app.log_menu));
+    out
+}
+
+/// The Log tab's menu on a commit: the history operations IDEA offers there.
+fn log_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec<El> {
+    let Some(point) = point else {
+        return Vec::new();
+    };
+    let Some(entry) = app.log_entries.get(app.log_selected) else {
+        return Vec::new();
+    };
+    let full = entry.id.clone();
+    let subject = entry.summary.clone();
+
+    let mut menu = Menu::new("log-menu")
+        .trigger(rune::el())
+        .open(true)
+        .at(point.x, point.y)
+        .on_close(|app: &mut App| app.clear_log_menu())
+        .item(MenuItem::new("Copy Commit Hash").on_select_tx(move |app: &mut App, tx: &mut Tx| {
+            app.clear_log_menu();
+            tx.copy(full.clone());
+            app.notice = Some(String::from("Copied the commit hash"));
+        }))
+        .item(MenuItem::new("Copy Commit Message").on_select_tx(move |app: &mut App, tx: &mut Tx| {
+            app.clear_log_menu();
+            tx.copy(subject.clone());
+            app.notice = Some(String::from("Copied the commit message"));
+        }))
+        .separator()
+        .item(MenuItem::new("Cherry-Pick").on_select(|app: &mut App| {
+            app.clear_log_menu();
+            app.run_history_op(crate::history_ops::Operation::CherryPick, crate::waker());
+        }))
+        .item(MenuItem::new("Revert Commit").on_select(|app: &mut App| {
+            app.clear_log_menu();
+            app.run_history_op(crate::history_ops::Operation::Revert, crate::waker());
+        }))
+        .separator();
+
+    // Reset has three modes; the destructive one is coloured, as IDEA does.
+    for op in [
+        crate::history_ops::Operation::ResetSoft,
+        crate::history_ops::Operation::ResetMixed,
+        crate::history_ops::Operation::ResetHard,
+    ] {
+        menu = menu.item(MenuItem::new(op.label()).danger(op.is_destructive()).on_select(move |app: &mut App| {
+            app.clear_log_menu();
+            app.run_history_op(op, crate::waker());
+        }));
+    }
+
+    let mut layer = Vec::new();
+    let _trigger = menu.build(k, &mut layer);
+    layer
+}
+
+fn change_menu(_t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
     let Some(point) = point else {
         return Vec::new();
     };

@@ -13,6 +13,7 @@ mod git;
 mod graph;
 mod groups;
 mod history;
+mod history_ops;
 mod log;
 mod push;
 mod theme;
@@ -101,7 +102,7 @@ fn waker() -> rune::Waker {
 /// modal, and this is a plain window — so `focus_when_shown` waits until the field's first
 /// layout exists and focuses it then.
 fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
-    if app.poll_push() {
+    if app.poll_push() || app.poll_history_op() {
         return true;
     }
     if app.focused_message {
