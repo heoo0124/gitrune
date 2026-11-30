@@ -1,0 +1,83 @@
+// @author: yangtaiwei
+//! The commit panel: the message field, Amend, the Commit button and the result line.
+
+use rune::{El, TextStyle};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, TextArea};
+
+use crate::app::App;
+use crate::theme::Theme;
+
+/// The message field's key, so focus can be placed on it once the window opens.
+pub const MESSAGE_KEY: &str = "commit-message";
+
+/// The Commit button, so the scripted tests can press it.
+pub const COMMIT_KEY: &str = "commit-button";
+
+pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
+    let label = rune::row()
+        .w_full()
+        .px(12.0)
+        .pt(10.0)
+        .pb(6.0)
+        .items_center()
+        .child(rune::text("Commit Message").font(TextStyle::new(11.5, 600.0)).color(t.fg_secondary));
+
+    // The message field. `TextArea` owns the caret and selection; the app only holds the text.
+    let field = rune::col().w_full().px(12.0).child(
+        TextArea::new(&app.message)
+            .placeholder("Describe the change")
+            .rows(4)
+            .on_edit(|app: &mut App| &mut app.message)
+            .build(k)
+            // `autofocus` only applies inside a modal; a plain window focuses the field from
+            // `poll` on its first frame instead (see `main::poll`).
+            .key(MESSAGE_KEY),
+    );
+
+    let amend = Checkbox::new(app.amend).label("Amend").on_toggle(|app: &mut App| app.amend = !app.amend).build(k);
+
+    let commit = Button::new("Commit")
+        .variant(ButtonVariant::Submit)
+        .control_size(ControlSize::Regular)
+        .on_press(|app: &mut App| {
+            eprintln!("BUTTON PRESSED");
+            app.commit()
+        })
+        .build(k)
+        .key(COMMIT_KEY);
+
+    let actions = rune::row()
+        .w_full()
+        .px(12.0)
+        .py(10.0)
+        .gap(10.0)
+        .items_center()
+        .child(amend)
+        .child(rune::el().grow(1.0))
+        .child(commit);
+
+    let mut col =
+        rune::col().w_full().fill(t.bg_elev).border_sides([1.0, 0.0, 0.0, 0.0], t.border).child(label).child(field);
+
+    // The result line sits above the buttons: an error in the warning colour, a commit in the
+    // muted one, so a successful commit does not shout.
+    if let Some(error) = &app.error {
+        col = col.child(
+            rune::row()
+                .w_full()
+                .px(12.0)
+                .pt(6.0)
+                .child(rune::text(error.clone()).font(TextStyle::new(11.5, 400.0)).color(t.danger)),
+        );
+    } else if let Some(notice) = &app.notice {
+        col = col.child(
+            rune::row()
+                .w_full()
+                .px(12.0)
+                .pt(6.0)
+                .child(rune::text(notice.clone()).font(TextStyle::new(11.5, 400.0)).color(t.fg_muted)),
+        );
+    }
+
+    col.child(actions)
+}

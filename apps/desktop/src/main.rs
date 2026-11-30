@@ -1,168 +1,86 @@
 // @author: yangtaiwei
 //! GitRune, the Rune shell.
 //!
-//! Left: the working-tree status from `ide-vcs`. Right: the selected file's unified diff,
-//! parsed by `opencode-code-view` and drawn by its `DiffViewer`.
+//! The window is IDEA's Local Changes: the change list and the commit panel on the left, the
+//! selected file's diff on the right. Everything that touches a repository goes through
+//! `ide-vcs`; everything that draws a diff goes through `opencode-code-view`.
 //!
-//!   cargo run -- <repo-path>                    interactive
-//!   cargo run -- <repo-path> --snap out.png     headless still
+//!   cargo run -- [repo-path]                    interactive
+//!   cargo run -- [repo-path] --snap out.png     headless still
 
-use std::path::{Path, PathBuf};
+mod app;
+mod git;
+mod theme;
+mod views;
 
-use ide_vcs::Repo;
-use opencode_code_view::data::parse_diff_entry;
-use opencode_code_view::diff::{DiffDocState, DiffViewer};
-use opencode_ui::palette::pal;
-use rune::{App, AppSpec, Cursor, Cx, El, Key, KeyEvent, TextStyle, Tx};
+use std::path::PathBuf;
 
-#[derive(Clone)]
-struct FileRow {
-    rel: String,
-    /// `M`, `A`, `D`, `R`, `?`, `!` — the change kind, as GitRune's change list shows it.
-    mark: char,
-}
+use app::App;
+use rune::{App as RuneApp, AppSpec, Cx, El, Key, KeyEvent, Tx};
+use theme::Theme;
 
-struct State {
-    files: Vec<FileRow>,
-    /// One parsed diff per row, in the same order.
-    docs: Vec<DiffDocState>,
-    selected: usize,
-    root: String,
-}
+/// The change list and commit panel together, as wide as IDEA's tool window.
+const SIDEBAR_W: f32 = 320.0;
 
 thread_local! {
-    /// `AppSpec` takes a plain `fn() -> S`, so what `main` read is handed over on the thread
+    /// `AppSpec` takes a plain `fn() -> S`, so the repository path is handed over on the thread
     /// that creates the app.
-    static INIT: std::cell::RefCell<Option<(Vec<FileRow>, Vec<DiffDocState>, String)>> =
-        const { std::cell::RefCell::new(None) };
+    static START: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
 
-fn init_state() -> State {
-    let (files, docs, root) =
-        INIT.with(|c| c.borrow_mut().take()).unwrap_or_else(|| (Vec::new(), Vec::new(), String::new()));
-    State { files, docs, selected: 0, root }
+fn init_app() -> App {
+    let path = START.with(|p| p.borrow_mut().take()).unwrap_or_else(|| PathBuf::from("."));
+    App::open_repository(&path)
 }
 
-fn mark_of(f: &ide_vcs::FileStatus) -> char {
-    use ide_vcs::ChangeKind::*;
-    match f.staged.or(f.unstaged) {
-        Some(Added) => 'A',
-        Some(Deleted) => 'D',
-        Some(Renamed) => 'R',
-        Some(Untracked) => '?',
-        Some(Conflict) => '!',
-        _ => 'M',
-    }
+fn view(app: &App, _cx: &mut Cx<App>) -> El {
+    let t = Theme::dark();
+    let k = opencode_ui::palette::kit(opencode_ui::palette::pal(true));
+
+    let sidebar = rune::col()
+        .w(SIDEBAR_W)
+        .h_full()
+        .child(views::changes::build(app, &t, k))
+        .child(views::commit::build(app, &t, k));
+
+    let body = rune::row()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .child(sidebar)
+        .child(rune::el().w(1.0).h_full().fill(t.border))
+        .child(views::diff::build(app, &t, k));
+
+    rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, k)).child(body)
 }
 
-/// Parses one file's unified diff into the shape `DiffViewer` takes.
+/// Places focus in the message field once, on the first frame.
 ///
-/// `ide-vcs` already prints git's own patch format (`--src-prefix=a/ --dst-prefix=b/`), which
-/// is exactly what the viewer's parser reads, so nothing is translated here.
-fn load_diff(repo: &Repo, abs: &Path) -> DiffDocState {
-    let patch = repo.diff_text(abs, false, encoding_rs::UTF_8).unwrap_or_default();
-    if patch.trim().is_empty() {
-        return DiffDocState::new(Vec::new());
+/// IDEA's commit window opens with the caret in its message and GitRune's ⌘K does the same, so
+/// typing a message needs no click. `El::autofocus` is not the tool here: it only applies to a
+/// modal, and this is a plain window.
+fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
+    if !app.focused_message {
+        app.focused_message = true;
+        tx.focus_when_shown(views::commit::MESSAGE_KEY, false);
+        return true;
     }
-    let rel = abs.strip_prefix(repo.root()).unwrap_or(abs).to_string_lossy().replace('\\', "/");
-    let entry = serde_json::json!([{ "file": rel, "status": "modified", "patch": patch }]);
-    let files: Vec<_> = entry.as_array().unwrap().iter().filter_map(parse_diff_entry).collect();
-    DiffDocState::new(files)
+    false
 }
 
-fn load(path: &Path) -> (Vec<FileRow>, Vec<DiffDocState>, String) {
-    let Some(repo) = Repo::discover(path).ok().flatten() else {
-        return (Vec::new(), Vec::new(), String::from("not a git repository"));
-    };
-    let root = repo.root().to_path_buf();
-    let mut status = repo.status().unwrap_or_default();
-    status.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
-    let files: Vec<FileRow> = status.iter().map(|f| FileRow { rel: f.rel_path.clone(), mark: mark_of(f) }).collect();
-    let docs: Vec<DiffDocState> = status.iter().map(|f| load_diff(&repo, &root.join(&f.rel_path))).collect();
-    (files, docs, root.display().to_string())
-}
-
-fn change_list(s: &State, p: &opencode_ui::palette::Pal) -> El {
-    let mut list = rune::col().w(280.0).h_full().py(6.0).fill(p.bg_deep);
-    for (i, row) in s.files.iter().enumerate() {
-        let (rel, mark) = (row.rel.clone(), row.mark);
-        let selected = i == s.selected;
-        list = list.child(
-            rune::row()
-                .key(format!("file-{i}"))
-                .w_full()
-                .h(24.0)
-                .px(10.0)
-                .gap(8.0)
-                .items_center()
-                .fill(if selected { p.row_active } else { p.bg_deep })
-                .cursor(Cursor::Pointer)
-                .on_press(move |s: &mut State| s.selected = i)
-                .child(rune::text(mark.to_string()).font(TextStyle::new(11.5, 600.0)).color(if mark == '?' {
-                    p.faint
-                } else {
-                    p.muted
-                }))
-                .child(rune::text(rel).font(TextStyle::new(12.0, 400.0)).color(if selected {
-                    p.text
-                } else {
-                    p.muted
-                })),
-        );
-    }
-    list
-}
-
-fn view(s: &State, _cx: &mut Cx<State>) -> El {
-    let p = pal(true);
-
-    let header = rune::row().w_full().h(32.0).px(12.0).items_center().fill(p.bg_deep).child(
-        rune::text(format!("{}  ·  {} change(s)", s.root, s.files.len()))
-            .font(TextStyle::new(12.0, 400.0))
-            .color(p.muted),
-    );
-
-    let body = if s.docs.is_empty() {
-        rune::col()
-            .w_full()
-            .h_full()
-            .center()
-            .child(rune::text("No changes").font(TextStyle::new(12.0, 400.0)).color(p.faint))
-    } else {
-        DiffViewer::new(
-            "diff",
-            |s: &State| &s.docs[s.selected.min(s.docs.len() - 1)],
-            |s: &mut State| {
-                let i = s.selected.min(s.docs.len().saturating_sub(1));
-                &mut s.docs[i]
-            },
-        )
-        .sticky_headers(false)
-        .whole(true)
-        .build(s, p)
-    };
-
-    rune::col().w_full().h_full().fill(p.bg_base).child(header).child(
-        rune::row()
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .child(change_list(s, p))
-            .child(rune::col().w_full().grow(1.0).min_h(0.0).child(body)),
-    )
-}
-
-fn on_key(s: &mut State, k: &KeyEvent, _tx: &mut Tx) -> bool {
-    if s.files.is_empty() {
-        return false;
-    }
+fn on_key(app: &mut App, k: &KeyEvent, _tx: &mut Tx) -> bool {
     match &k.key {
         Key::Down => {
-            s.selected = (s.selected + 1).min(s.files.len() - 1);
+            app.move_selection(1);
             true
         }
         Key::Up => {
-            s.selected = s.selected.saturating_sub(1);
+            app.move_selection(-1);
+            true
+        }
+        // ⌘↩ commits, as IDEA's commit window does.
+        Key::Text(t) if t == "\r" && k.mods.cmd => {
+            app.commit();
             true
         }
         _ => false,
@@ -177,15 +95,14 @@ fn main() {
         .find(|a| !a.starts_with("--") && !a.ends_with(".png"))
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::current_dir().expect("current directory"));
-    let (files, docs, root) = load(&path);
-    eprintln!("gitrune: {} change(s) in {root}", files.len());
-    INIT.with(|c| *c.borrow_mut() = Some((files, docs, root)));
+    START.with(|p| *p.borrow_mut() = Some(path));
 
     let spec = AppSpec {
         fonts: rune_theme_opencode::FONTS,
         families: ("Inter", "OpenMono"),
         on_key: Some(on_key),
-        ..AppSpec::new("GitRune", (1100.0, 720.0), init_state, view)
+        poll: Some(poll),
+        ..AppSpec::new("GitRune", (1100.0, 720.0), init_app, view)
     };
-    App::new(spec).gpu_backend(rune::GpuBackend::Metal).run();
+    RuneApp::new(spec).gpu_backend(rune::GpuBackend::Metal).run();
 }
