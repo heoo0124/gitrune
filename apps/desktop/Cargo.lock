@@ -1389,6 +1389,7 @@ name = "gitrune-desktop"
 version = "0.1.0"
 dependencies = [
  "encoding_rs",
+ "ide-core",
  "ide-vcs",
  "opencode-code-view",
  "opencode-ui",

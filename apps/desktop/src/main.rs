@@ -11,6 +11,7 @@
 mod app;
 mod git;
 mod groups;
+mod history;
 mod theme;
 mod views;
 

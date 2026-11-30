@@ -22,6 +22,10 @@ pub struct App {
     pub anchor: usize,
     /// Groups the user folded. Unversioned Files starts folded, as IDEA leaves it.
     pub folded_groups: std::collections::BTreeSet<crate::groups::Group>,
+    /// Messages committed from this repository, newest first.
+    pub history: Vec<String>,
+    /// Whether the history list is open under the message field.
+    pub history_open: bool,
     pub message: TextEdit,
     pub amend: bool,
     /// Set while a commit runs, so the button cannot be pressed twice.
@@ -48,6 +52,8 @@ impl Default for App {
                 .into_iter()
                 .filter(|g| crate::groups::starts_collapsed(*g))
                 .collect(),
+            history: Vec::new(),
+            history_open: false,
             message: TextEdit::new(""),
             amend: false,
             busy: false,
@@ -62,6 +68,9 @@ impl Default for App {
 impl App {
     pub fn open_repository(path: &Path) -> Self {
         let mut app = App { open: Open::discover(path), ..App::default() };
+        if let Some(open) = &app.open {
+            app.history = crate::history::load(&open.root);
+        }
         app.refresh();
         app
     }
@@ -109,6 +118,18 @@ impl App {
             self.anchor = i;
         }
         self.selected = i;
+    }
+
+    pub fn toggle_history(&mut self) {
+        self.history_open = !self.history_open;
+    }
+
+    /// Restores a message from the history, as picking one in IDEA's popup does.
+    pub fn use_history(&mut self, index: usize) {
+        if let Some(message) = self.history.get(index).cloned() {
+            self.message = TextEdit::new(&message);
+            self.history_open = false;
+        }
     }
 
     pub fn toggle_group(&mut self, group: crate::groups::Group) {
@@ -222,6 +243,10 @@ impl App {
         let selected = self.included();
         match open.commit(&selected, &message, self.amend) {
             Ok(id) => {
+                if let Some(open) = &self.open {
+                    crate::history::remember(&open.root, &message);
+                    self.history = crate::history::load(&open.root);
+                }
                 self.notice = Some(format!("Committed {}", id.chars().take(7).collect::<String>()));
                 self.message = TextEdit::new("");
                 self.amend = false;
