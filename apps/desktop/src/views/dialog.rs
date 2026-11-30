@@ -14,24 +14,35 @@ use crate::theme::Theme;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Purpose {
     NewBranch,
+    NewTag,
 }
 
 impl Purpose {
     pub fn title(self) -> &'static str {
         match self {
             Purpose::NewBranch => "New Branch",
+            Purpose::NewTag => "New Tag",
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Purpose::NewBranch => "Branch name",
+            Purpose::NewTag => "Tag name",
+        }
+    }
+
+    pub fn placeholder(self) -> &'static str {
+        match self {
+            Purpose::NewBranch => "feature/my-branch",
+            Purpose::NewTag => "v1.0.0",
         }
     }
 
     pub fn ok(self) -> &'static str {
         match self {
             Purpose::NewBranch => "Create",
+            Purpose::NewTag => "Create",
         }
     }
 }
@@ -125,7 +136,7 @@ fn name(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
     let _ = t;
 
     let field = TextField::new(dialog.purpose.label(), &dialog.text)
-        .placeholder("feature/my-branch")
+        .placeholder(dialog.purpose.placeholder())
         .on_edit(|app: &mut App| match app.name_dialog.as_mut() {
             Some(d) => &mut d.text,
             None => unreachable!("the dialog is open"),

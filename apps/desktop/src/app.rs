@@ -430,6 +430,25 @@ impl App {
         self.error = None;
     }
 
+    /// Tags the focused commit, or `HEAD` when the Log has none.
+    ///
+    /// `ide-vcs` runs `git tag`, which is local and quick, so it runs here rather than on a
+    /// worker like the operations that write the working tree.
+    pub fn create_tag(&mut self, name: String) {
+        let (Some(open), Some(entry)) = (&self.open, self.log_entries.get(self.log_selected)) else {
+            return;
+        };
+        let id = entry.id.clone();
+        match open.repo.create_tag(&name, &id, None, false) {
+            Ok(()) => {
+                self.notice = Some(format!("Tagged {name}"));
+                self.error = None;
+                self.reload_log();
+            }
+            Err(e) => self.error = Some(e.to_string()),
+        }
+    }
+
     /// Creates a branch at `HEAD` and checks it out.
     pub fn new_branch(&mut self, name: String, waker: rune::Waker) {
         self.branch_menu_open = false;
@@ -540,6 +559,7 @@ impl App {
         self.name_dialog = None;
         match purpose {
             Purpose::NewBranch => self.new_branch(value, waker),
+            Purpose::NewTag => self.create_tag(value),
         }
     }
 

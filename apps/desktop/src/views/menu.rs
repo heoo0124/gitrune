@@ -81,6 +81,10 @@ fn log_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec<
             tx.copy(subject.clone());
             app.notice = Some(String::from("Copied the commit message"));
         }))
+        .item(MenuItem::new("New Tag…").on_select(|app: &mut App| {
+            app.clear_log_menu();
+            app.open_name_dialog(crate::views::dialog::Purpose::NewTag);
+        }))
         .separator()
         .item(MenuItem::new("Cherry-Pick").on_select(|app: &mut App| {
             app.clear_log_menu();
