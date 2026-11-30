@@ -79,6 +79,13 @@ fn branch_picker(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut menu =
         Menu::new("branches").open(app.branch_menu_open).on_close(|app: &mut App| app.branch_menu_open = false);
 
+    menu = menu.item(
+        MenuItem::new("New Branch…")
+            .key("branch-new")
+            .on_select(|app: &mut App| app.open_name_dialog(crate::views::dialog::Purpose::NewBranch)),
+    );
+    menu = menu.separator();
+
     for (i, branch) in app.branches.iter().enumerate() {
         let name = branch.name.clone();
         let ahead = if branch.ahead > 0 { format!(" ↑{}", branch.ahead) } else { String::new() };

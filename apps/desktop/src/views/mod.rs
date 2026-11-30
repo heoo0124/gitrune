@@ -3,6 +3,7 @@
 
 pub mod changes;
 pub mod commit;
+pub mod dialog;
 pub mod diff;
 pub mod log;
 pub mod menu;

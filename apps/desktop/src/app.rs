@@ -85,6 +85,10 @@ pub struct App {
     pub checkout: Option<crate::branches::Shared>,
     /// The project's shelves, newest first.
     pub shelves: Vec<crate::shelf::Entry>,
+    /// The name dialog, when one is open.
+    pub name_dialog: Option<crate::views::dialog::NameDialog>,
+    /// Whether the open dialog's field has been focused; asked once per opening.
+    pub focused_dialog: bool,
     /// The running shelf operation, read by `poll` until it finishes.
     pub shelf_op: Option<crate::shelf::Shared>,
     /// The running push, read by `poll` until it finishes.
@@ -132,6 +136,8 @@ impl Default for App {
             branch_menu_open: false,
             checkout: None,
             shelves: Vec::new(),
+            name_dialog: None,
+            focused_dialog: false,
             shelf_op: None,
             push: None,
             message: TextEdit::new(""),
@@ -453,6 +459,41 @@ impl App {
 
     pub fn is_checking_out(&self) -> bool {
         self.checkout.is_some()
+    }
+
+    /// Opens the name dialog for `purpose`, replacing any other.
+    pub fn open_name_dialog(&mut self, purpose: crate::views::dialog::Purpose) {
+        self.branch_menu_open = false;
+        self.name_dialog = Some(crate::views::dialog::NameDialog::new(purpose));
+        self.focused_dialog = false;
+    }
+
+    pub fn cancel_name_dialog(&mut self) {
+        self.name_dialog = None;
+        self.focused_dialog = false;
+    }
+
+    /// Runs the dialog's action with the typed name.
+    ///
+    /// A blank name is refused at the field rather than by git, so the reason is where the user
+    /// is looking.
+    pub fn accept_name_dialog(&mut self, waker: rune::Waker) {
+        use crate::views::dialog::Purpose;
+        let Some(dialog) = &self.name_dialog else {
+            return;
+        };
+        let value = dialog.value();
+        let purpose = dialog.purpose;
+        if value.is_empty() {
+            if let Some(d) = self.name_dialog.as_mut() {
+                d.error = Some(String::from("Specify a name"));
+            }
+            return;
+        }
+        self.name_dialog = None;
+        match purpose {
+            Purpose::NewBranch => self.new_branch(value, waker),
+        }
     }
 
     pub fn open_log_menu(&mut self, point: rune::PointerPress) {

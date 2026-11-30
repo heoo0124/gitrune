@@ -48,6 +48,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     // Menus are overlays: the toolbar's dropdown and the change list's context menu both land
     // in the same layer stack.
     let mut layer: Vec<El> = views::menu::layer(app, &t, &k, app.menu);
+    views::dialog::layer(app, &t, &k, &mut layer);
 
     // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
     // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.
@@ -106,6 +107,13 @@ fn waker() -> rune::Waker {
 /// layout exists and focuses it then.
 fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
     if app.poll_push() || app.poll_history_op() || app.poll_checkout() || app.poll_shelf_op() {
+        return true;
+    }
+    // A dialog's field takes the caret when it opens; `El::autofocus` cannot do it because the
+    // focusable element is the `input` inside `TextField`'s wrapper, not the wrapper itself.
+    if app.name_dialog.is_some() && !app.focused_dialog {
+        app.focused_dialog = true;
+        tx.focus_when_shown(views::dialog::FOCUS_KEY, false);
         return true;
     }
     if app.focused_message {
