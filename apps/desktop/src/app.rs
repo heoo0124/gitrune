@@ -88,6 +88,10 @@ pub struct App {
     pub branch_menu_open: bool,
     /// The running checkout, read by `poll` until it finishes.
     pub checkout: Option<crate::branches::Shared>,
+    /// The running merge, read by `poll` until it finishes.
+    pub merge: Option<crate::merge::Shared>,
+    /// Whether a merge is in progress in the repository, so the panel offers Commit to finish it.
+    pub merging: bool,
     /// The project's shelves, newest first.
     pub shelves: Vec<crate::shelf::Entry>,
     /// The name dialog, when one is open.
@@ -151,6 +155,8 @@ impl Default for App {
             branches: Vec::new(),
             branch_menu_open: false,
             checkout: None,
+            merge: None,
+            merging: false,
             shelves: Vec::new(),
             name_dialog: None,
             credentials: None,
@@ -373,6 +379,7 @@ impl App {
         self.changes = changes;
         self.branches = crate::branches::read(&open.repo);
         self.shelves = crate::shelf::read(&open.root);
+        self.merging = crate::merge::in_progress(&open.repo);
         // Rows moved as files changed; keep the focus on a row that still exists.
         self.selection.clear();
         if !self.changes.is_empty() {
@@ -411,6 +418,7 @@ impl App {
             if let Some(open) = &self.open {
                 self.branches = crate::branches::read(&open.repo);
                 self.shelves = crate::shelf::read(&open.root);
+                self.merging = crate::merge::in_progress(&open.repo);
             }
         }
         self.branch_menu_open = !self.branch_menu_open;
@@ -428,6 +436,61 @@ impl App {
         self.checkout = Some(crate::branches::checkout(open.root.clone(), name.clone(), waker));
         self.notice = Some(format!("Checking out {name}…"));
         self.error = None;
+    }
+
+    /// Merges a branch into the checked-out one, on a worker.
+    pub fn merge_branch(&mut self, name: String, waker: rune::Waker) {
+        self.branch_menu_open = false;
+        if self.merge.is_some() {
+            return;
+        }
+        let Some(open) = &self.open else {
+            return;
+        };
+        self.merge = Some(crate::merge::merge(open.root.clone(), name.clone(), waker));
+        self.notice = Some(format!("Merging {name}…"));
+        self.error = None;
+    }
+
+    /// Collects a finished merge. Called from `poll`.
+    pub fn poll_merge(&mut self) -> bool {
+        let Some(shared) = &self.merge else {
+            return false;
+        };
+        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+        match &*state {
+            crate::merge::State::Running => false,
+            crate::merge::State::Done(message) | crate::merge::State::Failed(message) => {
+                let message = message.clone();
+                drop(state);
+                self.notice = Some(message);
+                self.error = None;
+                self.merge = None;
+                self.refresh();
+                self.reload_log();
+                true
+            }
+        }
+    }
+
+    /// Takes one side of a conflicted file and stages it.
+    pub fn accept_conflict(&mut self, rel: &str, side: crate::merge::Side) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        match crate::merge::accept(&open.root, rel, side) {
+            Ok(message) => {
+                self.notice = Some(message);
+                self.error = None;
+                self.refresh();
+            }
+            Err(e) => self.error = Some(e),
+        }
+    }
+
+    /// A conflicted row, for the menu to know whether to offer the accept items.
+    pub fn focused_conflict(&self) -> Option<String> {
+        self.changes.get(self.selected).filter(|c| c.mark == '!').map(|c| c.rel.clone())
     }
 
     /// Renames the checked-out branch, on the calling thread: it touches one ref.
@@ -517,6 +580,7 @@ impl App {
                 if let Some(open) = &self.open {
                     self.branches = crate::branches::read(&open.repo);
                     self.shelves = crate::shelf::read(&open.root);
+                    self.merging = crate::merge::in_progress(&open.repo);
                 }
                 self.reload_log();
                 true

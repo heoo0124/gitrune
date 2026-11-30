@@ -147,6 +147,12 @@ fn branch_picker(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
     // submenu; with one callback per item, the shell offers it for the first other branch.
     if let Some(other) = app.branches.iter().find(|b| !b.current).map(|b| b.name.clone()) {
         let target = other.clone();
+        menu = menu.item(
+            MenuItem::new(format!("Merge “{other}” into {}", app.current_branch()))
+                .key("branch-merge")
+                .on_select(move |app: &mut App| app.merge_branch(target.clone(), crate::waker())),
+        );
+        let target = other.clone();
         menu = menu.item(MenuItem::new(format!("Delete “{other}”")).key("branch-delete").danger(true).on_select(
             move |app: &mut App| {
                 app.branch_menu_open = false;

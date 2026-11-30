@@ -50,7 +50,7 @@ pub fn view_options(app: &App, k: &Kit, trigger: El, layer: &mut Vec<El>) -> El 
 /// file and showing a file's diff in an editor — are left out rather than shown dead: the
 /// shell has no editor to open.
 pub fn layer(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
-    let mut out = change_menu(_t, k, point);
+    let mut out = change_menu(app, _t, k, point);
     out.extend(log_menu(app, k, _t, app.log_menu));
     out
 }
@@ -113,17 +113,30 @@ fn log_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec<
     layer
 }
 
-fn change_menu(_t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
+fn change_menu(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
     let Some(point) = point else {
         return Vec::new();
     };
     // `Menu::at` positions a secondary-press menu; `Menu::new(...).trigger(...)` alone is a
     // dropdown, so the point is carried on the menu itself.
-    let menu = Menu::new("changes-menu")
+    let mut menu = Menu::new("changes-menu")
         .trigger(rune::el())
         .open(true)
         .at(point.x, point.y)
-        .on_close(|app: &mut App| app.clear_menu())
+        .on_close(|app: &mut App| app.clear_menu());
+
+    // A conflicted file offers the two sides first: git wants one of them before anything else
+    // can happen.
+    for item in conflict_items(app) {
+        menu = menu.item(item);
+    }
+    if app.focused_conflict().is_some() {
+        menu = menu.separator();
+    }
+
+    let menu = menu
+        // A conflicted file offers the two sides first: git wants one of them before anything
+        // else can happen.
         // IDEA puts the index operations first: they are what a change list is for.
         .item(MenuItem::new("Stage").on_select(|app: &mut App| {
             app.clear_menu();
@@ -166,4 +179,25 @@ fn change_menu(_t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
     let mut layer = Vec::new();
     let _trigger = menu.build(k, &mut layer);
     layer
+}
+
+/// The two "Accept" items a conflicted file offers, and nothing when the focused row is not one.
+fn conflict_items(app: &App) -> Vec<MenuItem> {
+    let Some(rel) = app.focused_conflict() else {
+        return Vec::new();
+    };
+    let mut out: Vec<MenuItem> = [crate::merge::Side::Ours, crate::merge::Side::Theirs]
+        .into_iter()
+        .map(|side| {
+            let target = rel.clone();
+            MenuItem::new(side.label()).key(format!("conflict-{}", side.label())).on_select(move |app: &mut App| {
+                app.clear_menu();
+                app.accept_conflict(&target, side);
+            })
+        })
+        .collect();
+    out.push(MenuItem::new("Resolve Later"));
+    // The last one only separates the accept items from the rest.
+    out.pop();
+    out
 }
