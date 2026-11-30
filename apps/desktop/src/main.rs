@@ -9,6 +9,7 @@
 //!   cargo run -- [repo-path] --snap out.png     headless still
 
 mod app;
+mod branches;
 mod git;
 mod graph;
 mod groups;
@@ -102,7 +103,7 @@ fn waker() -> rune::Waker {
 /// modal, and this is a plain window — so `focus_when_shown` waits until the field's first
 /// layout exists and focuses it then.
 fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
-    if app.poll_push() || app.poll_history_op() {
+    if app.poll_push() || app.poll_history_op() || app.poll_checkout() {
         return true;
     }
     if app.focused_message {

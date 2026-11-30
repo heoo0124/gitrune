@@ -75,6 +75,12 @@ pub struct App {
     pub log_menu: crate::views::menu::Point,
     /// The running history operation, read by `poll` until it finishes.
     pub history_op: Option<crate::history_ops::Shared>,
+    /// The repository's local branches, for the picker.
+    pub branches: Vec<crate::branches::Entry>,
+    /// Whether the branch picker is showing.
+    pub branch_menu_open: bool,
+    /// The running checkout, read by `poll` until it finishes.
+    pub checkout: Option<crate::branches::Shared>,
     /// The running push, read by `poll` until it finishes.
     pub push: Option<crate::push::Shared>,
     pub message: TextEdit,
@@ -116,6 +122,9 @@ impl Default for App {
             menu: None,
             log_menu: None,
             history_op: None,
+            branches: Vec::new(),
+            branch_menu_open: false,
+            checkout: None,
             push: None,
             message: TextEdit::new(""),
             amend: false,
@@ -246,6 +255,7 @@ impl App {
             .and_then(|rel| changes.iter().position(|c| c.rel == rel))
             .unwrap_or_else(|| self.selected.min(changes.len().saturating_sub(1)));
         self.changes = changes;
+        self.branches = crate::branches::read(&open.repo);
         // Rows moved as files changed; keep the focus on a row that still exists.
         self.selection.clear();
         if !self.changes.is_empty() {
@@ -271,6 +281,86 @@ impl App {
             self.anchor = i;
         }
         self.selected = i;
+    }
+
+    /// The checked-out branch's name, or `HEAD` when detached.
+    pub fn current_branch(&self) -> String {
+        self.branches.iter().find(|b| b.current).map_or_else(|| String::from("HEAD"), |b| b.name.clone())
+    }
+
+    pub fn toggle_branch_menu(&mut self) {
+        if !self.branch_menu_open {
+            // Re-read on open: a commit, push or history operation may have moved things.
+            if let Some(open) = &self.open {
+                self.branches = crate::branches::read(&open.repo);
+            }
+        }
+        self.branch_menu_open = !self.branch_menu_open;
+    }
+
+    /// Checks a branch out on a worker, then drops the menu.
+    pub fn switch_branch(&mut self, name: String, waker: rune::Waker) {
+        self.branch_menu_open = false;
+        if self.checkout.is_some() {
+            return;
+        }
+        let Some(open) = &self.open else {
+            return;
+        };
+        self.checkout = Some(crate::branches::checkout(open.root.clone(), name.clone(), waker));
+        self.notice = Some(format!("Checking out {name}…"));
+        self.error = None;
+    }
+
+    /// Creates a branch at `HEAD` and checks it out.
+    pub fn new_branch(&mut self, name: String, waker: rune::Waker) {
+        self.branch_menu_open = false;
+        if self.checkout.is_some() || name.trim().is_empty() {
+            return;
+        }
+        let Some(open) = &self.open else {
+            return;
+        };
+        self.checkout = Some(crate::branches::create(open.root.clone(), name.clone(), waker));
+        self.notice = Some(format!("Creating {name}…"));
+        self.error = None;
+    }
+
+    /// Collects a finished checkout. Called from `poll`.
+    pub fn poll_checkout(&mut self) -> bool {
+        let Some(shared) = &self.checkout else {
+            return false;
+        };
+        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+        match &*state {
+            crate::branches::State::Running => false,
+            crate::branches::State::Done(message) => {
+                let message = message.clone();
+                drop(state);
+                self.notice = Some(message);
+                self.error = None;
+                self.checkout = None;
+                // A checkout rewrites the working tree: everything below is stale.
+                self.refresh();
+                if let Some(open) = &self.open {
+                    self.branches = crate::branches::read(&open.repo);
+                }
+                self.reload_log();
+                true
+            }
+            crate::branches::State::Failed(e) => {
+                let e = e.clone();
+                drop(state);
+                self.error = Some(e);
+                self.notice = None;
+                self.checkout = None;
+                true
+            }
+        }
+    }
+
+    pub fn is_checking_out(&self) -> bool {
+        self.checkout.is_some()
     }
 
     pub fn open_log_menu(&mut self, point: rune::PointerPress) {

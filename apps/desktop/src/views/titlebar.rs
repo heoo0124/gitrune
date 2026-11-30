@@ -2,7 +2,7 @@
 //! The window's top bar: which repository is open, how many changes it has, and Refresh.
 
 use rune::{El, TextStyle};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem};
 
 use crate::app::App;
 use crate::theme::Theme;
@@ -14,6 +14,9 @@ pub const ROLLBACK_KEY: &str = "rollback-button";
 
 /// The View Options button.
 pub const VIEW_OPTIONS_KEY: &str = "view-options-button";
+
+/// The branch picker's button.
+pub const BRANCH_KEY: &str = "branch-button";
 
 pub fn build(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
     let summary = if app.changes.is_empty() {
@@ -32,6 +35,10 @@ pub fn build(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
         .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
         .child(rune::text(app.root_label()).font(TextStyle::new(12.0, 500.0)).color(t.fg_secondary))
         .child(rune::text(format!("· {summary}")).font(TextStyle::new(12.0, 400.0)).color(t.fg_muted))
+        .child(rune::el().w(1.0).h(16.0).fill(t.border))
+        // The current branch, and the picker: IDEA puts it in the status bar; a commit window
+        // reads better with it beside the repository name.
+        .child(branch_picker(app, t, k, layer))
         .child(rune::el().grow(1.0))
         .child(
             Button::new("Refresh")
@@ -63,4 +70,36 @@ pub fn build(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
                 .key(VIEW_OPTIONS_KEY),
             layer,
         ))
+}
+
+/// The current branch as a button, with a menu of the others and "New Branch…".
+fn branch_picker(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
+    let label = if app.is_checking_out() { String::from("Checking out…") } else { app.current_branch() };
+
+    let mut menu =
+        Menu::new("branches").open(app.branch_menu_open).on_close(|app: &mut App| app.branch_menu_open = false);
+
+    for (i, branch) in app.branches.iter().enumerate() {
+        let name = branch.name.clone();
+        let ahead = if branch.ahead > 0 { format!(" ↑{}", branch.ahead) } else { String::new() };
+        let behind = if branch.behind > 0 { format!(" ↓{}", branch.behind) } else { String::new() };
+        menu = menu.item(
+            MenuItem::new(format!("{name}{ahead}{behind}"))
+                .key(format!("branch-item-{i}"))
+                .checked(branch.current)
+                .on_select(move |app: &mut App| app.switch_branch(name.clone(), crate::waker())),
+        );
+    }
+
+    let button = Button::new(label)
+        .variant(ButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .on_press(|app: &mut App| app.toggle_branch_menu())
+        .build(k)
+        .key(BRANCH_KEY);
+
+    // `build` returns the anchor wrapper the open menu is positioned against; returning the bare
+    // button instead would leave the menu without an anchor to hang from.
+    let _ = t;
+    menu.trigger(button).build(k, layer)
 }
