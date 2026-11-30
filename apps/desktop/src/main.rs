@@ -138,7 +138,7 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
     true
 }
 
-fn on_key(app: &mut App, k: &KeyEvent, _tx: &mut Tx) -> bool {
+fn on_key(app: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
     match &k.key {
         // Up and Down move whichever list the current tab shows.
         Key::Down => {
@@ -162,6 +162,30 @@ fn on_key(app: &mut App, k: &KeyEvent, _tx: &mut Tx) -> bool {
         // ⌘↩ commits, as IDEA's commit window does.
         Key::Text(t) if t == "\r" && k.mods.cmd => {
             app.commit();
+            true
+        }
+        // ⌘K puts the caret in the message, as GitRune's own shortcut does.
+        Key::Command('k') => {
+            tx.focus(views::commit::MESSAGE_KEY, false);
+            true
+        }
+        // ⌘1 / ⌘2 / ⌘3 switch tabs, the order IDEA numbers its tool windows.
+        Key::Command('1') => {
+            app.show_tab(app::Tab::LocalChanges);
+            true
+        }
+        Key::Command('2') => {
+            app.show_tab(app::Tab::Log);
+            true
+        }
+        Key::Command('3') => {
+            app.show_tab(app::Tab::Shelf);
+            true
+        }
+        // ⌘R refreshes, replacing the toolbar's button for the common case.
+        Key::Command('r') => {
+            app.notice = None;
+            app.refresh();
             true
         }
         _ => false,
