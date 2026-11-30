@@ -10,6 +10,7 @@
 
 mod app;
 mod git;
+mod groups;
 mod theme;
 mod views;
 

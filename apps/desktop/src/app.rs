@@ -20,6 +20,8 @@ pub struct App {
     pub selection: std::collections::BTreeSet<usize>,
     /// Where a ⇧-click's range starts: the last row clicked without a modifier.
     pub anchor: usize,
+    /// Groups the user folded. Unversioned Files starts folded, as IDEA leaves it.
+    pub folded_groups: std::collections::BTreeSet<crate::groups::Group>,
     pub message: TextEdit,
     pub amend: bool,
     /// Set while a commit runs, so the button cannot be pressed twice.
@@ -42,6 +44,10 @@ impl Default for App {
             selected: 0,
             selection: std::collections::BTreeSet::new(),
             anchor: 0,
+            folded_groups: crate::groups::Group::ORDER
+                .into_iter()
+                .filter(|g| crate::groups::starts_collapsed(*g))
+                .collect(),
             message: TextEdit::new(""),
             amend: false,
             busy: false,
@@ -103,6 +109,21 @@ impl App {
             self.anchor = i;
         }
         self.selected = i;
+    }
+
+    pub fn toggle_group(&mut self, group: crate::groups::Group) {
+        if !self.folded_groups.remove(&group) {
+            self.folded_groups.insert(group);
+        }
+    }
+
+    /// The group heading's checkbox: sets every file of the group to `included`.
+    pub fn set_group_included(&mut self, rows: &[usize], included: bool) {
+        for &i in rows {
+            if let Some(change) = self.changes.get_mut(i) {
+                change.included = included;
+            }
+        }
     }
 
     pub fn is_selected(&self, i: usize) -> bool {
