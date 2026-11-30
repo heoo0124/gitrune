@@ -55,3 +55,6 @@ pycharm-screenshots/
 
 # Vitest output
 .vitest/
+
+# The Rune shell is its own workspace
+apps/desktop/target/

@@ -1,0 +1,65 @@
+[package]
+name = "gitrune-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Its own workspace on purpose: the Rune shell pins `anomalyco/rune` and patches winit,
+# wgpu-hal, naga and parley_engine, while the Tauri app in `src-tauri` uses the published
+# versions. Two dependency graphs that must not be resolved together.
+[workspace]
+
+[[bin]]
+name = "gitrune"
+path = "src/main.rs"
+
+[dependencies]
+# GitRune's Git engine, unchanged.
+ide-vcs = { path = "../../crates/ide-vcs" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca", default-features = false, features = ["accessibility", "metal-backend", "svg"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+rune-theme-opencode = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+# The diff viewer and its design system.
+opencode-code-view = { path = "../../../opencode-rune/crates/opencode-code-view" }
+opencode-ui = { path = "../../../opencode-rune/crates/opencode-ui" }
+encoding_rs = "0.8"
+serde_json = "1"
+
+[patch.crates-io]
+# mimalloc with small pages committed on demand too and Linux THP disabled per-VMA via MADV_NOHUGEPAGE
+# (`vendor/libmimalloc-sys.patch`): ~11 MB less on Windows Home, ~46 MB less anon RSS on Linux THP=always
+# distros (Fedora, Debian) without inheriting PR_SET_THP_DISABLE into child shells. Keep the version equal
+# to what `mimalloc` asks for.
+libmimalloc-sys = { path = "../../../opencode-rune/vendor/libmimalloc-sys" }
+# Rune's wgpu-hal (wgpu-hal as published plus `dx12::Instance::expose_adapter`, partial presents, and
+# removed-device fence handling, `vendor/wgpu-hal` in the Rune repo), at the Rune rev pinned above.
+# Keep the rev equal to the `rune` rev.
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+# Rune's winit (winit 0.30 as published plus `vendor/winit.patch`: a new Windows window isn't added again
+# to the taskbar it's already on, which cost CoInitializeEx and a TaskbarList COM object on the UI
+# thread before the first frame, and Wayland `content_corner_radius`). Keep the rev equal to the `rune` rev.
+winit = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+# Rune's sctk-adwaita (as published plus `vendor/sctk-adwaita.patch`: rounded bottom corners on Wayland
+# client-side frames and `AdwaitaFrame::content_corner_radius`). Keep the rev equal to the `rune` rev.
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+# Rune's accesskit_windows (0.35.2 as published plus `vendor/accesskit_windows.patch`: headings and
+# landmarks reach UI Automation; a field past 64 KiB keeps its text pattern). At the same rev as `rune`.
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+# Rune's accesskit_macos (0.27.2 as published plus `vendor/accesskit_macos.patch`: headings reach
+# VoiceOver as AppKit's AXHeading with their level; a field past 64 KiB keeps its line ranges). At the same
+# rev as `rune`.
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+# Rune's parley_engine (0.12.0 as published plus `vendor/parley_engine.patch`: UAX #9 rule L1 at a
+# paragraph's end, so Unicode's BidiTest.txt passes whole; segmenters and font metrics made once,
+# not for every text and run). Keep the rev equal to the `rune` rev.
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+# Rune's naga (30.0.1 as published plus `vendor/naga.patch`: constant-folding an expression to an earlier
+# handle neither stretches nor inverts an `Emit` range, gfx-rs/wgpu#7793; rune#1815). Keep the rev equal to the `rune` rev.
+naga = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+# Rune's accesskit_atspi_common (0.21.1 as published plus `vendor/accesskit_atspi_common.patch`: item roles read their
+# own `size_of_set`; rune#1819). Keep the rev equal to the `rune` rev.
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca" }
+
+# Keep dependencies lean in dev (opt-level = 1 cuts cold build time, RAM, and target/ size
+# across Windows/macOS/Linux), while keeping full -O3 on the small set of CPU-hot crates
+# that draw glyphs, shade icons, or decode images/streams every frame.
