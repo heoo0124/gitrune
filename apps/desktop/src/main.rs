@@ -10,6 +10,7 @@
 
 mod app;
 mod branches;
+mod credentials;
 mod git;
 mod graph;
 mod groups;
@@ -90,8 +91,11 @@ thread_local! {
 }
 
 fn setup(app: &mut App, waker: rune::Waker) {
-    WAKER.with(|w| *w.borrow_mut() = Some(waker));
-    let _ = app;
+    WAKER.with(|w| *w.borrow_mut() = Some(waker.clone()));
+    // The askpass server names this executable, so `git`'s prompt comes back here.
+    if let Ok(exe) = std::env::current_exe() {
+        app.credentials = crate::credentials::Prompter::start(exe, waker);
+    }
 }
 
 /// The waker the push worker calls when it is done.
@@ -107,6 +111,15 @@ fn waker() -> rune::Waker {
 /// layout exists and focuses it then.
 fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
     if app.poll_push() || app.poll_history_op() || app.poll_checkout() || app.poll_shelf_op() {
+        return true;
+    }
+    if app.poll_credentials() {
+        return true;
+    }
+    // A credential prompt takes the caret when it opens, as the name dialog does.
+    if app.credential_prompt.is_some() && !app.focused_credential {
+        app.focused_credential = true;
+        tx.focus_when_shown(views::dialog::CREDENTIAL_FOCUS_KEY, false);
         return true;
     }
     // A dialog's field takes the caret when it opens; `El::autofocus` cannot do it because the
@@ -155,6 +168,12 @@ fn on_key(app: &mut App, k: &KeyEvent, _tx: &mut Tx) -> bool {
 }
 
 fn main() {
+    // `git` runs this program as its askpass helper; when it does, answer and stop before any
+    // window is created. The Tauri shell does the same in its own `main`.
+    if let Some(code) = ide_ssh::askpass::run_helper() {
+        std::process::exit(code);
+    }
+
     let args: Vec<String> = std::env::args().collect();
     let path = args
         .iter()

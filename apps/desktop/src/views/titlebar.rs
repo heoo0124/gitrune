@@ -18,6 +18,9 @@ pub const VIEW_OPTIONS_KEY: &str = "view-options-button";
 /// The branch picker's button.
 pub const BRANCH_KEY: &str = "branch-button";
 
+/// The Push button.
+pub const PUSH_KEY: &str = "push-button";
+
 pub fn build(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
     let summary = if app.changes.is_empty() {
         String::from("no changes")
@@ -49,6 +52,14 @@ pub fn build(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
                     app.refresh();
                 })
                 .build(k),
+        )
+        .child(
+            Button::new(if app.is_pushing() { "Pushing…" } else { "Push" })
+                .variant(ButtonVariant::Ghost)
+                .control_size(ControlSize::Small)
+                .on_press(|app: &mut App| app.push_only(crate::waker()))
+                .build(k)
+                .key(PUSH_KEY),
         )
         .child(
             Button::new("Rollback…")

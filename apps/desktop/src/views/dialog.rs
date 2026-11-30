@@ -58,8 +58,67 @@ impl NameDialog {
     }
 }
 
-/// Puts the dialog into `layer` while it is open.
+/// The credential prompt's field, focused the same way the name dialog's is.
+pub const CREDENTIAL_FOCUS_KEY: &str = "credential-field";
+
+/// Puts the dialogs into `layer`: the credential prompt first, then a name dialog, so a question
+/// git is blocked on is never hidden behind another.
 pub fn layer(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
+    credential(app, t, k, layer);
+    name(app, t, k, layer);
+}
+
+/// The dialog `git` is blocked on: an HTTPS user name, password or host-key confirmation.
+fn credential(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
+    let Some(pending) = &app.credential_prompt else {
+        return;
+    };
+    let _ = t;
+    // A prompt ends with its colon and the URL git is asking about; the dialog's title says what
+    // to do and the description carries git's own words.
+    let title = if pending.secret { "Authentication Required" } else { "Credentials Required" };
+
+    let mut body = rune::col().w_full().gap(10.0).child(
+        TextField::new("", &app.credential_answer)
+            .placeholder(if pending.secret { "Password" } else { "User name" })
+            .on_edit(|app: &mut App| &mut app.credential_answer)
+            .build(k)
+            .key(CREDENTIAL_FOCUS_KEY),
+    );
+    body = body.child(
+        rune::row()
+            .w_full()
+            .gap(8.0)
+            .justify_end()
+            .child(
+                Button::new("Cancel")
+                    .variant(ButtonVariant::Neutral)
+                    .control_size(ControlSize::Regular)
+                    .on_press(|app: &mut App| app.answer_credential(false, false))
+                    .build(k)
+                    .key("credential-cancel"),
+            )
+            .child(
+                Button::new("OK")
+                    .variant(ButtonVariant::Submit)
+                    .control_size(ControlSize::Regular)
+                    .on_press(|app: &mut App| app.answer_credential(true, true))
+                    .build(k)
+                    .key("credential-ok"),
+            ),
+    );
+
+    Dialog::new("credentials", title)
+        .open(true)
+        .width(460.0)
+        .fit()
+        .on_close(|app: &mut App| app.answer_credential(false, false))
+        .description(pending.prompt.clone())
+        .child(body)
+        .build(k, layer);
+}
+
+fn name(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
     let Some(dialog) = &app.name_dialog else {
         return;
     };

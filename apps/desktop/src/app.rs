@@ -87,6 +87,15 @@ pub struct App {
     pub shelves: Vec<crate::shelf::Entry>,
     /// The name dialog, when one is open.
     pub name_dialog: Option<crate::views::dialog::NameDialog>,
+    /// The askpass server, once `setup` has started it.
+    pub credentials: Option<crate::credentials::Prompter>,
+    /// The credential question git is waiting on, mirrored from the server so `poll` can open
+    /// a dialog for it.
+    pub credential_prompt: Option<crate::credentials::Pending>,
+    /// The credential dialog's text.
+    pub credential_answer: TextEdit,
+    /// Whether the open credential prompt's field has taken the caret.
+    pub focused_credential: bool,
     /// Whether the open dialog's field has been focused; asked once per opening.
     pub focused_dialog: bool,
     /// The running shelf operation, read by `poll` until it finishes.
@@ -137,6 +146,10 @@ impl Default for App {
             checkout: None,
             shelves: Vec::new(),
             name_dialog: None,
+            credentials: None,
+            credential_prompt: None,
+            credential_answer: TextEdit::new(""),
+            focused_credential: false,
             focused_dialog: false,
             shelf_op: None,
             push: None,
@@ -461,6 +474,32 @@ impl App {
         self.checkout.is_some()
     }
 
+    /// Moves a waiting credential question into the dialog. Called from `poll`.
+    pub fn poll_credentials(&mut self) -> bool {
+        if self.credential_prompt.is_some() {
+            return false;
+        }
+        let Some(pending) = self.credentials.as_ref().and_then(|c| c.take()) else {
+            return false;
+        };
+        self.credential_answer = TextEdit::new("");
+        self.credential_prompt = Some(pending);
+        true
+    }
+
+    /// Sends the typed answer back to `git`; `None` cancels the command.
+    pub fn answer_credential(&mut self, submit: bool, remember: bool) {
+        let Some(pending) = self.credential_prompt.take() else {
+            return;
+        };
+        self.focused_credential = false;
+        let value = std::mem::take(&mut self.credential_answer.text);
+        let answer = submit.then(|| value.trim().to_string()).filter(|v| !v.is_empty());
+        if let Some(prompter) = &self.credentials {
+            prompter.answer(pending.id, answer, remember);
+        }
+    }
+
     /// Opens the name dialog for `purpose`, replacing any other.
     pub fn open_name_dialog(&mut self, purpose: crate::views::dialog::Purpose) {
         self.branch_menu_open = false;
@@ -652,6 +691,11 @@ impl App {
 
     pub fn message_string(&self) -> String {
         self.message.text.clone()
+    }
+
+    /// Pushes the current branch without committing: IDEA's Push action.
+    pub fn push_only(&mut self, waker: rune::Waker) {
+        self.start_push(waker);
     }
 
     /// Commit and then push: the panel's second button.
