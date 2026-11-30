@@ -12,6 +12,7 @@ mod app;
 mod git;
 mod groups;
 mod history;
+mod push;
 mod theme;
 mod views;
 
@@ -58,13 +59,31 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     rune_kit::root(base, views::menu::layer(app, &t, &k, app.menu))
 }
 
-/// Places focus in the message field when the window opens.
+// Wakers for the background push, captured in `setup` so a worker can reach the window.
+thread_local! {
+    static WAKER: std::cell::RefCell<Option<rune::Waker>> = const { std::cell::RefCell::new(None) };
+}
+
+fn setup(app: &mut App, waker: rune::Waker) {
+    WAKER.with(|w| *w.borrow_mut() = Some(waker));
+    let _ = app;
+}
+
+/// The waker the push worker calls when it is done.
+fn waker() -> rune::Waker {
+    WAKER.with(|w| w.borrow().clone()).expect("setup stored the waker")
+}
+
+/// Runs before every frame: collects a finished push, then places the opening focus.
 ///
 /// IDEA's commit window opens with the caret in its message and GitRune's ⌘K does the same, so
 /// typing a message needs no click. `El::autofocus` is not the tool here — it only applies to a
 /// modal, and this is a plain window — so `focus_when_shown` waits until the field's first
 /// layout exists and focuses it then.
 fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
+    if app.poll_push() {
+        return true;
+    }
     if app.focused_message {
         return false;
     }
@@ -107,6 +126,7 @@ fn main() {
         families: ("Inter", "OpenMono"),
         on_key: Some(on_key),
         poll: Some(poll),
+        setup: Some(setup),
         ..AppSpec::new("GitRune", (1100.0, 720.0), init_app, view)
     };
     RuneApp::new(spec).gpu_backend(rune::GpuBackend::Metal).run();

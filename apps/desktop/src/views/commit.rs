@@ -17,6 +17,20 @@ pub const HISTORY_KEY: &str = "commit-history";
 /// The Commit button, so the scripted tests can press it.
 pub const COMMIT_KEY: &str = "commit-button";
 
+/// The Commit and Push button.
+pub const COMMIT_AND_PUSH_KEY: &str = "commit-push-button";
+
+/// The message under the field: one line tall, clipped rather than wrapped, so a long
+/// `git push` summary cannot push the buttons out of the window.
+fn result_line(text: &str, color: rune::Color) -> El {
+    rune::row()
+        .w_full()
+        .h(20.0)
+        .px(12.0)
+        .items_center()
+        .child(rune::text(text.to_string()).font(TextStyle::new(11.5, 400.0)).color(color).truncate())
+}
+
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     // "Commit Message" and, at the right, the history toggle: IDEA keeps recent messages
     // behind a small control on the label row.
@@ -81,11 +95,19 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .variant(ButtonVariant::Submit)
         .control_size(ControlSize::Regular)
         .on_press(|app: &mut App| {
-            eprintln!("BUTTON PRESSED");
-            app.commit()
+            app.commit();
         })
         .build(k)
         .key(COMMIT_KEY);
+
+    // IDEA offers a split button here: the main press commits, the arrow picks "Commit and
+    // Push…". A second button beside it keeps both one press away without a popup.
+    let commit_and_push = Button::new(if app.is_pushing() { "Pushing…" } else { "Commit and Push…" })
+        .variant(ButtonVariant::Neutral)
+        .control_size(ControlSize::Regular)
+        .on_press(|app: &mut App| app.commit_and_push(crate::waker()))
+        .build(k)
+        .key(COMMIT_AND_PUSH_KEY);
 
     let actions = rune::row()
         .w_full()
@@ -95,6 +117,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .items_center()
         .child(amend)
         .child(rune::el().grow(1.0))
+        .child(commit_and_push)
         .child(commit);
 
     let mut col = rune::col()
@@ -106,23 +129,12 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .child(history);
 
     // The result line sits above the buttons: an error in the warning colour, a commit in the
-    // muted one, so a successful commit does not shout.
+    // muted one, so a successful commit does not shout. It keeps one line's height and clips:
+    // `git push` can print a long summary, and the panel must not grow to fit it.
     if let Some(error) = &app.error {
-        col = col.child(
-            rune::row()
-                .w_full()
-                .px(12.0)
-                .pt(6.0)
-                .child(rune::text(error.clone()).font(TextStyle::new(11.5, 400.0)).color(t.danger)),
-        );
+        col = col.child(result_line(error, t.danger));
     } else if let Some(notice) = &app.notice {
-        col = col.child(
-            rune::row()
-                .w_full()
-                .px(12.0)
-                .pt(6.0)
-                .child(rune::text(notice.clone()).font(TextStyle::new(11.5, 400.0)).color(t.fg_muted)),
-        );
+        col = col.child(result_line(notice, t.fg_muted));
     }
 
     col.child(actions)

@@ -28,6 +28,8 @@ pub struct App {
     pub history_open: bool,
     /// Where the change list's context menu opened, in window points.
     pub menu: crate::views::menu::Point,
+    /// The running push, read by `poll` until it finishes.
+    pub push: Option<crate::push::Shared>,
     pub message: TextEdit,
     pub amend: bool,
     /// Set while a commit runs, so the button cannot be pressed twice.
@@ -57,6 +59,7 @@ impl Default for App {
             history: Vec::new(),
             history_open: false,
             menu: None,
+            push: None,
             message: TextEdit::new(""),
             amend: false,
             busy: false,
@@ -211,6 +214,61 @@ impl App {
         self.message.text.clone()
     }
 
+    /// Commit and then push: the panel's second button.
+    ///
+    /// The commit runs here because it is quick and its errors belong at the message field; the
+    /// push goes to a worker because it talks to the network.
+    pub fn commit_and_push(&mut self, waker: rune::Waker) {
+        if !self.commit() {
+            return;
+        }
+        self.start_push(waker);
+    }
+
+    fn start_push(&mut self, waker: rune::Waker) {
+        if self.push.is_some() {
+            return;
+        }
+        let Some(open) = &self.open else {
+            return;
+        };
+        self.push = Some(crate::push::start(open.root.clone(), waker));
+        self.error = None;
+        self.notice = Some(String::from("Pushing…"));
+    }
+
+    /// Collects the worker's outcome. Called from `poll`; true when the panel has to redraw.
+    pub fn poll_push(&mut self) -> bool {
+        let Some(shared) = &self.push else {
+            return false;
+        };
+        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+        match &*state {
+            crate::push::State::Running => false,
+            crate::push::State::Done(summary) => {
+                let summary = summary.clone();
+                drop(state);
+                self.notice = Some(summary);
+                self.error = None;
+                self.push = None;
+                self.refresh();
+                true
+            }
+            crate::push::State::Failed(e) => {
+                let e = e.clone();
+                drop(state);
+                self.error = Some(e);
+                self.notice = None;
+                self.push = None;
+                true
+            }
+        }
+    }
+
+    pub fn is_pushing(&self) -> bool {
+        self.push.is_some()
+    }
+
     /// Rollback: discards the working-tree changes of the selected rows.
     ///
     /// `ide-vcs` restores tracked files from the index and deletes untracked ones; the caller
@@ -237,28 +295,28 @@ impl App {
     }
 
     /// Runs the commit: stages the included files, commits, then refreshes.
-    pub fn commit(&mut self) {
+    pub fn commit(&mut self) -> bool {
         if self.busy {
-            return;
+            return false;
         }
         let message = self.message_string();
         if message.trim().is_empty() && !self.amend {
             self.error = Some(String::from("Specify commit message"));
-            return;
+            return false;
         }
         let problems = self.rules.problems(&message);
         if !problems.is_empty() {
             self.error = Some(problems.join("; "));
-            return;
+            return false;
         }
         if self.open.is_none() {
             self.error = Some(String::from("no repository"));
-            return;
+            return false;
         }
         let included_count = self.included_count();
         if included_count == 0 && !self.amend {
             self.error = Some(String::from("Select at least one file to commit"));
-            return;
+            return false;
         }
         self.busy = true;
         self.error = None;
@@ -278,10 +336,12 @@ impl App {
                 self.amend = false;
                 self.busy = false;
                 self.refresh();
+                true
             }
             Err(e) => {
                 self.error = Some(e);
                 self.busy = false;
+                false
             }
         }
     }
