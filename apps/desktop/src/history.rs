@@ -40,6 +40,9 @@ pub fn remember(root: &Path, message: &str) {
     let path = history_path(root);
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
+        // `.gitrune/` is per-user state, not part of the repository: keep it out of `git status`
+        // the way the Tauri shell keeps its change lists out (ide-host's `PRIVATE_ENTRIES`).
+        let _ = ide_vcs::changelists::ensure_ignored(dir, &["commit-messages.json"]);
     }
     if let Ok(text) = serde_json::to_string_pretty(&list) {
         let _ = std::fs::write(path, text);

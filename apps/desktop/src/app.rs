@@ -26,6 +26,8 @@ pub struct App {
     pub history: Vec<String>,
     /// Whether the history list is open under the message field.
     pub history_open: bool,
+    /// Where the change list's context menu opened, in window points.
+    pub menu: crate::views::menu::Point,
     pub message: TextEdit,
     pub amend: bool,
     /// Set while a commit runs, so the button cannot be pressed twice.
@@ -35,7 +37,7 @@ pub struct App {
     /// A commit that went through, shown until the next edit.
     pub notice: Option<String>,
     pub rules: MessageRules,
-    /// Whether the message field has been focused; done once, on the first frame.
+    /// Whether the message field has taken focus; asking stops once it has.
     pub focused_message: bool,
 }
 
@@ -54,6 +56,7 @@ impl Default for App {
                 .collect(),
             history: Vec::new(),
             history_open: false,
+            menu: None,
             message: TextEdit::new(""),
             amend: false,
             busy: false,
@@ -118,6 +121,29 @@ impl App {
             self.anchor = i;
         }
         self.selected = i;
+    }
+
+    pub fn open_menu(&mut self, point: rune::PointerPress) {
+        self.menu = Some(point);
+    }
+
+    pub fn clear_menu(&mut self) {
+        self.menu = None;
+    }
+
+    /// Selects every changed file, as IDEA's Select All does.
+    pub fn select_all(&mut self) {
+        self.selection = (0..self.changes.len()).collect();
+    }
+
+    /// The selected files' absolute paths, one per line, for the menu's Copy Path.
+    pub fn selected_paths_text(&self) -> String {
+        self.selected_rows()
+            .iter()
+            .filter_map(|&i| self.changes.get(i))
+            .map(|c| c.path.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     pub fn toggle_history(&mut self) {

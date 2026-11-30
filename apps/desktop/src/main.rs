@@ -37,13 +37,13 @@ fn init_app() -> App {
 
 fn view(app: &App, _cx: &mut Cx<App>) -> El {
     let t = Theme::dark();
-    let k = opencode_ui::palette::kit(opencode_ui::palette::pal(true));
+    let k = t.kit();
 
     let sidebar = rune::col()
         .w(SIDEBAR_W)
         .h_full()
-        .child(views::changes::build(app, &t, k))
-        .child(views::commit::build(app, &t, k));
+        .child(views::changes::build(app, &t, &k))
+        .child(views::commit::build(app, &t, &k));
 
     let body = rune::row()
         .w_full()
@@ -51,23 +51,26 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
         .min_h(0.0)
         .child(sidebar)
         .child(rune::el().w(1.0).h_full().fill(t.border))
-        .child(views::diff::build(app, &t, k));
+        .child(views::diff::build(app, &t, &k));
 
-    rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, k)).child(body)
+    let base = rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k)).child(body);
+    // A context menu stacks over the window rather than inside the row it belongs to.
+    rune_kit::root(base, views::menu::layer(app, &t, &k, app.menu))
 }
 
-/// Places focus in the message field once, on the first frame.
+/// Places focus in the message field when the window opens.
 ///
 /// IDEA's commit window opens with the caret in its message and GitRune's ⌘K does the same, so
-/// typing a message needs no click. `El::autofocus` is not the tool here: it only applies to a
-/// modal, and this is a plain window.
+/// typing a message needs no click. `El::autofocus` is not the tool here — it only applies to a
+/// modal, and this is a plain window — so `focus_when_shown` waits until the field's first
+/// layout exists and focuses it then.
 fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
-    if !app.focused_message {
-        app.focused_message = true;
-        tx.focus_when_shown(views::commit::MESSAGE_KEY, false);
-        return true;
+    if app.focused_message {
+        return false;
     }
-    false
+    app.focused_message = true;
+    tx.focus_when_shown(views::commit::MESSAGE_KEY, false);
+    true
 }
 
 fn on_key(app: &mut App, k: &KeyEvent, _tx: &mut Tx) -> bool {

@@ -7,7 +7,8 @@ use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, TextArea};
 use crate::app::App;
 use crate::theme::Theme;
 
-/// The message field's key, so focus can be placed on it once the window opens.
+/// The message field's key. `TextArea` puts it on its wrapper and the focusable field is the
+/// `input` inside; `Tx::focus_when_shown` finds that child from the wrapper's key.
 pub const MESSAGE_KEY: &str = "commit-message";
 
 /// The history toggle, so the scripted tests can open the list.

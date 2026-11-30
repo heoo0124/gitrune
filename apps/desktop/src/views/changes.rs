@@ -4,9 +4,7 @@
 //! The groups are `Changes`, `Unversioned Files` and `Merge Conflicts`, in that order after
 //! conflicts, which IDEA puts first. Unversioned Files starts folded, as IDEA leaves it.
 
-use std::collections::BTreeSet;
-
-use rune::{Cursor, El, ScrollSpec, TextStyle, Tx};
+use rune::{Cursor, El, PointerPress, ScrollSpec, TextStyle, Tx};
 use rune_kit::{Checkbox, Kit};
 
 use crate::app::App;
@@ -37,7 +35,8 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
             continue;
         }
         let folded = app.folded_groups.contains(&group);
-        body = body.child(group_heading(app, t, group, rows.len(), folded)).child(file_rows(app, t, k, &rows, folded));
+        body =
+            body.child(group_heading(app, t, k, group, rows.len(), folded)).child(file_rows(app, t, k, &rows, folded));
     }
 
     rune::col()
@@ -59,7 +58,7 @@ fn empty_row(t: &Theme) -> El {
 }
 
 /// A group heading: the disclosure arrow, the name and its count. Clicking folds the group.
-fn group_heading(app: &App, t: &Theme, group: Group, count: usize, folded: bool) -> El {
+fn group_heading(app: &App, t: &Theme, k: &Kit, group: Group, count: usize, folded: bool) -> El {
     let arrow = if folded { "▸" } else { "▾" };
     let all_included = groups::rows_of(&app.changes, group).iter().all(|&i| app.changes[i].included);
     let rows = groups::rows_of(&app.changes, group);
@@ -77,7 +76,7 @@ fn group_heading(app: &App, t: &Theme, group: Group, count: usize, folded: bool)
         .child(
             Checkbox::new(all_included)
                 .on_toggle(move |app: &mut App| app.set_group_included(&rows, !all_included))
-                .build(&opencode_ui::palette::kit(opencode_ui::palette::pal(true))),
+                .build(k),
         )
         .child(rune::text(group.label()).font(TextStyle::new(11.5, 600.0)).color(t.fg_secondary))
         .child(rune::text(count.to_string()).font(TextStyle::new(11.0, 400.0)).color(t.fg_muted))
@@ -115,6 +114,11 @@ fn file_row(app: &App, t: &Theme, k: &Kit, i: usize) -> El {
             let mods = tx.mods();
             app.click(i, mods.shift, mods.cmd);
         })
+        // The secondary press picks the row under it and opens the menu there, as IDEA does.
+        .on_secondary_press(move |app: &mut App, p: PointerPress, _tx: &mut Tx| {
+            app.click(i, false, false);
+            app.open_menu(p);
+        })
         // The checkbox is indented under the group's, so the tree reads as a hierarchy.
         .child(rune::el().w(14.0))
         .child(Checkbox::new(included).on_toggle(move |app: &mut App| app.toggle_included(i)).build(k))
@@ -126,7 +130,3 @@ fn file_row(app: &App, t: &Theme, k: &Kit, i: usize) -> El {
         }))
         .child(rune::text(dir).font(TextStyle::new(11.5, 400.0)).color(t.fg_muted))
 }
-
-/// Which groups the user has folded. Kept beside the app state so `groups.rs` stays free of
-/// UI concerns.
-pub type Folded = BTreeSet<Group>;

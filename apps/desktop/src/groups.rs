@@ -46,8 +46,3 @@ pub fn starts_collapsed(group: Group) -> bool {
 pub fn rows_of(changes: &[Change], group: Group) -> Vec<usize> {
     changes.iter().enumerate().filter(|(_, c)| group_of(c) == group).map(|(i, _)| i).collect()
 }
-
-/// The number of changed files under each group, for the heading's count.
-pub fn count(changes: &[Change], group: Group) -> usize {
-    changes.iter().filter(|c| group_of(c) == group).count()
-}

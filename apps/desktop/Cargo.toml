@@ -28,11 +28,6 @@ encoding_rs = "0.8"
 serde_json = "1"
 
 [patch.crates-io]
-# mimalloc with small pages committed on demand too and Linux THP disabled per-VMA via MADV_NOHUGEPAGE
-# (`vendor/libmimalloc-sys.patch`): ~11 MB less on Windows Home, ~46 MB less anon RSS on Linux THP=always
-# distros (Fedora, Debian) without inheriting PR_SET_THP_DISABLE into child shells. Keep the version equal
-# to what `mimalloc` asks for.
-libmimalloc-sys = { path = "../../../opencode-rune/vendor/libmimalloc-sys" }
 # Rune's wgpu-hal (wgpu-hal as published plus `dx12::Instance::expose_adapter`, partial presents, and
 # removed-device fence handling, `vendor/wgpu-hal` in the Rune repo), at the Rune rev pinned above.
 # Keep the rev equal to the `rune` rev.
