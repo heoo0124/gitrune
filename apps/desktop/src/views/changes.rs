@@ -1,18 +1,20 @@
 // @author: yangtaiwei
-//! The change list: IDEA's Local Changes, as a flat list of group headings and file rows.
+//! The change list: IDEA's Local Changes, drawn from the rows `groups` builds.
 //!
-//! The groups are `Changes`, `Unversioned Files` and `Merge Conflicts`, in that order after
-//! conflicts, which IDEA puts first. Unversioned Files starts folded, as IDEA leaves it.
+//! Every line is either a group heading, a folder heading (with Group by Directory) or a file,
+//! each indented by its depth. Folding a heading is a click on it.
 
 use rune::{Cursor, El, PointerPress, ScrollSpec, TextStyle, Tx};
 use rune_kit::{Checkbox, Kit};
 
 use crate::app::App;
-use crate::groups::{self, Group};
+use crate::groups::{self, FoldKey, Group, Row};
 use crate::theme::Theme;
 
 const ROW_H: f32 = 24.0;
 const GROUP_H: f32 = 26.0;
+/// How far each nesting level indents its heading.
+const INDENT: f32 = 14.0;
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     let header = rune::row()
@@ -24,19 +26,17 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .child(rune::text("Changes").font(TextStyle::new(11.5, 600.0)).color(t.fg_secondary));
 
     let mut body = rune::col().w_full().py(2.0);
-
     if app.changes.is_empty() {
         body = body.child(empty_row(t));
     }
-
-    for group in Group::ORDER {
-        let rows = groups::rows_of(&app.changes, group);
-        if rows.is_empty() {
-            continue;
-        }
-        let folded = app.folded_groups.contains(&group);
-        body =
-            body.child(group_heading(app, t, k, group, rows.len(), folded)).child(file_rows(app, t, k, &rows, folded));
+    for (i, row) in app.rows().iter().enumerate() {
+        body = body.child(match row {
+            Row::Group { group, count, folded } => group_heading(app, t, k, *group, *count, *folded),
+            Row::Dir { group, path, label, depth, count, folded } => {
+                dir_heading(t, *group, path, label, *depth, *count, *folded)
+            }
+            Row::File { index, depth, staged } => file_row(app, t, k, i, *index, *depth, *staged),
+        });
     }
 
     rune::col()
@@ -57,11 +57,24 @@ fn empty_row(t: &Theme) -> El {
         .child(rune::text("No local changes").font(TextStyle::new(12.0, 400.0)).color(t.fg_muted))
 }
 
-/// A group heading: the disclosure arrow, the name and its count. Clicking folds the group.
+/// The disclosure triangle. IDEA points right when folded and down when open.
+fn arrow(folded: bool, t: &Theme) -> El {
+    rune::text(if folded { "▸" } else { "▾" }).font(TextStyle::new(10.0, 400.0)).color(t.fg_muted)
+}
+
 fn group_heading(app: &App, t: &Theme, k: &Kit, group: Group, count: usize, folded: bool) -> El {
-    let arrow = if folded { "▸" } else { "▾" };
-    let all_included = groups::rows_of(&app.changes, group).iter().all(|&i| app.changes[i].included);
-    let rows = groups::rows_of(&app.changes, group);
+    // The group's checkbox reflects every file it holds, and sets them all.
+    let members: Vec<usize> = app
+        .rows()
+        .into_iter()
+        .filter_map(|r| match r {
+            Row::File { index, .. } => Some(index),
+            _ => None,
+        })
+        .filter(|&i| in_group(app, i, group))
+        .collect();
+    let all_included = !members.is_empty() && members.iter().all(|&i| app.changes[i].included);
+    let key = FoldKey::Group(group);
 
     rune::row()
         .key(format!("group-{group:?}"))
@@ -71,41 +84,61 @@ fn group_heading(app: &App, t: &Theme, k: &Kit, group: Group, count: usize, fold
         .gap(6.0)
         .items_center()
         .cursor(Cursor::Pointer)
-        .on_press(move |app: &mut App| app.toggle_group(group))
-        .child(rune::text(arrow).font(TextStyle::new(10.0, 400.0)).color(t.fg_muted))
+        .on_press(move |app: &mut App| app.toggle(key.clone()))
+        .child(arrow(folded, t))
         .child(
             Checkbox::new(all_included)
-                .on_toggle(move |app: &mut App| app.set_group_included(&rows, !all_included))
+                .on_toggle(move |app: &mut App| app.set_included(&members, !all_included))
                 .build(k),
         )
         .child(rune::text(group.label()).font(TextStyle::new(11.5, 600.0)).color(t.fg_secondary))
         .child(rune::text(count.to_string()).font(TextStyle::new(11.0, 400.0)).color(t.fg_muted))
 }
 
-fn file_rows(app: &App, t: &Theme, k: &Kit, rows: &[usize], folded: bool) -> El {
-    let mut col = rune::col().w_full();
-    if folded {
-        return col;
+/// Whether a change is listed under `group`, for the heading's checkbox.
+fn in_group(app: &App, index: usize, group: Group) -> bool {
+    let Some(change) = app.changes.get(index) else {
+        return false;
+    };
+    match group {
+        Group::Conflicts => change.mark == '!',
+        Group::Unversioned => change.mark == '?',
+        Group::Changes => change.mark != '!' && change.mark != '?' && !app.options.by_staging,
+        Group::Staged => app.options.by_staging && change.staged,
+        Group::Unstaged => app.options.by_staging && change.unstaged,
     }
-    for &i in rows {
-        col = col.child(file_row(app, t, k, i));
-    }
-    col
 }
 
-fn file_row(app: &App, t: &Theme, k: &Kit, i: usize) -> El {
+fn dir_heading(t: &Theme, group: Group, path: &str, label: &str, depth: usize, count: usize, folded: bool) -> El {
+    let key = FoldKey::Dir(group, path.to_string());
+    rune::row()
+        .key(format!("dir-{group:?}-{path}"))
+        .w_full()
+        .h(ROW_H)
+        .pl(8.0 + depth as f32 * INDENT)
+        .pr(8.0)
+        .gap(6.0)
+        .items_center()
+        .cursor(Cursor::Pointer)
+        .on_press(move |app: &mut App| app.toggle(key.clone()))
+        .child(arrow(folded, t))
+        .child(rune::text(label.to_string()).font(TextStyle::new(12.0, 500.0)).color(t.fg_secondary))
+        .child(rune::text(count.to_string()).font(TextStyle::new(11.0, 400.0)).color(t.fg_muted))
+}
+
+fn file_row(app: &App, t: &Theme, k: &Kit, row_no: usize, i: usize, depth: usize, staged: Option<bool>) -> El {
     let change = &app.changes[i];
     let focused = i == app.selected;
     let picked = app.is_selected(i);
     let (rel, mark, included) = (change.rel.clone(), change.mark, change.included);
-    let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
-    let dir = rel.rsplit_once('/').map(|(d, _)| format!("{d}/")).unwrap_or_default();
+    let (name, dir) = groups::split_path(&rel);
 
     rune::row()
-        .key(format!("row-{i}"))
+        .key(format!("row-{i}-{row_no}"))
         .w_full()
         .h(ROW_H)
-        .px(8.0)
+        .pl(8.0 + depth as f32 * INDENT)
+        .pr(8.0)
         .gap(6.0)
         .items_center()
         .fill(if picked { t.bg_selected } else { t.bg_elev })
@@ -113,14 +146,14 @@ fn file_row(app: &App, t: &Theme, k: &Kit, i: usize) -> El {
         .on_press_tx(move |app: &mut App, tx: &mut Tx| {
             let mods = tx.mods();
             app.click(i, mods.shift, mods.cmd);
+            app.diff_side = staged;
         })
-        // The secondary press picks the row under it and opens the menu there, as IDEA does.
         .on_secondary_press(move |app: &mut App, p: PointerPress, _tx: &mut Tx| {
             app.click(i, false, false);
+            app.diff_side = staged;
             app.open_menu(p);
         })
-        // The checkbox is indented under the group's, so the tree reads as a hierarchy.
-        .child(rune::el().w(14.0))
+        .child(rune::el().w(12.0))
         .child(Checkbox::new(included).on_toggle(move |app: &mut App| app.toggle_included(i)).build(k))
         .child(rune::text(mark.to_string()).font(TextStyle::new(11.5, 600.0)).color(t.mark_color(mark)))
         .child(rune::text(name).font(TextStyle::new(12.0, if focused { 500.0 } else { 400.0 })).color(if picked {

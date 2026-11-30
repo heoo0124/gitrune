@@ -12,7 +12,10 @@ const BAR_H: f32 = 36.0;
 /// The Rollback button, so the scripted tests can press it.
 pub const ROLLBACK_KEY: &str = "rollback-button";
 
-pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
+/// The View Options button.
+pub const VIEW_OPTIONS_KEY: &str = "view-options-button";
+
+pub fn build(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
     let summary = if app.changes.is_empty() {
         String::from("no changes")
     } else {
@@ -48,4 +51,16 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                 .build(k)
                 .key(ROLLBACK_KEY),
         )
+        // IDEA's eye: the list's View Options.
+        .child(crate::views::menu::view_options(
+            app,
+            k,
+            Button::new("View ▾")
+                .variant(ButtonVariant::Ghost)
+                .control_size(ControlSize::Small)
+                .on_press(|app: &mut App| app.view_menu_open = !app.view_menu_open)
+                .build(k)
+                .key(VIEW_OPTIONS_KEY),
+            layer,
+        ))
 }

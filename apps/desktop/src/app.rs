@@ -14,14 +14,24 @@ pub struct App {
     pub changes: Vec<Change>,
     /// One parsed diff per change, in the same order.
     pub diffs: Vec<DiffDocState>,
+    /// The HEAD↔index diff of the same changes, for the `Staged Changes` rows. Built in lockstep
+    /// with `changes`, so `staged_diffs[i]` always exists — empty when nothing is staged.
+    pub staged_diffs: Vec<DiffDocState>,
     /// The focused row: the one the diff pane shows and the keyboard moves.
     pub selected: usize,
     /// Every row the user picked. Always contains `selected`; ⇧ extends a range, ⌘ toggles.
     pub selection: std::collections::BTreeSet<usize>,
     /// Where a ⇧-click's range starts: the last row clicked without a modifier.
     pub anchor: usize,
-    /// Groups the user folded. Unversioned Files starts folded, as IDEA leaves it.
-    pub folded_groups: std::collections::BTreeSet<crate::groups::Group>,
+    /// Headings the user folded: groups and, with Group by Directory, folders.
+    pub folded: crate::groups::Folded,
+    /// The change list's View Options.
+    pub options: crate::groups::Options,
+    /// Whether the View Options menu is showing.
+    pub view_menu_open: bool,
+    /// Which side of the index the diff pane shows. `Some(true)` when the focused row is a
+    /// `Staged Changes` row, `Some(false)` for `Unstaged Changes`, `None` for the combined view.
+    pub diff_side: Option<bool>,
     /// Messages committed from this repository, newest first.
     pub history: Vec<String>,
     /// Whether the history list is open under the message field.
@@ -49,13 +59,14 @@ impl Default for App {
             open: None,
             changes: Vec::new(),
             diffs: Vec::new(),
+            staged_diffs: Vec::new(),
             selected: 0,
             selection: std::collections::BTreeSet::new(),
             anchor: 0,
-            folded_groups: crate::groups::Group::ORDER
-                .into_iter()
-                .filter(|g| crate::groups::starts_collapsed(*g))
-                .collect(),
+            folded: crate::groups::default_folded(),
+            options: crate::groups::Options::default(),
+            view_menu_open: false,
+            diff_side: None,
             history: Vec::new(),
             history_open: false,
             menu: None,
@@ -90,11 +101,26 @@ impl App {
         let Some(open) = &self.open else {
             self.changes.clear();
             self.diffs.clear();
+            self.staged_diffs.clear();
             return;
         };
         let previous = self.changes.get(self.selected).map(|c| c.rel.clone());
         let changes = open.changes();
-        self.diffs = changes.iter().map(|c| diff_state(open, c)).collect();
+        self.diffs = changes.iter().map(|c| diff_state(open, c, false)).collect();
+        if self.diffs.is_empty() {
+            // `DiffViewer` wants a reference to a document, and the view indexes by the focused
+            // row; one empty document keeps that index valid with no changes at all.
+            self.diffs.push(DiffDocState::new(Vec::new()));
+        }
+        // Only ask git for the staged side when there is one; an unstaged file gets an empty
+        // document rather than a wasted `git diff --cached`.
+        self.staged_diffs = changes
+            .iter()
+            .map(|c| if c.staged { diff_state(open, c, true) } else { DiffDocState::new(Vec::new()) })
+            .collect();
+        if self.staged_diffs.is_empty() {
+            self.staged_diffs.push(DiffDocState::new(Vec::new()));
+        }
         self.selected = previous
             .and_then(|rel| changes.iter().position(|c| c.rel == rel))
             .unwrap_or_else(|| self.selected.min(changes.len().saturating_sub(1)));
@@ -161,19 +187,37 @@ impl App {
         }
     }
 
-    pub fn toggle_group(&mut self, group: crate::groups::Group) {
-        if !self.folded_groups.remove(&group) {
-            self.folded_groups.insert(group);
+    /// Folds or unfolds a heading: a group, or a folder when Group by Directory is on.
+    pub fn toggle(&mut self, key: crate::groups::FoldKey) {
+        if !self.folded.remove(&key) {
+            self.folded.insert(key);
         }
     }
 
-    /// The group heading's checkbox: sets every file of the group to `included`.
-    pub fn set_group_included(&mut self, rows: &[usize], included: bool) {
+    /// A group heading's checkbox: sets every file of the group to `included`.
+    pub fn set_included(&mut self, rows: &[usize], included: bool) {
         for &i in rows {
             if let Some(change) = self.changes.get_mut(i) {
                 change.included = included;
             }
         }
+    }
+
+    /// The rows the View Options menu toggles.
+    pub fn toggle_by_directory(&mut self) {
+        self.options.by_directory = !self.options.by_directory;
+        // Folder folds belong to the old shape; start the new one unfolded.
+        self.folded.retain(|k| matches!(k, crate::groups::FoldKey::Group(_)));
+    }
+
+    pub fn toggle_by_staging(&mut self) {
+        self.options.by_staging = !self.options.by_staging;
+        self.folded.retain(|k| matches!(k, crate::groups::FoldKey::Group(_)));
+    }
+
+    /// The list's rows, built fresh from the state the view draws.
+    pub fn rows(&self) -> Vec<crate::groups::Row> {
+        crate::groups::rows(&self.changes, self.options, &self.folded)
     }
 
     pub fn is_selected(&self, i: usize) -> bool {
@@ -265,6 +309,28 @@ impl App {
         }
     }
 
+    /// Which list of documents the pane reads: the staged side, or the working-tree side.
+    fn side_diffs(&self) -> &[DiffDocState] {
+        if self.diff_side == Some(true) { &self.staged_diffs } else { &self.diffs }
+    }
+
+    fn side_diffs_mut(&mut self) -> &mut [DiffDocState] {
+        if self.diff_side == Some(true) { &mut self.staged_diffs } else { &mut self.diffs }
+    }
+
+    /// The diff the pane shows. Both document lists are kept non-empty (see `refresh`), so the
+    /// focused row always has an entry.
+    pub fn current_diff(&self) -> &DiffDocState {
+        let i = self.selected.min(self.side_diffs().len() - 1);
+        &self.side_diffs()[i]
+    }
+
+    /// The mutable handle `DiffViewer` needs for its own scroll and selection state.
+    pub fn current_diff_mut(&mut self) -> &mut DiffDocState {
+        let i = self.selected.min(self.side_diffs_mut().len() - 1);
+        &mut self.side_diffs_mut()[i]
+    }
+
     pub fn is_pushing(&self) -> bool {
         self.push.is_some()
     }
@@ -351,8 +417,8 @@ impl App {
 ///
 /// `ide-vcs` already prints git's own patch format (`--src-prefix=a/ --dst-prefix=b/`), which
 /// is exactly what the viewer's parser reads, so nothing is translated here.
-fn diff_state(open: &Open, change: &Change) -> DiffDocState {
-    let patch = open.diff_of(change);
+fn diff_state(open: &Open, change: &Change, staged: bool) -> DiffDocState {
+    let patch = open.diff_of(change, staged);
     if patch.trim().is_empty() {
         return DiffDocState::new(Vec::new());
     }

@@ -14,6 +14,27 @@ use crate::theme::Theme;
 /// Where the menu opened, in window points. `None` while it is closed.
 pub type Point = Option<PointerPress>;
 
+/// The View Options menu (the eye in IDEA's toolbar): the two grouping switches.
+///
+/// It is a dropdown anchored to `trigger`, so `titlebar` hands in the button it hangs from and
+/// the open menu lands in `layer`.
+pub fn view_options(app: &App, k: &Kit, trigger: El, layer: &mut Vec<El>) -> El {
+    let menu = Menu::new("view-options")
+        .trigger(trigger)
+        .open(app.view_menu_open)
+        .on_close(|app: &mut App| app.view_menu_open = false)
+        .item(MenuItem::new("Group by Directory").checked(app.options.by_directory).on_select(|app: &mut App| {
+            app.toggle_by_directory();
+            app.view_menu_open = false;
+        }))
+        .item(MenuItem::new("Group by Staging State").checked(app.options.by_staging).on_select(|app: &mut App| {
+            app.toggle_by_staging();
+            app.view_menu_open = false;
+        }));
+
+    menu.build(k, layer)
+}
+
 /// Builds the menu for the row under the pointer, or nothing when it is closed.
 ///
 /// The two actions that need a window this shell does not have yet — jumping to the source

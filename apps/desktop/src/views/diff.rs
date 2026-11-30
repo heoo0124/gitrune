@@ -16,10 +16,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     if app.changes.get(app.selected).is_none() {
         return empty("No changes to show", t);
     }
-    let Some(doc) = app.diffs.get(app.selected) else {
-        return empty("No changes to show", t);
-    };
-    if doc.files().is_empty() {
+    if app.current_diff().files().is_empty() {
         return empty("This file has no textual diff", t);
     }
     let _ = k;
@@ -27,17 +24,12 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     // The viewer brings its own scroll container and palette. Its dark palette is close enough
     // to GitRune's that the panes read as one surface.
     let p = pal(true);
-    DiffViewer::new(
-        "diff",
-        |app: &App| &app.diffs[app.selected],
-        |app: &mut App| {
-            let i = app.selected;
-            &mut app.diffs[i]
-        },
-    )
-    .sticky_headers(false)
-    .whole(true)
-    .build(app, p)
+    // `current_diff` follows the focused row's side of the index, so a `Staged Changes` row
+    // shows HEAD↔index while the same file's `Unstaged Changes` row shows index↔worktree.
+    DiffViewer::new("diff", |app: &App| app.current_diff(), |app: &mut App| app.current_diff_mut())
+        .sticky_headers(false)
+        .whole(true)
+        .build(app, p)
 }
 
 fn empty(message: &str, t: &Theme) -> El {

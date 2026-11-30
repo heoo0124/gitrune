@@ -40,6 +40,10 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     let t = Theme::dark();
     let k = t.kit();
 
+    // Menus are overlays: the toolbar's dropdown and the change list's context menu both land
+    // in the same layer stack.
+    let mut layer: Vec<El> = views::menu::layer(app, &t, &k, app.menu);
+
     let sidebar = rune::col()
         .w(SIDEBAR_W)
         .h_full()
@@ -54,9 +58,9 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
         .child(rune::el().w(1.0).h_full().fill(t.border))
         .child(views::diff::build(app, &t, &k));
 
-    let base = rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k)).child(body);
-    // A context menu stacks over the window rather than inside the row it belongs to.
-    rune_kit::root(base, views::menu::layer(app, &t, &k, app.menu))
+    let base =
+        rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer)).child(body);
+    rune_kit::root(base, layer)
 }
 
 // Wakers for the background push, captured in `setup` so a worker can reach the window.

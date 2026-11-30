@@ -18,6 +18,10 @@ pub struct Change {
     pub path: PathBuf,
     /// Whether this row is part of the next commit.
     pub included: bool,
+    /// Whether the index holds a change for this file (HEAD↔index).
+    pub staged: bool,
+    /// Whether the working tree holds a change for this file (index↔worktree).
+    pub unstaged: bool,
 }
 
 impl Change {
@@ -61,14 +65,17 @@ impl Open {
                 path: self.root.join(&f.rel_path),
                 mark: mark_kind(&f),
                 included: Change::included_by_default(&f),
+                staged: f.staged.is_some(),
+                unstaged: f.unstaged.is_some(),
                 rel: f.rel_path,
             })
             .collect()
     }
 
-    /// One file's unified diff, in git's own patch format.
-    pub fn diff_of(&self, change: &Change) -> String {
-        self.repo.diff_text(&change.path, false, encoding_rs::UTF_8).unwrap_or_default()
+    /// One file's unified diff, in git's own patch format: index↔worktree, or HEAD↔index when
+    /// `staged`.
+    pub fn diff_of(&self, change: &Change, staged: bool) -> String {
+        self.repo.diff_text(&change.path, staged, encoding_rs::UTF_8).unwrap_or_default()
     }
 
     /// Stages and commits `changes`, returning the new commit id.
