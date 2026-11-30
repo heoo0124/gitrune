@@ -6,6 +6,7 @@ use std::path::Path;
 use opencode_code_view::data::parse_diff_entry;
 use opencode_code_view::diff::DiffDocState;
 use rune::TextEdit;
+use rune_kit::diff::DiffMode;
 
 use crate::git::{Change, MessageRules, Open};
 
@@ -62,6 +63,10 @@ pub struct App {
     pub folded: crate::groups::Folded,
     /// The change list's View Options.
     pub options: crate::groups::Options,
+    /// Show diffs side by side rather than in one column.
+    pub diff_split: bool,
+    /// Wrap long diff lines to the pane rather than scrolling sideways.
+    pub diff_wrap: bool,
     /// Whether the View Options menu is showing.
     pub view_menu_open: bool,
     /// Which side of the index the diff pane shows. `Some(true)` when the focused row is a
@@ -134,6 +139,8 @@ impl Default for App {
             anchor: 0,
             folded: crate::groups::default_folded(),
             options: crate::groups::Options::default(),
+            diff_split: false,
+            diff_wrap: true,
             view_menu_open: false,
             diff_side: None,
             history: Vec::new(),
@@ -344,7 +351,8 @@ impl App {
         };
         let previous = self.changes.get(self.selected).map(|c| c.rel.clone());
         let changes = open.changes();
-        self.diffs = changes.iter().map(|c| diff_state(open, c, false)).collect();
+        let (split, wrap) = (self.diff_split, self.diff_wrap);
+        self.diffs = changes.iter().map(|c| diff_state(open, c, false, split, wrap)).collect();
         if self.diffs.is_empty() {
             // `DiffViewer` wants a reference to a document, and the view indexes by the focused
             // row; one empty document keeps that index valid with no changes at all.
@@ -354,7 +362,7 @@ impl App {
         // document rather than a wasted `git diff --cached`.
         self.staged_diffs = changes
             .iter()
-            .map(|c| if c.staged { diff_state(open, c, true) } else { DiffDocState::new(Vec::new()) })
+            .map(|c| if c.staged { diff_state(open, c, true, split, wrap) } else { DiffDocState::new(Vec::new()) })
             .collect();
         if self.staged_diffs.is_empty() {
             self.staged_diffs.push(DiffDocState::new(Vec::new()));
@@ -638,6 +646,32 @@ impl App {
         }
     }
 
+    /// Switches every diff between one column and side by side.
+    ///
+    /// `DiffDocState` carries the mode itself, so the documents are walked rather than the
+    /// viewer being configured per frame.
+    pub fn toggle_diff_split(&mut self) {
+        self.diff_split = !self.diff_split;
+        self.apply_diff_options();
+    }
+
+    pub fn toggle_diff_wrap(&mut self) {
+        self.diff_wrap = !self.diff_wrap;
+        self.apply_diff_options();
+    }
+
+    fn apply_diff_options(&mut self) {
+        let mode = if self.diff_split { DiffMode::Split } else { DiffMode::Unified };
+        for doc in self.diffs.iter_mut().chain(self.staged_diffs.iter_mut()) {
+            doc.set_mode(mode);
+            doc.set_wrap(self.diff_wrap);
+        }
+        if let Some(details) = &mut self.log_details {
+            details.diff.set_mode(mode);
+            details.diff.set_wrap(self.diff_wrap);
+        }
+    }
+
     /// The rows the View Options menu toggles.
     pub fn toggle_by_directory(&mut self) {
         self.options.by_directory = !self.options.by_directory;
@@ -895,12 +929,15 @@ impl App {
 ///
 /// `ide-vcs` already prints git's own patch format (`--src-prefix=a/ --dst-prefix=b/`), which
 /// is exactly what the viewer's parser reads, so nothing is translated here.
-fn diff_state(open: &Open, change: &Change, staged: bool) -> DiffDocState {
+fn diff_state(open: &Open, change: &Change, staged: bool, split: bool, wrap: bool) -> DiffDocState {
     let patch = open.diff_of(change, staged);
     if patch.trim().is_empty() {
         return DiffDocState::new(Vec::new());
     }
     let entry = serde_json::json!([{ "file": change.rel, "status": "modified", "patch": patch }]);
     let files: Vec<_> = entry.as_array().unwrap().iter().filter_map(parse_diff_entry).collect();
-    DiffDocState::new(files)
+    let mut doc = DiffDocState::new(files);
+    doc.set_mode(if split { DiffMode::Split } else { DiffMode::Unified });
+    doc.set_wrap(wrap);
+    doc
 }

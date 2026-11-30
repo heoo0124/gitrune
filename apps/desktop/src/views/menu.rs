@@ -30,6 +30,15 @@ pub fn view_options(app: &App, k: &Kit, trigger: El, layer: &mut Vec<El>) -> El 
         .item(MenuItem::new("Group by Staging State").checked(app.options.by_staging).on_select(|app: &mut App| {
             app.toggle_by_staging();
             app.view_menu_open = false;
+        }))
+        .separator()
+        .item(MenuItem::new("Side-by-Side Diff").checked(app.diff_split).on_select(|app: &mut App| {
+            app.toggle_diff_split();
+            app.view_menu_open = false;
+        }))
+        .item(MenuItem::new("Wrap Lines").checked(app.diff_wrap).on_select(|app: &mut App| {
+            app.toggle_diff_wrap();
+            app.view_menu_open = false;
         }));
 
     menu.build(k, layer)
