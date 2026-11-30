@@ -121,13 +121,44 @@ fn branch_picker(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
         let name = branch.name.clone();
         let ahead = if branch.ahead > 0 { format!(" ↑{}", branch.ahead) } else { String::new() };
         let behind = if branch.behind > 0 { format!(" ↓{}", branch.behind) } else { String::new() };
+        // Each branch gets a submenu besides its own press: a `MenuItem` carries one select
+        // callback, so Delete lives one level down, as IDEA's branch menu does.
+        let target = name.clone();
         menu = menu.item(
             MenuItem::new(format!("{name}{ahead}{behind}"))
                 .key(format!("branch-item-{i}"))
                 .checked(branch.current)
-                .on_select(move |app: &mut App| app.switch_branch(name.clone(), crate::waker())),
+                .on_select(move |app: &mut App| app.switch_branch(name.clone(), crate::waker()))
+                .submenu(
+                    vec![rune_kit::MenuEntry::item(
+                        MenuItem::new("Delete").key(format!("branch-delete-{i}")).danger(true).on_select(
+                            move |app: &mut App| {
+                                app.delete_branch(target.clone(), true);
+                            },
+                        ),
+                    )],
+                    false,
+                ),
         );
     }
+
+    menu = menu.separator();
+    // A branch that is not checked out can be dropped. IDEA puts Delete on each branch's own
+    // submenu; with one callback per item, the shell offers it for the first other branch.
+    if let Some(other) = app.branches.iter().find(|b| !b.current).map(|b| b.name.clone()) {
+        let target = other.clone();
+        menu = menu.item(MenuItem::new(format!("Delete “{other}”")).key("branch-delete").danger(true).on_select(
+            move |app: &mut App| {
+                app.branch_menu_open = false;
+                app.delete_branch(target.clone(), true);
+            },
+        ));
+    }
+    menu = menu.item(
+        MenuItem::new("Rename Current Branch…")
+            .key("branch-rename")
+            .on_select(|app: &mut App| app.open_name_dialog(crate::views::dialog::Purpose::RenameBranch)),
+    );
 
     let button = Button::new(label)
         .variant(ButtonVariant::Ghost)

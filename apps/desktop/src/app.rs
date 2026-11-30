@@ -430,6 +430,41 @@ impl App {
         self.error = None;
     }
 
+    /// Renames the checked-out branch, on the calling thread: it touches one ref.
+    pub fn rename_branch(&mut self, to: String) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let from = self.current_branch();
+        match open.repo.rename_branch(&from, &to) {
+            Ok(()) => {
+                self.notice = Some(format!("Renamed {from} to {to}"));
+                self.error = None;
+                self.refresh();
+            }
+            Err(e) => self.error = Some(e.to_string()),
+        }
+    }
+
+    /// Deletes a local branch. `force` is git's `-D`: it drops unmerged commits.
+    pub fn delete_branch(&mut self, name: String, force: bool) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        if name == self.current_branch() {
+            self.error = Some(String::from("Cannot delete the branch that is checked out"));
+            return;
+        }
+        match open.repo.delete_branch(&name, force) {
+            Ok(()) => {
+                self.notice = Some(format!("Deleted {name}"));
+                self.error = None;
+                self.refresh();
+            }
+            Err(e) => self.error = Some(e.to_string()),
+        }
+    }
+
     /// Tags the focused commit, or `HEAD` when the Log has none.
     ///
     /// `ide-vcs` runs `git tag`, which is local and quick, so it runs here rather than on a
@@ -530,7 +565,15 @@ impl App {
     /// Opens the name dialog for `purpose`, replacing any other.
     pub fn open_name_dialog(&mut self, purpose: crate::views::dialog::Purpose) {
         self.branch_menu_open = false;
-        self.name_dialog = Some(crate::views::dialog::NameDialog::new(purpose));
+        // A rename starts from the current name, so the field is not empty.
+        let dialog = match purpose {
+            crate::views::dialog::Purpose::RenameBranch => {
+                let current = self.current_branch();
+                crate::views::dialog::NameDialog::with_text(purpose, &current)
+            }
+            _ => crate::views::dialog::NameDialog::new(purpose),
+        };
+        self.name_dialog = Some(dialog);
         self.focused_dialog = false;
     }
 
@@ -560,6 +603,7 @@ impl App {
         match purpose {
             Purpose::NewBranch => self.new_branch(value, waker),
             Purpose::NewTag => self.create_tag(value),
+            Purpose::RenameBranch => self.rename_branch(value),
         }
     }
 

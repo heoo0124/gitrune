@@ -15,6 +15,8 @@ use crate::theme::Theme;
 pub enum Purpose {
     NewBranch,
     NewTag,
+    /// Renames the branch the picker is on; the field starts with its current name.
+    RenameBranch,
 }
 
 impl Purpose {
@@ -22,6 +24,7 @@ impl Purpose {
         match self {
             Purpose::NewBranch => "New Branch",
             Purpose::NewTag => "New Tag",
+            Purpose::RenameBranch => "Rename Branch",
         }
     }
 
@@ -29,6 +32,7 @@ impl Purpose {
         match self {
             Purpose::NewBranch => "Branch name",
             Purpose::NewTag => "Tag name",
+            Purpose::RenameBranch => "New name",
         }
     }
 
@@ -36,13 +40,14 @@ impl Purpose {
         match self {
             Purpose::NewBranch => "feature/my-branch",
             Purpose::NewTag => "v1.0.0",
+            Purpose::RenameBranch => "feature/renamed",
         }
     }
 
     pub fn ok(self) -> &'static str {
         match self {
             Purpose::NewBranch => "Create",
-            Purpose::NewTag => "Create",
+            Purpose::NewTag | Purpose::RenameBranch => "Create",
         }
     }
 }
@@ -62,6 +67,11 @@ pub struct NameDialog {
 impl NameDialog {
     pub fn new(purpose: Purpose) -> Self {
         Self { purpose, text: TextEdit::new(""), error: None }
+    }
+
+    /// Starts the field with `text` already in it, for a rename.
+    pub fn with_text(purpose: Purpose, text: &str) -> Self {
+        Self { purpose, text: TextEdit::new(text), error: None }
     }
 
     pub fn value(&self) -> String {
