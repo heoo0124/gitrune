@@ -9,6 +9,9 @@ use crate::theme::Theme;
 
 const BAR_H: f32 = 36.0;
 
+/// The Rollback button, so the scripted tests can press it.
+pub const ROLLBACK_KEY: &str = "rollback-button";
+
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     let summary = if app.changes.is_empty() {
         String::from("no changes")
@@ -36,5 +39,13 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                     app.refresh();
                 })
                 .build(k),
+        )
+        .child(
+            Button::new("Rollback…")
+                .variant(ButtonVariant::Ghost)
+                .control_size(ControlSize::Small)
+                .on_press(|app: &mut App| app.rollback())
+                .build(k)
+                .key(ROLLBACK_KEY),
         )
 }

@@ -18,6 +18,8 @@ pub struct Theme {
     pub border: Color,
     /// `--border-strong`: a field's own border.
     pub border_strong: Color,
+    /// `--fg-strong`: the selected row's text.
+    pub fg_strong: Color,
     /// `--fg`: body text.
     pub fg: Color,
     /// `--fg-secondary`: labels and file names.
@@ -49,6 +51,7 @@ impl Theme {
             bg_selected: white,
             border: white,
             border_strong: white,
+            fg_strong: white,
             fg: white,
             fg_secondary: white,
             fg_muted: white,
@@ -64,6 +67,7 @@ impl Theme {
         t.bg_selected = c("#2a4371", white);
         t.border = c("#26282c", white);
         t.border_strong = c("#40434a", white);
+        t.fg_strong = c("#dfe1e5", white);
         t.fg = c("#d1d3d9", white);
         t.fg_secondary = c("#9fa2a8", white);
         t.fg_muted = c("#8c8f95", white);

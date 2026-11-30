@@ -14,7 +14,12 @@ pub struct App {
     pub changes: Vec<Change>,
     /// One parsed diff per change, in the same order.
     pub diffs: Vec<DiffDocState>,
+    /// The focused row: the one the diff pane shows and the keyboard moves.
     pub selected: usize,
+    /// Every row the user picked. Always contains `selected`; ⇧ extends a range, ⌘ toggles.
+    pub selection: std::collections::BTreeSet<usize>,
+    /// Where a ⇧-click's range starts: the last row clicked without a modifier.
+    pub anchor: usize,
     pub message: TextEdit,
     pub amend: bool,
     /// Set while a commit runs, so the button cannot be pressed twice.
@@ -35,6 +40,8 @@ impl Default for App {
             changes: Vec::new(),
             diffs: Vec::new(),
             selected: 0,
+            selection: std::collections::BTreeSet::new(),
+            anchor: 0,
             message: TextEdit::new(""),
             amend: false,
             busy: false,
@@ -71,19 +78,50 @@ impl App {
             .and_then(|rel| changes.iter().position(|c| c.rel == rel))
             .unwrap_or_else(|| self.selected.min(changes.len().saturating_sub(1)));
         self.changes = changes;
+        // Rows moved as files changed; keep the focus on a row that still exists.
+        self.selection.clear();
+        if !self.changes.is_empty() {
+            self.selection.insert(self.selected);
+            self.anchor = self.selected;
+        }
     }
 
-    pub fn select(&mut self, i: usize) {
+    /// A row click: plain replaces the selection, ⇧ takes the range from the anchor, ⌘ toggles
+    /// the one row, as IDEA's change list does.
+    pub fn click(&mut self, i: usize, shift: bool, cmd: bool) {
+        if shift {
+            let (from, to) = (self.anchor.min(i), self.anchor.max(i));
+            self.selection = (from..=to).collect();
+        } else if cmd {
+            if !self.selection.remove(&i) {
+                self.selection.insert(i);
+            }
+            self.anchor = i;
+        } else {
+            self.selection.clear();
+            self.selection.insert(i);
+            self.anchor = i;
+        }
         self.selected = i;
     }
 
+    pub fn is_selected(&self, i: usize) -> bool {
+        self.selection.contains(&i)
+    }
+
+    /// Every row the user picked, in list order.
+    pub fn selected_rows(&self) -> Vec<usize> {
+        self.selection.iter().copied().filter(|&i| i < self.changes.len()).collect()
+    }
+
+    /// Keyboard movement collapses the selection to the row it lands on, as a plain click does.
     pub fn move_selection(&mut self, delta: isize) {
         if self.changes.is_empty() {
             return;
         }
         let last = self.changes.len() - 1;
         let next = (self.selected as isize + delta).clamp(0, last as isize) as usize;
-        self.selected = next;
+        self.click(next, false, false);
     }
 
     pub fn toggle_included(&mut self, i: usize) {
@@ -103,6 +141,31 @@ impl App {
 
     pub fn message_string(&self) -> String {
         self.message.text.clone()
+    }
+
+    /// Rollback: discards the working-tree changes of the selected rows.
+    ///
+    /// `ide-vcs` restores tracked files from the index and deletes untracked ones; the caller
+    /// confirms first, as IDEA does before throwing work away.
+    pub fn rollback(&mut self) {
+        let rows = self.selected_rows();
+        if rows.is_empty() {
+            return;
+        }
+        let Some(open) = self.open.as_ref() else {
+            return;
+        };
+        let paths: Vec<std::path::PathBuf> =
+            rows.iter().filter_map(|&i| self.changes.get(i)).map(|c| c.path.clone()).collect();
+        match open.repo.discard(&paths) {
+            Ok(()) => {
+                let n = paths.len();
+                self.notice = Some(format!("Rolled back {n} file{}", if n == 1 { "" } else { "s" }));
+                self.error = None;
+                self.refresh();
+            }
+            Err(e) => self.error = Some(e.to_string()),
+        }
     }
 
     /// Runs the commit: stages the included files, commits, then refreshes.
