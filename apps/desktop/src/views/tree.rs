@@ -66,7 +66,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                 .key(format!("tree-{rel}"))
                 .w_full()
                 .h(Metrics::for_settings(app.settings.as_ref()).row_h)
-                .pl(crate::ui::indent(depth))
+                .pl(crate::ui::indent_with(depth, app.settings.as_ref()))
                 .pr(8.0)
                 .gap(4.0)
                 .items_center()

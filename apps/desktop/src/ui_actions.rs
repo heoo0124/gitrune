@@ -210,8 +210,14 @@ impl App {
     /// Records a completed operation: the panel's notice slot and the history.
     pub fn say(&mut self, text: impl Into<String>) {
         let text = text.into();
+        // The centre keeps everything; whether it also shows in the status bar is what
+        // Settings › Notifications › "Show balloons" decides. Off, the result is still recorded
+        // and still in the status bar's own line — it just does not raise a banner.
+        let balloons = self.settings.as_ref().is_none_or(|s| s.notifications.balloons);
         self.centre.info(text.clone());
-        self.notice = Some(text);
+        if balloons {
+            self.notice = Some(text);
+        }
         self.error = None;
     }
 

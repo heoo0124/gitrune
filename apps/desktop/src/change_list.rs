@@ -183,8 +183,18 @@ impl App {
         path.strip_prefix(&open.root).unwrap_or(path).to_string_lossy().replace('\\', "/")
     }
 
+    /// The window's title text: the project's whole path, or just its folder name when
+    /// Appearance › "Show full path in title" is off — the default, because a title bar is
+    /// narrow and the folder name is what tells two projects apart.
     pub fn root_label(&self) -> String {
-        self.open.as_ref().map(|o| o.root.display().to_string()).unwrap_or_else(|| String::from("no repository"))
+        let Some(open) = &self.open else {
+            return String::from("no repository");
+        };
+        let full = self.settings.as_ref().is_none_or(|s| s.appearance.full_path_in_title);
+        if full {
+            return open.root.display().to_string();
+        }
+        open.root.file_name().map_or_else(|| open.root.display().to_string(), |n| n.to_string_lossy().into_owned())
     }
 
     /// Re-reads the status, keeping the selection on the same file when it is still changed.

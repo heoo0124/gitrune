@@ -76,7 +76,7 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
     // Appearance › Zoom is a percentage; Rune takes a factor, 1 being the size the points were
     // designed at. It is set on every run, as `Cx::zoom` asks: a run that does not is unzoomed.
     if let Some(settings) = &app.settings {
-        cx.zoom(crate::ui::zoom_factor(settings.appearance.zoom));
+        cx.zoom(crate::ui::combined_zoom(Some(settings)));
     }
     // The appearance follows the settings, so changing the theme takes effect on the next frame.
     let theme_name = app.settings.as_ref().map(|s| s.appearance.theme.clone()).unwrap_or_default();

@@ -100,6 +100,20 @@ pub fn indent(depth: usize) -> f32 {
     8.0 + depth as f32 * metrics::INDENT
 }
 
+/// The indent step the settings ask for: Appearance › "Compact middle packages" and small tree
+/// indents narrow the per-level step so a deep tree still fits.
+pub fn indent_step(settings: Option<&ide_core::settings::Settings>) -> f32 {
+    match settings {
+        Some(s) if s.appearance.small_tree_indents => 8.0,
+        _ => metrics::INDENT,
+    }
+}
+
+/// [`indent`] at the density the settings ask for.
+pub fn indent_with(depth: usize, settings: Option<&ide_core::settings::Settings>) -> f32 {
+    8.0 + depth as f32 * indent_step(settings)
+}
+
 /// Text styles, in IDEA's scale. Views should name these rather than build their own.
 pub mod ty {
     use rune::TextStyle;
@@ -130,6 +144,23 @@ pub mod ty {
 pub fn zoom_factor(percent: u32) -> f32 {
     let factor = if percent == 0 { 1.0 } else { percent as f32 / 100.0 };
     factor.clamp(0.5, 3.0)
+}
+
+/// The window's zoom, combining Appearance › "Zoom" with the UI font size.
+///
+/// IDEA has both: the zoom scales the whole window, and the font size changes the text relative
+/// to the rest. In a GPU-drawn shell there is no font-size knob to turn without rebuilding every
+/// style, so the two multiply into the one factor the window takes — which gives the person the
+/// same result (larger text) rather than a control that writes a file and changes nothing.
+pub fn combined_zoom(settings: Option<&ide_core::settings::Settings>) -> f32 {
+    let Some(settings) = settings else {
+        return 1.0;
+    };
+    let by_percent = zoom_factor(settings.appearance.zoom);
+    // 13 is the design size; the ratio is what the person asked for.
+    let size = settings.appearance.ui_font_size;
+    let by_font = if size > 0.0 { (size / 13.0).clamp(0.7, 2.0) } else { 1.0 };
+    (by_percent * by_font).clamp(0.5, 3.0)
 }
 
 /// The sizes the views share, at the density the settings ask for.

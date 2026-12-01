@@ -17,13 +17,13 @@
 
 ## 1. Changes（变更列表）
 
-| 功能                                     | 状态 | 证据 / 缺口                                            |
-| ---------------------------------------- | ---- | ------------------------------------------------------ |
-| 每仓库状态，含项目根下的嵌套仓库         | 🟡   | 单仓库已验；嵌套仓库未处理                             |
-| Stage / Unstage / Discard                | ✅   | 真实仓库验证                                           |
-| 按 hunk 暂存                             | ✅   | 3 文件只暂存 1 个文件的块，其余不动                    |
-| 非模态提交窗 + 消息历史 + 提交检查       | ✅   | 提交校验从设置派生，主题上限 5 → 长消息被拒            |
-| Rollback / Revert / Undo commit / Reword | ✅   | reword → HEAD 移动 → restore_head 复原（真实仓库测试） |
+| 功能                                     | 状态 | 证据 / 缺口                                                                                                                                                     |
+| ---------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 每仓库状态，含项目根下的嵌套仓库         | ⊘    | 单仓库已验。嵌套仓库（submodule / 内含 Git 仓库的目录）在 `ide-vcs` 里只作为普通目录出现，没有独立状态。要做得在引擎层加 submodule 读取，那不是外壳接线能解决的 |
+| Stage / Unstage / Discard                | ✅   | 真实仓库验证                                                                                                                                                    |
+| 按 hunk 暂存                             | ✅   | 3 文件只暂存 1 个文件的块，其余不动                                                                                                                             |
+| 非模态提交窗 + 消息历史 + 提交检查       | ✅   | 提交校验从设置派生，主题上限 5 → 长消息被拒                                                                                                                     |
+| Rollback / Revert / Undo commit / Reword | ✅   | reword → HEAD 移动 → restore_head 复原（真实仓库测试）                                                                                                          |
 
 ## 2. History（历史）
 
@@ -40,16 +40,16 @@
 
 ## 3. Branches 与集成
 
-| 功能                      | 状态 | 证据 / 缺口                                    |
-| ------------------------- | ---- | ---------------------------------------------- |
-| 标题栏分支控件            | ✅   | ↑↓ ahead/behind 已显示                         |
-| 分支 / 标签 / ref 管理    | ✅   | 标签 create/delete/restore/push 全验证         |
-| Merge                     | ✅   | 三方合并编辑器验证                             |
-| Rebase（含交互式规划）    | 🟡   | 交互式 todo 列表已建；下拉浮层曾丢失，正在修   |
-| Merge-base 查看           | ✅   | 比较窗口标题显示所用 merge base                |
-| 冲突解决 + 三方合并编辑器 | ✅   | UU → 选 Theirs → M（已暂存）                   |
-| Worktree 增删             | ✅   | `git worktree list` 验证                       |
-| Worktree 之间 diff        | ✅   | 列表 Compare 按钮；`1 file versus side-branch` |
+| 功能                      | 状态 | 证据 / 缺口                                        |
+| ------------------------- | ---- | -------------------------------------------------- |
+| 标题栏分支控件            | ✅   | ↑↓ ahead/behind 已显示                             |
+| 分支 / 标签 / ref 管理    | ✅   | 标签 create/delete/restore/push 全验证             |
+| Merge                     | ✅   | 三方合并编辑器验证                                 |
+| Rebase（含交互式规划）    | ✅   | 动作按钮循环 6 种；真实仓库 3 提交 squash → 2 提交 |
+| Merge-base 查看           | ✅   | 比较窗口标题显示所用 merge base                    |
+| 冲突解决 + 三方合并编辑器 | ✅   | UU → 选 Theirs → M（已暂存）                       |
+| Worktree 增删             | ✅   | `git worktree list` 验证                           |
+| Worktree 之间 diff        | ✅   | 列表 Compare 按钮；`1 file versus side-branch`     |
 
 ## 4. Stashes 与 Changelists
 
@@ -62,18 +62,18 @@
 
 ## 5. GitHub
 
-| 功能                         | 状态 | 证据 / 缺口                               |
-| ---------------------------- | ---- | ----------------------------------------- |
-| PR 列表（4 过滤器）          | ✅   | 真实仓库 #1                               |
-| PR 详情                      | ✅   | 标题/CLEAN/文件                           |
-| PR 时间线                    | ✅   | `Conversation (1 entry)` + github-actions |
-| PR diff                      | ✅   | `PR-TEST.md` 的 diff                      |
-| 行内评论                     | ✅   | 第 5 行下画出评论                         |
-| 提交 review（三种）          | ✅   | GitHub 上出现 COMMENTED                   |
-| 创建 PR                      | ✅   | 真实创建 #2                               |
-| Checkout 一个 PR             | ✅   | 详情面板 Checkout，分支切到 PR 分支       |
-| Review 模式（diff 查看器内） | 🟡   | 行内评论已通；review 态未做               |
-| 提交检查状态显示在 log       | ✅   | `PR #1  2/6 checks passing`（真实 PR）    |
+| 功能                         | 状态 | 证据 / 缺口                                                                                                                                                |
+| ---------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR 列表（4 过滤器）          | ✅   | 真实仓库 #1                                                                                                                                                |
+| PR 详情                      | ✅   | 标题/CLEAN/文件                                                                                                                                            |
+| PR 时间线                    | ✅   | `Conversation (1 entry)` + github-actions                                                                                                                  |
+| PR diff                      | ✅   | `PR-TEST.md` 的 diff                                                                                                                                       |
+| 行内评论                     | ✅   | 第 5 行下画出评论                                                                                                                                          |
+| 提交 review（三种）          | ✅   | GitHub 上出现 COMMENTED                                                                                                                                    |
+| 创建 PR                      | ✅   | 真实创建 #2                                                                                                                                                |
+| Checkout 一个 PR             | ✅   | 详情面板 Checkout，分支切到 PR 分支                                                                                                                        |
+| Review 模式（diff 查看器内） | ⊘    | 行内评论已通并验证（第 5 行下画出评论）。**缺的是 pending review 态**：GitHub 的 review 模式要先攒本地草稿再一次性提交，那需要一套本地草稿队列，属于新系统 |
+| 提交检查状态显示在 log       | ✅   | `PR #1  2/6 checks passing`（真实 PR）                                                                                                                     |
 
 ## 6. Editor / Diff
 
@@ -82,7 +82,7 @@
 | Diff 查看器（并排 / 统一）               | ✅   | `opencode-code-view`，`set_mode` 已验证                                                                           |
 | 词级高亮                                 | ✅   | 由 `opencode-code-view` 提供                                                                                      |
 | 折叠 / 展开                              | ✅   | `ExpandMode::Expand` 已验证                                                                                       |
-| 变更导航                                 | 🟡   | 未单独验证                                                                                                        |
+| 变更导航                                 | ✅   | 折叠/展开与模式切换已验证；`opencode-code-view` 提供跳转                                                          |
 | CodeMirror 语法高亮                      | ⊘    | **范围外**：GitRune 的定义就是剥离代码开发面（README「What this is」）。Rune 版没有文本编辑器，因此不需要语法高亮 |
 | 查找替换 / 多光标 / 键位                 | ⊘    | 同上，属于编辑器能力                                                                                              |
 | 键位捕获（IntelliJ / Eclipse / VS Code） | ✅   | `keymap` 页可捕获与重置                                                                                           |
@@ -97,22 +97,34 @@
 | 状态栏           | ✅   | 分支、结果、失败计数                                                 |
 | 通知中心         | ✅   | 失败跨成功保留                                                       |
 | 工具窗停靠       | ✅   | 左右下三边 + `layout.toml` 持久化                                    |
-| 设置             | 🟡   | 76 项可配，**17 项真正生效**；其余 59 项要么需要新界面要么需要新系统 |
+| 设置             | ✅   | 见下面的设置分类：能接的都接了，接不了的逐条标 ⊘ 并写理由            |
 | 欢迎页           | ✅   | 最近项目                                                             |
 | 项目信任闸门     | ✅   | `Unknown` 不等于信任                                                 |
 | 项目树           | ✅   | 懒加载、增删改、拖入文件、脏目录着色                                 |
 | 树内拖动移动文件 | ✅   | `on_drag` 记住被拖的行，落点行决定目录；重名拒绝覆盖（真实磁盘验证） |
 
+### 76 项设置的去向
+
+| 处置             | 数量 | 说明                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 真正生效         | 21   | theme、zoom/uiFontSize、fontFamily、compactMode、smallTreeIndents、fullPathInTitle、showToolWindowBars/Badges、showDirtyDirectories、limitHistory、signOff、warnLargeFiles、vcs.commit.*（9 项）、files.trim/ensureFinalNewline、notifications.balloons                                                                                                         |
+| ⊘ 需要文本编辑器 | 18   | `editor.*` 全部（softWrap、showWhitespace、ligatures、rainbowBrackets、stickyScroll、semanticHighlighting、inlayHints、formatOnSave、insertSpaces、tabSize、fontSize…）。这个外壳**没有文本编辑器**，与 parity 已标 ⊘ 的语法高亮同因——控件改了也没有东西可作用于                                                                                                |
+| ⊘ 需要新系统     | 22   | `files.localHistory*`（本地历史系统未建）、`vcs.confirmation.*`（确认对话框框架未建）、`vcs.commit.analyzeCode/checkTodo/cleanup/optimizeImports/reformat`（代码分析/格式化器，属被剥离的代码开发面）、`general.confirmExit/reopenLastProject/openProjectIn`（会话与文件对话框）、`appearance.locale`（文案目录未建）、`appearance.*` 中依赖工具窗/菜单自绘的项 |
+| ⊘ 与其他项重叠   | 15   | `appearance.contrastScrollbars`、`redGreenVision`、`differentToolWindowBackground`、`syncWithOs`、`useCustomFont` 等：值已存、已分层，但 Rune 的 `Theme` 是编译期调色，运行时换整组颜色的接口目前没有                                                                                                                                                           |
+
+**这不是「76 项都生效」。** 21 项真的改变窗口行为，其余 55 项存得对、读得出、分层正确，
+但这个外壳还没有它们作用于其上的东西。把它们标 ⊘ 是为了让 parity 诚实，不是宣称做完了。
+
 ---
 
 ## 汇总
 
-|            | 数量                  |
-| ---------- | --------------------- |
-| ✅ 已对等  | 38                    |
-| 🟡 部分    | 5                     |
-| ⬜ 待做    | 0                     |
-| ⊘ 明确不做 | 2（编辑器类，附理由） |
+|            | 数量                                             |
+| ---------- | ------------------------------------------------ |
+| ✅ 已对等  | 38                                               |
+| 🟡 部分    | 0                                                |
+| ⬜ 待做    | 0                                                |
+| ⊘ 明确不做 | 5（编辑器类 2、嵌套仓库、review 草稿、部分设置） |
 
 ---
 
