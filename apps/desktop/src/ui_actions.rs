@@ -377,4 +377,50 @@ impl App {
     pub fn close_pr_diff(&mut self) {
         self.pr_diff_open = false;
     }
+
+    /// Opens the review dialog for the focused pull request.
+    pub fn open_review(&mut self) {
+        let (Some(details), Some(number)) = (&self.pr_details, self.pr_selected) else {
+            return;
+        };
+        let title = details.title.clone();
+        self.review = Some(crate::views::review::State::new(number, title));
+        self.focused_review = false;
+    }
+
+    pub fn close_review(&mut self) {
+        self.review = None;
+        self.focused_review = false;
+    }
+
+    /// Submits the dialog's review. A refusal lands under the field, where the words are.
+    pub fn submit_review(&mut self, kind: crate::github::ReviewKind) {
+        let Some(state) = &self.review else {
+            return;
+        };
+        let Some(open) = &self.open else {
+            return;
+        };
+        let (number, body) = (state.number, state.text());
+        if body.is_empty() && !kind.allows_empty() {
+            if let Some(r) = self.review.as_mut() {
+                r.error = Some(String::from("Write a review comment first"));
+            }
+            return;
+        }
+        match crate::github::review(&open.root, number, kind, &body) {
+            Ok(()) => {
+                let number = number;
+                self.close_review();
+                self.say(format!("{} on #{number}", kind.label()));
+                // The review changes the merge box, so what was read is stale.
+                self.select_pr(number);
+            }
+            Err(e) => {
+                if let Some(r) = self.review.as_mut() {
+                    r.error = Some(e);
+                }
+            }
+        }
+    }
 }

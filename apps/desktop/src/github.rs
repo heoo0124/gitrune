@@ -229,6 +229,38 @@ pub fn list(root: &Path, filter: Filter) -> Result<Vec<Row>, String> {
     Ok(prs.iter().map(row).collect())
 }
 
+/// The three reviews GitHub accepts, in the app's own vocabulary so the view need not know
+/// `ide-github`'s enum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReviewKind {
+    Approve,
+    RequestChanges,
+    Comment,
+}
+
+impl ReviewKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            ReviewKind::Approve => "Approve",
+            ReviewKind::RequestChanges => "Request changes",
+            ReviewKind::Comment => "Comment",
+        }
+    }
+
+    /// Whether GitHub accepts this review with no words. Only an approval does.
+    pub fn allows_empty(self) -> bool {
+        self == ReviewKind::Approve
+    }
+
+    fn event(self) -> ReviewEvent {
+        match self {
+            ReviewKind::Approve => ReviewEvent::Approve,
+            ReviewKind::RequestChanges => ReviewEvent::RequestChanges,
+            ReviewKind::Comment => ReviewEvent::Comment,
+        }
+    }
+}
+
 /// The words the review buttons use, and the event each means.
 pub const REVIEW_ACTIONS: [(ReviewEvent, &str); 3] = [
     (ReviewEvent::Approve, "Approve"),
@@ -237,8 +269,13 @@ pub const REVIEW_ACTIONS: [(ReviewEvent, &str); 3] = [
 ];
 
 /// Submits a review on a pull request.
-pub fn review(root: &Path, number: u32, event: ReviewEvent, body: &str) -> Result<(), String> {
-    ide_github::submit_review(root, number, event, body).map_err(|e| e.message)
+pub fn review(root: &Path, number: u32, kind: ReviewKind, body: &str) -> Result<(), String> {
+    ide_github::submit_review(root, number, kind.event(), body).map_err(|e| e.message)
+}
+
+/// Adds a conversation comment to a pull request.
+pub fn comment(root: &Path, number: u32, body: &str) -> Result<(), String> {
+    ide_github::add_comment(root, number, body).map_err(|e| e.message)
 }
 
 /// The repository root a worker needs, cloned for the thread.

@@ -11,6 +11,7 @@ pub mod log;
 pub mod menu;
 pub mod merge_editor;
 pub mod palette;
+pub mod review;
 pub mod settings;
 pub mod shelf;
 pub mod statusbar;

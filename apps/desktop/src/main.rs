@@ -76,6 +76,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     views::hunks::layer(app, &t, &k, &mut layer);
     views::merge_editor::layer(app, &t, &k, &mut layer);
     views::worktrees::layer(app, &t, &k, &mut layer);
+    views::review::layer(app, &t, &k, &mut layer);
 
     // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
     // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.
@@ -197,6 +198,11 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
         return true;
     }
     // A credential prompt takes the caret when it opens, as the name dialog does.
+    if app.review.is_some() && !app.focused_review {
+        app.focused_review = true;
+        tx.focus_when_shown(views::review::BODY_KEY, false);
+        return true;
+    }
     if app.palette.is_some() && !app.focused_palette {
         app.focused_palette = true;
         tx.focus_when_shown(views::palette::FILTER_KEY, false);

@@ -165,6 +165,10 @@ pub struct App {
     pub pr_diff: DiffDocState,
     /// Whether the diff pane is showing the pull request rather than a working-tree file.
     pub pr_diff_open: bool,
+    /// The review dialog, while it is open.
+    pub review: Option<crate::views::review::State>,
+    /// Whether the review dialog's field has taken the caret.
+    pub focused_review: bool,
     /// The trust store, once `setup` has opened it.
     pub trust_store: Option<crate::trust::Store>,
     /// What is known about the open repository's trust.
@@ -270,6 +274,8 @@ impl Default for App {
             pr_details_error: None,
             pr_diff: DiffDocState::new(Vec::new()),
             pr_diff_open: false,
+            review: None,
+            focused_review: false,
             trust_store: None,
             trust: crate::trust::Trust::Unknown,
             welcome: false,

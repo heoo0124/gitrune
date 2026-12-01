@@ -161,6 +161,14 @@ fn details_pane(app: &App, t: &Theme, k: &Kit) -> El {
                     .truncate(),
             )
             .child(
+                Button::new("Review…")
+                    .variant(ButtonVariant::Submit)
+                    .control_size(ControlSize::Small)
+                    .on_press(|app: &mut App| app.open_review())
+                    .build(k)
+                    .key("pr-review"),
+            )
+            .child(
                 Button::new("View Diff")
                     .variant(ButtonVariant::Neutral)
                     .control_size(ControlSize::Small)
