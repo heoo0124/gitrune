@@ -39,6 +39,11 @@ use app::App;
 use rune::{App as RuneApp, AppSpec, Cx, El, Key, KeyEvent, Tx};
 use theme::Theme;
 
+/// The shell's own faces: `FONTS` carries Inter and OpenMono, and a settings value overrides the
+/// mono one at runtime.
+const DEFAULT_SANS: &str = "Inter";
+const DEFAULT_MONO: &str = "OpenMono";
+
 thread_local! {
     /// `AppSpec` takes a plain `fn() -> S`, so the repository path is handed over on the thread
     /// that creates the app.
@@ -137,6 +142,16 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
     if app.poll_push() || app.poll_history_op() || app.poll_checkout() || app.poll_shelf_op() || app.poll_merge() {
         return true;
     }
+    // The editor's mono family is a runtime setting; the sans face stays the shell's own.
+    if let Some(settings) = &app.settings {
+        let mono = settings.editor.font_family.clone();
+        if mono != app.applied_mono {
+            app.applied_mono = mono.clone();
+            let family = if mono.trim().is_empty() { DEFAULT_MONO } else { mono.as_str() };
+            tx.set_font_families(DEFAULT_SANS, family);
+            return true;
+        }
+    }
     if app.poll_credentials() {
         return true;
     }
@@ -209,7 +224,7 @@ fn main() {
 
     let spec = AppSpec {
         fonts: rune_theme_opencode::FONTS,
-        families: ("Inter", "OpenMono"),
+        families: (DEFAULT_SANS, DEFAULT_MONO),
         on_key: Some(on_key),
         poll: Some(poll),
         setup: Some(setup),

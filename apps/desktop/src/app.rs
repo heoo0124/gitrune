@@ -141,6 +141,9 @@ pub struct App {
     pub settings_filter: String,
     /// Why a settings write failed.
     pub settings_error: Option<String>,
+    /// The mono family the window was last set to, so `poll` only asks for a change when the
+    /// setting moved (the request walks every runtime on the thread).
+    pub applied_mono: String,
     /// The text fields the settings page is editing, by dotted key. `TextField` borrows a
     /// `TextEdit` from the app, so the buffer has to live here.
     pub settings_edits: std::collections::BTreeMap<String, TextEdit>,
@@ -209,6 +212,7 @@ impl Default for App {
             settings_filter: String::new(),
             settings_error: None,
             settings_edits: std::collections::BTreeMap::new(),
+            applied_mono: String::new(),
             hunks_error: None,
         }
     }
