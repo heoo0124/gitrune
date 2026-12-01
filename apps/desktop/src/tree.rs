@@ -241,4 +241,37 @@ mod tests {
         tree.toggle("src", &root).expect("closing needs no read");
         assert!(!tree.is_open("src"));
     }
+
+    /// A real directory read: the root lists what is on disk, with `.gitignore` applied. This is
+    /// the one test that touches the filesystem, because the wiring from `read_dir` to a node is
+    /// what the others cannot check.
+    #[test]
+    fn reading_a_real_directory_finds_its_entries() {
+        let dir = std::env::temp_dir().join(format!("gitrune-tree-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).expect("mkdir");
+        std::fs::write(dir.join("a.txt"), "x").expect("write");
+        std::fs::write(dir.join(".hidden"), "x").expect("write");
+
+        let mut tree = Tree::new();
+        tree.load(&dir).expect("the temp dir reads");
+        let names: Vec<String> = tree.rows(&BTreeSet::new()).iter().map(|r| r.node.name.clone()).collect();
+        assert!(names.contains(&String::from("sub")), "the folder is listed");
+        assert!(names.contains(&String::from("a.txt")), "the file is listed");
+        assert!(!names.contains(&String::from(".hidden")), "a dotfile is hidden by default");
+
+        // Opening the subfolder reads it; it is empty, so it adds no rows.
+        tree.toggle("sub", &dir).expect("sub reads");
+        assert!(tree.is_open("sub"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder that cannot be read fails rather than pretending it is empty: the app shows the
+    /// error instead of a silently missing subtree.
+    #[test]
+    fn reading_a_missing_directory_fails() {
+        let mut tree = Tree::new();
+        let missing = std::env::temp_dir().join("gitrune-tree-does-not-exist");
+        assert!(tree.load(&missing).is_err());
+    }
 }

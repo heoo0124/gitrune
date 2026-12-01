@@ -151,6 +151,8 @@ pub struct App {
     pub tree_visible: bool,
     /// The file the tree has focused, as a repository-relative path.
     pub tree_selected: Option<String>,
+    /// Where the tree's context menu opened, in window points.
+    pub tree_menu: crate::views::menu::Point,
     /// The mono family the window was last set to, so `poll` only asks for a change when the
     /// setting moved (the request walks every runtime on the thread).
     pub applied_mono: String,
@@ -226,6 +228,7 @@ impl Default for App {
             tree: crate::tree::Tree::new(),
             tree_visible: true,
             tree_selected: None,
+            tree_menu: None,
             settings_edits: std::collections::BTreeMap::new(),
             applied_mono: String::new(),
             hunks_error: None,

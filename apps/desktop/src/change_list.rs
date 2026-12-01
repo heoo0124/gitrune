@@ -47,12 +47,114 @@ impl App {
         }
     }
 
+    pub fn open_tree_menu(&mut self, point: rune::PointerPress) {
+        self.tree_menu = Some(point);
+    }
+
+    pub fn clear_tree_menu(&mut self) {
+        self.tree_menu = None;
+    }
+
     pub fn select_tree(&mut self, rel: Option<String>) {
         self.tree_selected = rel;
     }
 
     pub fn toggle_tree_visible(&mut self) {
         self.tree_visible = !self.tree_visible;
+    }
+
+    /// Creates an empty file under the selected folder (or beside the selected file) and focuses
+    /// it, as IDEA's New File does.
+    pub fn new_file(&mut self, name: &str) {
+        let Some(dir) = self.tree_target_dir() else {
+            return;
+        };
+        let path = dir.join(name);
+        match ide_vfs::create_file(&path) {
+            Ok(()) => {
+                self.load_tree();
+                let rel = self.rel_of(&path);
+                self.tree_selected = Some(rel);
+                self.say(format!("Created {name}"));
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    pub fn new_folder(&mut self, name: &str) {
+        let Some(dir) = self.tree_target_dir() else {
+            return;
+        };
+        let path = dir.join(name);
+        match ide_vfs::create_dir(&path) {
+            Ok(()) => {
+                self.load_tree();
+                self.say(format!("Created {name}"));
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// Renames the tree's focused file to `name`, in the same folder.
+    pub fn rename_tree_entry(&mut self, name: &str) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let Some(rel) = self.tree_selected.clone() else {
+            return;
+        };
+        let from = open.root.join(&rel);
+        let Some(parent) = from.parent() else {
+            return;
+        };
+        let to = parent.join(name);
+        match ide_vfs::rename(&from, &to) {
+            Ok(()) => {
+                self.load_tree();
+                self.tree_selected = Some(self.rel_of(&to));
+                self.say(format!("Renamed to {name}"));
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// Deletes the tree's focused entry through the OS trash, as IDEA's safe delete does.
+    pub fn delete_tree_entry(&mut self) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let Some(rel) = self.tree_selected.clone() else {
+            return;
+        };
+        let path = open.root.join(&rel);
+        match ide_vfs::delete(&path) {
+            Ok(()) => {
+                self.tree_selected = None;
+                self.load_tree();
+                self.refresh();
+                self.say(format!("Deleted {rel}"));
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// The folder a new entry goes in: the focused folder, or the focused file's parent, or the
+    /// repository root when nothing is focused.
+    fn tree_target_dir(&self) -> Option<std::path::PathBuf> {
+        let open = self.open.as_ref()?;
+        let Some(rel) = &self.tree_selected else {
+            return Some(open.root.clone());
+        };
+        let path = open.root.join(rel);
+        if path.is_dir() { Some(path) } else { path.parent().map(std::path::Path::to_path_buf) }
+    }
+
+    /// A path relative to the repository root, with `/` separators.
+    fn rel_of(&self, path: &Path) -> String {
+        let Some(open) = &self.open else {
+            return String::new();
+        };
+        path.strip_prefix(&open.root).unwrap_or(path).to_string_lossy().replace('\\', "/")
     }
 
     pub fn root_label(&self) -> String {

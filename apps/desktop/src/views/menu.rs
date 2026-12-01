@@ -52,7 +52,56 @@ pub fn view_options(app: &App, k: &Kit, trigger: El, layer: &mut Vec<El>) -> El 
 pub fn layer(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {
     let mut out = change_menu(app, _t, k, point);
     out.extend(log_menu(app, k, _t, app.log_menu));
+    out.extend(tree_menu(app, k, _t, app.tree_menu));
     out
+}
+
+/// The project tree's menu on a row: the file operations IDEA offers there.
+fn tree_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec<El> {
+    let Some(point) = point else {
+        return Vec::new();
+    };
+    let focused = app.tree_selected.clone();
+    let has_focus = focused.is_some();
+
+    let mut menu = Menu::new("tree-menu")
+        .trigger(rune::el())
+        .open(true)
+        .at(point.x, point.y)
+        .on_close(|app: &mut App| app.clear_tree_menu())
+        .item(MenuItem::new("New File…").on_select(|app: &mut App| {
+            app.clear_tree_menu();
+            app.open_name_dialog(crate::views::dialog::Purpose::NewFile);
+        }))
+        .item(MenuItem::new("New Folder…").on_select(|app: &mut App| {
+            app.clear_tree_menu();
+            app.open_name_dialog(crate::views::dialog::Purpose::NewFolder);
+        }));
+
+    // The rest act on a row, so they only appear when one is focused.
+    if has_focus {
+        menu = menu
+            .separator()
+            .item(MenuItem::new("Rename…").on_select(|app: &mut App| {
+                app.clear_tree_menu();
+                app.open_name_dialog(crate::views::dialog::Purpose::RenameFile);
+            }))
+            .item(MenuItem::new("Delete").danger(true).on_select(|app: &mut App| {
+                app.clear_tree_menu();
+                app.delete_tree_entry();
+            }))
+            .item(MenuItem::new("Copy Path").on_select_tx(move |app: &mut App, tx: &mut Tx| {
+                app.clear_tree_menu();
+                if let Some(rel) = app.tree_selected.clone() {
+                    tx.copy(rel);
+                    app.say("Copied the path");
+                }
+            }));
+    }
+
+    let mut layer = Vec::new();
+    let _trigger = menu.build(k, &mut layer);
+    layer
 }
 
 /// The Log tab's menu on a commit: the history operations IDEA offers there.

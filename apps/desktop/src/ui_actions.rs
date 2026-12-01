@@ -59,6 +59,12 @@ impl App {
                 let current = self.current_branch();
                 crate::views::dialog::NameDialog::with_text(purpose, &current)
             }
+            crate::views::dialog::Purpose::RenameFile => {
+                // A rename starts from the current name, so the user edits rather than retypes.
+                let current =
+                    self.tree_selected.as_deref().and_then(|rel| rel.rsplit('/').next()).unwrap_or("").to_string();
+                crate::views::dialog::NameDialog::with_text(purpose, &current)
+            }
             _ => crate::views::dialog::NameDialog::new(purpose),
         };
         self.name_dialog = Some(dialog);
@@ -92,6 +98,9 @@ impl App {
             Purpose::NewBranch => self.new_branch(value, waker),
             Purpose::NewTag => self.create_tag(value),
             Purpose::RenameBranch => self.rename_branch(value),
+            Purpose::NewFile => self.new_file(&value),
+            Purpose::NewFolder => self.new_folder(&value),
+            Purpose::RenameFile => self.rename_tree_entry(&value),
         }
     }
 

@@ -18,6 +18,12 @@ pub enum Purpose {
     NewTag,
     /// Renames the branch the picker is on; the field starts with its current name.
     RenameBranch,
+    /// A new file in the project tree.
+    NewFile,
+    /// A new folder in the project tree.
+    NewFolder,
+    /// Renames the tree's focused entry; the field starts with its current name.
+    RenameFile,
 }
 
 impl Purpose {
@@ -26,6 +32,9 @@ impl Purpose {
             Purpose::NewBranch => "New Branch",
             Purpose::NewTag => "New Tag",
             Purpose::RenameBranch => "Rename Branch",
+            Purpose::NewFile => "New File",
+            Purpose::NewFolder => "New Folder",
+            Purpose::RenameFile => "Rename",
         }
     }
 
@@ -34,6 +43,9 @@ impl Purpose {
             Purpose::NewBranch => "Branch name",
             Purpose::NewTag => "Tag name",
             Purpose::RenameBranch => "New name",
+            Purpose::NewFile => "File name",
+            Purpose::NewFolder => "Folder name",
+            Purpose::RenameFile => "New name",
         }
     }
 
@@ -42,13 +54,17 @@ impl Purpose {
             Purpose::NewBranch => "feature/my-branch",
             Purpose::NewTag => "v1.0.0",
             Purpose::RenameBranch => "feature/renamed",
+            Purpose::NewFile => "notes.md",
+            Purpose::NewFolder => "docs",
+            Purpose::RenameFile => "renamed.txt",
         }
     }
 
     pub fn ok(self) -> &'static str {
         match self {
             Purpose::NewBranch => "Create",
-            Purpose::NewTag | Purpose::RenameBranch => "Create",
+            Purpose::NewTag | Purpose::NewBranch | Purpose::NewFile | Purpose::NewFolder => "Create",
+            Purpose::RenameBranch | Purpose::RenameFile => "Rename",
         }
     }
 }

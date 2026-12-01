@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use rune::{Cursor, El, TextStyle};
+use rune::{Cursor, El, PointerPress, TextStyle, Tx};
 use rune_kit::Kit;
 
 use crate::app::App;
@@ -38,6 +38,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         let selected = app.tree_selected.as_deref() == Some(node.rel.as_str());
         let changed_here = node.changed || changed.contains(&node.rel);
         let rel = node.rel.clone();
+        let rel_menu = rel.clone();
         let name = node.name.clone();
         let depth = row.depth;
 
@@ -73,6 +74,10 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                     } else {
                         app.select_tree(Some(rel));
                     }
+                })
+                .on_secondary_press(move |app: &mut App, p: PointerPress, _tx: &mut Tx| {
+                    app.select_tree(Some(rel_menu.clone()));
+                    app.open_tree_menu(p);
                 })
                 .child(rune::text(arrow).font(ty::CHIP).color(t.fg_muted))
                 .child(rune::text(name).font(if selected { ty::BODY_STRONG } else { ty::BODY }).color(ink).truncate()),
