@@ -13,6 +13,11 @@ impl App {
         if self.busy {
             return false;
         }
+        // A commit runs the repository's hooks, so a restricted project cannot make one.
+        if !self.may(crate::trust::Op::Write) {
+            self.fail(String::from("Trust this project before committing: its hooks would run"));
+            return false;
+        }
         let message = self.message_string();
         if message.trim().is_empty() && !self.amend {
             self.fail(String::from("Specify commit message"));

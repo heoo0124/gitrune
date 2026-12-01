@@ -509,6 +509,11 @@ pub fn open_store(root: Option<&std::path::Path>) -> Option<SettingsStore> {
     Some(SettingsStore::load(&config, root))
 }
 
+/// The config directory, for the trust store that lives beside the settings.
+pub fn config_dir_for_trust() -> Option<std::path::PathBuf> {
+    config_dir()
+}
+
 /// The user's GitRune config directory: the platform's config root plus the app's identifier.
 fn config_dir() -> Option<std::path::PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")

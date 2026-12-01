@@ -241,4 +241,58 @@ impl App {
         }
         true
     }
+
+    /// Records the open repository as trusted and re-reads what the restriction was hiding.
+    pub fn trust_project(&mut self, trusted: bool) {
+        let (Some(store), Some(open)) = (&self.trust_store, &self.open) else {
+            return;
+        };
+        let root = open.root.clone();
+        let decision = if trusted { crate::trust::Trust::Trusted } else { crate::trust::Trust::Restricted };
+        match store.set(&root, decision) {
+            Ok(trust) => {
+                self.trust = trust;
+                self.say(format!("This project is now {}", trust.label()));
+                self.refresh();
+            }
+            Err(e) => self.fail(e),
+        }
+    }
+
+    /// Whether an operation may run on the open repository.
+    pub fn may(&self, op: crate::trust::Op) -> bool {
+        self.trust.allows(op)
+    }
+
+    pub fn close_welcome(&mut self) {
+        self.welcome = false;
+    }
+
+    /// Opens a recent project. The shell re-discovers the repository rather than trusting the
+    /// remembered path, which may have moved or stopped being a repository.
+    pub fn open_recent(&mut self, path: String) {
+        let root = std::path::PathBuf::from(&path);
+        match crate::git::Open::discover(&root) {
+            Some(open) => {
+                self.open = Some(open);
+                self.welcome = false;
+                self.selected = 0;
+                self.selection.clear();
+                self.refresh();
+                self.load_tree();
+                self.reload_log();
+                self.read_trust();
+                self.say(format!("Opened {path}"));
+            }
+            None => self.fail(format!("{path} is not a git repository")),
+        }
+    }
+
+    /// Reads the trust decision for the open repository.
+    pub fn read_trust(&mut self) {
+        let (Some(store), Some(open)) = (&self.trust_store, &self.open) else {
+            return;
+        };
+        self.trust = store.get(&open.root);
+    }
 }

@@ -145,6 +145,14 @@ pub struct App {
     pub settings_scope: ide_workspace::settings::SettingsScope,
     /// The action whose shortcut is being captured: the next key press becomes its binding.
     pub capturing: Option<&'static str>,
+    /// The trust store, once `setup` has opened it.
+    pub trust_store: Option<crate::trust::Store>,
+    /// What is known about the open repository's trust.
+    pub trust: crate::trust::Trust,
+    /// Whether the shell is showing the welcome screen instead of a project.
+    pub welcome: bool,
+    /// The recent projects, newest first.
+    pub recent: Vec<(String, String)>,
     /// The repository's worktrees, read with the branches.
     pub worktrees: Vec<crate::worktrees::Entry>,
     /// Whether the worktree page is showing.
@@ -233,6 +241,10 @@ impl Default for App {
             settings_error: None,
             settings_scope: ide_workspace::settings::SettingsScope::Global,
             capturing: None,
+            trust_store: None,
+            trust: crate::trust::Trust::Unknown,
+            welcome: false,
+            recent: Vec::new(),
             worktrees: Vec::new(),
             worktrees_open: false,
             merge_editor: None,

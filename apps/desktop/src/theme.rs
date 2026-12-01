@@ -32,6 +32,8 @@ pub struct Theme {
     pub fg_secondary: Color,
     /// `--fg-muted`: hints and placeholders.
     pub fg_muted: Color,
+    /// `--fg-faint`: the least important text, such as a hint on the welcome screen.
+    pub fg_faint: Color,
     /// `--accent`: the brand blue, used for the primary button.
     pub accent: Color,
     /// `--vcs-*`: the change-list marks.
@@ -66,6 +68,7 @@ impl Theme {
             fg: white,
             fg_secondary: white,
             fg_muted: white,
+            fg_faint: white,
             accent: white,
             vcs_modified: white,
             vcs_added: white,
@@ -86,6 +89,7 @@ impl Theme {
         t.fg = c("#d1d3d9", white);
         t.fg_secondary = c("#9fa2a8", white);
         t.fg_muted = c("#8c8f95", white);
+        t.fg_faint = c("#5f6269", white);
         t.accent = c("#3871e1", white);
         t.vcs_modified = c("#70aeff", white);
         t.vcs_added = c("#73bd79", white);
@@ -112,6 +116,7 @@ impl Theme {
             fg: black,
             fg_secondary: black,
             fg_muted: black,
+            fg_faint: black,
             accent: black,
             vcs_modified: black,
             vcs_added: black,
@@ -132,6 +137,7 @@ impl Theme {
         t.fg = c("#000000", black);
         t.fg_secondary = c("#5f6269", black);
         t.fg_muted = c("#818594", black);
+        t.fg_faint = c("#73767c", black);
         t.accent = c("#3871e1", black);
         t.link = c("#2f5eb9", black);
         t.success = c("#338555", black);

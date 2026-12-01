@@ -32,6 +32,7 @@ mod settings;
 mod shelf;
 mod theme;
 mod tree;
+mod trust;
 mod ui;
 mod ui_actions;
 mod views;
@@ -105,6 +106,14 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     // The tabs sit above the body, so switching between the two shapes is one click.
     let tabs = views::changes::tab_bar(app, &t);
 
+    // With no project open the shell shows its welcome screen instead of an empty tool window.
+    if app.welcome || app.open.is_none() {
+        let mut base =
+            rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer));
+        base = base.child(views::welcome::build(app, &t, &k));
+        return rune_kit::root(base, layer);
+    }
+
     // The project tree sits at the window's left edge, as IDEA's Project view does, with the
     // tool window and the diff to its right.
     let body = if app.tree_visible {
@@ -122,11 +131,12 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
         body
     };
 
-    let base = rune::col()
-        .w_full()
-        .h_full()
-        .fill(t.bg_app)
-        .child(views::titlebar::build(app, &t, &k, &mut layer))
+    let mut base = rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer));
+    // A repository the shell will not write to says so above everything else it shows.
+    if let Some(bar) = views::welcome::trust_bar(app, &t, &k) {
+        base = base.child(bar);
+    }
+    let base = base
         .child(tabs)
         // The body takes what is left; the status bar keeps its own height at the bottom.
         .child(rune::col().w_full().grow(1.0).min_h(0.0).child(body))
@@ -149,6 +159,11 @@ fn setup(app: &mut App, waker: rune::Waker) {
     let root = app.open.as_ref().map(|o| o.root.clone());
     app.settings_store = crate::settings::open_store(root.as_deref());
     app.reload_settings();
+    // The trust store sits beside the settings, so both shells see one set of decisions.
+    if let Some(config) = crate::settings::config_dir_for_trust() {
+        app.trust_store = Some(crate::trust::Store::load(&config));
+        app.read_trust();
+    }
 }
 
 /// The waker the push worker calls when it is done.
