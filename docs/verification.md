@@ -12,18 +12,47 @@
 | **CODE** | 只有代码存在，从未运行验证 |
 | **未能验证** | 没有手段验证，附原因 |
 
-**改造前那侧的根本限制（重要）**
+**改造前那侧的限制（我试了四条路，逐条记录）**
 
-Tauri 版是 GUI 应用，源码里 `src-tauri/src/main.rs` 只有 `askpass::run_helper()` 和
-`gitrune_lib::run()` 两条路径，**没有任何脚本、截图或参数化启动入口**。尝试直接执行
-`/Applications/GitRune.app/Contents/MacOS/gitrune --help` 会挂起并打开窗口（已确认并清理）。
+| 尝试 | 结果 |
+|---|---|
+| 1. 直接执行 `Contents/MacOS/gitrune --help` | ❌ 挂起并打开窗口（GUI 主程序，不是 CLI） |
+| 2. `screencapture` 抓窗口 / 全屏 | ❌ `could not create image from display` —— 屏幕录制权限未授予 |
+| 3. AppleScript 读窗口 | ❌ 进程存在但 `count of windows` 为 0；且该进程不在前台应用列表里 |
+| 4. **`Contents/Resources/bin/gitrune` CLI** | ✅ **存在且可用** |
 
-因此**改造前那侧我全部无法自动验证**。下表的「改造前」列只有两种取值：
+第 4 条推翻了我原先「完全没有自动化入口」的判断。CLI 实测：
+
+```
+$ /Applications/GitRune.app/Contents/Resources/bin/gitrune --version
+GitRune 0.1.39
+$ gitrune --help
+Usage: gitrune [options] [[--line <n>] [--column <n>] path[:line[:column]] ...]
+       gitrune diff <left> <right>
+```
+
+**它能做的**：打开文件夹为项目、打开文件、`diff <left> <right>`、启动 App。
+**它不能做的**：截图、查询界面状态、读取任何 UI 内容。
+
+实测两条命令：
+
+| 命令 | 结果 |
+|---|---|
+| `gitrune /tmp/vfy` | 退出码 0；日志 `startup: first IPC 895 ms after process start` |
+| `gitrune diff /tmp/old-a.txt /tmp/vfy/a.txt` | 退出码 0；App 拉起 |
+
+（`gitrune diff v1.0 main` 报 `v1.0: no such file or directory` —— 它收的是**文件路径**，
+不是 git revision，所以不能用来对比提交。）
+
+**证明改造前的 App 能启动、能接受 CLI 指令、能执行文件 diff。**
+
+但「能启动」不等于「某项功能可用」。**没有任何手段观察它的界面**，所以：
 
 - `存在`：从 `182a352^` 的源码里确认该功能有实现（静态代码对比）
-- `未验`：连静态确认都没做的
+- `能启动`：仅 App 整体启动这一条，见上
 
-**这不是等价对比。** 改造后是运行时证据，改造前只有源码证据——请据此判断可信度。
+**这不是等价对比。** 改造后是运行时 UI 证据（截图 + 元素树），改造前只有源码 + 一条启动日志。
+请据此判断可信度。
 
 ---
 
