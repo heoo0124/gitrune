@@ -12,6 +12,7 @@ mod app;
 mod branch_actions;
 mod branches;
 mod change_list;
+mod cleanup;
 mod commands;
 mod credentials;
 mod dock;

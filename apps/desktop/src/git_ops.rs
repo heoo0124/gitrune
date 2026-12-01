@@ -39,6 +39,28 @@ impl App {
         }
         self.busy = true;
         self.error = None;
+        // The Files page's cleanup runs before anything is staged, so what the commit records
+        // is what the rules produced rather than what happened to be on disk. The paths are
+        // collected first: cleaning reads and writes files, and doing it while `open` is
+        // borrowed would need `self` two ways.
+        let cleanup = self.settings.as_ref().map(crate::cleanup::Rules::from_settings).unwrap_or_default();
+        if !cleanup.is_empty() {
+            let mut cleaned = 0usize;
+            for change in self.included() {
+                match crate::cleanup::clean_file(&change.path, cleanup) {
+                    Ok(c) if c.happened() => cleaned += 1,
+                    Ok(_) => {}
+                    Err(e) => {
+                        self.fail(e);
+                        self.busy = false;
+                        return false;
+                    }
+                }
+            }
+            if cleaned > 0 {
+                self.say(format!("Cleaned {cleaned} file{} before committing", if cleaned == 1 { "" } else { "s" }));
+            }
+        }
         // `ide-vcs` shells out to `git` synchronously; the commit is quick enough that the
         // window does not freeze in practice, and a worker thread would need the state shared.
         // Resolved after `busy` is set so the borrow of `self.changes` does not overlap it.
