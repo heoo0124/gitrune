@@ -133,6 +133,16 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
     let tree = if app.tree_visible { Some(views::tree::build(app, &t, &k)) } else { None };
     let tool = rune::col().w_full().h_full().child(body);
     let body = crate::views::dock_layout::arrange(app.dock, tree, tool, &t, &k);
+    // The tool window bars along the left edge, which reopen a panel that was closed.
+    let body = if views::bars::enabled(app) {
+        rune::row()
+            .w_full()
+            .h_full()
+            .child(views::bars::build(app, &t, &k))
+            .child(rune::el().grow(1.0).min_w(0.0).child(body))
+    } else {
+        body
+    };
 
     let mut base = rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer));
     // A repository the shell will not write to says so above everything else it shows.

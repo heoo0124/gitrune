@@ -1,6 +1,7 @@
 // @author: yangtaiwei
 //! The shell's views. Each function returns an element tree for one region of the window.
 
+pub mod bars;
 pub mod changes;
 pub mod commit;
 pub mod dialog;

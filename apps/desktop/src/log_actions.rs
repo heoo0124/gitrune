@@ -13,7 +13,17 @@ impl App {
             return;
         };
         match crate::log::read_filtered(&open.repo, self.log_path.as_deref()) {
-            Ok(entries) => {
+            Ok(mut entries) => {
+                // Version Control › "Limit history": a big repository's log is bounded, and a
+                // person who set a limit expects the list to stop there rather than to be told
+                // it was long. A zero means no limit.
+                let limit = self.settings.as_ref().map(|s| (s.vcs.limit_history, s.vcs.history_limit as usize));
+                if let Some((true, limit)) = limit
+                    && limit > 0
+                    && entries.len() > limit
+                {
+                    entries.truncate(limit);
+                }
                 self.log_selected = self.log_selected.min(entries.len().saturating_sub(1));
                 self.log_entries = entries;
                 self.log_error = None;

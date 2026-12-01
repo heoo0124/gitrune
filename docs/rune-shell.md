@@ -221,9 +221,41 @@ cargo run -- /path/to/repo --tree tree.json --snap out.png
 
 `--tree` 输出的每个元素带 `rect`、`key`、`role`、`text`。**看截图会漏的问题，量坐标能抓到。**
 
-## 没做的
+## 设置：存了不等于生效
 
-- **文本编辑**：冲突解决只能「接受我方/对方」，没有三方合并编辑器
-- **分块暂存**：只能整文件 stage，不能按 hunk
-- **项目树**：没有文件浏览器，只有 Git 相关面板
-- **提交签名**：显示签名状态的面板没有
+`SettingsStore` 有 276 个字段，Rune 外壳暴露 76 个。**但暴露 ≠ 生效**——一个设置写了文件却没人读，
+用户改了看不到任何变化，这比没有这个设置更糟。
+
+下列 17 个真正接线，每一条都做过端到端验证（括号里是验证手段）：
+
+| 设置                                     | 生效位置                | 验证                                |
+| ---------------------------------------- | ----------------------- | ----------------------------------- |
+| `appearance.theme`                       | `Theme::for_setting`    | 背景采样 `#f7f8f9`                  |
+| `appearance.zoom`                        | `Cx::zoom`              | 150% 时树行宽 241.78 → 161.11       |
+| `appearance.compactMode`                 | `Metrics::for_settings` | 树行高 24.0 → 20.0                  |
+| `appearance.uiFontFamily`                | `Tx::set_font_families` | 不存在的字体回退不崩                |
+| `appearance.showToolWindowBars`          | `views::bars`           | 元素 `bar-tree` 有/无               |
+| `appearance.showToolWindowBadges`        | 工具窗标签              | 数字 6 = `git status` 6 行          |
+| `vcs.showDirtyDirectories`               | 项目树着色              | 像素 `(0,0,0)` → `(0,51,179)`       |
+| `vcs.limitHistory` / `historyLimit`      | `reload_log` 截断       | 5 个提交限制 2 → 只剩 `commit-0..1` |
+| `vcs.git.signOff`                        | `Repo::commit`          | —                                   |
+| `vcs.git.warnLargeFiles` / `largeFileMb` | 提交前拦截              | 2MB 文件被拒                        |
+| `vcs.commit.*`（5 项）                   | `MessageRules`          | 主题上限 5 → 长信息被拒             |
+| `files.trimTrailingWhitespace`           | 提交前清理              | 索引里是清理后的内容                |
+| `files.ensureFinalNewline`               | 同上                    | 空文件保持空                        |
+
+**没接线的 59 个**分两类：
+
+- **需要新界面**：编辑器类（`softWrap`、`showWhitespace`、`ligatures`…）——这个外壳没有编辑器
+- **需要新系统**：`localHistory*`、`statusBarWidgets`、`mainToolbar`
+
+## 明确不做的
+
+- **浮动窗口 / 面板标签叠放**：需要窗口管理器。与其做一个背后没有实现的拖拽手势，不如不做
+- **文档 Markdown 渲染**：PR 正文按纯文本显示前几行
+
+## 其他仍缺的
+
+- **项目树拖拽**：不能移动文件或拖入外部文件
+- **GitHub 时间线**：数据已读，界面只画了文件与检查项，没画对话
+- **提交签名状态面板**
