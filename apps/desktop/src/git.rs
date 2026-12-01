@@ -32,12 +32,17 @@ impl Change {
 }
 
 fn mark_kind(f: &FileStatus) -> char {
+    // A conflict wins over any other kind: git records a conflicted path with no stage 0 entry,
+    // and `ide-vcs` reports `unstaged: Conflicted` beside whatever the index holds. Checking the
+    // staged side first would let an `Added` hide it, which is how this went wrong once.
+    if f.unstaged == Some(ChangeKind::Conflicted) || f.staged == Some(ChangeKind::Conflicted) {
+        return '!';
+    }
     match f.staged.or(f.unstaged) {
         Some(ChangeKind::Added) => 'A',
         Some(ChangeKind::Deleted) => 'D',
         Some(ChangeKind::Renamed) => 'R',
         Some(ChangeKind::Untracked) => '?',
-        Some(ChangeKind::Conflicted) => '!',
         _ => 'M',
     }
 }

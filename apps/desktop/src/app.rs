@@ -145,6 +145,10 @@ pub struct App {
     pub settings_scope: ide_workspace::settings::SettingsScope,
     /// The action whose shortcut is being captured: the next key press becomes its binding.
     pub capturing: Option<&'static str>,
+    /// The three-way merge editor, when a conflicted file is open in it.
+    pub merge_editor: Option<crate::views::merge_editor::Editor>,
+    /// Why the merge editor could not read or write the file.
+    pub merge_editor_error: Option<String>,
     /// The project tree, read lazily as folders open.
     pub tree: crate::tree::Tree,
     /// Whether the project tree is showing beside the tool window.
@@ -225,6 +229,8 @@ impl Default for App {
             settings_error: None,
             settings_scope: ide_workspace::settings::SettingsScope::Global,
             capturing: None,
+            merge_editor: None,
+            merge_editor_error: None,
             tree: crate::tree::Tree::new(),
             tree_visible: true,
             tree_selected: None,

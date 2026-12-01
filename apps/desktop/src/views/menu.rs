@@ -241,7 +241,7 @@ fn change_menu(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> V
     layer
 }
 
-/// The two "Accept" items a conflicted file offers, and nothing when the focused row is not one.
+/// The three ways to settle a conflicted file: take one side, or open the merge editor.
 fn conflict_items(app: &App) -> Vec<MenuItem> {
     let Some(rel) = app.focused_conflict() else {
         return Vec::new();
@@ -256,8 +256,11 @@ fn conflict_items(app: &App) -> Vec<MenuItem> {
             })
         })
         .collect();
-    out.push(MenuItem::new("Resolve Later"));
-    // The last one only separates the accept items from the rest.
-    out.pop();
+    // The editor is for a file with more than one conflict, which is where picking one side for
+    // the whole file is the wrong answer.
+    out.push(MenuItem::new("Resolve in Editor…").key("conflict-editor").on_select(|app: &mut App| {
+        app.clear_menu();
+        app.open_merge_editor();
+    }));
     out
 }

@@ -266,4 +266,70 @@ impl App {
     pub fn message_string(&self) -> String {
         self.message.text.clone()
     }
+
+    /// Opens the three-way merge editor for the focused conflicted file.
+    pub fn open_merge_editor(&mut self) {
+        self.merge_editor = None;
+        self.merge_editor_error = None;
+        let (Some(open), Some(rel)) = (&self.open, self.focused_conflict()) else {
+            return;
+        };
+        let path = open.root.join(&rel);
+        match open.repo.merge_versions(&path, encoding_rs::UTF_8) {
+            Ok(versions) => {
+                let Some(merged) = versions.merged else {
+                    self.merge_editor_error =
+                        Some(String::from("One side deleted this file; take the other side from the menu"));
+                    return;
+                };
+                let blocks = crate::views::merge_editor::conflicts(&merged);
+                if blocks.is_empty() {
+                    self.merge_editor_error = Some(String::from("This file has no conflict left to resolve"));
+                    return;
+                }
+                let picks = vec![crate::merge::Side::Ours; blocks.len()];
+                self.merge_editor = Some(crate::views::merge_editor::Editor { rel, merged, conflicts: blocks, picks });
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    pub fn close_merge_editor(&mut self) {
+        self.merge_editor = None;
+        self.merge_editor_error = None;
+    }
+
+    /// Chooses one side for one conflict block.
+    pub fn pick_conflict(&mut self, index: usize, side: crate::merge::Side) {
+        if let Some(editor) = &mut self.merge_editor
+            && let Some(slot) = editor.picks.get_mut(index)
+        {
+            *slot = side;
+        }
+    }
+
+    /// Writes the resolved text and stages the file, which clears the conflict from the index.
+    pub fn apply_merge_editor(&mut self) {
+        let Some(editor) = &self.merge_editor else {
+            return;
+        };
+        let Some(open) = &self.open else {
+            return;
+        };
+        let text = crate::views::merge_editor::resolve(&editor.merged, &editor.picks);
+        let path = open.root.join(&editor.rel);
+        if let Err(e) = std::fs::write(&path, &text) {
+            self.merge_editor_error = Some(format!("{}: {e}", path.display()));
+            return;
+        }
+        match open.repo.stage(std::slice::from_ref(&path)) {
+            Ok(()) => {
+                let rel = editor.rel.clone();
+                self.close_merge_editor();
+                self.say(format!("Resolved {rel}"));
+                self.refresh();
+            }
+            Err(e) => self.merge_editor_error = Some(e.to_string()),
+        }
+    }
 }
