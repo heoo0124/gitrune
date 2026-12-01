@@ -200,6 +200,8 @@ fn flatten(
         }
     }
 
+    // `flatten` already advanced `depth` when it recursed into this folder, so the files here
+    // are at that level; adding one again would indent them past their own folder.
     let mut here = dir.files.clone();
     here.sort_by(|&a, &b| changes[a].rel.cmp(&changes[b].rel));
     for i in here {
@@ -231,5 +233,207 @@ pub fn split_path(rel: &str) -> (String, String) {
     match rel.rsplit_once('/') {
         Some((dir, name)) => (name.to_string(), format!("{dir}/")),
         None => (rel.to_string(), String::new()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    /// A changed file, as the change list holds it.
+    fn change(rel: &str, mark: char, staged: bool, unstaged: bool) -> Change {
+        Change { rel: rel.to_string(), mark, path: PathBuf::from(rel), included: true, staged, unstaged }
+    }
+
+    /// A modified file with both sides changed, the common case.
+    fn modified(rel: &str) -> Change {
+        change(rel, 'M', false, true)
+    }
+
+    fn no_folds() -> Folded {
+        Folded::new()
+    }
+
+    /// The file indexes a group holds, for asserting a shape without dates or labels.
+    fn files(rows: &[Row]) -> Vec<usize> {
+        rows.iter()
+            .filter_map(|r| match r {
+                Row::File { index, .. } => Some(*index),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The headings, in order, as `Group`/`Dir` names.
+    fn headings(rows: &[Row]) -> Vec<String> {
+        rows.iter()
+            .filter_map(|r| match r {
+                Row::Group { group, .. } => Some(group.label().to_string()),
+                Row::Dir { label, .. } => Some(format!("dir:{label}")),
+                Row::File { .. } => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_flat_list_groups_by_kind() {
+        let changes = vec![modified("b.rs"), change("new.rs", '?', false, false), modified("a.rs")];
+        let rows = rows(&changes, Options::default(), &no_folds());
+        // Changes come before Unversioned Files; inside a group the order is the input's.
+        assert_eq!(headings(&rows), vec!["Changes", "Unversioned Files"]);
+        assert_eq!(files(&rows), vec![0, 2, 1]);
+    }
+
+    #[test]
+    fn conflicts_come_first() {
+        let changes = vec![modified("a.rs"), change("c.rs", '!', false, false)];
+        let rows = rows(&changes, Options::default(), &no_folds());
+        assert_eq!(headings(&rows), vec!["Merge Conflicts", "Changes"]);
+        assert_eq!(files(&rows), vec![1, 0]);
+    }
+
+    #[test]
+    fn unversioned_files_start_folded() {
+        let changes = vec![modified("a.rs"), change("new.rs", '?', false, false)];
+        let rows = rows(&changes, Options::default(), &default_folded());
+        // The heading is there with its count, and nothing under it.
+        let unversioned = rows.iter().find_map(|r| match r {
+            Row::Group { group: Group::Unversioned, count, folded } => Some((*count, *folded)),
+            _ => None,
+        });
+        assert_eq!(unversioned, Some((1, true)));
+        assert_eq!(files(&rows), vec![0], "only the Changes file is listed");
+    }
+
+    #[test]
+    fn by_directory_nests_and_sorts() {
+        let changes = vec![modified("src/b.rs"), modified("docs/a.md"), modified("src/a.rs")];
+        let opts = Options { by_directory: true, by_staging: false };
+        let rows = rows(&changes, opts, &no_folds());
+        assert_eq!(headings(&rows), vec!["Changes", "dir:docs", "dir:src"]);
+        // Within a folder the files sort by path, not by their order in `changes`.
+        assert_eq!(files(&rows), vec![1, 2, 0]);
+    }
+
+    /// A chain of single-child folders is one heading, as IDEA compacts it.
+    #[test]
+    fn a_single_child_chain_becomes_one_heading() {
+        let changes = vec![modified("src/main/kotlin/App.kt")];
+        let opts = Options { by_directory: true, by_staging: false };
+        let rows = rows(&changes, opts, &no_folds());
+        assert_eq!(headings(&rows), vec!["Changes", "dir:src/main/kotlin"]);
+        assert_eq!(files(&rows), vec![0]);
+    }
+
+    /// A folder holding a file of its own is not compacted into its child. Each heading carries
+    /// only its own name — the indentation is what says which folder it is inside — so the nested
+    /// one reads `sub`, one level in.
+    #[test]
+    fn a_folder_with_its_own_file_is_not_compacted() {
+        let changes = vec![modified("src/a.rs"), modified("src/sub/b.rs")];
+        let opts = Options { by_directory: true, by_staging: false };
+        let rows = rows(&changes, opts, &no_folds());
+        assert_eq!(headings(&rows), vec!["Changes", "dir:src", "dir:sub"]);
+        // Folders come before the files of the level that holds them, so `sub` is listed above
+        // `src/a.rs` — the tree order IDEA draws.
+        assert_eq!(files(&rows), vec![1, 0]);
+        // `src` at 0, the nested folder `sub` at 1, `sub/b.rs` at 2, and `src`'s own file `a.rs`
+        // back at 1 — each row one level inside the heading that names its folder.
+        let depths: Vec<usize> = rows
+            .iter()
+            .filter_map(|r| match r {
+                Row::Dir { depth, .. } | Row::File { depth, .. } => Some(*depth),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(depths, vec![0, 1, 2, 1]);
+    }
+
+    #[test]
+    fn folding_a_directory_hides_its_files() {
+        let changes = vec![modified("src/a.rs"), modified("src/b.rs")];
+        let opts = Options { by_directory: true, by_staging: false };
+        let mut folded = Folded::new();
+        folded.insert(FoldKey::Dir(Group::Changes, "src".to_string()));
+        let rows = rows(&changes, opts, &folded);
+        assert_eq!(headings(&rows), vec!["Changes", "dir:src"]);
+        assert!(files(&rows).is_empty(), "a folded folder lists nothing");
+    }
+
+    /// Without staging-state grouping a partly staged file appears once.
+    #[test]
+    fn a_partly_staged_file_appears_once_without_staging_grouping() {
+        let changes = vec![change("a.rs", 'M', true, true)];
+        let rows = rows(&changes, Options::default(), &no_folds());
+        assert_eq!(headings(&rows), vec!["Changes"]);
+        assert_eq!(files(&rows), vec![0]);
+    }
+
+    /// With it, the same file appears under both headings, each with its own side.
+    #[test]
+    fn a_partly_staged_file_appears_under_both_with_staging_grouping() {
+        let changes = vec![change("a.rs", 'M', true, true)];
+        let opts = Options { by_directory: false, by_staging: true };
+        let rows = rows(&changes, opts, &no_folds());
+        assert_eq!(headings(&rows), vec!["Staged Changes", "Unstaged Changes"]);
+        let sides: Vec<Option<bool>> = rows
+            .iter()
+            .filter_map(|r| match r {
+                Row::File { staged, .. } => Some(*staged),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(sides, vec![Some(true), Some(false)]);
+    }
+
+    /// An untracked file is not "unstaged": git has nothing to compare it against.
+    #[test]
+    fn an_untracked_file_stays_unversioned_under_staging_grouping() {
+        let changes = vec![change("new.rs", '?', false, false), change("a.rs", 'M', false, true)];
+        let opts = Options { by_directory: false, by_staging: true };
+        let rows = rows(&changes, opts, &no_folds());
+        assert_eq!(headings(&rows), vec!["Unstaged Changes", "Unversioned Files"]);
+        assert_eq!(files(&rows), vec![1, 0]);
+    }
+
+    /// A file that is only staged appears in Staged Changes alone.
+    #[test]
+    fn a_fully_staged_file_is_only_staged() {
+        let changes = vec![change("a.rs", 'M', true, false)];
+        let opts = Options { by_directory: false, by_staging: true };
+        let rows = rows(&changes, opts, &no_folds());
+        assert_eq!(headings(&rows), vec!["Staged Changes"]);
+        assert_eq!(files(&rows), vec![0]);
+    }
+
+    #[test]
+    fn an_empty_list_has_no_rows() {
+        assert!(rows(&[], Options::default(), &no_folds()).is_empty());
+        assert!(rows(&[], Options { by_directory: true, by_staging: true }, &no_folds()).is_empty());
+    }
+
+    #[test]
+    fn split_path_separates_the_name_from_its_folder() {
+        assert_eq!(split_path("src/app/main.rs"), ("main.rs".to_string(), "src/app/".to_string()));
+        assert_eq!(split_path("main.rs"), ("main.rs".to_string(), String::new()));
+    }
+
+    /// The depth of a row, so indentation follows the tree: a compacted chain is one heading at
+    /// the level it started, and its files sit one level inside it.
+    #[test]
+    fn a_nested_file_carries_its_depth() {
+        let changes = vec![modified("src/sub/a.rs")];
+        let opts = Options { by_directory: true, by_staging: false };
+        let rows = rows(&changes, opts, &no_folds());
+        let depths: Vec<usize> = rows
+            .iter()
+            .filter_map(|r| match r {
+                Row::Dir { depth, .. } | Row::File { depth, .. } => Some(*depth),
+                _ => None,
+            })
+            .collect();
+        // `src/sub` is one heading (the chain compacts), and the file is one level inside it.
+        assert_eq!(depths, vec![0, 1]);
     }
 }
