@@ -79,6 +79,7 @@ pub enum Slot {
     Blame(crate::blame::Shared),
     Rebase(crate::rebase::Shared),
     Checkout(crate::github::CheckoutShared),
+    Compare(crate::compare::Shared),
 }
 
 /// What a finished operation did, for the caller to apply to its own state.
@@ -87,6 +88,8 @@ pub enum Finished {
     Done(String),
     /// Blame lines, which the caller keeps rather than a word about them.
     Lines(Vec<crate::blame::Line>),
+    /// A comparison, which the view draws.
+    Compared(Box<crate::compare::Comparison>),
     Failed(String),
 }
 
@@ -139,6 +142,7 @@ impl Ops {
             Slot::Blame(shared) => poll_blame(shared),
             Slot::Rebase(shared) => poll_rebase(shared),
             Slot::Checkout(shared) => poll_pr_checkout(shared),
+            Slot::Compare(shared) => poll_compare(shared),
         };
         if finished.is_some() {
             *self = Ops::Idle;
@@ -179,6 +183,15 @@ fn poll_history(shared: &history_ops::Shared) -> Option<Finished> {
         history_ops::State::Running => None,
         history_ops::State::Done(text) => Some(Finished::Done(text.clone())),
         history_ops::State::Failed(e) => Some(Finished::Failed(e.clone())),
+    }
+}
+
+fn poll_compare(shared: &crate::compare::Shared) -> Option<Finished> {
+    let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+    match &*state {
+        crate::compare::State::Running => None,
+        crate::compare::State::Done(comparison) => Some(Finished::Compared(Box::new(comparison.clone()))),
+        crate::compare::State::Failed(e) => Some(Finished::Failed(e.clone())),
     }
 }
 

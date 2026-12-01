@@ -14,10 +14,11 @@ pub enum Tab {
     Shelf,
     GitHub,
     Blame,
+    Compare,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [Tab::LocalChanges, Tab::Log, Tab::Shelf, Tab::GitHub, Tab::Blame];
+    pub const ALL: [Tab; 6] = [Tab::LocalChanges, Tab::Log, Tab::Shelf, Tab::GitHub, Tab::Blame, Tab::Compare];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -26,6 +27,7 @@ impl Tab {
             Tab::Shelf => "Shelf",
             Tab::GitHub => "GitHub",
             Tab::Blame => "Blame",
+            Tab::Compare => "Compare",
         }
     }
 }
@@ -62,6 +64,11 @@ pub struct App {
     pub rebase_entries: Vec<crate::rebase::Entry>,
     /// Whether an action dropdown is open over the todo list.
     pub rebase_menu_open: bool,
+    /// The blame view's file.
+    /// The comparison open against another revision, and the file its diff is showing.
+    pub comparison: Option<crate::compare::Comparison>,
+    pub compare_selected: usize,
+    pub compare_diff: DiffDocState,
     /// The blame view's file.
     pub blame_path: Option<String>,
     pub blame_lines: Vec<crate::blame::Line>,
@@ -268,6 +275,9 @@ impl Default for App {
             rebase_base: None,
             rebase_entries: Vec::new(),
             rebase_menu_open: false,
+            comparison: None,
+            compare_selected: 0,
+            compare_diff: DiffDocState::new(Vec::new()),
             blame_path: None,
             blame_lines: Vec::new(),
             reword_target: None,

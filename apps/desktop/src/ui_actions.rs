@@ -113,6 +113,7 @@ impl App {
             Purpose::RenameFile => self.rename_tree_entry(&value),
             Purpose::NewWorktree => self.add_worktree(&value),
             Purpose::Reword => self.commit_reword(),
+            Purpose::CompareWith => self.open_compare(value),
             Purpose::StashBranch => {
                 // The stash the menu was opened on; the dialog only carries the branch name.
                 let index = self.stash_focus.unwrap_or(0);
@@ -236,6 +237,12 @@ impl App {
             // the view draws them once they are here.
             crate::ops::Finished::Lines(lines) => {
                 self.blame_lines = lines;
+                return true;
+            }
+            crate::ops::Finished::Compared(comparison) => {
+                self.comparison = Some(*comparison);
+                self.compare_selected = 0;
+                self.say(String::from("Compared"));
                 return true;
             }
             crate::ops::Finished::Failed(e) => self.fail(e),

@@ -30,6 +30,8 @@ pub enum Purpose {
     StashBranch,
     /// A new message for the focused commit.
     Reword,
+    /// The branch or revision to compare HEAD with.
+    CompareWith,
 }
 
 impl Purpose {
@@ -44,6 +46,7 @@ impl Purpose {
             Purpose::NewWorktree => "New Worktree",
             Purpose::StashBranch => "Branch from Stash",
             Purpose::Reword => "Edit Commit Message",
+            Purpose::CompareWith => "Compare With",
         }
     }
 
@@ -58,6 +61,7 @@ impl Purpose {
             Purpose::NewWorktree => "Folder name",
             Purpose::StashBranch => "Branch name",
             Purpose::Reword => "Commit message",
+            Purpose::CompareWith => "Branch or revision",
         }
     }
 
@@ -72,6 +76,7 @@ impl Purpose {
             Purpose::NewWorktree => "project-feature",
             Purpose::StashBranch => "feature/from-stash",
             Purpose::Reword => "Fix the typo in the subject",
+            Purpose::CompareWith => "origin/main",
         }
     }
 
@@ -84,8 +89,11 @@ impl Purpose {
             | Purpose::NewFolder
             | Purpose::NewWorktree
             | Purpose::StashBranch
-            | Purpose::Reword => "Create",
+            | Purpose::Reword
+            | Purpose::CompareWith => "Create",
             Purpose::RenameBranch | Purpose::RenameFile => "Rename",
+            // A comparison is opened, not created; the button says what happens.
+            Purpose::CompareWith => "Compare",
         }
     }
 }

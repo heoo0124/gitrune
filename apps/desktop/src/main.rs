@@ -15,6 +15,7 @@ mod branches;
 mod change_list;
 mod cleanup;
 mod commands;
+mod compare;
 mod credentials;
 mod dock;
 mod git;
@@ -121,6 +122,7 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
         app::Tab::Shelf => views::shelf::build(app, &t, &k),
         app::Tab::GitHub => views::github::build(app, &t, &k),
         app::Tab::Blame => views::blame::build(app, &t, &k),
+        app::Tab::Compare => views::compare::build(app, &t, &k),
     };
 
     // The tabs sit above the body, so switching between the two shapes is one click.

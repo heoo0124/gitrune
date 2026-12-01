@@ -5,6 +5,7 @@ pub mod bars;
 pub mod blame;
 pub mod changes;
 pub mod commit;
+pub mod compare;
 pub mod dialog;
 pub mod diff;
 pub mod dock_layout;
