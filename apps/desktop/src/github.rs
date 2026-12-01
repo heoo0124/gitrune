@@ -1,0 +1,246 @@
+// @author: yangtaiwei
+//! GitHub pull requests: what `gh` says, in the shapes the views draw.
+//!
+//! `ide-github` owns every call — it runs the `gh` CLI, so there is no HTTP client here. This
+//! module reads that into the app's state, and keeps the parts that do not need the network
+//! (the filter, the sorting, the wording of a state) where they can be tested.
+
+use std::path::{Path, PathBuf};
+
+use ide_github::{GhAvailability, PrListQuery, PrStateFilter, PullRequestSummary, ReviewEvent};
+
+/// What the shell knows about `gh`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ready {
+    /// `gh` is not on the PATH, or not logged in: the tool window says which.
+    Unavailable(String),
+    /// `gh` works here; `login` is who it is signed in as, when it says.
+    Available { repo: String, login: Option<String> },
+}
+
+/// Which pull requests the list shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Filter {
+    Open,
+    Mine,
+    ReviewRequested,
+    Closed,
+}
+
+impl Filter {
+    pub const ALL: [Filter; 4] = [Filter::Open, Filter::Mine, Filter::ReviewRequested, Filter::Closed];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Filter::Open => "Open",
+            Filter::Mine => "Created by me",
+            Filter::ReviewRequested => "Review requested",
+            Filter::Closed => "Closed",
+        }
+    }
+
+    /// The `gh` query this filter means.
+    pub fn query(self) -> PrListQuery {
+        let mut q = PrListQuery {
+            state: PrStateFilter::Open,
+            author_me: false,
+            review_requested: false,
+            assignee_me: false,
+            search: String::new(),
+            limit: 100,
+        };
+        match self {
+            Filter::Open => {}
+            Filter::Mine => q.author_me = true,
+            Filter::ReviewRequested => q.review_requested = true,
+            Filter::Closed => q.state = PrStateFilter::All,
+        }
+        q
+    }
+}
+
+/// One row of the list, as the view draws it.
+#[derive(Clone)]
+pub struct Row {
+    pub number: u32,
+    pub title: String,
+    pub author: String,
+    /// `Open`, `Draft`, `Merged`, `Closed` — the word GitHub shows.
+    pub state: &'static str,
+    /// `Approved`, `Changes requested`, `Review required`, or nothing.
+    pub review: Option<&'static str>,
+    pub additions: u32,
+    pub deletions: u32,
+    pub head: String,
+    pub base: String,
+    /// Labels, capped: a pull request can carry more than a row can show.
+    pub labels: Vec<String>,
+    pub url: String,
+}
+
+/// Turns a summary into a row.
+pub fn row(pr: &PullRequestSummary) -> Row {
+    Row {
+        number: pr.number,
+        title: pr.title.clone(),
+        author: pr.author.clone(),
+        state: state_of(pr),
+        review: pr.review_decision.as_deref().and_then(review_word),
+        additions: pr.additions,
+        deletions: pr.deletions,
+        head: pr.head_ref.clone(),
+        base: pr.base_ref.clone(),
+        labels: pr.labels.iter().map(|l| l.name.clone()).take(3).collect(),
+        url: pr.url.clone(),
+    }
+}
+
+/// GitHub's word for a pull request's state: a draft is its own word, not "open".
+pub fn state_of(pr: &PullRequestSummary) -> &'static str {
+    if pr.is_draft {
+        return "Draft";
+    }
+    match pr.state {
+        ide_github::PrState::Open => "Open",
+        ide_github::PrState::Closed => "Closed",
+        ide_github::PrState::Merged => "Merged",
+    }
+}
+
+/// GitHub's review decision, in words.
+fn review_word(decision: &str) -> Option<&'static str> {
+    match decision {
+        "APPROVED" => Some("Approved"),
+        "CHANGES_REQUESTED" => Some("Changes requested"),
+        "REVIEW_REQUIRED" => Some("Review required"),
+        _ => None,
+    }
+}
+
+/// Checks whether `gh` can serve `root`, for the window's empty state.
+pub fn ready(root: &Path) -> Ready {
+    match ide_github::availability(root) {
+        GhAvailability::Ready { repo, login } => Ready::Available { repo: repo.name_with_owner, login },
+        GhAvailability::NotInstalled => Ready::Unavailable(String::from(
+            "GitHub needs the gh CLI. Install it from cli.github.com, then run `gh auth login`.",
+        )),
+        GhAvailability::NotLoggedIn { message } => {
+            Ready::Unavailable(format!("Sign in to GitHub with `gh auth login`. gh said: {message}"))
+        }
+        GhAvailability::NotGitHub { message } => {
+            Ready::Unavailable(format!("This repository has no GitHub remote. gh said: {message}"))
+        }
+        GhAvailability::Error { message } => Ready::Unavailable(format!("gh failed: {message}")),
+    }
+}
+
+/// Reads the pull requests a filter selects.
+pub fn list(root: &Path, filter: Filter) -> Result<Vec<Row>, String> {
+    let prs = ide_github::list(root, &filter.query()).map_err(|e| e.message)?;
+    Ok(prs.iter().map(row).collect())
+}
+
+/// The words the review buttons use, and the event each means.
+pub const REVIEW_ACTIONS: [(ReviewEvent, &str); 3] = [
+    (ReviewEvent::Approve, "Approve"),
+    (ReviewEvent::RequestChanges, "Request changes"),
+    (ReviewEvent::Comment, "Comment"),
+];
+
+/// Submits a review on a pull request.
+pub fn review(root: &Path, number: u32, event: ReviewEvent, body: &str) -> Result<(), String> {
+    ide_github::submit_review(root, number, event, body).map_err(|e| e.message)
+}
+
+/// The repository root a worker needs, cloned for the thread.
+pub fn root_of(root: &Path) -> PathBuf {
+    root.to_path_buf()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ide_github::{PrLabel, PrState};
+
+    fn summary(draft: bool, state: PrState, review: Option<&str>) -> PullRequestSummary {
+        PullRequestSummary {
+            number: 7,
+            title: String::from("Add the branch picker"),
+            author: String::from("alice"),
+            state,
+            is_draft: draft,
+            head_ref: String::from("feature/picker"),
+            base_ref: String::from("main"),
+            created_at: String::new(),
+            updated_at: String::new(),
+            labels: vec![PrLabel { name: String::from("ready"), color: String::new() }],
+            review_decision: review.map(str::to_string),
+            url: String::from("https://github.com/o/r/pull/7"),
+            additions: 40,
+            deletions: 3,
+        }
+    }
+
+    /// A draft is its own state word: GitHub does not call it open, and a row that did would
+    /// say a draft is ready for review.
+    #[test]
+    fn a_draft_is_not_open() {
+        assert_eq!(state_of(&summary(true, PrState::Open, None)), "Draft");
+        assert_eq!(state_of(&summary(false, PrState::Open, None)), "Open");
+        assert_eq!(state_of(&summary(false, PrState::Merged, None)), "Merged");
+        assert_eq!(state_of(&summary(false, PrState::Closed, None)), "Closed");
+    }
+
+    /// Only the three decisions GitHub sends become words; anything else (a null, a new value)
+    /// shows nothing rather than a guessed label.
+    #[test]
+    fn review_decisions_become_words() {
+        assert_eq!(review_word("APPROVED"), Some("Approved"));
+        assert_eq!(review_word("CHANGES_REQUESTED"), Some("Changes requested"));
+        assert_eq!(review_word("REVIEW_REQUIRED"), Some("Review required"));
+        assert_eq!(review_word("SOMETHING_NEW"), None);
+    }
+
+    /// A row caps its labels: three fit beside a title, and a pull request can carry ten.
+    #[test]
+    fn labels_are_capped() {
+        let mut pr = summary(false, PrState::Open, None);
+        pr.labels = (0..10).map(|i| PrLabel { name: format!("l{i}"), color: String::new() }).collect();
+        assert_eq!(row(&pr).labels.len(), 3);
+    }
+
+    /// Each filter maps to the query `gh` expects: only "closed" widens the state, and the two
+    /// "me" filters are the qualifiers GitHub itself uses.
+    #[test]
+    fn filters_map_to_queries() {
+        assert_eq!(Filter::Open.query().state, PrStateFilter::Open);
+        assert!(!Filter::Open.query().author_me);
+
+        assert!(Filter::Mine.query().author_me);
+        assert_eq!(Filter::Mine.query().state, PrStateFilter::Open, "mine still means open");
+
+        assert!(Filter::ReviewRequested.query().review_requested);
+
+        assert_eq!(Filter::Closed.query().state, PrStateFilter::All);
+        assert!(!Filter::Closed.query().author_me);
+    }
+
+    /// Every filter has a label, and they are distinct: the tabs are the only way to tell them
+    /// apart.
+    #[test]
+    fn every_filter_is_labelled_once() {
+        let mut seen = std::collections::HashSet::new();
+        for f in Filter::ALL {
+            assert!(seen.insert(f.label()), "duplicate label {}", f.label());
+            assert!(!f.label().trim().is_empty());
+        }
+    }
+
+    /// The review buttons cover the three events GitHub accepts.
+    #[test]
+    fn the_review_actions_are_the_three_events() {
+        assert_eq!(REVIEW_ACTIONS.len(), 3);
+        let labels: Vec<&str> = REVIEW_ACTIONS.iter().map(|(_, l)| *l).collect();
+        assert_eq!(labels, vec!["Approve", "Request changes", "Comment"]);
+    }
+}

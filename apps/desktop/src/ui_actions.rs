@@ -20,6 +20,9 @@ impl App {
         if tab == Tab::Shelf {
             self.reload_shelves();
         }
+        if tab == Tab::GitHub && self.gh.is_none() {
+            self.reload_pull_requests();
+        }
     }
 
     pub fn toggle_history(&mut self) {
@@ -294,5 +297,33 @@ impl App {
             return;
         };
         self.trust = store.get(&open.root);
+    }
+
+    /// Reads whether `gh` can serve this project, and the list behind the current filter.
+    pub fn reload_pull_requests(&mut self) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let root = open.root.clone();
+        self.gh = Some(crate::github::ready(&root));
+        if !matches!(self.gh, Some(crate::github::Ready::Available { .. })) {
+            self.pull_requests.clear();
+            return;
+        }
+        match crate::github::list(&root, self.pr_filter) {
+            Ok(rows) => {
+                self.pull_requests = rows;
+                self.pr_error = None;
+            }
+            Err(e) => {
+                self.pull_requests.clear();
+                self.pr_error = Some(e);
+            }
+        }
+    }
+
+    pub fn set_pr_filter(&mut self, filter: crate::github::Filter) {
+        self.pr_filter = filter;
+        self.reload_pull_requests();
     }
 }

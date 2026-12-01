@@ -16,6 +16,7 @@ mod commands;
 mod credentials;
 mod git;
 mod git_ops;
+mod github;
 mod graph;
 mod groups;
 mod history;
@@ -101,6 +102,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
         }
         app::Tab::Log => views::log::build(app, &t, &k),
         app::Tab::Shelf => views::shelf::build(app, &t, &k),
+        app::Tab::GitHub => views::github::build(app, &t, &k),
     };
 
     // The tabs sit above the body, so switching between the two shapes is one click.

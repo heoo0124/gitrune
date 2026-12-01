@@ -22,6 +22,8 @@ ide-core = { path = "../../crates/ide-core" }
 ide-ssh = { path = "../../crates/ide-ssh" }
 # The layered settings store (defaults -> global -> project).
 ide-workspace = { path = "../../crates/ide-workspace" }
+# Pull requests through the gh CLI.
+ide-github = { path = "../../crates/ide-github" }
 # Reading a directory with its gitignore and exclude annotations.
 ide-vfs = { path = "../../crates/ide-vfs" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "f93467ec2b85322bff24caf0b2c71321538c8eca", default-features = false, features = ["accessibility", "metal-backend", "svg"] }

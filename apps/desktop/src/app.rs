@@ -12,16 +12,18 @@ pub enum Tab {
     LocalChanges,
     Log,
     Shelf,
+    GitHub,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 3] = [Tab::LocalChanges, Tab::Log, Tab::Shelf];
+    pub const ALL: [Tab; 4] = [Tab::LocalChanges, Tab::Log, Tab::Shelf, Tab::GitHub];
 
     pub fn label(self) -> &'static str {
         match self {
             Tab::LocalChanges => "Local Changes",
             Tab::Log => "Log",
             Tab::Shelf => "Shelf",
+            Tab::GitHub => "GitHub",
         }
     }
 }
@@ -145,6 +147,14 @@ pub struct App {
     pub settings_scope: ide_workspace::settings::SettingsScope,
     /// The action whose shortcut is being captured: the next key press becomes its binding.
     pub capturing: Option<&'static str>,
+    /// Whether `gh` can serve this project, and who it is signed in as.
+    pub gh: Option<crate::github::Ready>,
+    /// The pull requests the filter selects.
+    pub pull_requests: Vec<crate::github::Row>,
+    /// The list's filter.
+    pub pr_filter: crate::github::Filter,
+    /// Why the list could not be read.
+    pub pr_error: Option<String>,
     /// The trust store, once `setup` has opened it.
     pub trust_store: Option<crate::trust::Store>,
     /// What is known about the open repository's trust.
@@ -241,6 +251,10 @@ impl Default for App {
             settings_error: None,
             settings_scope: ide_workspace::settings::SettingsScope::Global,
             capturing: None,
+            gh: None,
+            pull_requests: Vec::new(),
+            pr_filter: crate::github::Filter::Open,
+            pr_error: None,
             trust_store: None,
             trust: crate::trust::Trust::Unknown,
             welcome: false,
