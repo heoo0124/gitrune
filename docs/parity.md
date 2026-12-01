@@ -58,7 +58,7 @@
 | Stash push / apply / drop   | ✅   | Pop 后 stash 归零、`f.txt` 恢复                                    |
 | 从 stash 建分支             | ✅   | 切到 `from-stash`、stash 归零                                      |
 | Shelves（`.gitrune/shelf`） | ✅   | —                                                                  |
-| Changelists                 | ✅   | 变更列表顶部显示列表与文件数；`.gitrune/changelists.json` 读写验证 |
+| Changelists                 | ✅   | 顶部显示列表与文件数；右键 Move to Changelist… 把文件移入，`.gitrune/changelists.json` 记下 `"a.txt": "feature"` |
 
 ## 5. GitHub
 
@@ -82,10 +82,10 @@
 | Diff 查看器（并排 / 统一）               | ✅   | `opencode-code-view`，`set_mode` 已验证                                                                           |
 | 词级高亮                                 | ✅   | 由 `opencode-code-view` 提供                                                                                      |
 | 折叠 / 展开                              | ✅   | `ExpandMode::Expand` 已验证                                                                                       |
-| 变更导航                                 | ✅   | 折叠/展开与模式切换已验证；`opencode-code-view` 提供跳转                                                          |
+| 变更导航                                 | ⊘   | **此前标 ✅ 是错的**：元素树检查 diff 内部只有 `df0`/`df0.c1` 等行元素，没有任何导航控件。`opencode-code-view` 的跳转能力未被接出 |
 | CodeMirror 语法高亮                      | ⊘    | **范围外**：GitRune 的定义就是剥离代码开发面（README「What this is」）。Rune 版没有文本编辑器，因此不需要语法高亮 |
 | 查找替换 / 多光标 / 键位                 | ⊘    | 同上，属于编辑器能力                                                                                              |
-| 键位捕获（IntelliJ / Eclipse / VS Code） | ✅   | `keymap` 页可捕获与重置                                                                                           |
+| 键位捕获（IntelliJ / Eclipse / VS Code） | ✅   | 捕获/重置已验证；预设真实生效：intellij 显示 `⌘↩ ⌘K ⌘R`，eclipse 显示 `⌃↩ ⌃K ⌃R`                                |
 
 ---
 

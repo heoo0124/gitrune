@@ -117,6 +117,22 @@ impl App {
             Purpose::Reword => self.commit_reword(),
             Purpose::CompareWith => self.open_compare(value),
             Purpose::BrowseRevision => self.open_revision(value),
+            Purpose::MoveChangelist => {
+                // The dialog carries a name; the file records an id, so the name is resolved
+                // against the lists that exist rather than turned into a new id.
+                let wanted = value.trim().to_lowercase();
+                let id = self
+                    .changelists
+                    .lists
+                    .iter()
+                    .find(|l| l.name.to_lowercase() == wanted)
+                    .map(|l| l.id.clone());
+                match (id, self.changes.get(self.selected).map(|c| c.rel.clone())) {
+                    (Some(id), Some(rel)) => self.move_to_changelist(rel, id),
+                    (None, _) => self.fail(format!("No changelist called {value}")),
+                    (_, None) => self.fail(String::from("No changed file is focused")),
+                }
+            }
             Purpose::StashBranch => {
                 // The stash the menu was opened on; the dialog only carries the branch name.
                 let index = self.stash_focus.unwrap_or(0);

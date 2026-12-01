@@ -283,6 +283,13 @@ fn change_menu(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> V
                 app.show_file_history(rel);
             }
         }))
+        // A changed file can be filed under another list, which is what makes changelists a
+        // grouping rather than a decoration. One item per list that is not the one the file is
+        // already in, so the menu never offers a move that changes nothing.
+        .item(MenuItem::new("Move to Changelist…").on_select(|app: &mut App| {
+            app.clear_menu();
+            app.open_name_dialog(crate::views::dialog::Purpose::MoveChangelist);
+        }))
         .item(MenuItem::new("Shelve Changes…").on_select(|app: &mut App| {
             app.clear_menu();
             app.shelve_selected(crate::waker());

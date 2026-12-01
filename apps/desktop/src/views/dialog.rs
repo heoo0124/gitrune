@@ -34,6 +34,8 @@ pub enum Purpose {
     CompareWith,
     /// The revision to browse.
     BrowseRevision,
+    /// The changelist a changed file moves into, by name.
+    MoveChangelist,
 }
 
 impl Purpose {
@@ -50,6 +52,7 @@ impl Purpose {
             Purpose::Reword => "Edit Commit Message",
             Purpose::CompareWith => "Compare With",
             Purpose::BrowseRevision => "Browse Revision",
+            Purpose::MoveChangelist => "Move to Changelist",
         }
     }
 
@@ -66,6 +69,7 @@ impl Purpose {
             Purpose::Reword => "Commit message",
             Purpose::CompareWith => "Branch or revision",
             Purpose::BrowseRevision => "Revision",
+            Purpose::MoveChangelist => "List name",
         }
     }
 
@@ -82,6 +86,7 @@ impl Purpose {
             Purpose::Reword => "Fix the typo in the subject",
             Purpose::CompareWith => "origin/main",
             Purpose::BrowseRevision => "HEAD~1",
+            Purpose::MoveChangelist => "Feature",
         }
     }
 
@@ -97,6 +102,7 @@ impl Purpose {
             | Purpose::Reword
             | Purpose::CompareWith
             | Purpose::BrowseRevision => "Create",
+            Purpose::MoveChangelist => "Move",
             Purpose::RenameBranch | Purpose::RenameFile => "Rename",
             // A comparison is opened, not created; the button says what happens.
             Purpose::CompareWith | Purpose::BrowseRevision => "Open",

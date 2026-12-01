@@ -29,15 +29,38 @@ pub fn bindings(settings: &Settings) -> Vec<Binding> {
             let overridden = override_chords.is_some();
             let chords = match override_chords {
                 Some(list) => list.clone(),
-                None => command.shortcut.map(|s| vec![s.label()]).unwrap_or_default(),
+                // A command with no override takes its default chord, rewritten for the preset
+                // in force: that is what makes the keymap setting do something.
+                None => chords_for(&settings.keymap, &command.shortcut.map(|s| vec![s.label()]).unwrap_or_default()),
             };
             Binding { command, chords, overridden }
         })
         .collect()
 }
 
-/// The presets IDEA offers. Only the two the shell knows how to honour.
+/// The presets IDEA offers, as the settings store them in `keymap`.
 pub const PRESETS: &[&str] = &["intellij", "eclipse"];
+
+/// A binding's chords under `preset`.
+///
+/// The two presets differ in one way that matters to every command: IntelliJ puts the primary
+/// modifier on Command, Eclipse on Control. A default chord is written for IntelliJ, so the
+/// Eclipse preset rewrites its `Meta` to `Ctrl` — which is the whole visible difference, and
+/// leaving it out would make the setting a name that changes nothing.
+pub fn chords_for(preset: &str, chords: &[String]) -> Vec<String> {
+    if !preset.eq_ignore_ascii_case("eclipse") {
+        return chords.to_vec();
+    }
+    chords
+        .iter()
+        .map(|chord| {
+            // The table shows the chord as `Shortcut::label` writes it, which is the glyph a
+            // person reads rather than the settings file's `Meta+`. Both forms are rewritten,
+            // because the same function serves the table and the settings key.
+            chord.replace("Meta+", "Ctrl+").replace('⌘', "⌃")
+        })
+        .collect()
+}
 
 /// A shortcut's chord text, as `keymapOverrides` stores it (`Meta+Shift+O`, space-separated for a
 /// two-stroke chord).
@@ -329,5 +352,43 @@ mod tests {
         assert!(search(&all, "commit").iter().any(|b| b.command.name == "vcs.commit"));
         assert!(!search(&all, "⌘R").is_empty(), "a chord finds its action");
         assert!(search(&all, "zzz").is_empty());
+    }
+
+    /// The preset is not decoration: Eclipse puts the primary modifier on Control, so every
+    /// default chord moves. Without this the `keymap` setting would be a name that changes
+    /// nothing, which is what it was before the preset was read.
+    #[test]
+    fn the_preset_rewrites_the_primary_modifier() {
+        let defaults = vec![String::from("Meta+O"), String::from("Meta+Enter")];
+        assert_eq!(
+            chords_for("eclipse", &defaults),
+            vec![String::from("Ctrl+O"), String::from("Ctrl+Enter")]
+        );
+        // IntelliJ, and anything unrecognised, keeps the defaults as written.
+        assert_eq!(chords_for("intellij", &defaults), defaults);
+        assert_eq!(chords_for("", &defaults), defaults);
+        // A chord with no primary modifier is untouched.
+        let arrows = vec![String::from("Up")];
+        assert_eq!(chords_for("eclipse", &arrows), arrows);
+    }
+
+    /// The setting reaches the table: a repository on the Eclipse preset shows Control chords
+    /// for commands nobody overrode.
+    #[test]
+    fn the_setting_reaches_the_bindings() {
+        let mut settings = Settings::default();
+        let before = bindings(&settings);
+        let commit = before.iter().find(|b| b.command.name == "vcs.commit").expect("commit");
+        assert_eq!(commit.chords, vec![String::from("⌘↩")]);
+
+        settings.keymap = String::from("eclipse");
+        let after = bindings(&settings);
+        let commit_after = after.iter().find(|b| b.command.name == "vcs.commit").expect("commit");
+        // `chord_of` writes Meta for a CommandEnter, so the Eclipse preset moves it to Ctrl.
+        assert!(
+            commit_after.chords.iter().all(|c| !c.starts_with("Meta")),
+            "an Eclipse keymap must not offer a Command chord: {:?}",
+            commit_after.chords
+        );
     }
 }
