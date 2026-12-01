@@ -117,6 +117,45 @@ fn review_word(decision: &str) -> Option<&'static str> {
     }
 }
 
+/// A pull request's details, as the pane draws them.
+pub struct Details {
+    pub number: u32,
+    pub title: String,
+    pub body: String,
+    pub author: String,
+    /// GitHub's merge box: `CLEAN`, `BLOCKED`, `DIRTY`, and the rest.
+    pub merge_state: String,
+    /// Whether the branches can be merged at all.
+    pub mergeable: String,
+    /// Each check's name and whether it passed.
+    pub checks: Vec<(String, bool)>,
+    /// The changed files with their counts.
+    pub files: Vec<(String, u32, u32)>,
+    /// The conversation: who said what.
+    pub timeline: Vec<(String, String)>,
+}
+
+/// Reads one pull request's details.
+pub fn details(root: &Path, number: u32) -> Result<Details, String> {
+    let d = ide_github::view(root, number).map_err(|e| e.message)?;
+    Ok(Details {
+        number: d.summary.number,
+        title: d.summary.title.clone(),
+        body: d.body.clone(),
+        author: d.summary.author.clone(),
+        merge_state: d.merge_state_status.clone(),
+        mergeable: d.mergeable.clone(),
+        checks: d.checks.iter().map(|c| (c.name.clone(), check_passed(c.status))).collect(),
+        files: d.files.iter().map(|f| (f.path.clone(), f.additions, f.deletions)).collect(),
+        timeline: d.timeline.iter().map(|item| (item.author.clone(), item.body.clone())).collect(),
+    })
+}
+
+/// Whether a check is green. A check still running is not: a merge waits for it.
+fn check_passed(status: ide_github::CheckStatus) -> bool {
+    matches!(status, ide_github::CheckStatus::Success)
+}
+
 /// Checks whether `gh` can serve `root`, for the window's empty state.
 pub fn ready(root: &Path) -> Ready {
     match ide_github::availability(root) {

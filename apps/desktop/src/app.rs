@@ -155,6 +155,12 @@ pub struct App {
     pub pr_filter: crate::github::Filter,
     /// Why the list could not be read.
     pub pr_error: Option<String>,
+    /// The pull request the list has focused, when one is open.
+    pub pr_selected: Option<u32>,
+    /// That pull request's details.
+    pub pr_details: Option<crate::github::Details>,
+    /// Why the details could not be read.
+    pub pr_details_error: Option<String>,
     /// The trust store, once `setup` has opened it.
     pub trust_store: Option<crate::trust::Store>,
     /// What is known about the open repository's trust.
@@ -255,6 +261,9 @@ impl Default for App {
             pull_requests: Vec::new(),
             pr_filter: crate::github::Filter::Open,
             pr_error: None,
+            pr_selected: None,
+            pr_details: None,
+            pr_details_error: None,
             trust_store: None,
             trust: crate::trust::Trust::Unknown,
             welcome: false,

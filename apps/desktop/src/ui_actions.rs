@@ -326,4 +326,25 @@ impl App {
         self.pr_filter = filter;
         self.reload_pull_requests();
     }
+
+    /// Focuses a pull request and reads its details.
+    pub fn select_pr(&mut self, number: u32) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let root = open.root.clone();
+        self.pr_selected = Some(number);
+        self.pr_details = None;
+        self.pr_details_error = None;
+        match crate::github::details(&root, number) {
+            Ok(details) => self.pr_details = Some(details),
+            Err(e) => self.pr_details_error = Some(e),
+        }
+    }
+
+    pub fn close_pr(&mut self) {
+        self.pr_selected = None;
+        self.pr_details = None;
+        self.pr_details_error = None;
+    }
 }
