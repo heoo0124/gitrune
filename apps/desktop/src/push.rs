@@ -108,3 +108,33 @@ fn summary(lines: &[String], action: Action) -> String {
         .find(|l| !l.is_empty())
         .map_or_else(|| action.label().to_string(), str::to_string)
 }
+
+/// Pushes one tag to `remote`, on the same worker slot the branch pushes use.
+pub fn push_tag(root: PathBuf, tag: String, remote: String, waker: Waker) -> Shared {
+    let shared: Shared = Arc::new(Mutex::new(State::Running));
+    let state = Arc::clone(&shared);
+    std::thread::spawn(move || {
+        let lines = Mutex::new(Vec::<String>::new());
+        let outcome = match Repo::discover(&root) {
+            Ok(Some(repo)) => {
+                let cancel = ide_core::CancellationToken::new();
+                let collect = |line: String| {
+                    lines.lock().unwrap_or_else(|p| p.into_inner()).push(line);
+                };
+                repo.push_tag(&tag, &remote, &cancel, &collect)
+                    .map(|()| format!("Pushed the tag {tag} to {remote}"))
+                    .map_err(|e| e.to_string())
+            }
+            Ok(None) => Err(String::from("not a git repository")),
+            Err(e) => Err(e.to_string()),
+        };
+        let mut guard = state.lock().unwrap_or_else(|p| p.into_inner());
+        *guard = match outcome {
+            Ok(message) => State::Done(message),
+            Err(e) => State::Failed(e),
+        };
+        drop(guard);
+        waker();
+    });
+    shared
+}

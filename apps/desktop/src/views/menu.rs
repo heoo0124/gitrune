@@ -133,7 +133,31 @@ fn log_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec<
         .item(MenuItem::new("New Tag…").on_select(|app: &mut App| {
             app.clear_log_menu();
             app.open_name_dialog(crate::views::dialog::Purpose::NewTag);
-        }))
+        }));
+
+    // The tags on this commit: each can be pushed or deleted, which is what IDEA's menu offers
+    // on a decorated row.
+    for tag in tags_on(app, entry) {
+        let push = tag.clone();
+        let delete = tag.clone();
+        menu = menu
+            .item(MenuItem::new(format!("Push Tag {tag}…")).on_select(move |app: &mut App| {
+                app.clear_log_menu();
+                app.push_tag(push.clone(), crate::waker());
+            }))
+            .item(MenuItem::new(format!("Delete Tag {tag}")).danger(true).on_select(move |app: &mut App| {
+                app.clear_log_menu();
+                app.delete_tag(delete.clone());
+            }));
+    }
+    if app.last_deleted_tag.is_some() {
+        menu = menu.item(MenuItem::new("Put the Tag Back").on_select(|app: &mut App| {
+            app.clear_log_menu();
+            app.restore_tag();
+        }));
+    }
+
+    menu = menu
         .separator()
         .item(MenuItem::new("Cherry-Pick").on_select(|app: &mut App| {
             app.clear_log_menu();
@@ -160,6 +184,27 @@ fn log_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec<
     let mut layer = Vec::new();
     let _trigger = menu.build(k, &mut layer);
     layer
+}
+
+/// The tags a commit carries, as their plain names.
+///
+/// `Entry.refs` holds branches and tags together and a tag's marker has already been stripped by
+/// the time it reaches the row, so the list is taken from the repository instead: it is one call,
+/// and guessing which chip is a tag from its name would offer to push a branch as a tag.
+fn tags_on(app: &App, entry: &crate::log::Entry) -> Vec<String> {
+    let Some(open) = &app.open else {
+        return Vec::new();
+    };
+    let Ok(tags) = open.repo.tags() else {
+        return Vec::new();
+    };
+    let refs = open.repo.log_refs().unwrap_or_default();
+    tags.into_iter()
+        .filter(|tag| {
+            refs.get(&format!("tag: {tag}")).map(|id| id == &entry.id).unwrap_or(false)
+                || refs.get(&format!("refs/tags/{tag}")).map(|id| id == &entry.id).unwrap_or(false)
+        })
+        .collect()
 }
 
 fn change_menu(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> Vec<El> {

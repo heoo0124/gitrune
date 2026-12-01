@@ -46,6 +46,8 @@ pub struct App {
     pub log_selected: usize,
     /// When set, the log lists only the commits that touched this repository-relative path.
     pub log_filter: crate::log::Filter,
+    /// The tag deleted last, kept so it can be put back in this session.
+    pub last_deleted_tag: Option<ide_vcs::DeletedTag>,
     /// The filter bar's editable buffers, which are copied into `log_filter` on Search.
     pub log_fields: crate::views::log::FilterFields,
     /// The focused commit's changes, read when the selection moves.
@@ -235,6 +237,7 @@ impl Default for App {
             log_entries: Vec::new(),
             log_selected: 0,
             log_filter: crate::log::Filter::default(),
+            last_deleted_tag: None,
             log_fields: crate::views::log::FilterFields::default(),
             log_details: None,
             log_details_error: None,

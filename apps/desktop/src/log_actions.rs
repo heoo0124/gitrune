@@ -147,4 +147,62 @@ impl App {
         self.log_fields = crate::views::log::FilterFields::default();
         self.reload_log();
     }
+
+    /// Deletes a tag, asking nothing: the caller confirms, as IDEA does before it removes a ref.
+    ///
+    /// It returns a value that can restore the tag, and this shell keeps it in hand for the same
+    /// session — a deleted tag that was not meant is the kind of mistake one wants back.
+    pub fn delete_tag(&mut self, name: String) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        match open.repo.delete_tag(&name) {
+            Ok(deleted) => {
+                self.last_deleted_tag = Some(deleted);
+                self.say(format!("Deleted the tag {name}"));
+                self.reload_log();
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// Puts back the tag deleted last, message and all.
+    pub fn restore_tag(&mut self) {
+        let (Some(open), Some(deleted)) = (&self.open, self.last_deleted_tag.take()) else {
+            return;
+        };
+        match open.repo.restore_tag(&deleted) {
+            Ok(()) => {
+                self.say(String::from("Put the tag back"));
+                self.reload_log();
+            }
+            Err(e) => {
+                self.last_deleted_tag = Some(deleted);
+                self.fail(e.to_string());
+            }
+        }
+    }
+
+    /// Pushes a tag to the remote the branch tracks, or `origin`.
+    pub fn push_tag(&mut self, name: String, waker: rune::Waker) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let remote = self
+            .branches
+            .iter()
+            .find(|b| b.current)
+            .and_then(|b| b.upstream.clone())
+            .and_then(|u| u.split('/').next().map(str::to_string))
+            .unwrap_or_else(|| String::from("origin"));
+        if !self.ops.can_start(crate::ops::Kind::Push) {
+            return;
+        }
+        // A tag push is a network operation like any other, so it goes on the same worker slot.
+        let root = open.root.clone();
+        let tag = name.clone();
+        let slot = crate::ops::Slot::Network(crate::push::push_tag(root, tag.clone(), remote, waker));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Push, slot);
+        self.say(format!("Pushing the tag {tag}…"));
+    }
 }
