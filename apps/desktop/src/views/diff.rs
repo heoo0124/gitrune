@@ -3,11 +3,12 @@
 
 use opencode_code_view::diff::DiffViewer;
 use opencode_ui::palette::pal;
-use rune::{El, TextStyle};
+use rune::El;
 use rune_kit::Kit;
 
 use crate::app::App;
 use crate::theme::Theme;
+use crate::ui::ty;
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     if app.changes.is_empty() {
@@ -38,5 +39,5 @@ fn empty(message: &str, t: &Theme) -> El {
         .h_full()
         .center()
         .fill(t.bg_app)
-        .child(rune::text(message.to_string()).font(TextStyle::new(12.0, 400.0)).color(t.fg_muted))
+        .child(rune::text(message.to_string()).font(ty::BODY).color(t.fg_muted))
 }

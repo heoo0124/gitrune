@@ -1,11 +1,12 @@
 // @author: yangtaiwei
 //! The window's top bar: which repository is open, how many changes it has, and Refresh.
 
-use rune::{El, TextStyle};
+use rune::El;
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem};
 
 use crate::app::App;
 use crate::theme::Theme;
+use crate::ui::ty;
 
 const BAR_H: f32 = 36.0;
 
@@ -40,8 +41,8 @@ pub fn build(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
         .items_center()
         .fill(t.bg_elev)
         .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-        .child(rune::text(app.root_label()).font(TextStyle::new(12.0, 500.0)).color(t.fg_secondary))
-        .child(rune::text(format!("· {summary}")).font(TextStyle::new(12.0, 400.0)).color(t.fg_muted))
+        .child(rune::text(app.root_label()).font(ty::BODY_STRONG).color(t.fg_secondary))
+        .child(rune::text(format!("· {summary}")).font(ty::BODY).color(t.fg_muted))
         .child(rune::el().w(1.0).h(16.0).fill(t.border))
         // The current branch, and the picker: IDEA puts it in the status bar; a commit window
         // reads better with it beside the repository name.

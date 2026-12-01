@@ -4,11 +4,12 @@
 //! A shelf is a patch kept under `.gitrune/shelf`; picking one restores it, and "Remove after
 //! apply" decides whether it stays. The list is short enough to draw in full.
 
-use rune::{Cursor, El, TextStyle};
+use rune::{Cursor, El};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use crate::app::App;
 use crate::theme::Theme;
+use crate::ui::ty;
 
 const ROW_H: f32 = 44.0;
 
@@ -18,7 +19,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
             .w_full()
             .h_full()
             .center()
-            .child(rune::text("No shelved changes").font(TextStyle::new(12.0, 400.0)).color(t.fg_muted));
+            .child(rune::text("No shelved changes").font(ty::BODY).color(t.fg_muted));
     }
 
     let mut list = rune::col().w_full().py(4.0);
@@ -38,8 +39,8 @@ fn shelf_row(app: &App, t: &Theme, k: &Kit, i: usize, shelf: &crate::shelf::Entr
         .grow(1.0)
         .min_w(0.0)
         .gap(1.0)
-        .child(rune::text(shelf.name.clone()).font(TextStyle::new(12.0, 500.0)).color(t.fg).truncate())
-        .child(rune::text(format!("{files}  ·  {}", shelf.date)).font(TextStyle::new(11.0, 400.0)).color(t.fg_muted));
+        .child(rune::text(shelf.name.clone()).font(ty::BODY_STRONG).color(t.fg).truncate())
+        .child(rune::text(format!("{files}  ·  {}", shelf.date)).font(ty::META).color(t.fg_muted));
 
     let apply = Button::new("Apply")
         .variant(ButtonVariant::Neutral)

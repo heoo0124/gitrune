@@ -4,11 +4,12 @@
 //! `rune_kit::Dialog` owns the modal surface, the scrim, focus and Escape; this module supplies
 //! the field, an OK/Cancel pair and the state behind them.
 
-use rune::{El, TextEdit, TextStyle};
+use rune::{El, TextEdit};
 use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Kit, TextField};
 
 use crate::app::App;
 use crate::theme::Theme;
+use crate::ui::ty;
 
 /// What the dialog is asking for. Each purpose names its title and what OK does.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -156,7 +157,7 @@ fn name(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
 
     let mut body = rune::col().w_full().gap(10.0).child(field);
     if let Some(error) = &dialog.error {
-        body = body.child(rune::text(error.clone()).font(TextStyle::new(11.5, 400.0)).color(t.danger));
+        body = body.child(rune::text(error.clone()).font(ty::CAPTION).color(t.danger));
     }
     body = body.child(
         rune::row()

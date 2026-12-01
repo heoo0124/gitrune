@@ -12,6 +12,7 @@ mod app;
 mod branch_actions;
 mod branches;
 mod change_list;
+mod commands;
 mod credentials;
 mod git;
 mod git_ops;
@@ -26,6 +27,7 @@ mod merge;
 mod push;
 mod shelf;
 mod theme;
+mod ui;
 mod ui_actions;
 mod views;
 
@@ -57,6 +59,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     // in the same layer stack.
     let mut layer: Vec<El> = views::menu::layer(app, &t, &k, app.menu);
     views::dialog::layer(app, &t, &k, &mut layer);
+    views::palette::layer(app, &t, &k, &mut layer);
 
     // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
     // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.
@@ -124,6 +127,11 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
         return true;
     }
     // A credential prompt takes the caret when it opens, as the name dialog does.
+    if app.palette.is_some() && !app.focused_palette {
+        app.focused_palette = true;
+        tx.focus_when_shown(views::palette::FILTER_KEY, false);
+        return true;
+    }
     if app.credential_prompt.is_some() && !app.focused_credential {
         app.focused_credential = true;
         tx.focus_when_shown(views::dialog::CREDENTIAL_FOCUS_KEY, false);
@@ -145,57 +153,28 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
 }
 
 fn on_key(app: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
-    match &k.key {
-        // Up and Down move whichever list the current tab shows.
-        Key::Down => {
-            match app.tab {
-                app::Tab::Log => app.move_commit(1),
-                // The change list and the shelf list both have one focus; neither moves on a
-                // tab that does not own it.
-                app::Tab::LocalChanges => app.move_selection(1),
-                app::Tab::Shelf => {}
-            }
-            true
-        }
-        Key::Up => {
-            match app.tab {
-                app::Tab::Log => app.move_commit(-1),
-                app::Tab::LocalChanges => app.move_selection(-1),
-                app::Tab::Shelf => {}
-            }
-            true
-        }
-        // ⌘↩ commits, as IDEA's commit window does.
-        Key::Text(t) if t == "\r" && k.mods.cmd => {
-            app.commit();
-            true
-        }
-        // ⌘K puts the caret in the message, as GitRune's own shortcut does.
-        Key::Command('k') => {
-            tx.focus(views::commit::MESSAGE_KEY, false);
-            true
-        }
-        // ⌘1 / ⌘2 / ⌘3 switch tabs, the order IDEA numbers its tool windows.
-        Key::Command('1') => {
-            app.show_tab(app::Tab::LocalChanges);
-            true
-        }
-        Key::Command('2') => {
-            app.show_tab(app::Tab::Log);
-            true
-        }
-        Key::Command('3') => {
-            app.show_tab(app::Tab::Shelf);
-            true
-        }
-        // ⌘R refreshes, replacing the toolbar's button for the common case.
-        Key::Command('r') => {
-            app.notice = None;
-            app.refresh();
-            true
-        }
-        _ => false,
+    // The key is resolved against the command registry rather than a match here, so a command's
+    // shortcut, its title and its palette entry are one fact.
+    let shortcut = match &k.key {
+        Key::Text(t) if t == "\r" && k.mods.cmd => Some(commands::Shortcut::CommandEnter),
+        Key::Command(c) => Some(commands::Shortcut::Command(*c)),
+        Key::Up => Some(commands::Shortcut::Up),
+        Key::Down => Some(commands::Shortcut::Down),
+        _ => None,
+    };
+    let Some(shortcut) = shortcut else {
+        return false;
+    };
+    let Some(command) = commands::by_shortcut(shortcut) else {
+        return false;
+    };
+    // ⌘K is about focus, not state, so it is the one command the registry cannot run alone.
+    if command.id == commands::Id::FocusMessage {
+        tx.focus(views::commit::MESSAGE_KEY, false);
+        return true;
     }
+    app.run_command(command.id, waker());
+    true
 }
 
 fn main() {

@@ -7,5 +7,6 @@ pub mod dialog;
 pub mod diff;
 pub mod log;
 pub mod menu;
+pub mod palette;
 pub mod shelf;
 pub mod titlebar;

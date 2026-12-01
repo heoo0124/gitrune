@@ -1,11 +1,12 @@
 // @author: yangtaiwei
 //! The commit panel: the message field, Amend, the Commit button and the result line.
 
-use rune::{El, TextStyle};
+use rune::El;
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, TextArea};
 
 use crate::app::App;
 use crate::theme::Theme;
+use crate::ui::ty;
 
 /// The message field's key. `TextArea` puts it on its wrapper and the focusable field is the
 /// `input` inside; `Tx::focus_when_shown` finds that child from the wrapper's key.
@@ -28,7 +29,7 @@ fn result_line(text: &str, color: rune::Color) -> El {
         .h(20.0)
         .px(12.0)
         .items_center()
-        .child(rune::text(text.to_string()).font(TextStyle::new(11.5, 400.0)).color(color).truncate())
+        .child(rune::text(text.to_string()).font(ty::CAPTION).color(color).truncate())
 }
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
@@ -42,7 +43,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .pt(10.0)
         .pb(6.0)
         .items_center()
-        .child(rune::text("Commit Message").font(TextStyle::new(11.5, 600.0)).color(t.fg_secondary))
+        .child(rune::text("Commit Message").font(ty::SECTION).color(t.fg_secondary))
         .child(rune::el().grow(1.0))
         .child(
             Button::new(history_label)
@@ -81,7 +82,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                     .items_center()
                     .cursor(rune::Cursor::Pointer)
                     .on_press(move |app: &mut App| app.use_history(i))
-                    .child(rune::text(subject).font(TextStyle::new(11.5, 400.0)).color(t.fg_secondary)),
+                    .child(rune::text(subject).font(ty::CAPTION).color(t.fg_secondary)),
             );
         }
         list

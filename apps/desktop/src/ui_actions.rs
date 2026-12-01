@@ -120,4 +120,60 @@ impl App {
             prompter.answer(pending.id, answer, remember);
         }
     }
+
+    /// Opens or closes the command palette, starting from an empty filter each time.
+    pub fn toggle_palette(&mut self) {
+        if self.palette.is_some() {
+            self.close_palette();
+        } else {
+            self.palette = Some(crate::views::palette::State::new());
+            self.focused_palette = false;
+        }
+    }
+
+    pub fn close_palette(&mut self) {
+        self.palette = None;
+        self.focused_palette = false;
+    }
+
+    /// A new filter resets the highlight to the first row, so Return runs what is at the top.
+    pub fn palette_filter_changed(&mut self) {
+        if let Some(p) = &mut self.palette {
+            p.selected = 0;
+        }
+    }
+
+    /// The palette's row moves with the arrows.
+    pub fn move_palette(&mut self, delta: isize) {
+        let Some(p) = &self.palette else {
+            return;
+        };
+        let count = crate::commands::search(&p.value()).len();
+        if count == 0 {
+            return;
+        }
+        let next = (p.selected as isize + delta).clamp(0, count as isize - 1) as usize;
+        if let Some(p) = &mut self.palette {
+            p.selected = next;
+        }
+    }
+
+    /// Runs the highlighted command and closes the palette.
+    pub fn run_palette_selected(&mut self, waker: rune::Waker) {
+        let Some(p) = &self.palette else {
+            return;
+        };
+        let matches = crate::commands::search(&p.value());
+        let Some(command) = matches.get(p.selected).copied() else {
+            return;
+        };
+        self.close_palette();
+        self.run_command(command.id, waker);
+    }
+
+    /// Runs one command by id, from a row's press.
+    pub fn run_palette_command(&mut self, id: crate::commands::Id, waker: rune::Waker) {
+        self.close_palette();
+        self.run_command(id, waker);
+    }
 }

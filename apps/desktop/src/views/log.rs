@@ -13,6 +13,7 @@ use crate::app::App;
 use crate::graph::{Row as GraphRow, Segment};
 use crate::log::Entry;
 use crate::theme::Theme;
+use crate::ui::ty;
 
 const ROW_H: f32 = 26.0;
 /// Horizontal distance between two lanes.
@@ -29,14 +30,10 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
             .w_full()
             .h_full()
             .padding(12.0)
-            .child(rune::text(error.clone()).font(TextStyle::new(12.0, 400.0)).color(t.danger));
+            .child(rune::text(error.clone()).font(ty::BODY).color(t.danger));
     }
     if app.log_entries.is_empty() {
-        return rune::col()
-            .w_full()
-            .h_full()
-            .center()
-            .child(rune::text("No commits").font(TextStyle::new(12.0, 400.0)).color(t.fg_muted));
+        return rune::col().w_full().h_full().center().child(rune::text("No commits").font(ty::BODY).color(t.fg_muted));
     }
 
     let mut list = rune::col().w_full().py(2.0);
@@ -56,8 +53,8 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                 .gap(6.0)
                 .items_center()
                 .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-                .child(rune::text("History of ").font(TextStyle::new(11.5, 400.0)).color(t.fg_muted))
-                .child(rune::text(path.clone()).font(TextStyle::new(11.5, 500.0)).color(t.fg).truncate())
+                .child(rune::text("History of ").font(ty::CAPTION).color(t.fg_muted))
+                .child(rune::text(path.clone()).font(ty::CAPTION).color(t.fg).truncate())
                 .child(rune::el().grow(1.0))
                 .child(
                     rune_kit::Button::new("Show All")
@@ -97,16 +94,14 @@ fn details(app: &App, t: &Theme, k: &Kit) -> El {
         .pt(10.0)
         .pb(6.0)
         .gap(2.0)
-        .child(rune::text(entry.summary.clone()).font(TextStyle::new(13.0, 600.0)).color(t.fg_strong).truncate());
+        .child(rune::text(entry.summary.clone()).font(ty::TITLE).color(t.fg_strong).truncate());
     let body_text: String = entry.message.lines().skip(1).collect::<Vec<_>>().join("\n");
     if !body_text.trim().is_empty() {
-        head = head.child(
-            rune::text(body_text.trim().to_string()).font(TextStyle::new(11.5, 400.0)).color(t.fg_secondary).truncate(),
-        );
+        head = head.child(rune::text(body_text.trim().to_string()).font(ty::CAPTION).color(t.fg_secondary).truncate());
     }
     head = head.child(
         rune::text(format!("{}  ·  {}  ·  {}", entry.author, entry.date, entry.short_id))
-            .font(TextStyle::new(11.0, 400.0))
+            .font(ty::META)
             .color(t.fg_muted),
     );
 
@@ -139,13 +134,11 @@ fn details(app: &App, t: &Theme, k: &Kit) -> El {
 }
 
 fn empty_line(message: &str, t: &Theme, danger: bool) -> El {
-    rune::col().w_full().grow(1.0).center().child(
-        rune::text(message.to_string()).font(TextStyle::new(12.0, 400.0)).color(if danger {
-            t.danger
-        } else {
-            t.fg_muted
-        }),
-    )
+    rune::col().w_full().grow(1.0).center().child(rune::text(message.to_string()).font(ty::BODY).color(if danger {
+        t.danger
+    } else {
+        t.fg_muted
+    }))
 }
 
 fn commit_row(app: &App, t: &Theme, i: usize, entry: &Entry) -> El {
@@ -189,9 +182,9 @@ fn commit_row(app: &App, t: &Theme, i: usize, entry: &Entry) -> El {
             .truncate(),
     )
     .child(rune::el().grow(1.0))
-    .child(rune::text(entry.author.clone()).font(TextStyle::new(11.0, 400.0)).color(t.fg_muted))
-    .child(rune::text(entry.date.clone()).font(TextStyle::new(11.0, 400.0)).color(t.fg_muted))
-    .child(rune::text(entry.short_id.clone()).font(TextStyle::new(11.0, 500.0)).color(t.vcs_modified))
+    .child(rune::text(entry.author.clone()).font(ty::META).color(t.fg_muted))
+    .child(rune::text(entry.date.clone()).font(ty::META).color(t.fg_muted))
+    .child(rune::text(entry.short_id.clone()).font(ty::META).color(t.vcs_modified))
 }
 
 /// A branch or tag label: a rounded pill in the accent for `HEAD`, a muted one otherwise.
@@ -204,7 +197,7 @@ fn ref_chip(name: &str, t: &Theme) -> El {
         .items_center()
         .radius(3.0)
         .fill(bg)
-        .child(rune::text(name.to_string()).font(TextStyle::new(10.0, 500.0)).color(fg))
+        .child(rune::text(name.to_string()).font(ty::CHIP).color(fg))
 }
 
 /// One of the eight lane colours, cycling so neighbouring lanes never match.

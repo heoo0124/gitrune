@@ -122,6 +122,10 @@ pub struct App {
     pub focused_message: bool,
     /// The open hunk picker: the file it is for and its blocks. `None` when closed.
     pub hunks: Option<(String, Vec<crate::hunks::Hunk>)>,
+    /// The command palette while it is open.
+    pub palette: Option<crate::views::palette::State>,
+    /// Whether the palette's field has taken the caret.
+    pub focused_palette: bool,
     /// Why the hunk picker could not read the file.
     pub hunks_error: Option<String>,
 }
@@ -177,6 +181,8 @@ impl Default for App {
             rules: MessageRules::default(),
             focused_message: false,
             hunks: None,
+            palette: None,
+            focused_palette: false,
             hunks_error: None,
         }
     }
