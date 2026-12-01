@@ -241,4 +241,83 @@ mod tests {
         let second = State::default().layout(&nodes);
         assert_eq!(first[0].color, second[0].color);
     }
+
+    /// A commit with no parents ends its lane: nothing leaves the row below it.
+    #[test]
+    fn the_root_ends_its_lane() {
+        let p = [String::from("root")];
+        let nodes = vec![node("child", &p), node("root", &[])];
+        let rows = State::default().layout(&nodes);
+        assert_eq!(rows[1].down.len(), 0, "the root has no lines leaving it");
+        assert_eq!(rows[1].up.len(), 1, "the child's line still enters it");
+    }
+
+    /// The octopus case: three parents open two extra lanes, and every one of them is drawn.
+    #[test]
+    fn an_octopus_merge_opens_a_lane_per_extra_parent() {
+        let parents = [String::from("a"), String::from("b"), String::from("c")];
+        let nodes = vec![node("m", &parents), node("a", &[]), node("b", &[]), node("c", &[])];
+        let rows = State::default().layout(&nodes);
+        assert_eq!(rows[0].down.len(), 1 + 2, "first parent keeps the lane, two open");
+        assert_eq!(rows[0].width, 3, "three lanes are spanned");
+        // Each parent lands in its own lane.
+        let parents_lanes: Vec<usize> = rows[1..].iter().map(|r| r.lane).collect();
+        let mut sorted = parents_lanes.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, vec![0, 1, 2], "each parent occupies a distinct lane");
+    }
+
+    /// Lanes stay put while they live: a side branch does not shuffle the main line's column.
+    #[test]
+    fn a_long_side_branch_keeps_the_main_lane_in_place() {
+        // main: a1 -> a2 -> base; side: b1 -> b2 -> base, merged at m.
+        let m_parents = [String::from("a1"), String::from("b1")];
+        let a1p = [String::from("a2")];
+        let a2p = [String::from("base")];
+        let b1p = [String::from("b2")];
+        let b2p = [String::from("base")];
+        let nodes = vec![
+            node("m", &m_parents),
+            node("a1", &a1p),
+            node("b1", &b1p),
+            node("a2", &a2p),
+            node("b2", &b2p),
+            node("base", &[]),
+        ];
+        let rows = State::default().layout(&nodes);
+        assert_eq!(rows[0].lane, 0);
+        assert_eq!(rows[1].lane, 0, "the first parent's line stays in lane 0");
+        assert_eq!(rows[2].lane, 1, "the side branch keeps lane 1");
+        assert_eq!(rows[3].lane, 0);
+        assert_eq!(rows[4].lane, 1);
+    }
+
+    /// Layout is incremental: laying out the first half and then the rest from the returned
+    /// state gives the same rows as laying out everything at once. The log pages that way.
+    #[test]
+    fn laying_out_in_pages_matches_one_pass() {
+        let p = [String::from("b")];
+        let nodes = vec![node("a", &p), node("b", &[])];
+        let whole = State::default().layout(&nodes);
+
+        let mut pages = State::default();
+        let first = pages.layout(&nodes[..1]);
+        let second = pages.layout(&nodes[1..]);
+        let joined: Vec<Row> = first.into_iter().chain(second).collect();
+
+        assert_eq!(joined.len(), whole.len());
+        for (a, b) in joined.iter().zip(&whole) {
+            assert_eq!((a.lane, a.color, a.width), (b.lane, b.color, b.width));
+        }
+    }
+
+    /// An empty page lays nothing out and does not disturb the state.
+    #[test]
+    fn an_empty_page_is_harmless() {
+        let mut state = State::default();
+        assert!(state.layout(&[]).is_empty());
+        let p = [String::from("b")];
+        let rows = state.layout(&[node("a", &p)]);
+        assert_eq!(rows.len(), 1);
+    }
 }
