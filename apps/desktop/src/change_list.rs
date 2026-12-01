@@ -1,0 +1,239 @@
+// @author: yangtaiwei
+//! Reading the working tree, the change list's selection and its view options.
+//!
+//! These are `impl App` blocks; the state itself lives in `app`.
+
+use std::path::Path;
+
+use opencode_code_view::diff::DiffDocState;
+use rune_kit::diff::DiffMode;
+
+use crate::app::App;
+use crate::git::{Change, Open};
+
+use opencode_code_view::data::parse_diff_entry;
+
+impl App {
+    pub fn open_repository(path: &Path) -> Self {
+        let mut app = App { open: Open::discover(path), ..App::default() };
+        if let Some(open) = &app.open {
+            app.history = crate::history::load(&open.root);
+        }
+        app.refresh();
+        app
+    }
+
+    pub fn root_label(&self) -> String {
+        self.open.as_ref().map(|o| o.root.display().to_string()).unwrap_or_else(|| String::from("no repository"))
+    }
+
+    /// Re-reads the status, keeping the selection on the same file when it is still changed.
+    pub fn refresh(&mut self) {
+        let Some(open) = &self.open else {
+            self.changes.clear();
+            self.diffs.clear();
+            self.staged_diffs.clear();
+            return;
+        };
+        let previous = self.changes.get(self.selected).map(|c| c.rel.clone());
+        let changes = open.changes();
+        let (split, wrap) = (self.diff_split, self.diff_wrap);
+        self.diffs = changes.iter().map(|c| diff_state(open, c, false, split, wrap)).collect();
+        if self.diffs.is_empty() {
+            // `DiffViewer` wants a reference to a document, and the view indexes by the focused
+            // row; one empty document keeps that index valid with no changes at all.
+            self.diffs.push(DiffDocState::new(Vec::new()));
+        }
+        // Only ask git for the staged side when there is one; an unstaged file gets an empty
+        // document rather than a wasted `git diff --cached`.
+        self.staged_diffs = changes
+            .iter()
+            .map(|c| if c.staged { diff_state(open, c, true, split, wrap) } else { DiffDocState::new(Vec::new()) })
+            .collect();
+        if self.staged_diffs.is_empty() {
+            self.staged_diffs.push(DiffDocState::new(Vec::new()));
+        }
+        self.selected = previous
+            .and_then(|rel| changes.iter().position(|c| c.rel == rel))
+            .unwrap_or_else(|| self.selected.min(changes.len().saturating_sub(1)));
+        self.changes = changes;
+        self.branches = crate::branches::read(&open.repo);
+        self.shelves = crate::shelf::read(&open.root);
+        self.merging = crate::merge::in_progress(&open.repo);
+        // Rows moved as files changed; keep the focus on a row that still exists.
+        self.selection.clear();
+        if !self.changes.is_empty() {
+            self.selection.insert(self.selected);
+            self.anchor = self.selected;
+        }
+    }
+
+    /// A row click: plain replaces the selection, ⇧ takes the range from the anchor, ⌘ toggles
+    /// the one row, as IDEA's change list does.
+    pub fn click(&mut self, i: usize, shift: bool, cmd: bool) {
+        if shift {
+            let (from, to) = (self.anchor.min(i), self.anchor.max(i));
+            self.selection = (from..=to).collect();
+        } else if cmd {
+            if !self.selection.remove(&i) {
+                self.selection.insert(i);
+            }
+            self.anchor = i;
+        } else {
+            self.selection.clear();
+            self.selection.insert(i);
+            self.anchor = i;
+        }
+        self.selected = i;
+    }
+
+    /// Every row the user picked, in list order.
+    pub fn selected_rows(&self) -> Vec<usize> {
+        self.selection.iter().copied().filter(|&i| i < self.changes.len()).collect()
+    }
+
+    pub fn is_selected(&self, i: usize) -> bool {
+        self.selection.contains(&i)
+    }
+
+    /// Keyboard movement collapses the selection to the row it lands on, as a plain click does.
+    pub fn move_selection(&mut self, delta: isize) {
+        if self.changes.is_empty() {
+            return;
+        }
+        let last = self.changes.len() - 1;
+        let next = (self.selected as isize + delta).clamp(0, last as isize) as usize;
+        self.click(next, false, false);
+    }
+
+    pub fn toggle_included(&mut self, i: usize) {
+        if let Some(change) = self.changes.get_mut(i) {
+            change.included = !change.included;
+        }
+    }
+
+    /// The rows the next commit carries.
+    pub fn included(&self) -> Vec<&Change> {
+        self.changes.iter().filter(|c| c.included).collect()
+    }
+
+    pub fn included_count(&self) -> usize {
+        self.changes.iter().filter(|c| c.included).count()
+    }
+
+    /// Selects every changed file, as IDEA's Select All does.
+    pub fn select_all(&mut self) {
+        self.selection = (0..self.changes.len()).collect();
+    }
+
+    /// Folds or unfolds a heading: a group, or a folder when Group by Directory is on.
+    pub fn toggle(&mut self, key: crate::groups::FoldKey) {
+        if !self.folded.remove(&key) {
+            self.folded.insert(key);
+        }
+    }
+
+    /// A group heading's checkbox: sets every file of the group to `included`.
+    pub fn set_included(&mut self, rows: &[usize], included: bool) {
+        for &i in rows {
+            if let Some(change) = self.changes.get_mut(i) {
+                change.included = included;
+            }
+        }
+    }
+
+    /// The rows the View Options menu toggles.
+    pub fn toggle_by_directory(&mut self) {
+        self.options.by_directory = !self.options.by_directory;
+        // Folder folds belong to the old shape; start the new one unfolded.
+        self.folded.retain(|k| matches!(k, crate::groups::FoldKey::Group(_)));
+    }
+
+    pub fn toggle_by_staging(&mut self) {
+        self.options.by_staging = !self.options.by_staging;
+        self.folded.retain(|k| matches!(k, crate::groups::FoldKey::Group(_)));
+    }
+
+    /// The list's rows, built fresh from the state the view draws.
+    pub fn rows(&self) -> Vec<crate::groups::Row> {
+        crate::groups::rows(&self.changes, self.options, &self.folded)
+    }
+
+    /// Switches every diff between one column and side by side.
+    ///
+    /// `DiffDocState` carries the mode itself, so the documents are walked rather than the
+    /// viewer being configured per frame.
+    pub fn toggle_diff_split(&mut self) {
+        self.diff_split = !self.diff_split;
+        self.apply_diff_options();
+    }
+
+    pub fn toggle_diff_wrap(&mut self) {
+        self.diff_wrap = !self.diff_wrap;
+        self.apply_diff_options();
+    }
+
+    fn apply_diff_options(&mut self) {
+        let mode = if self.diff_split { DiffMode::Split } else { DiffMode::Unified };
+        for doc in self.diffs.iter_mut().chain(self.staged_diffs.iter_mut()) {
+            doc.set_mode(mode);
+            doc.set_wrap(self.diff_wrap);
+        }
+        if let Some(details) = &mut self.log_details {
+            details.diff.set_mode(mode);
+            details.diff.set_wrap(self.diff_wrap);
+        }
+    }
+
+    /// The selected files' absolute paths, one per line, for the menu's Copy Path.
+    pub fn selected_paths_text(&self) -> String {
+        self.selected_rows()
+            .iter()
+            .filter_map(|&i| self.changes.get(i))
+            .map(|c| c.path.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// A conflicted row, for the menu to know whether to offer the accept items.
+    pub fn focused_conflict(&self) -> Option<String> {
+        self.changes.get(self.selected).filter(|c| c.mark == '!').map(|c| c.rel.clone())
+    }
+
+    /// Which list of documents the pane reads: the staged side, or the working-tree side.
+    fn side_diffs(&self) -> &[DiffDocState] {
+        if self.diff_side == Some(true) { &self.staged_diffs } else { &self.diffs }
+    }
+
+    fn side_diffs_mut(&mut self) -> &mut [DiffDocState] {
+        if self.diff_side == Some(true) { &mut self.staged_diffs } else { &mut self.diffs }
+    }
+
+    /// The diff the pane shows. Both document lists are kept non-empty (see `refresh`), so the
+    /// focused row always has an entry.
+    pub fn current_diff(&self) -> &DiffDocState {
+        let i = self.selected.min(self.side_diffs().len() - 1);
+        &self.side_diffs()[i]
+    }
+
+    /// The mutable handle `DiffViewer` needs for its own scroll and selection state.
+    pub fn current_diff_mut(&mut self) -> &mut DiffDocState {
+        let i = self.selected.min(self.side_diffs_mut().len() - 1);
+        &mut self.side_diffs_mut()[i]
+    }
+}
+
+/// `ide-vcs` already prints git's own patch format (`--src-prefix=a/ --dst-prefix=b/`), which
+/// is exactly what the viewer's parser reads, so nothing is translated here.
+pub(crate) fn diff_state(open: &Open, change: &Change, staged: bool, split: bool, wrap: bool) -> DiffDocState {
+    let patch = open.diff_of(change, staged);
+    if patch.trim().is_empty() {
+        return DiffDocState::new(Vec::new());
+    }
+    let entry = serde_json::json!([{ "file": change.rel, "status": "modified", "patch": patch }]);
+    let files: Vec<_> = entry.as_array().unwrap().iter().filter_map(parse_diff_entry).collect();
+    let mut doc = DiffDocState::new(files);
+    doc.set_mode(if split { DiffMode::Split } else { DiffMode::Unified });
+    doc.set_wrap(wrap);
+    doc
+}

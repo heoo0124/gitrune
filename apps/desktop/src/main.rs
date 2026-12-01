@@ -9,18 +9,23 @@
 //!   cargo run -- [repo-path] --snap out.png     headless still
 
 mod app;
+mod branch_actions;
 mod branches;
+mod change_list;
 mod credentials;
 mod git;
+mod git_ops;
 mod graph;
 mod groups;
 mod history;
 mod history_ops;
 mod log;
+mod log_actions;
 mod merge;
 mod push;
 mod shelf;
 mod theme;
+mod ui_actions;
 mod views;
 
 use std::path::PathBuf;
