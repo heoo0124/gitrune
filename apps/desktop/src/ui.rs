@@ -122,7 +122,69 @@ pub mod ty {
     pub const CHIP: TextStyle = TextStyle::new(10.0, 500.0);
 }
 
-/// The fixed sizes the views share.
+/// The sizes the views share, at the density the settings ask for.
+///
+/// IDEA's Appearance › "Compact mode" narrows the rows and the paddings, which is the difference
+/// between fitting a change list on a laptop screen and not. The values are the defaults; the
+/// compact column is what that switch selects.
+#[derive(Clone, Copy)]
+pub struct Metrics {
+    pub header_h: f32,
+    pub row_h: f32,
+    pub row_tall_h: f32,
+    pub bar_h: f32,
+    pub tabs_h: f32,
+    pub result_h: f32,
+    pub chip_h: f32,
+    pub indent: f32,
+}
+
+impl Default for Metrics {
+    fn default() -> Self {
+        Self::regular()
+    }
+}
+
+impl Metrics {
+    /// The default density.
+    pub const fn regular() -> Self {
+        Self {
+            header_h: 26.0,
+            row_h: 24.0,
+            row_tall_h: 44.0,
+            bar_h: 36.0,
+            tabs_h: 28.0,
+            result_h: 20.0,
+            chip_h: 16.0,
+            indent: 14.0,
+        }
+    }
+
+    /// The density IDEA's Compact mode asks for: the rows and the strips lose a quarter, the
+    /// indent a fifth. The chips keep their size, since their text does.
+    pub const fn compact() -> Self {
+        Self {
+            header_h: 22.0,
+            row_h: 20.0,
+            row_tall_h: 38.0,
+            bar_h: 30.0,
+            tabs_h: 24.0,
+            result_h: 18.0,
+            chip_h: 16.0,
+            indent: 11.0,
+        }
+    }
+
+    pub fn for_settings(settings: Option<&ide_core::settings::Settings>) -> Self {
+        match settings {
+            Some(s) if s.appearance.compact_mode => Self::compact(),
+            _ => Self::regular(),
+        }
+    }
+}
+
+/// The fixed sizes the views share, at the regular density. A view that wants the setting's
+/// density takes the `Metrics` from the app instead.
 pub mod metrics {
     /// A section heading's row.
     pub const HEADER_H: f32 = 26.0;
@@ -171,5 +233,37 @@ mod tests {
         assert!(ty::TITLE.size > ty::BODY.size);
         assert!(ty::SECTION.weight >= ty::BODY.weight);
         assert!(ty::CHIP.size < ty::META.size, "a chip is the smallest label");
+    }
+
+    /// Compact mode narrows every strip and row that carries a list, and keeps the chip: its
+    /// size follows the text inside it, which does not shrink.
+    #[test]
+    fn compact_is_narrower_everywhere_it_matters() {
+        let regular = Metrics::regular();
+        let compact = Metrics::compact();
+        for (name, r, c) in [
+            ("row", regular.row_h, compact.row_h),
+            ("tall row", regular.row_tall_h, compact.row_tall_h),
+            ("bar", regular.bar_h, compact.bar_h),
+            ("tabs", regular.tabs_h, compact.tabs_h),
+            ("header", regular.header_h, compact.header_h),
+            ("result", regular.result_h, compact.result_h),
+            ("indent", regular.indent, compact.indent),
+        ] {
+            assert!(c < r, "{name} must shrink: {c} is not below {r}");
+        }
+        assert_eq!(compact.chip_h, regular.chip_h, "a chip's text does not shrink");
+    }
+
+    /// The setting picks the density, and with no settings at all the regular one applies.
+    #[test]
+    fn the_setting_picks_the_density() {
+        assert_eq!(Metrics::for_settings(None).row_h, Metrics::regular().row_h);
+
+        let mut settings = ide_core::settings::Settings::default();
+        assert_eq!(Metrics::for_settings(Some(&settings)).row_h, Metrics::regular().row_h);
+
+        settings.appearance.compact_mode = true;
+        assert_eq!(Metrics::for_settings(Some(&settings)).row_h, Metrics::compact().row_h);
     }
 }

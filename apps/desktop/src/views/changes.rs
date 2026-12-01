@@ -10,14 +10,17 @@ use rune_kit::{Checkbox, Kit};
 use crate::app::App;
 use crate::groups::{self, FoldKey, Group, Row};
 use crate::theme::Theme;
-use crate::ui::{metrics, ty};
+use crate::ui::{Metrics, ty};
 
-const ROW_H: f32 = metrics::ROW_H;
-const GROUP_H: f32 = metrics::HEADER_H;
+/// The row heights this view draws at: the density the settings ask for.
+fn row_metrics(app: &App) -> Metrics {
+    Metrics::for_settings(app.settings.as_ref())
+}
 
 /// IDEA's Git tool window tabs: Local Changes and Log.
 pub fn tab_bar(app: &App, t: &Theme) -> El {
-    let mut bar = rune::row().w_full().h(metrics::TABS_H).px(4.0).gap(2.0).fill(t.bg_elev);
+    let mut bar =
+        rune::row().w_full().h(Metrics::for_settings(app.settings.as_ref()).tabs_h).px(4.0).gap(2.0).fill(t.bg_elev);
     for tab in crate::app::Tab::ALL {
         let active = app.tab == tab;
         bar = bar.child(
@@ -45,13 +48,13 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
 
     let mut body = rune::col().w_full().py(2.0);
     if app.changes.is_empty() {
-        body = body.child(empty_row(t));
+        body = body.child(empty_row(app, t));
     }
     for (i, row) in app.rows().iter().enumerate() {
         body = body.child(match row {
             Row::Group { group, count, folded } => group_heading(app, t, k, *group, *count, *folded),
             Row::Dir { group, path, label, depth, count, folded } => {
-                dir_heading(t, *group, path, label, *depth, *count, *folded)
+                dir_heading(app, t, *group, path, label, *depth, *count, *folded)
             }
             Row::File { index, depth, staged } => file_row(app, t, k, i, *index, *depth, *staged),
         });
@@ -66,10 +69,10 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .child(rune::el().w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec { stick_bottom: false }).child(body))
 }
 
-fn empty_row(t: &Theme) -> El {
+fn empty_row(app: &App, t: &Theme) -> El {
     rune::row()
         .w_full()
-        .h(ROW_H)
+        .h(row_metrics(app).row_h)
         .px(12.0)
         .items_center()
         .child(rune::text("No local changes").font(ty::BODY).color(t.fg_muted))
@@ -97,7 +100,7 @@ fn group_heading(app: &App, t: &Theme, k: &Kit, group: Group, count: usize, fold
     rune::row()
         .key(format!("group-{group:?}"))
         .w_full()
-        .h(GROUP_H)
+        .h(row_metrics(app).header_h)
         .px(8.0)
         .gap(6.0)
         .items_center()
@@ -127,12 +130,21 @@ fn in_group(app: &App, index: usize, group: Group) -> bool {
     }
 }
 
-fn dir_heading(t: &Theme, group: Group, path: &str, label: &str, depth: usize, count: usize, folded: bool) -> El {
+fn dir_heading(
+    app: &App,
+    t: &Theme,
+    group: Group,
+    path: &str,
+    label: &str,
+    depth: usize,
+    count: usize,
+    folded: bool,
+) -> El {
     let key = FoldKey::Dir(group, path.to_string());
     rune::row()
         .key(format!("dir-{group:?}-{path}"))
         .w_full()
-        .h(ROW_H)
+        .h(row_metrics(app).row_h)
         .pl(crate::ui::indent(depth))
         .pr(8.0)
         .gap(6.0)
@@ -154,7 +166,7 @@ fn file_row(app: &App, t: &Theme, k: &Kit, row_no: usize, i: usize, depth: usize
     rune::row()
         .key(format!("row-{i}-{row_no}"))
         .w_full()
-        .h(ROW_H)
+        .h(row_metrics(app).row_h)
         .pl(crate::ui::indent(depth))
         .pr(8.0)
         .gap(6.0)

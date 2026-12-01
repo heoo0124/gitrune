@@ -10,7 +10,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use crate::app::App;
 use crate::github::{Filter, Ready};
 use crate::theme::Theme;
-use crate::ui::{metrics, ty};
+use crate::ui::{Metrics, ty};
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     // A list that cannot be read says why, in the window rather than as a notification that
@@ -26,7 +26,13 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
             .child(rune::text(reason.clone()).font(ty::BODY).color(t.fg_muted));
     }
 
-    let mut bar = rune::row().w_full().h(metrics::BAR_H).px(10.0).gap(4.0).items_center().fill(t.bg_elev);
+    let mut bar = rune::row()
+        .w_full()
+        .h(Metrics::for_settings(app.settings.as_ref()).bar_h)
+        .px(10.0)
+        .gap(4.0)
+        .items_center()
+        .fill(t.bg_elev);
     for filter in Filter::ALL {
         let active = app.pr_filter == filter;
         bar = bar.child(
@@ -65,7 +71,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         body = body.child(
             rune::row()
                 .w_full()
-                .h(metrics::ROW_H)
+                .h(Metrics::for_settings(app.settings.as_ref()).row_h)
                 .px(10.0)
                 .items_center()
                 .child(rune::text(error.clone()).font(ty::CAPTION).color(t.danger)),
@@ -75,7 +81,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         body = body.child(
             rune::row()
                 .w_full()
-                .h(metrics::ROW_H)
+                .h(Metrics::for_settings(app.settings.as_ref()).row_h)
                 .px(10.0)
                 .items_center()
                 .child(rune::text("No pull requests").font(ty::BODY).color(t.fg_muted)),

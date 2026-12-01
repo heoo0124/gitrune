@@ -12,7 +12,7 @@ use rune_kit::Kit;
 
 use crate::app::App;
 use crate::theme::Theme;
-use crate::ui::{metrics, ty};
+use crate::ui::{Metrics, ty};
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     let _ = k;
@@ -27,7 +27,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         body = body.child(
             rune::row()
                 .w_full()
-                .h(metrics::ROW_H)
+                .h(Metrics::for_settings(app.settings.as_ref()).row_h)
                 .px(12.0)
                 .items_center()
                 .child(rune::text("Nothing to show").font(ty::BODY).color(t.fg_muted)),
@@ -62,7 +62,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
             rune::row()
                 .key(format!("tree-{rel}"))
                 .w_full()
-                .h(metrics::ROW_H)
+                .h(Metrics::for_settings(app.settings.as_ref()).row_h)
                 .pl(crate::ui::indent(depth))
                 .pr(8.0)
                 .gap(4.0)
