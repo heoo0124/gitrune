@@ -61,6 +61,33 @@ impl App {
                 self.say(format!("Cleaned {cleaned} file{} before committing", if cleaned == 1 { "" } else { "s" }));
             }
         }
+        // A large file is hard to take back once it is in history, so it is worth a word before
+        // the commit rather than after. The check runs on the paths about to be staged.
+        let large = self
+            .settings
+            .as_ref()
+            .map(crate::cleanup::LargeFiles::from_settings)
+            .unwrap_or(crate::cleanup::LargeFiles { enabled: false, threshold_mb: 0 });
+        if large.enabled() {
+            let paths: Vec<std::path::PathBuf> = self.included().iter().map(|c| c.path.clone()).collect();
+            let found = large.large(&paths);
+            if !found.is_empty() {
+                let list: Vec<String> = found
+                    .iter()
+                    .map(|(path, size)| {
+                        let name = path
+                            .file_name()
+                            .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+                        format!("{name} ({})", crate::cleanup::human_size(*size))
+                    })
+                    .collect();
+                self.fail(format!(
+                    "Large files: {}. Raise the limit in Settings › Version Control › Git if this is intended.",
+                    list.join(", ")
+                ));
+                return false;
+            }
+        }
         // `ide-vcs` shells out to `git` synchronously; the commit is quick enough that the
         // window does not freeze in practice, and a worker thread would need the state shared.
         // Resolved after `busy` is set so the borrow of `self.changes` does not overlap it.

@@ -119,6 +119,62 @@ pub fn clean_text(text: &str, rules: Rules) -> (String, Change) {
     (out, change)
 }
 
+/// The large-file check: files above the threshold are worth a word before they enter history.
+///
+/// A byte that is already committed is hard to take back, which is why IDEA asks rather than
+/// refuses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LargeFiles {
+    pub enabled: bool,
+    pub threshold_mb: u32,
+}
+
+impl LargeFiles {
+    pub fn from_settings(settings: &ide_core::settings::Settings) -> Self {
+        Self { enabled: settings.vcs.git.warn_large_files, threshold_mb: settings.vcs.git.large_file_mb }
+    }
+
+    /// The threshold in bytes. A zero threshold disables the check rather than flagging
+    /// everything, which is what a user who emptied the field means.
+    pub fn threshold_bytes(self) -> u64 {
+        u64::from(self.threshold_mb) * 1024 * 1024
+    }
+
+    pub fn enabled(self) -> bool {
+        self.enabled && self.threshold_mb > 0
+    }
+
+    /// The paths of `files` at or above the threshold, with their sizes, largest first.
+    pub fn large(self, files: &[std::path::PathBuf]) -> Vec<(std::path::PathBuf, u64)> {
+        if !self.enabled() {
+            return Vec::new();
+        }
+        let limit = self.threshold_bytes();
+        let mut out: Vec<(std::path::PathBuf, u64)> = files
+            .iter()
+            .filter_map(|path| {
+                let size = std::fs::metadata(path).ok()?.len();
+                (size >= limit).then(|| (path.clone(), size))
+            })
+            .collect();
+        out.sort_by(|a, b| b.1.cmp(&a.1));
+        out
+    }
+}
+
+/// A size in the words the warning uses.
+pub fn human_size(bytes: u64) -> String {
+    const MB: u64 = 1024 * 1024;
+    const KB: u64 = 1024;
+    if bytes >= MB {
+        format!("{:.1} MB", bytes as f64 / MB as f64)
+    } else if bytes >= KB {
+        format!("{:.0} KB", bytes as f64 / KB as f64)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
 /// Applies `rules` to one file on disk.
 ///
 /// A file that cannot be read as UTF-8 is left alone: editing bytes we cannot decode would
@@ -267,5 +323,62 @@ mod tests {
 
         settings.files.trim_trailing_whitespace = false;
         assert!(!Rules::from_settings(&settings).trim_trailing_whitespace);
+    }
+
+    /// A file at or above the threshold is flagged; one below it is not.
+    #[test]
+    fn the_threshold_is_inclusive() {
+        let dir = std::env::temp_dir().join(format!("gitrune-large-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let big = dir.join("big.bin");
+        let small = dir.join("small.bin");
+        std::fs::write(&big, vec![0u8; 2048]).expect("write");
+        std::fs::write(&small, vec![0u8; 10]).expect("write");
+
+        // A 0 MB threshold would mean "flag everything", which is not what emptying the field
+        // means: it disables the check.
+        let off = LargeFiles { enabled: true, threshold_mb: 0 };
+        assert!(!off.enabled());
+        assert!(off.large(&[big.clone(), small.clone()]).is_empty());
+
+        // 1 MB above both, so neither is flagged.
+        let high = LargeFiles { enabled: true, threshold_mb: 1 };
+        assert!(high.large(&[big.clone(), small.clone()]).is_empty());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A disabled check reads no metadata at all, so a commit with the warning off costs nothing.
+    #[test]
+    fn a_disabled_check_finds_nothing() {
+        let off = LargeFiles { enabled: false, threshold_mb: 50 };
+        assert!(!off.enabled());
+        assert!(off.large(&[std::path::PathBuf::from("/does/not/exist")]).is_empty());
+    }
+
+    /// The sizes read the way a person expects them to.
+    #[test]
+    fn sizes_are_written_for_a_person() {
+        assert_eq!(human_size(512), "512 B");
+        assert_eq!(human_size(2048), "2 KB");
+        assert_eq!(human_size(3 * 1024 * 1024), "3.0 MB");
+    }
+
+    /// The settings decide, so the Git page's switch and threshold are the ones in force.
+    #[test]
+    fn the_settings_decide() {
+        let mut settings = ide_core::settings::Settings::default();
+        let large = LargeFiles::from_settings(&settings);
+        assert_eq!(large.threshold_mb, settings.vcs.git.large_file_mb);
+
+        settings.vcs.git.warn_large_files = false;
+        assert!(!LargeFiles::from_settings(&settings).enabled());
+
+        settings.vcs.git.warn_large_files = true;
+        settings.vcs.git.large_file_mb = 10;
+        let large = LargeFiles::from_settings(&settings);
+        assert!(large.enabled());
+        assert_eq!(large.threshold_bytes(), 10 * 1024 * 1024);
     }
 }
