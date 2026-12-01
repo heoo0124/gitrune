@@ -130,6 +130,8 @@ pub struct App {
     pub palette: Option<crate::views::palette::State>,
     /// Whether the palette's field has taken the caret.
     pub focused_palette: bool,
+    /// The sidebar's share of the window, set by dragging the divider.
+    pub sidebar_ratio: f32,
     /// Why the hunk picker could not read the file.
     pub hunks_error: Option<String>,
 }
@@ -188,6 +190,7 @@ impl Default for App {
             hunks: None,
             palette: None,
             focused_palette: false,
+            sidebar_ratio: 0.3,
             hunks_error: None,
         }
     }

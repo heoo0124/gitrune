@@ -38,9 +38,6 @@ use app::App;
 use rune::{App as RuneApp, AppSpec, Cx, El, Key, KeyEvent, Tx};
 use theme::Theme;
 
-/// The change list and commit panel together, as wide as IDEA's tool window.
-const SIDEBAR_W: f32 = 320.0;
-
 thread_local! {
     /// `AppSpec` takes a plain `fn() -> S`, so the repository path is handed over on the thread
     /// that creates the app.
@@ -67,17 +64,23 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     let body = match app.tab {
         app::Tab::LocalChanges => {
             let sidebar = rune::col()
-                .w(SIDEBAR_W)
+                .w_full()
                 .h_full()
                 .child(views::changes::build(app, &t, &k))
                 .child(views::commit::build(app, &t, &k));
-            rune::row()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .child(sidebar)
-                .child(rune::el().w(1.0).h_full().fill(t.border))
-                .child(views::diff::build(app, &t, &k))
+            // A draggable divider rather than a fixed width: IDEA's tool windows resize, and the
+            // change list and the diff want different shares depending on what is in them.
+            rune_kit::SplitPane::horizontal(app.sidebar_ratio, sidebar, views::diff::build(app, &t, &k))
+                .key("main-split")
+                .min_sizes(240.0, 320.0)
+                .divider_color(t.border)
+                .active_color(t.accent)
+                .on_change(|app: &mut App, ratio| app.sidebar_ratio = ratio)
+                // A Tab stop with arrows moves the divider without a drag, which is also how the
+                // scripted tests reach it:  wants an element key, not a point.
+                .tab_stop(true)
+                .step(0.02, 0.10)
+                .build(&k)
         }
         app::Tab::Log => views::log::build(app, &t, &k),
         app::Tab::Shelf => views::shelf::build(app, &t, &k),
