@@ -109,6 +109,71 @@ pub fn trust_bar(app: &App, t: &Theme, k: &Kit) -> Option<El> {
     Some(row)
 }
 
+/// The banner over a repository git is in the middle of an operation on.
+///
+/// A conflicted merge is a state with a way forward and a way back, and a window that names
+/// neither leaves a person to work it out from `git status` in a terminal. `ide-vcs` had
+/// `operation` all along and nothing called it.
+pub fn progress_bar(app: &App, t: &Theme, k: &Kit) -> Option<El> {
+    let kind = app.in_progress?;
+    let busy = !app.ops.is_idle();
+
+    let mut row = rune::row()
+        .key("progress-bar")
+        .w_full()
+        .h(30.0)
+        .px(10.0)
+        .gap(10.0)
+        .items_center()
+        .fill(t.bg_popup)
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+        .child(
+            rune::text(format!("A {} is in progress", kind.label()))
+                .font(TextStyle::new(11.5, 400.0))
+                .color(t.warning)
+                .truncate()
+                .grow(1.0),
+        );
+
+    // Continue and Skip only where the kind has that step; Abort last, and a different shape
+    // when it throws work away.
+    if kind.can_continue() {
+        row = row.child(
+            Button::new("Continue")
+                .variant(ButtonVariant::Submit)
+                .control_size(ControlSize::Small)
+                .on_press_tx(|app: &mut App, _tx: &mut rune::Tx| {
+                    app.run_in_progress(crate::in_progress::Action::Continue)
+                })
+                .build(k)
+                .key("progress-continue"),
+        );
+    }
+    if kind.can_skip() {
+        row = row.child(
+            Button::new("Skip")
+                .variant(ButtonVariant::Neutral)
+                .control_size(ControlSize::Small)
+                .on_press_tx(|app: &mut App, _tx: &mut rune::Tx| app.run_in_progress(crate::in_progress::Action::Skip))
+                .build(k)
+                .key("progress-skip"),
+        );
+    }
+    let abort = Button::new("Abort")
+        .variant(if kind.abort_is_destructive() { ButtonVariant::Ghost } else { ButtonVariant::Neutral })
+        .control_size(ControlSize::Small);
+    // A second press while the worker runs would fight the first, so it loses its handler.
+    row = row.child(if busy {
+        abort.build(k).key("progress-abort")
+    } else {
+        abort
+            .on_press_tx(|app: &mut App, _tx: &mut rune::Tx| app.run_in_progress(crate::in_progress::Action::Abort))
+            .build(k)
+            .key("progress-abort")
+    });
+    Some(row)
+}
+
 #[cfg(test)]
 mod tests {
     use crate::trust::Trust;

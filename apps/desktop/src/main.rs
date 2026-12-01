@@ -24,6 +24,7 @@ mod groups;
 mod history;
 mod history_ops;
 mod hunks;
+mod in_progress;
 mod keymap;
 mod log;
 mod log_actions;
@@ -147,6 +148,10 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
     let mut base = rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer));
     // A repository the shell will not write to says so above everything else it shows.
     if let Some(bar) = views::welcome::trust_bar(app, &t, &k) {
+        base = base.child(bar);
+    }
+    // A merge or rebase in progress is named above everything, with its three ways out.
+    if let Some(bar) = views::welcome::progress_bar(app, &t, &k) {
         base = base.child(bar);
     }
     let base = base

@@ -71,6 +71,7 @@ pub enum Slot {
     History(history_ops::Shared),
     Shelf(shelf::Shared),
     Worktree(crate::worktrees::Shared),
+    InProgress(crate::in_progress::Shared),
 }
 
 /// What a finished operation did, for the caller to apply to its own state.
@@ -124,6 +125,7 @@ impl Ops {
             Slot::History(shared) => poll_history(shared),
             Slot::Shelf(shared) => poll_shelf(shared),
             Slot::Worktree(shared) => poll_worktree(shared),
+            Slot::InProgress(shared) => poll_in_progress(shared),
         };
         if finished.is_some() {
             *self = Ops::Idle;
@@ -164,6 +166,15 @@ fn poll_history(shared: &history_ops::Shared) -> Option<Finished> {
         history_ops::State::Running => None,
         history_ops::State::Done(text) => Some(Finished::Done(text.clone())),
         history_ops::State::Failed(e) => Some(Finished::Failed(e.clone())),
+    }
+}
+
+fn poll_in_progress(shared: &crate::in_progress::Shared) -> Option<Finished> {
+    let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+    match &*state {
+        crate::in_progress::State::Running => None,
+        crate::in_progress::State::Done(text) => Some(Finished::Done(text.clone())),
+        crate::in_progress::State::Failed(e) => Some(Finished::Failed(e.clone())),
     }
 }
 

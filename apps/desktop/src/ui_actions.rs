@@ -236,6 +236,9 @@ impl App {
                 self.load_tree();
                 self.reload_log();
                 self.reload_shelves();
+                // Aborting or continuing changes what git is in the middle of, which is what the
+                // banner reads.
+                self.read_in_progress();
             }
             // Shelving only moves working-tree changes onto the shelf and back.
             crate::ops::Kind::Shelve => {
@@ -588,5 +591,30 @@ impl App {
             self.fail(e);
         }
         self.say(format!("Tree {}, tool window {}", self.dock.tree.label(), self.dock.tool.label()));
+    }
+
+    /// Reads whether git is in the middle of something, which the banner shows.
+    ///
+    /// `ide-vcs` has had `operation` all along and nothing called it, so a conflicted merge was a
+    /// state the window never named.
+    pub fn read_in_progress(&mut self) {
+        self.in_progress = self
+            .open
+            .as_ref()
+            .and_then(|open| open.repo.operation().ok().flatten())
+            .and_then(|name| crate::in_progress::Kind::from_git(&name));
+    }
+
+    /// Aborts the operation in progress, or continues it, or skips to its next step.
+    pub fn run_in_progress(&mut self, what: crate::in_progress::Action) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        if !self.ops.can_start(crate::ops::Kind::Merge) {
+            return;
+        }
+        let slot = crate::ops::Slot::InProgress(crate::in_progress::run(open.root.clone(), what, crate::waker()));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Merge, slot);
+        self.say(format!("{}…", what.label()));
     }
 }
