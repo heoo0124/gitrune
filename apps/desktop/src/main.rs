@@ -36,6 +36,7 @@ mod pr_notes;
 mod push;
 mod settings;
 mod shelf;
+mod stashes;
 mod theme;
 mod tree;
 mod trust;

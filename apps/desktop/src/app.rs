@@ -48,6 +48,8 @@ pub struct App {
     pub log_filter: crate::log::Filter,
     /// The tag deleted last, kept so it can be put back in this session.
     pub last_deleted_tag: Option<ide_vcs::DeletedTag>,
+    /// The repository's stashes, shown beside the shelves.
+    pub stashes: Vec<crate::stashes::Entry>,
     /// What git is in the middle of, if anything: a conflicted merge, a stopped rebase.
     pub in_progress: Option<crate::in_progress::Kind>,
     /// The filter bar's editable buffers, which are copied into `log_filter` on Search.
@@ -240,6 +242,7 @@ impl Default for App {
             log_selected: 0,
             log_filter: crate::log::Filter::default(),
             last_deleted_tag: None,
+            stashes: Vec::new(),
             in_progress: None,
             log_fields: crate::views::log::FilterFields::default(),
             log_details: None,

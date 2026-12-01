@@ -260,6 +260,22 @@ cargo run -- /path/to/repo --tree tree.json --snap out.png
 所以能在仓库层面用上 git 的索引。过滤为空时提示的是「没有匹配」而不是「没有提交」——对一个刚输入
 过滤词的人说后者是误导。
 
+## 已接线的后端能力
+
+`ide-vcs` 有一批公开方法外壳从未调用，每一条都是一个「功能存在但用户碰不到」：
+
+| 能力                                                                      | 现状                                           |
+| ------------------------------------------------------------------------- | ---------------------------------------------- |
+| `operation` / `abort_operation` / `continue_operation` / `skip_operation` | ✅ 进行中的 merge/rebase 有横幅，三个出口      |
+| `stashes` / `stash_apply` / `stash_drop`                                  | ✅ Shelf 页显示 git 原生 stash，Pop/Apply/Drop |
+| `tags` / `create_tag` / `delete_tag` / `restore_tag` / `push_tag`         | ✅ 日志菜单里完整                              |
+| `log_refs`                                                                | ✅ 日志的分支/标签 chip                        |
+| `blame`                                                                   | ⬜                                             |
+| `undo_commit` / `reword`                                                  | ⬜                                             |
+| `interactive_rebase`                                                      | ⬜                                             |
+| `stash_push` / `stash_branch`                                             | ⬜                                             |
+| `apply_patch` / `stage_patch` / `create_patch`                            | ⬜                                             |
+
 ## 项目树
 
 - **拖入外部文件**：从文件管理器拖到树下即可复制进去，落点是拖到的那个文件夹（拖到文件上则

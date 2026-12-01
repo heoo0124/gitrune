@@ -14,20 +14,76 @@ use crate::ui::ty;
 const ROW_H: f32 = 44.0;
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
-    if app.shelves.is_empty() {
+    if app.shelves.is_empty() && app.stashes.is_empty() {
         return rune::col()
             .w_full()
             .h_full()
             .center()
-            .child(rune::text("No shelved changes").font(ty::BODY).color(t.fg_muted));
+            .child(rune::text("No shelved changes and no stashes").font(ty::BODY).color(t.fg_muted));
     }
 
     let mut list = rune::col().w_full().py(4.0);
     for (i, shelf) in app.shelves.iter().enumerate() {
         list = list.child(shelf_row(app, t, k, i, shelf));
     }
+    // The stashes come after the shelves: a shelf is the shell's own, a stash is git's, and the
+    // order says which came from where without a heading per kind.
+    for (i, stash) in app.stashes.iter().enumerate() {
+        list = list.child(stash_row(app, t, k, i, stash));
+    }
 
     rune::el().w_full().h_full().scroll(rune::ScrollSpec { stick_bottom: false }).child(list)
+}
+
+/// One stash: its message, its day and the three things that can be done with it.
+fn stash_row(app: &App, t: &Theme, k: &Kit, i: usize, stash: &crate::stashes::Entry) -> El {
+    let busy = !app.ops.is_idle();
+    let index = stash.index;
+    let mut row = rune::row()
+        .key(format!("stash-{i}"))
+        .w_full()
+        .min_h(ROW_H)
+        .px(8.0)
+        .py(4.0)
+        .gap(8.0)
+        .items_center()
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+        .child(
+            rune::col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(1.0)
+                .child(rune::text(stash.message.clone()).font(ty::BODY).color(t.fg).truncate())
+                .child(rune::text(format!("stash@{{{index}}}  {}", stash.day)).font(ty::META).color(t.fg_muted)),
+        );
+    if !busy {
+        row = row
+            .child(
+                Button::new("Pop")
+                    .variant(ButtonVariant::Neutral)
+                    .control_size(ControlSize::Small)
+                    .on_press(move |app: &mut App| app.run_stash(index, crate::stashes::Action::Pop))
+                    .build(k)
+                    .key(format!("stash-pop-{i}")),
+            )
+            .child(
+                Button::new("Apply")
+                    .variant(ButtonVariant::Ghost)
+                    .control_size(ControlSize::Small)
+                    .on_press(move |app: &mut App| app.run_stash(index, crate::stashes::Action::Apply))
+                    .build(k)
+                    .key(format!("stash-apply-{i}")),
+            )
+            .child(
+                Button::new("Drop")
+                    .variant(ButtonVariant::Ghost)
+                    .control_size(ControlSize::Small)
+                    .on_press(move |app: &mut App| app.run_stash(index, crate::stashes::Action::Drop))
+                    .build(k)
+                    .key(format!("stash-drop-{i}")),
+            );
+    }
+    row
 }
 
 fn shelf_row(app: &App, t: &Theme, k: &Kit, i: usize, shelf: &crate::shelf::Entry) -> El {

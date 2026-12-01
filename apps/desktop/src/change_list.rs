@@ -228,6 +228,7 @@ impl App {
             self.anchor = self.selected;
         }
         self.read_in_progress();
+        self.reload_stashes();
     }
 
     /// A row click: plain replaces the selection, ⇧ takes the range from the anchor, ⌘ toggles
