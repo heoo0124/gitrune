@@ -29,6 +29,8 @@ pub struct FilterFields {
     pub text: rune::TextEdit,
     pub author: rune::TextEdit,
     pub branch: rune::TextEdit,
+    /// A revision range, which takes precedence over the branch field.
+    pub range: rune::TextEdit,
 }
 
 /// The Log tab: the commit list beside the focused commit's changes, as IDEA's Log window has

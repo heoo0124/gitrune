@@ -63,6 +63,9 @@ pub struct Filter {
     pub path: String,
     /// The branch or revision to start from; empty is `HEAD`.
     pub branch: String,
+    /// A revision range such as `origin/main..HEAD`: the commits on the right that are not on
+    /// the left. It takes precedence over `branch`, as `LogQuery` documents.
+    pub range: String,
 }
 
 impl Filter {
@@ -72,6 +75,7 @@ impl Filter {
             && self.author.trim().is_empty()
             && self.path.trim().is_empty()
             && self.branch.trim().is_empty()
+            && self.range.trim().is_empty()
     }
 
     /// The words the log's status line shows, so a filtered list cannot be mistaken for the
@@ -90,6 +94,9 @@ impl Filter {
         if !self.branch.trim().is_empty() {
             parts.push(format!("from {}", self.branch.trim()));
         }
+        if !self.range.trim().is_empty() {
+            parts.push(format!("range {}", self.range.trim()));
+        }
         parts.join(", ")
     }
 }
@@ -107,6 +114,7 @@ pub fn read_filtered(repo: &Repo, filter: &Filter) -> Result<Vec<Entry>, String>
     let text = filter.text.trim();
     let author = filter.author.trim();
     let branch = filter.branch.trim();
+    let range = filter.range.trim();
     let query = LogQuery {
         limit: PAGE,
         path: (!path.is_empty()).then(|| ide_core::IpcPath::from(repo.root().join(path))),
@@ -116,6 +124,7 @@ pub fn read_filtered(repo: &Repo, filter: &Filter) -> Result<Vec<Entry>, String>
         text: (!text.is_empty()).then(|| text.to_string()),
         author: (!author.is_empty()).then(|| author.to_string()),
         branch: (!branch.is_empty()).then(|| branch.to_string()),
+        range: (!range.is_empty()).then(|| range.to_string()),
         ..LogQuery::default()
     };
     let commits = repo.log(&query).map_err(|e| e.to_string())?;
@@ -345,6 +354,7 @@ mod tests {
             author: String::from("alice"),
             path: String::from("src/main.rs"),
             branch: String::from("main"),
+            range: String::new(),
         };
         let label = filter.label();
         for part in ["text \"fix\"", "author \"alice\"", "path src/main.rs", "from main"] {
@@ -444,5 +454,17 @@ mod tests {
             commit_time_ms: 0.0,
             dashed: Vec::new(),
         }
+    }
+
+    /// A range narrows to the commits on one side of it and names itself in the label, so a
+    /// filtered log cannot be mistaken for the branch's whole history.
+    #[test]
+    fn a_range_is_a_filter_of_its_own() {
+        let filter = Filter { range: String::from("origin/main..HEAD"), ..Default::default() };
+        assert!(!filter.is_empty());
+        assert!(filter.label().contains("origin/main..HEAD"));
+
+        let blank = Filter { range: String::from("  "), ..Default::default() };
+        assert!(blank.is_empty(), "whitespace is not a range");
     }
 }

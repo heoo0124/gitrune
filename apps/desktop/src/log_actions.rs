@@ -130,14 +130,16 @@ impl App {
     /// Kept apart from the edit so a read happens on a press, not per keystroke: a log read walks
     /// the repository.
     pub fn apply_log_filter(&mut self) {
-        let (text, author, branch) = (
+        let (text, author, branch, range) = (
             self.log_fields.text.text.trim().to_string(),
             self.log_fields.author.text.trim().to_string(),
             self.log_fields.branch.text.trim().to_string(),
+            self.log_fields.range.text.trim().to_string(),
         );
         self.log_filter.text = text;
         self.log_filter.author = author;
         self.log_filter.branch = branch;
+        self.log_filter.range = range;
         self.reload_log();
     }
 
