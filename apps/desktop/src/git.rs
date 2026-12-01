@@ -87,10 +87,10 @@ impl Open {
     ///
     /// IDEA's commit takes the files it was given rather than whatever the index holds, so the
     /// index is staged first: `ide-vcs` runs `git commit -- <paths>` over the same list.
-    pub fn commit(&self, changes: &[&Change], message: &str, amend: bool) -> Result<String, String> {
+    pub fn commit(&self, changes: &[&Change], message: &str, amend: bool, sign_off: bool) -> Result<String, String> {
         let paths: Vec<PathBuf> = changes.iter().map(|c| c.path.clone()).collect();
         self.repo.stage(&paths).map_err(|e| e.to_string())?;
-        self.repo.commit(message, amend, false).map_err(|e| e.to_string())
+        self.repo.commit(message, amend, sign_off).map_err(|e| e.to_string())
     }
 }
 
@@ -120,6 +120,20 @@ impl Default for MessageRules {
 }
 
 impl MessageRules {
+    /// The rules the settings ask for. The four checks and their limits are the Commit page's,
+    /// so turning one off there turns it off here — which is what makes that page mean
+    /// something.
+    pub fn from_settings(settings: &ide_core::settings::Settings) -> Self {
+        let commit = &settings.vcs.commit;
+        Self {
+            blank_line_after_subject: commit.blank_line_after_subject,
+            limit_subject: commit.limit_subject,
+            subject_limit: commit.subject_limit as usize,
+            limit_body: commit.limit_body,
+            body_limit: commit.body_limit as usize,
+        }
+    }
+
     pub fn problems(&self, message: &str) -> Vec<String> {
         let lines: Vec<&str> = message.split('\n').collect();
         let mut out = Vec::new();
@@ -228,5 +242,71 @@ mod tests {
         let long_subject = "x".repeat(80);
         let problems = rules.problems(&format!("{long_subject}\nnot blank\nway too long"));
         assert_eq!(problems.len(), 3, "{problems:?}");
+    }
+
+    /// The rules come from the settings, so the Commit page's switches are the ones in force.
+    /// This is the wiring that makes that page mean something.
+    #[test]
+    fn the_rules_follow_the_settings() {
+        let mut settings = ide_core::settings::Settings::default();
+        let defaults = MessageRules::from_settings(&settings);
+        assert!(defaults.limit_subject);
+        assert_eq!(defaults.subject_limit, 72);
+
+        settings.vcs.commit.limit_subject = false;
+        settings.vcs.commit.subject_limit = 50;
+        settings.vcs.commit.blank_line_after_subject = false;
+        settings.vcs.commit.limit_body = true;
+        settings.vcs.commit.body_limit = 60;
+
+        let changed = MessageRules::from_settings(&settings);
+        assert!(!changed.limit_subject);
+        assert_eq!(changed.subject_limit, 50);
+        assert!(!changed.blank_line_after_subject);
+        assert!(changed.limit_body);
+        assert_eq!(changed.body_limit, 60);
+    }
+
+    /// The wiring is only worth anything if it changes the answer: a message the defaults reject
+    /// passes once the limit is off, and one they pass fails once a short limit is set.
+    #[test]
+    fn the_settings_change_which_messages_pass() {
+        let mut settings = ide_core::settings::Settings::default();
+        let long = "a".repeat(80);
+        assert!(!MessageRules::from_settings(&settings).problems(&long).is_empty());
+
+        settings.vcs.commit.limit_subject = false;
+        assert!(MessageRules::from_settings(&settings).problems(&long).is_empty());
+
+        let mut settings = ide_core::settings::Settings::default();
+        settings.vcs.commit.subject_limit = 10;
+        assert!(!MessageRules::from_settings(&settings).problems("fifteen chars!!").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod store_tests {
+    use super::*;
+
+    /// The whole path, from a settings file on disk to the rules in force: this is what makes
+    /// the Commit page real rather than a form that writes a file nothing reads.
+    #[test]
+    fn a_settings_file_reaches_the_rules() {
+        let dir = std::env::temp_dir().join(format!("gitrune-rules-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        std::fs::write(dir.join("settings.toml"), "[vcs.commit]\nlimitSubject = true\nsubjectLimit = 5\n")
+            .expect("write");
+
+        let store = ide_workspace::settings::SettingsStore::load(&dir, None);
+        let rules = MessageRules::from_settings(&store.effective());
+        assert!(rules.limit_subject);
+        assert_eq!(rules.subject_limit, 5);
+        assert!(
+            !rules.problems("a subject far longer than five").is_empty(),
+            "a five-character limit must reject this"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

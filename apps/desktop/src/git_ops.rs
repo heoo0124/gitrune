@@ -44,7 +44,9 @@ impl App {
         // Resolved after `busy` is set so the borrow of `self.changes` does not overlap it.
         let open = self.open.as_ref().expect("checked above");
         let selected = self.included();
-        match open.commit(&selected, &message, self.amend) {
+        // Sign-off is a Git setting: a repository that requires it would reject the commit.
+        let sign_off = self.settings.as_ref().is_some_and(|s| s.vcs.git.sign_off);
+        match open.commit(&selected, &message, self.amend, sign_off) {
             Ok(id) => {
                 if let Some(open) = &self.open {
                     crate::history::remember(&open.root, &message);
