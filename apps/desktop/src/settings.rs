@@ -476,12 +476,21 @@ impl App {
         self.settings = Some(store.effective());
     }
 
+    /// Switches which layer writes go to.
+    pub fn set_settings_scope(&mut self, scope: SettingsScope) {
+        self.settings_scope = scope;
+        self.reload_settings();
+        self.seed_edits();
+    }
+
     /// Writes one dotted key and re-reads what the store now resolves.
     pub fn set_setting(&mut self, key: &str, value: serde_json::Value) {
         let Some(store) = &self.settings_store else {
             return;
         };
-        match store.set(SettingsScope::Global, key, value) {
+        // A project that is not open has no project layer; the store rejects the write and the
+        // error lands under the field.
+        match store.set(self.settings_scope, key, value) {
             Ok(effective) => {
                 self.settings = Some(effective);
                 self.settings_error = None;

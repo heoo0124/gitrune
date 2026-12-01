@@ -141,6 +141,8 @@ pub struct App {
     pub settings_filter: String,
     /// Why a settings write failed.
     pub settings_error: Option<String>,
+    /// Which layer a settings write goes to: the user's global file, or the project's own.
+    pub settings_scope: ide_workspace::settings::SettingsScope,
     /// The mono family the window was last set to, so `poll` only asks for a change when the
     /// setting moved (the request walks every runtime on the thread).
     pub applied_mono: String,
@@ -211,6 +213,7 @@ impl Default for App {
             settings_page: None,
             settings_filter: String::new(),
             settings_error: None,
+            settings_scope: ide_workspace::settings::SettingsScope::Global,
             settings_edits: std::collections::BTreeMap::new(),
             applied_mono: String::new(),
             hunks_error: None,

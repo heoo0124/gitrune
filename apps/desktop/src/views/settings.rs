@@ -11,6 +11,7 @@ use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Dialog, Kit, TextFi
 use crate::app::App;
 use crate::settings::{self, Field, Kind, Page};
 use crate::theme::Theme;
+use ide_workspace::settings::SettingsScope;
 
 /// The tree's filter field.
 pub const FILTER_KEY: &str = "settings-filter";
@@ -100,7 +101,17 @@ fn page(app: &App, id: &str, t: &Theme, k: &Kit) -> El {
     };
 
     let mut body = rune::col().w_full().h_full().py(8.0).px(16.0).gap(4.0);
-    body = body.child(rune::text(page.title).font(crate::ui::ty::TITLE).color(t.fg_strong));
+    body = body.child(
+        rune::row()
+            .w_full()
+            .items_center()
+            .gap(10.0)
+            .child(rune::text(page.title).font(crate::ui::ty::TITLE).color(t.fg_strong))
+            .child(rune::el().grow(1.0))
+            // IDEA's "For current project" scope switch: which layer the writes below land in.
+            .child(scope_button(app, SettingsScope::Global, "Global", t, k))
+            .child(scope_button(app, SettingsScope::Project, "Project", t, k)),
+    );
     if !page.group.is_empty() {
         body = body.child(rune::text(page.group.to_string()).font(crate::ui::ty::CAPTION).color(t.fg_muted));
     }
@@ -176,6 +187,20 @@ fn field_row(app: &App, field: &Field, value: String, index: usize, t: &Theme, k
                 .child(rune::text(field.hint.to_string()).font(crate::ui::ty::CAPTION).color(t.fg_muted).truncate()),
         )
         .child(control)
+}
+
+/// One of the two scope switches. The project one is only meaningful with a project open, so it
+/// says why it cannot be pressed rather than writing somewhere the store will reject.
+fn scope_button(app: &App, scope: SettingsScope, label: &str, t: &Theme, k: &Kit) -> El {
+    let _ = t;
+    let active = app.settings_scope == scope;
+    let enabled = scope == SettingsScope::Global || app.open.is_some();
+    let button = Button::new(label)
+        .variant(if active { ButtonVariant::Submit } else { ButtonVariant::Ghost })
+        .control_size(ControlSize::Small);
+    let button = if enabled { button.on_press(move |app: &mut App| app.set_settings_scope(scope)) } else { button };
+    let _ = k;
+    button.build(k).key(format!("settings-scope-{label}"))
 }
 
 /// A text or number field whose buffer lives in the app, committing on Return.
