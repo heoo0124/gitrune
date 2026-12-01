@@ -15,6 +15,7 @@ pub mod menu;
 pub mod merge_editor;
 pub mod new_pr;
 pub mod palette;
+pub mod rebase;
 pub mod review;
 pub mod settings;
 pub mod shelf;

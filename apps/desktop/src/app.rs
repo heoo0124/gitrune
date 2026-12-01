@@ -57,6 +57,12 @@ pub struct App {
     /// The HEAD a reword or undo moved, so it can be put back: what `restore_head` needs.
     pub head_change: Option<ide_vcs::HeadChange>,
     /// The file whose blame is showing, and its lines.
+    /// The rebase todo list, while it is open, and the commit it starts above.
+    pub rebase_base: Option<String>,
+    pub rebase_entries: Vec<crate::rebase::Entry>,
+    /// Whether an action dropdown is open over the todo list.
+    pub rebase_menu_open: bool,
+    /// The blame view's file.
     pub blame_path: Option<String>,
     pub blame_lines: Vec<crate::blame::Line>,
     /// The commit whose message the reword dialog is editing, and the text being typed.
@@ -259,6 +265,9 @@ impl Default for App {
             stashes: Vec::new(),
             stash_focus: None,
             head_change: None,
+            rebase_base: None,
+            rebase_entries: Vec::new(),
+            rebase_menu_open: false,
             blame_path: None,
             blame_lines: Vec::new(),
             reword_target: None,

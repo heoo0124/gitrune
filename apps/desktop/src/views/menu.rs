@@ -180,6 +180,17 @@ fn log_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec<
         .item(MenuItem::new("Undo Commit").danger(true).on_select(|app: &mut App| {
             app.clear_log_menu();
             app.undo_commit();
+        }))
+        // Interactive rebase starts from the focused commit and walks back towards HEAD, which
+        // is the selection IDEA's log makes for it.
+        .item(MenuItem::new("Interactively Rebase from Here…").on_select(|app: &mut App| {
+            app.clear_log_menu();
+            let count = app.log_selected;
+            if count == 0 {
+                app.fail(String::from("Select a commit below HEAD to rebase from"));
+            } else {
+                app.open_rebase(count);
+            }
         }));
     if app.head_change.is_some() {
         menu = menu.item(MenuItem::new("Put HEAD Back").on_select(|app: &mut App| {

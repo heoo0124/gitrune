@@ -1,0 +1,136 @@
+# Tauri 版 → Rune 版对等清单
+
+这份文档是「换成 Rune」的**唯一依据**。目标不是把 162,830 行 TS 逐行翻译，而是让 Rune 版
+覆盖 `README.md` 承诺的每一项功能，然后删掉 Tauri 版。
+
+**判据**：每一项的完成不是「代码写完了」，而是**端到端证据**——真实仓库或真实 GitHub 数据，
+配元素树（`--tree`）或像素测量。
+
+标记：
+
+- ✅ 已有，且验证过
+- 🟡 部分
+- ⬜ 待做
+- ⊘ 不做（理由必写）
+
+---
+
+## 1. Changes（变更列表）
+
+| 功能                                     | 状态 | 证据 / 缺口                                            |
+| ---------------------------------------- | ---- | ------------------------------------------------------ |
+| 每仓库状态，含项目根下的嵌套仓库         | 🟡   | 单仓库已验；嵌套仓库未处理                             |
+| Stage / Unstage / Discard                | ✅   | 真实仓库验证                                           |
+| 按 hunk 暂存                             | ✅   | 3 文件只暂存 1 个文件的块，其余不动                    |
+| 非模态提交窗 + 消息历史 + 提交检查       | ✅   | 提交校验从设置派生，主题上限 5 → 长消息被拒            |
+| Rollback / Revert / Undo commit / Reword | ✅   | reword → HEAD 移动 → restore_head 复原（真实仓库测试） |
+
+## 2. History（历史）
+
+| 功能                        | 状态 | 证据 / 缺口                                         |
+| --------------------------- | ---- | --------------------------------------------------- |
+| 带提交图的 log              | ✅   | 图算法 9 个测试                                     |
+| refs / tags / 分支列        | ✅   | 修复过：`log_refs` 从未被调用，chip 从来没画出来    |
+| 按 revision range 的 log    | ⬜   | 过滤器有 branch 无 range；`LogQuery` 已支持 `range` |
+| 单文件 log                  | ✅   | 真实仓库验证                                        |
+| 选区历史（block history）   | ⬜   | 后端 `block_history` 未接                           |
+| Blame                       | ✅   | Alice/Bob/Alice 三行归属正确                        |
+| Revision browser            | ⬜   | 后端 `revision_files` / `revision_children` 未接    |
+| 比较窗口（Changes Between） | ⬜   | 后端 `diff_revisions` 未接                          |
+
+## 3. Branches 与集成
+
+| 功能                      | 状态 | 证据 / 缺口                                  |
+| ------------------------- | ---- | -------------------------------------------- |
+| 标题栏分支控件            | ✅   | ↑↓ ahead/behind 已显示                       |
+| 分支 / 标签 / ref 管理    | ✅   | 标签 create/delete/restore/push 全验证       |
+| Merge                     | ✅   | 三方合并编辑器验证                           |
+| Rebase（含交互式规划）    | 🟡   | 交互式 todo 列表已建；下拉浮层曾丢失，正在修 |
+| Merge-base 查看           | ⬜   | 后端 `merge_base` 未接                       |
+| 冲突解决 + 三方合并编辑器 | ✅   | UU → 选 Theirs → M（已暂存）                 |
+| Worktree 增删             | ✅   | `git worktree list` 验证                     |
+| Worktree 之间 diff        | ⬜   | 只做了增删                                   |
+
+## 4. Stashes 与 Changelists
+
+| 功能                        | 状态 | 证据 / 缺口                      |
+| --------------------------- | ---- | -------------------------------- |
+| Stash push / apply / drop   | ✅   | Pop 后 stash 归零、`f.txt` 恢复  |
+| 从 stash 建分支             | ✅   | 切到 `from-stash`、stash 归零    |
+| Shelves（`.gitrune/shelf`） | ✅   | —                                |
+| Changelists                 | ⬜   | 后端 `ide_vcs::changelists` 未接 |
+
+## 5. GitHub
+
+| 功能                         | 状态 | 证据 / 缺口                               |
+| ---------------------------- | ---- | ----------------------------------------- |
+| PR 列表（4 过滤器）          | ✅   | 真实仓库 #1                               |
+| PR 详情                      | ✅   | 标题/CLEAN/文件                           |
+| PR 时间线                    | ✅   | `Conversation (1 entry)` + github-actions |
+| PR diff                      | ✅   | `PR-TEST.md` 的 diff                      |
+| 行内评论                     | ✅   | 第 5 行下画出评论                         |
+| 提交 review（三种）          | ✅   | GitHub 上出现 COMMENTED                   |
+| 创建 PR                      | ✅   | 真实创建 #2                               |
+| Checkout 一个 PR             | ⬜   | 后端 `ide_github::checkout` 未接          |
+| Review 模式（diff 查看器内） | 🟡   | 行内评论已通；review 态未做               |
+| 提交检查状态显示在 log       | ⬜   | 未做                                      |
+
+## 6. Editor / Diff
+
+| 功能                                     | 状态 | 证据 / 缺口                                                                                                       |
+| ---------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------- |
+| Diff 查看器（并排 / 统一）               | ✅   | `opencode-code-view`，`set_mode` 已验证                                                                           |
+| 词级高亮                                 | ✅   | 由 `opencode-code-view` 提供                                                                                      |
+| 折叠 / 展开                              | ✅   | `ExpandMode::Expand` 已验证                                                                                       |
+| 变更导航                                 | 🟡   | 未单独验证                                                                                                        |
+| CodeMirror 语法高亮                      | ⊘    | **范围外**：GitRune 的定义就是剥离代码开发面（README「What this is」）。Rune 版没有文本编辑器，因此不需要语法高亮 |
+| 查找替换 / 多光标 / 键位                 | ⊘    | 同上，属于编辑器能力                                                                                              |
+| 键位捕获（IntelliJ / Eclipse / VS Code） | ✅   | `keymap` 页可捕获与重置                                                                                           |
+
+---
+
+## 7. 外壳（不属于 README 功能列表，但删 Tauri 前必须有）
+
+| 项               | 状态 | 说明                                                                 |
+| ---------------- | ---- | -------------------------------------------------------------------- |
+| 命令面板         | ✅   | 36 个命令可搜索                                                      |
+| 状态栏           | ✅   | 分支、结果、失败计数                                                 |
+| 通知中心         | ✅   | 失败跨成功保留                                                       |
+| 工具窗停靠       | ✅   | 左右下三边 + `layout.toml` 持久化                                    |
+| 设置             | 🟡   | 76 项可配，**17 项真正生效**；其余 59 项要么需要新界面要么需要新系统 |
+| 欢迎页           | ✅   | 最近项目                                                             |
+| 项目信任闸门     | ✅   | `Unknown` 不等于信任                                                 |
+| 项目树           | ✅   | 懒加载、增删改、拖入文件、脏目录着色                                 |
+| 树内拖动移动文件 | ⬜   | 未做                                                                 |
+
+---
+
+## 汇总
+
+|            | 数量                  |
+| ---------- | --------------------- |
+| ✅ 已对等  | 30                    |
+| 🟡 部分    | 5                     |
+| ⬜ 待做    | 12                    |
+| ⊘ 明确不做 | 2（编辑器类，附理由） |
+
+---
+
+## 删 Tauri 的准入条件
+
+删之前，⬜ 必须清零。🟡 需要么补成 ✅，要么降级为 ⊘ 并写清理由。
+
+删除范围：
+
+```
+src/            src-tauri/        index.html
+vite.config.ts  package.json      pnpm-lock.yaml
+pnpm-workspace.yaml               playwright.config.ts
+knip.ts         tsconfig*.json    node_modules/
+e2e/            test-results/
+```
+
+保留：`apps/desktop/`（Rune 应用）、`crates/`（全部 Rust）、`docs/`、`fixtures/`、`scripts/`。
+
+**验收**：全新克隆后 `cd apps/desktop && cargo build` 产出可运行的 gitrune；
+`find . -name '*.tsx' -o -name '*.ts' | grep -v node_modules` 为空。

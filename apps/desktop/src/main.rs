@@ -35,6 +35,7 @@ mod notifications;
 mod ops;
 mod pr_notes;
 mod push;
+mod rebase;
 mod settings;
 mod shelf;
 mod stashes;
@@ -89,6 +90,7 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
     views::merge_editor::layer(app, &t, &k, &mut layer);
     views::worktrees::layer(app, &t, &k, &mut layer);
     views::review::layer(app, &t, &k, &mut layer);
+    views::rebase::layer(app, &t, &k, &mut layer);
     views::github::comment_box(app, &t, &k, &mut layer);
     views::new_pr::layer(app, &t, &k, &mut layer);
 
