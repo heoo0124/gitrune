@@ -64,6 +64,11 @@ impl App {
                 let current = self.current_branch();
                 crate::views::dialog::NameDialog::with_text(purpose, &current)
             }
+            crate::views::dialog::Purpose::Reword => {
+                // The message being edited, so a typo fix is an edit rather than a retype.
+                let current = self.log_entries.get(self.log_selected).map(|e| e.message.clone()).unwrap_or_default();
+                crate::views::dialog::NameDialog::with_text(purpose, &current)
+            }
             crate::views::dialog::Purpose::RenameFile => {
                 // A rename starts from the current name, so the user edits rather than retypes.
                 let current =
@@ -107,6 +112,7 @@ impl App {
             Purpose::NewFolder => self.new_folder(&value),
             Purpose::RenameFile => self.rename_tree_entry(&value),
             Purpose::NewWorktree => self.add_worktree(&value),
+            Purpose::Reword => self.commit_reword(),
             Purpose::StashBranch => {
                 // The stash the menu was opened on; the dialog only carries the branch name.
                 let index = self.stash_focus.unwrap_or(0);

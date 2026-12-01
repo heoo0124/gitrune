@@ -28,6 +28,8 @@ pub enum Purpose {
     NewWorktree,
     /// A branch made from the focused stash.
     StashBranch,
+    /// A new message for the focused commit.
+    Reword,
 }
 
 impl Purpose {
@@ -41,6 +43,7 @@ impl Purpose {
             Purpose::RenameFile => "Rename",
             Purpose::NewWorktree => "New Worktree",
             Purpose::StashBranch => "Branch from Stash",
+            Purpose::Reword => "Edit Commit Message",
         }
     }
 
@@ -54,6 +57,7 @@ impl Purpose {
             Purpose::RenameFile => "New name",
             Purpose::NewWorktree => "Folder name",
             Purpose::StashBranch => "Branch name",
+            Purpose::Reword => "Commit message",
         }
     }
 
@@ -67,6 +71,7 @@ impl Purpose {
             Purpose::RenameFile => "renamed.txt",
             Purpose::NewWorktree => "project-feature",
             Purpose::StashBranch => "feature/from-stash",
+            Purpose::Reword => "Fix the typo in the subject",
         }
     }
 
@@ -78,7 +83,8 @@ impl Purpose {
             | Purpose::NewFile
             | Purpose::NewFolder
             | Purpose::NewWorktree
-            | Purpose::StashBranch => "Create",
+            | Purpose::StashBranch
+            | Purpose::Reword => "Create",
             Purpose::RenameBranch | Purpose::RenameFile => "Rename",
         }
     }

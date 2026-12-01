@@ -205,4 +205,116 @@ impl App {
         self.ops = crate::ops::Ops::running(crate::ops::Kind::Push, slot);
         self.say(format!("Pushing the tag {tag}…"));
     }
+
+    /// Opens the reword dialog on the focused commit.
+    pub fn open_reword(&mut self) {
+        let Some(entry) = self.log_entries.get(self.log_selected) else {
+            return;
+        };
+        self.reword_target = Some(entry.id.clone());
+        // The dialog is the shell's one name dialog, which fills its field from the commit being
+        // edited; `commit_reword` is what the dialog's OK calls.
+        self.open_name_dialog(crate::views::dialog::Purpose::Reword);
+    }
+
+    pub fn close_reword(&mut self) {
+        self.reword_target = None;
+        self.focused_reword = false;
+    }
+
+    /// Rewrites the focused commit's message. HEAD keeps its tree; what moves is the commit.
+    pub fn commit_reword(&mut self) {
+        let (Some(open), Some(target)) = (&self.open, self.reword_target.clone()) else {
+            return;
+        };
+        let message = self.reword_text.text.clone();
+        if message.trim().is_empty() {
+            self.fail(String::from("A commit needs a message"));
+            return;
+        }
+        match open.repo.reword(&target, &message) {
+            Ok(change) => {
+                self.head_change = Some(change);
+                self.close_reword();
+                self.say(String::from("Reworded the commit"));
+                self.reload_log();
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// Undoes the last reword or undo: HEAD goes back to where it was, local changes kept.
+    pub fn restore_head(&mut self) {
+        let (Some(open), Some(change)) = (&self.open, self.head_change.clone()) else {
+            return;
+        };
+        match open.repo.restore_head(&change.before, &change.after) {
+            Ok(()) => {
+                self.head_change = None;
+                self.say(String::from("Put HEAD back"));
+                self.reload_log();
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// Undoes a commit: its changes come back to the working tree and HEAD moves to its parent.
+    pub fn undo_commit(&mut self) {
+        let (Some(open), Some(entry)) = (&self.open, self.log_entries.get(self.log_selected)) else {
+            return;
+        };
+        let id = entry.id.clone();
+        match open.repo.undo_commit(&id) {
+            Ok(message) => {
+                self.say(message);
+                self.reload_log();
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod reword_tests {
+    /// A reword against a real repository: this is the part a scripted click cannot check, and
+    /// `ide-vcs` is what does the work.
+    #[test]
+    fn a_reword_changes_the_message_and_moves_head() {
+        let dir = std::env::temp_dir().join(format!("gitrune-reword-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+
+        let run = |args: &[&str]| {
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(&dir)
+                .env("GIT_AUTHOR_NAME", "T")
+                .env("GIT_AUTHOR_EMAIL", "t@t.co")
+                .env("GIT_COMMITTER_NAME", "T")
+                .env("GIT_COMMITTER_EMAIL", "t@t.co")
+                .output()
+                .expect("git runs")
+        };
+        assert!(run(&["init", "-q", "-b", "main"]).status.success());
+        std::fs::write(dir.join("f.txt"), "a").expect("write");
+        assert!(run(&["add", "."]).status.success());
+        assert!(run(&["commit", "-qm", "typo subjekt"]).status.success());
+
+        let repo = ide_vcs::Repo::discover(&dir).expect("discover").expect("a repository");
+        let (head, _branch) = repo.head().expect("head");
+        let head = head.expect("a commit");
+        let change = repo.reword(&head, "typo fixed").expect("reword");
+        assert_ne!(change.before, change.after, "the commit is a new one");
+
+        let log = repo.log(&ide_vcs::LogQuery { limit: 1, ..Default::default() }).expect("log");
+        assert_eq!(log[0].summary, "typo fixed");
+        assert_eq!(log[0].message.trim(), "typo fixed");
+
+        // The same HEAD can be put back, which is what the shell's undo offers.
+        repo.restore_head(&change.before, &change.after).expect("restore");
+        let log = repo.log(&ide_vcs::LogQuery { limit: 1, ..Default::default() }).expect("log");
+        assert_eq!(log[0].summary, "typo subjekt");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

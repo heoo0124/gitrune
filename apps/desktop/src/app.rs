@@ -52,6 +52,13 @@ pub struct App {
     pub stashes: Vec<crate::stashes::Entry>,
     /// The stash the Branch dialog was opened for.
     pub stash_focus: Option<u32>,
+    /// The HEAD a reword or undo moved, so it can be put back: what `restore_head` needs.
+    pub head_change: Option<ide_vcs::HeadChange>,
+    /// The commit whose message the reword dialog is editing, and the text being typed.
+    pub reword_target: Option<String>,
+    pub reword_text: TextEdit,
+    /// Whether the reword field has taken the caret.
+    pub focused_reword: bool,
     /// What git is in the middle of, if anything: a conflicted merge, a stopped rebase.
     pub in_progress: Option<crate::in_progress::Kind>,
     /// The filter bar's editable buffers, which are copied into `log_filter` on Search.
@@ -246,6 +253,10 @@ impl Default for App {
             last_deleted_tag: None,
             stashes: Vec::new(),
             stash_focus: None,
+            head_change: None,
+            reword_target: None,
+            reword_text: TextEdit::new(""),
+            focused_reword: false,
             in_progress: None,
             log_fields: crate::views::log::FilterFields::default(),
             log_details: None,

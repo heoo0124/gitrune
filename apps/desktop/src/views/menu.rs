@@ -167,7 +167,22 @@ fn log_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec<
             app.clear_log_menu();
             app.run_history_op(crate::history_ops::Operation::Revert, crate::waker());
         }))
-        .separator();
+        // The two that change a commit rather than add one: its message, and its existence.
+        .item(MenuItem::new("Edit Message…").on_select(|app: &mut App| {
+            app.clear_log_menu();
+            app.open_reword();
+        }))
+        .item(MenuItem::new("Undo Commit").danger(true).on_select(|app: &mut App| {
+            app.clear_log_menu();
+            app.undo_commit();
+        }));
+    if app.head_change.is_some() {
+        menu = menu.item(MenuItem::new("Put HEAD Back").on_select(|app: &mut App| {
+            app.clear_log_menu();
+            app.restore_head();
+        }));
+    }
+    menu = menu.separator();
 
     // Reset has three modes; the destructive one is coloured, as IDEA does.
     for op in [
