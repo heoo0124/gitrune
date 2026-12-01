@@ -40,16 +40,16 @@
 
 ## 3. Branches 与集成
 
-| 功能                      | 状态 | 证据 / 缺口                                  |
-| ------------------------- | ---- | -------------------------------------------- |
-| 标题栏分支控件            | ✅   | ↑↓ ahead/behind 已显示                       |
-| 分支 / 标签 / ref 管理    | ✅   | 标签 create/delete/restore/push 全验证       |
-| Merge                     | ✅   | 三方合并编辑器验证                           |
-| Rebase（含交互式规划）    | 🟡   | 交互式 todo 列表已建；下拉浮层曾丢失，正在修 |
-| Merge-base 查看           | ✅   | 比较窗口标题显示所用 merge base              |
-| 冲突解决 + 三方合并编辑器 | ✅   | UU → 选 Theirs → M（已暂存）                 |
-| Worktree 增删             | ✅   | `git worktree list` 验证                     |
-| Worktree 之间 diff        | ⬜   | 只做了增删                                   |
+| 功能                      | 状态 | 证据 / 缺口                                    |
+| ------------------------- | ---- | ---------------------------------------------- |
+| 标题栏分支控件            | ✅   | ↑↓ ahead/behind 已显示                         |
+| 分支 / 标签 / ref 管理    | ✅   | 标签 create/delete/restore/push 全验证         |
+| Merge                     | ✅   | 三方合并编辑器验证                             |
+| Rebase（含交互式规划）    | 🟡   | 交互式 todo 列表已建；下拉浮层曾丢失，正在修   |
+| Merge-base 查看           | ✅   | 比较窗口标题显示所用 merge base                |
+| 冲突解决 + 三方合并编辑器 | ✅   | UU → 选 Theirs → M（已暂存）                   |
+| Worktree 增删             | ✅   | `git worktree list` 验证                       |
+| Worktree 之间 diff        | ✅   | 列表 Compare 按钮；`1 file versus side-branch` |
 
 ## 4. Stashes 与 Changelists
 

@@ -90,8 +90,21 @@ fn row(app: &App, index: usize, entry: &crate::worktrees::Entry, t: &Theme, k: &
             t.fg_muted
         }));
 
-    // The main tree cannot be removed, and while an operation runs none can: the buttons are
-    // left out rather than shown disabled.
+    // A linked worktree can be compared with, and removed. The comparison is between the two
+    // worktrees' commits, which is what IDEA's "Compare with Current" means.
+    if !entry.main && !busy {
+        row = row.child(
+            Button::new("Compare")
+                .variant(ButtonVariant::Neutral)
+                .control_size(ControlSize::Small)
+                .on_press(move |app: &mut App| {
+                    app.close_worktrees();
+                    app.compare_worktree(index);
+                })
+                .build(k)
+                .key(format!("worktree-compare-{index}")),
+        );
+    }
     if !entry.main && !busy {
         row = row.child(
             Button::new("Remove")

@@ -95,6 +95,26 @@ fn run(root: PathBuf, waker: Waker, f: impl FnOnce(&Repo) -> Result<String, Stri
     shared
 }
 
+impl crate::app::App {
+    /// Compares the open repository with another worktree: the two have their own HEADs, so the
+    /// comparison is between commits — which is what `diff_revisions` already does.
+    ///
+    /// The comparison window does the work; this only resolves the other worktree's revision,
+    /// which is its branch when it is on one and its HEAD otherwise.
+    pub fn compare_worktree(&mut self, index: usize) {
+        let Some(entry) = self.worktrees.get(index) else {
+            return;
+        };
+        if entry.main {
+            self.fail(String::from("This is the worktree you are already in"));
+            return;
+        }
+        let against = entry.branch.clone().unwrap_or_else(|| String::from("HEAD"));
+        self.show_tab(crate::app::Tab::Compare);
+        self.open_compare(against);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
