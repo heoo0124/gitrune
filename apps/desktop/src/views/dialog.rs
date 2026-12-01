@@ -26,6 +26,8 @@ pub enum Purpose {
     RenameFile,
     /// A new worktree folder, beside the repository.
     NewWorktree,
+    /// A branch made from the focused stash.
+    StashBranch,
 }
 
 impl Purpose {
@@ -38,6 +40,7 @@ impl Purpose {
             Purpose::NewFolder => "New Folder",
             Purpose::RenameFile => "Rename",
             Purpose::NewWorktree => "New Worktree",
+            Purpose::StashBranch => "Branch from Stash",
         }
     }
 
@@ -50,6 +53,7 @@ impl Purpose {
             Purpose::NewFolder => "Folder name",
             Purpose::RenameFile => "New name",
             Purpose::NewWorktree => "Folder name",
+            Purpose::StashBranch => "Branch name",
         }
     }
 
@@ -62,15 +66,19 @@ impl Purpose {
             Purpose::NewFolder => "docs",
             Purpose::RenameFile => "renamed.txt",
             Purpose::NewWorktree => "project-feature",
+            Purpose::StashBranch => "feature/from-stash",
         }
     }
 
     pub fn ok(self) -> &'static str {
         match self {
             Purpose::NewBranch => "Create",
-            Purpose::NewTag | Purpose::NewBranch | Purpose::NewFile | Purpose::NewFolder | Purpose::NewWorktree => {
-                "Create"
-            }
+            Purpose::NewTag
+            | Purpose::NewBranch
+            | Purpose::NewFile
+            | Purpose::NewFolder
+            | Purpose::NewWorktree
+            | Purpose::StashBranch => "Create",
             Purpose::RenameBranch | Purpose::RenameFile => "Rename",
         }
     }

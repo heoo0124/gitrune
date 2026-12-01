@@ -50,6 +50,8 @@ pub struct App {
     pub last_deleted_tag: Option<ide_vcs::DeletedTag>,
     /// The repository's stashes, shown beside the shelves.
     pub stashes: Vec<crate::stashes::Entry>,
+    /// The stash the Branch dialog was opened for.
+    pub stash_focus: Option<u32>,
     /// What git is in the middle of, if anything: a conflicted merge, a stopped rebase.
     pub in_progress: Option<crate::in_progress::Kind>,
     /// The filter bar's editable buffers, which are copied into `log_filter` on Search.
@@ -243,6 +245,7 @@ impl Default for App {
             log_filter: crate::log::Filter::default(),
             last_deleted_tag: None,
             stashes: Vec::new(),
+            stash_focus: None,
             in_progress: None,
             log_fields: crate::views::log::FilterFields::default(),
             log_details: None,

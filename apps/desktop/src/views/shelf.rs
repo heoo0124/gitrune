@@ -81,6 +81,21 @@ fn stash_row(app: &App, t: &Theme, k: &Kit, i: usize, stash: &crate::stashes::En
                     .on_press(move |app: &mut App| app.run_stash(index, crate::stashes::Action::Drop))
                     .build(k)
                     .key(format!("stash-drop-{i}")),
+            )
+            // A branch from the stash is the answer when the working tree has moved on too far
+            // for a plain apply, so it sits with the other two rather than behind a menu.
+            .child(
+                Button::new("Branch…")
+                    .variant(ButtonVariant::Ghost)
+                    .control_size(ControlSize::Small)
+                    .on_press(move |app: &mut App| {
+                        // The dialog carries only the branch name, so which stash it is opened
+                        // for is remembered here.
+                        app.stash_focus = Some(index);
+                        app.open_name_dialog(crate::views::dialog::Purpose::StashBranch);
+                    })
+                    .build(k)
+                    .key(format!("stash-branch-{i}")),
             );
     }
     row

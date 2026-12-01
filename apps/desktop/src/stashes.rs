@@ -71,6 +71,9 @@ pub enum Action {
     /// Restore it and keep it.
     Apply,
     Drop,
+    /// Make a branch at the commit it was stashed on, apply it there, and drop it: the answer
+    /// when the working tree has moved on too far for a plain apply.
+    Branch,
 }
 
 impl Action {
@@ -79,6 +82,7 @@ impl Action {
             Action::Pop => "Pop",
             Action::Apply => "Apply",
             Action::Drop => "Drop",
+            Action::Branch => "Branch…",
         }
     }
 
@@ -87,12 +91,13 @@ impl Action {
             Action::Pop => "Popped the stash",
             Action::Apply => "Applied the stash",
             Action::Drop => "Dropped the stash",
+            Action::Branch => "Branched the stash",
         }
     }
 }
 
-/// Runs one action on a worker: all three touch the working tree.
-pub fn run(root: PathBuf, index: u32, what: Action, waker: Waker) -> Shared {
+/// Runs one action on a worker: all of them touch the working tree.
+pub fn run(root: PathBuf, index: u32, what: Action, branch: Option<String>, waker: Waker) -> Shared {
     let shared: Shared = Arc::new(Mutex::new(State::Running));
     let state = Arc::clone(&shared);
     std::thread::spawn(move || {
@@ -102,6 +107,10 @@ pub fn run(root: PathBuf, index: u32, what: Action, waker: Waker) -> Shared {
                     Action::Pop => repo.stash_apply(index, true, false),
                     Action::Apply => repo.stash_apply(index, false, false),
                     Action::Drop => repo.stash_drop(index),
+                    Action::Branch => match branch.as_deref() {
+                        Some(name) if !name.trim().is_empty() => repo.stash_branch(index, name.trim()),
+                        _ => Err(ide_core::IdeError::invalid("name the branch first")),
+                    },
                 };
                 result.map(|()| what.done_label().to_string()).map_err(|e| e.to_string())
             }
@@ -119,7 +128,45 @@ pub fn run(root: PathBuf, index: u32, what: Action, waker: Waker) -> Shared {
     shared
 }
 
+/// Stashes the working tree: IDEA's "Shelve Changes" when the setting says the two share a tab.
+pub fn push(root: PathBuf, message: Option<String>, include_untracked: bool, waker: Waker) -> Shared {
+    let shared: Shared = Arc::new(Mutex::new(State::Running));
+    let state = Arc::clone(&shared);
+    std::thread::spawn(move || {
+        let outcome = match ide_vcs::Repo::discover(&root) {
+            Ok(Some(repo)) => repo
+                .stash_push(message.as_deref(), include_untracked, false)
+                .map(|()| String::from("Stashed the changes"))
+                .map_err(|e| e.to_string()),
+            Ok(None) => Err(String::from("not a git repository")),
+            Err(e) => Err(e.to_string()),
+        };
+        let mut guard = state.lock().unwrap_or_else(|p| p.into_inner());
+        *guard = match outcome {
+            Ok(message) => State::Done(message),
+            Err(e) => State::Failed(e),
+        };
+        drop(guard);
+        waker();
+    });
+    shared
+}
+
 impl crate::app::App {
+    /// Stashes everything changed, including untracked files, which is what a person means by
+    /// "put this aside" — an untracked file left behind would still be in the way.
+    pub fn stash_changes(&mut self) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        if !self.ops.can_start(crate::ops::Kind::Shelve) {
+            return;
+        }
+        let slot = crate::ops::Slot::Stash(crate::stashes::push(open.root.clone(), None, true, crate::waker()));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Shelve, slot);
+        self.say(String::from("Stashing…"));
+    }
+
     /// Reads the stashes beside the shelves.
     pub fn reload_stashes(&mut self) {
         self.stashes = match &self.open {
@@ -130,13 +177,18 @@ impl crate::app::App {
 
     /// Pops, applies or drops a stash, on a worker.
     pub fn run_stash(&mut self, index: u32, what: crate::stashes::Action) {
+        self.run_stash_as(index, what, None);
+    }
+
+    /// The same, with a branch name for the Branch action.
+    pub fn run_stash_as(&mut self, index: u32, what: crate::stashes::Action, branch: Option<String>) {
         let Some(open) = &self.open else {
             return;
         };
         if !self.ops.can_start(crate::ops::Kind::Shelve) {
             return;
         }
-        let slot = crate::ops::Slot::Stash(crate::stashes::run(open.root.clone(), index, what, crate::waker()));
+        let slot = crate::ops::Slot::Stash(crate::stashes::run(open.root.clone(), index, what, branch, crate::waker()));
         self.ops = crate::ops::Ops::running(crate::ops::Kind::Shelve, slot);
         self.say(format!("{}…", what.label()));
     }

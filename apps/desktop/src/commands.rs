@@ -64,6 +64,8 @@ pub enum Id {
     DockTreeLeft,
     /// The project tree on the right.
     DockTreeRight,
+    /// Stash every change, untracked files included.
+    StashChanges,
 }
 
 /// One command's static description.
@@ -160,6 +162,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command { id: Id::DockTreeLeft, name: "window.dock.tree.left", title: "Dock Project Tree Left", shortcut: None },
     Command { id: Id::DockTreeRight, name: "window.dock.tree.right", title: "Dock Project Tree Right", shortcut: None },
+    Command { id: Id::StashChanges, name: "vcs.stash.changes", title: "Stash Changes", shortcut: None },
     Command {
         id: Id::ShowSettings,
         name: "workbench.settings",
@@ -255,6 +258,7 @@ impl App {
             Id::DockToolBottom => self.dock_tool(crate::dock::Side::Bottom),
             Id::DockTreeLeft => self.dock_tree(crate::dock::Side::Left),
             Id::DockTreeRight => self.dock_tree(crate::dock::Side::Right),
+            Id::StashChanges => self.stash_changes(),
         }
     }
 }

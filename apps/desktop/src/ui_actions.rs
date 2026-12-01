@@ -107,6 +107,11 @@ impl App {
             Purpose::NewFolder => self.new_folder(&value),
             Purpose::RenameFile => self.rename_tree_entry(&value),
             Purpose::NewWorktree => self.add_worktree(&value),
+            Purpose::StashBranch => {
+                // The stash the menu was opened on; the dialog only carries the branch name.
+                let index = self.stash_focus.unwrap_or(0);
+                self.run_stash_as(index, crate::stashes::Action::Branch, Some(value));
+            }
         }
     }
 
