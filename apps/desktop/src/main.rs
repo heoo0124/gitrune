@@ -9,6 +9,7 @@
 //!   cargo run -- [repo-path] --snap out.png     headless still
 
 mod app;
+mod blame;
 mod branch_actions;
 mod branches;
 mod change_list;
@@ -117,6 +118,7 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
         app::Tab::Log => views::log::build(app, &t, &k),
         app::Tab::Shelf => views::shelf::build(app, &t, &k),
         app::Tab::GitHub => views::github::build(app, &t, &k),
+        app::Tab::Blame => views::blame::build(app, &t, &k),
     };
 
     // The tabs sit above the body, so switching between the two shapes is one click.

@@ -78,6 +78,10 @@ fn badge(app: &App, tab: crate::app::Tab, t: &Theme) -> Option<(usize, rune::Col
             let count = app.pull_requests.len();
             (count > 0).then_some((count, t.fg_secondary))
         }
+        crate::app::Tab::Blame => {
+            let count = app.blame_lines.len();
+            (count > 0).then_some((count, t.fg_secondary))
+        }
     }
 }
 

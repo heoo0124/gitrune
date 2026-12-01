@@ -29,6 +29,8 @@ pub enum Kind {
     /// Cherry-pick, revert or reset: all three go through `history_ops`.
     History,
     Shelve,
+    /// Reading a file's blame, which walks history per line.
+    Blame,
 }
 
 impl Kind {
@@ -42,6 +44,7 @@ impl Kind {
             Kind::Merge => "Merging…",
             Kind::History => "Rewriting history…",
             Kind::Shelve => "Shelving…",
+            Kind::Blame => "Reading blame…",
         }
     }
 
@@ -73,12 +76,15 @@ pub enum Slot {
     Worktree(crate::worktrees::Shared),
     InProgress(crate::in_progress::Shared),
     Stash(crate::stashes::Shared),
+    Blame(crate::blame::Shared),
 }
 
 /// What a finished operation did, for the caller to apply to its own state.
 pub enum Finished {
     /// A word for the status bar.
     Done(String),
+    /// Blame lines, which the caller keeps rather than a word about them.
+    Lines(Vec<crate::blame::Line>),
     Failed(String),
 }
 
@@ -128,6 +134,7 @@ impl Ops {
             Slot::Worktree(shared) => poll_worktree(shared),
             Slot::InProgress(shared) => poll_in_progress(shared),
             Slot::Stash(shared) => poll_stash(shared),
+            Slot::Blame(shared) => poll_blame(shared),
         };
         if finished.is_some() {
             *self = Ops::Idle;
@@ -168,6 +175,15 @@ fn poll_history(shared: &history_ops::Shared) -> Option<Finished> {
         history_ops::State::Running => None,
         history_ops::State::Done(text) => Some(Finished::Done(text.clone())),
         history_ops::State::Failed(e) => Some(Finished::Failed(e.clone())),
+    }
+}
+
+fn poll_blame(shared: &crate::blame::Shared) -> Option<Finished> {
+    let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+    match &*state {
+        crate::blame::State::Running => None,
+        crate::blame::State::Done(lines) => Some(Finished::Lines(lines.clone())),
+        crate::blame::State::Failed(e) => Some(Finished::Failed(e.clone())),
     }
 }
 

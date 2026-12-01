@@ -232,6 +232,12 @@ impl App {
         };
         match finished {
             crate::ops::Finished::Done(text) => self.say(text),
+            // A blame read carries the lines themselves; there is nothing to say about them, and
+            // the view draws them once they are here.
+            crate::ops::Finished::Lines(lines) => {
+                self.blame_lines = lines;
+                return true;
+            }
             crate::ops::Finished::Failed(e) => self.fail(e),
         }
         // Every operation here touches either the working tree or HEAD, so everything that reads
@@ -251,6 +257,8 @@ impl App {
                 // banner reads.
                 self.read_in_progress();
             }
+            // A blame read changes nothing, so nothing is stale after it.
+            crate::ops::Kind::Blame => {}
             // Shelving only moves working-tree changes onto the shelf and back.
             crate::ops::Kind::Shelve => {
                 self.refresh();

@@ -13,10 +13,11 @@ pub enum Tab {
     Log,
     Shelf,
     GitHub,
+    Blame,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 4] = [Tab::LocalChanges, Tab::Log, Tab::Shelf, Tab::GitHub];
+    pub const ALL: [Tab; 5] = [Tab::LocalChanges, Tab::Log, Tab::Shelf, Tab::GitHub, Tab::Blame];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -24,6 +25,7 @@ impl Tab {
             Tab::Log => "Log",
             Tab::Shelf => "Shelf",
             Tab::GitHub => "GitHub",
+            Tab::Blame => "Blame",
         }
     }
 }
@@ -54,6 +56,9 @@ pub struct App {
     pub stash_focus: Option<u32>,
     /// The HEAD a reword or undo moved, so it can be put back: what `restore_head` needs.
     pub head_change: Option<ide_vcs::HeadChange>,
+    /// The file whose blame is showing, and its lines.
+    pub blame_path: Option<String>,
+    pub blame_lines: Vec<crate::blame::Line>,
     /// The commit whose message the reword dialog is editing, and the text being typed.
     pub reword_target: Option<String>,
     pub reword_text: TextEdit,
@@ -254,6 +259,8 @@ impl Default for App {
             stashes: Vec::new(),
             stash_focus: None,
             head_change: None,
+            blame_path: None,
+            blame_lines: Vec::new(),
             reword_target: None,
             reword_text: TextEdit::new(""),
             focused_reword: false,

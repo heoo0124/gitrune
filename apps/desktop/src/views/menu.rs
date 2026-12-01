@@ -96,6 +96,11 @@ fn tree_menu(app: &App, k: &Kit, _t: &Theme, point: Option<PointerPress>) -> Vec
                     tx.copy(rel);
                     app.say("Copied the path");
                 }
+            }))
+            // Blame is about a file, not a folder, so it appears only for one.
+            .item(MenuItem::new("Annotate (Blame)").on_select(|app: &mut App| {
+                app.clear_tree_menu();
+                app.open_blame();
             }));
     }
 
