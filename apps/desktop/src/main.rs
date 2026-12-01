@@ -51,7 +51,9 @@ fn init_app() -> App {
 }
 
 fn view(app: &App, _cx: &mut Cx<App>) -> El {
-    let t = Theme::dark();
+    // The appearance follows the settings, so changing the theme takes effect on the next frame.
+    let theme_name = app.settings.as_ref().map(|s| s.appearance.theme.clone()).unwrap_or_default();
+    let t = Theme::for_setting(Some(&theme_name));
     let k = t.kit();
 
     // Menus are overlays: the toolbar's dropdown and the change list's context menu both land
