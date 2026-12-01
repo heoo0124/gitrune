@@ -5,6 +5,7 @@ pub mod changes;
 pub mod commit;
 pub mod dialog;
 pub mod diff;
+pub mod dock_layout;
 pub mod github;
 pub mod hunks;
 pub mod log;

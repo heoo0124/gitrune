@@ -14,6 +14,7 @@ mod branches;
 mod change_list;
 mod commands;
 mod credentials;
+mod dock;
 mod git;
 mod git_ops;
 mod github;
@@ -121,22 +122,11 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
         return rune_kit::root(base, layer);
     }
 
-    // The project tree sits at the window's left edge, as IDEA's Project view does, with the
-    // tool window and the diff to its right.
-    let body = if app.tree_visible {
-        rune_kit::SplitPane::horizontal(
-            0.22,
-            views::tree::build(app, &t, &k),
-            rune::col().w_full().h_full().child(body),
-        )
-        .key("tree-split")
-        .min_sizes(180.0, 480.0)
-        .divider_color(t.border)
-        .active_color(t.accent)
-        .build(&k)
-    } else {
-        body
-    };
+    // The panels sit where the layout says: the tree and the tool window each on an edge, with
+    // the diff taking what is left. A panel on the bottom becomes a strip under the body.
+    let tree = if app.tree_visible { Some(views::tree::build(app, &t, &k)) } else { None };
+    let tool = rune::col().w_full().h_full().child(body);
+    let body = crate::views::dock_layout::arrange(app.dock, tree, tool, &t, &k);
 
     let mut base = rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer));
     // A repository the shell will not write to says so above everything else it shows.
@@ -168,6 +158,9 @@ fn setup(app: &mut App, waker: rune::Waker) {
     app.reload_settings();
     // The trust store sits beside the settings, so both shells see one set of decisions.
     if let Some(config) = crate::settings::config_dir_for_trust() {
+        let store = crate::dock::Store::load(&config);
+        app.dock = store.get();
+        app.dock_store = Some(store);
         app.trust_store = Some(crate::trust::Store::load(&config));
         app.read_trust();
     }

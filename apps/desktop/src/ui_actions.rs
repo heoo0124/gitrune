@@ -568,4 +568,25 @@ impl App {
             }
         }
     }
+
+    /// Moves the tool window to `side` and remembers it.
+    pub fn dock_tool(&mut self, side: crate::dock::Side) {
+        self.dock.tool = side;
+        self.save_dock();
+    }
+
+    /// Moves the project tree to `side` and remembers it.
+    pub fn dock_tree(&mut self, side: crate::dock::Side) {
+        self.dock.tree = side;
+        self.save_dock();
+    }
+
+    fn save_dock(&mut self) {
+        if let Some(store) = &self.dock_store
+            && let Err(e) = store.set(self.dock)
+        {
+            self.fail(e);
+        }
+        self.say(format!("Tree {}, tool window {}", self.dock.tree.label(), self.dock.tool.label()));
+    }
 }

@@ -183,6 +183,10 @@ pub struct App {
     pub review: Option<crate::views::review::State>,
     /// Whether the review dialog's field has taken the caret.
     pub focused_review: bool,
+    /// The layout: which edge the tool window and the tree sit on.
+    pub dock: crate::dock::Dock,
+    /// The layout store, once `setup` has opened it.
+    pub dock_store: Option<crate::dock::Store>,
     /// The trust store, once `setup` has opened it.
     pub trust_store: Option<crate::trust::Store>,
     /// What is known about the open repository's trust.
@@ -297,6 +301,8 @@ impl Default for App {
             comment_text: TextEdit::new(""),
             review: None,
             focused_review: false,
+            dock: crate::dock::Dock::default(),
+            dock_store: None,
             trust_store: None,
             trust: crate::trust::Trust::Unknown,
             welcome: false,

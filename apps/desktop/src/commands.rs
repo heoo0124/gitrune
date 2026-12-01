@@ -54,6 +54,16 @@ pub enum Id {
     ShowSettings,
     /// The worktree list.
     ShowWorktrees,
+    /// The tool window on the left.
+    DockToolLeft,
+    /// The tool window on the right.
+    DockToolRight,
+    /// The tool window along the bottom.
+    DockToolBottom,
+    /// The project tree on the left.
+    DockTreeLeft,
+    /// The project tree on the right.
+    DockTreeRight,
 }
 
 /// One command's static description.
@@ -140,6 +150,16 @@ pub const COMMANDS: &[Command] = &[
         shortcut: Some(Shortcut::Command('p')),
     },
     Command { id: Id::ShowWorktrees, name: "vcs.worktrees", title: "Worktrees", shortcut: None },
+    Command { id: Id::DockToolLeft, name: "window.dock.tool.left", title: "Dock Tool Window Left", shortcut: None },
+    Command { id: Id::DockToolRight, name: "window.dock.tool.right", title: "Dock Tool Window Right", shortcut: None },
+    Command {
+        id: Id::DockToolBottom,
+        name: "window.dock.tool.bottom",
+        title: "Dock Tool Window Bottom",
+        shortcut: None,
+    },
+    Command { id: Id::DockTreeLeft, name: "window.dock.tree.left", title: "Dock Project Tree Left", shortcut: None },
+    Command { id: Id::DockTreeRight, name: "window.dock.tree.right", title: "Dock Project Tree Right", shortcut: None },
     Command {
         id: Id::ShowSettings,
         name: "workbench.settings",
@@ -230,6 +250,11 @@ impl App {
             Id::ShowCommands => self.toggle_palette(),
             Id::ShowSettings => self.open_settings(crate::settings::PAGES[0].id),
             Id::ShowWorktrees => self.toggle_worktrees(),
+            Id::DockToolLeft => self.dock_tool(crate::dock::Side::Left),
+            Id::DockToolRight => self.dock_tool(crate::dock::Side::Right),
+            Id::DockToolBottom => self.dock_tool(crate::dock::Side::Bottom),
+            Id::DockTreeLeft => self.dock_tree(crate::dock::Side::Left),
+            Id::DockTreeRight => self.dock_tree(crate::dock::Side::Right),
         }
     }
 }
