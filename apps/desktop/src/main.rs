@@ -183,6 +183,17 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
 }
 
 fn on_key(app: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
+    // While the keymap page is capturing, the next press becomes the binding rather than running
+    // a command -- otherwise pressing ⌘R would refresh instead of being recorded.
+    if app.capturing.is_some() {
+        if matches!(k.key, Key::Escape) {
+            app.cancel_capture();
+            return true;
+        }
+        let chord = crate::keymap::chord_from_press(&k.key, k.mods);
+        app.finish_capture(chord);
+        return true;
+    }
     // The key is resolved against the command registry rather than a match here, so a command's
     // shortcut, its title and its palette entry are one fact.
     let shortcut = match &k.key {

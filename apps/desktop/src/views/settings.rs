@@ -5,7 +5,7 @@
 //! than a view change. Values come from the merged `Settings` the store resolves, and a write
 //! goes through `SettingsStore::set`, which keeps the user's TOML comments.
 
-use rune::{El, PointerPress, TextEdit, TextStyle, Tx};
+use rune::{El, TextEdit, Tx};
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Dialog, Kit, TextField};
 
 use crate::app::App;
@@ -269,6 +269,23 @@ fn keymap_page(app: &App, t: &Theme, k: &Kit) -> El {
             } else {
                 t.fg_secondary
             }));
+        // While this action is capturing, the row says so instead of offering another press.
+        let capturing = app.capturing == Some(name);
+        if capturing {
+            row = row.child(rune::text("Press a key… (Esc cancels)").font(crate::ui::ty::CAPTION).color(t.accent));
+        } else {
+            row = row.child(
+                Button::new("Change")
+                    .variant(ButtonVariant::Neutral)
+                    .control_size(ControlSize::Small)
+                    .on_press(move |app: &mut App| {
+                        // `name` is the registry's `&'static str`, which the capture holds.
+                        app.capture_binding(name);
+                    })
+                    .build(k)
+                    .key(format!("keymap-change-{name}")),
+            );
+        }
         // Reset only means something for an action the user changed.
         if overridden {
             row = row.child(
