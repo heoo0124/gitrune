@@ -157,4 +157,47 @@ mod tests {
         // 2023-12-31T23:59:00Z
         assert_eq!(format_time(1_704_067_140_000.0), "2023-12-31 23:59");
     }
+
+    /// 1900 is not a leap year: the civil calendar skips February 29th in century years that
+    /// 400 does not divide. `civil_from_unix` is tested directly because `format_time` treats a
+    /// non-positive millisecond count as "no time" — a pre-1970 commit has no such count from git.
+    #[test]
+    fn nineteen_hundred_is_not_a_leap_year() {
+        // 1900-03-01T00:00:00Z and the day before.
+        assert_eq!(civil_from_unix(-2_203_891_200), (1900, 3, 1, 0, 0));
+        assert_eq!(civil_from_unix(-2_203_977_600), (1900, 2, 28, 0, 0));
+    }
+
+    /// Times before the epoch are real instants for the civil conversion.
+    #[test]
+    fn the_civil_calendar_reaches_before_the_epoch() {
+        // One minute before it, and a full day before.
+        assert_eq!(civil_from_unix(-60), (1969, 12, 31, 23, 59));
+        assert_eq!(civil_from_unix(-86_400), (1969, 12, 31, 0, 0));
+    }
+
+    /// A non-positive value is "no time", which the log shows as an empty cell. git reports 0
+    /// for a commit whose timestamp it could not read, so this is the guard that keeps a blank
+    /// out of the column rather than printing 1970.
+    #[test]
+    fn a_missing_time_is_empty() {
+        assert_eq!(format_time(0.0), "");
+        assert_eq!(format_time(-1.0), "");
+    }
+
+    /// Minutes and hours are zero-padded, so the column lines up.
+    #[test]
+    fn the_fields_are_zero_padded() {
+        // 2024-01-05T03:04:00Z
+        assert_eq!(format_time(1_704_423_840_000.0), "2024-01-05 03:04");
+    }
+
+    /// `now_ms` reads the wall clock, so it moves forward between two reads.
+    #[test]
+    fn now_ms_advances() {
+        let first = now_ms();
+        assert!(first > 1_700_000_000_000.0, "sometime after 2023");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert!(now_ms() > first);
+    }
 }
