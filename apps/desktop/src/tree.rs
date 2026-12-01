@@ -144,6 +144,42 @@ pub fn holds_a_change(dir: &str, changed: &BTreeSet<String>) -> bool {
     changed.iter().any(|path| path.starts_with(&prefix))
 }
 
+/// Where files dropped on a row land: the folder itself, or a file's own folder.
+///
+/// A drop on a file means "beside this file", which is what IDEA does and what a person
+/// dragging onto a row expects. Nothing focused means the repository root.
+pub fn drop_folder(focused: Option<&str>, is_dir: bool) -> String {
+    match focused {
+        None => String::new(),
+        Some(_) if is_dir => focused.unwrap_or_default().to_string(),
+        Some(path) => match path.rsplit_once('/') {
+            Some((parent, _)) => parent.to_string(),
+            None => String::new(),
+        },
+    }
+}
+
+/// The name a dropped file takes in `folder`, made unique rather than overwriting.
+///
+/// A drop that silently replaced a file would lose work nobody agreed to lose, so a clash gets
+/// ` (2)`, ` (3)` and so on, the way a file manager does.
+pub fn unique_name(folder: &Path, name: &str) -> std::ffi::OsString {
+    let candidate = folder.join(name);
+    if !candidate.exists() {
+        return name.into();
+    }
+    let path = Path::new(name);
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    for n in 2..1000 {
+        let candidate = folder.join(format!("{stem} ({n}){ext}"));
+        if !candidate.exists() {
+            return format!("{stem} ({n}){ext}").into();
+        }
+    }
+    name.into()
+}
+
 /// One `FileEntry` as a tree node.
 fn to_node(root: &Path, entry: FileEntry) -> Node {
     let path = PathBuf::from(entry.path.0.clone());
@@ -320,5 +356,39 @@ mod tests {
         let mut changed = BTreeSet::new();
         changed.insert(String::from("notes.md"));
         assert!(holds_a_change("", &changed), "the root holds everything");
+    }
+
+    /// A drop lands in the folder it was dropped on; on a file it lands beside it; with nothing
+    /// focused it lands at the root.
+    #[test]
+    fn a_drop_lands_in_the_right_folder() {
+        assert_eq!(drop_folder(Some("src"), true), "src");
+        assert_eq!(drop_folder(Some("src/app"), true), "src/app");
+        assert_eq!(drop_folder(Some("src/main.rs"), false), "src");
+        assert_eq!(drop_folder(Some("README.md"), false), "", "a root file's folder is the root");
+        assert_eq!(drop_folder(None, false), "");
+    }
+
+    /// A dropped name that is already taken gets a number rather than replacing what is there.
+    #[test]
+    fn a_taken_name_gets_a_number() {
+        let dir = std::env::temp_dir().join(format!("gitrune-drop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+
+        // Nothing there: the name is used as it came.
+        assert_eq!(unique_name(&dir, "a.txt"), std::ffi::OsString::from("a.txt"));
+
+        std::fs::write(dir.join("a.txt"), "x").expect("write");
+        assert_eq!(unique_name(&dir, "a.txt"), std::ffi::OsString::from("a (2).txt"));
+
+        std::fs::write(dir.join("a (2).txt"), "x").expect("write");
+        assert_eq!(unique_name(&dir, "a.txt"), std::ffi::OsString::from("a (3).txt"));
+
+        // A file with no extension keeps its whole name as the stem.
+        std::fs::write(dir.join("LICENSE"), "x").expect("write");
+        assert_eq!(unique_name(&dir, "LICENSE"), std::ffi::OsString::from("LICENSE (2)"));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

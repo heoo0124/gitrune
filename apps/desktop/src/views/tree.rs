@@ -43,6 +43,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         let dirty = show_dirty && row.dirty;
         let rel = node.rel.clone();
         let rel_menu = rel.clone();
+        let rel_drop = rel.clone();
         let name = node.name.clone();
         let depth = row.depth;
 
@@ -82,6 +83,12 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                 .on_secondary_press(move |app: &mut App, p: PointerPress, _tx: &mut Tx| {
                     app.select_tree(Some(rel_menu.clone()));
                     app.open_tree_menu(p);
+                })
+                // A file dropped from the file manager lands in this row's folder: the folder
+                // itself, or the folder a file sits in.
+                .on_drop_files(move |app: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
+                    let folder = crate::tree::drop_folder(Some(&rel_drop), dir);
+                    app.drop_files(files, &folder);
                 })
                 .child(rune::text(arrow).font(ty::CHIP).color(t.fg_muted))
                 .child(rune::text(name).font(if selected { ty::BODY_STRONG } else { ty::BODY }).color(ink).truncate()),

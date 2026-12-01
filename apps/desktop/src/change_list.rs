@@ -463,6 +463,45 @@ impl App {
             Err(e) => self.hunks_error = Some(e),
         }
     }
+    /// Copies files dropped onto the tree into the folder the drop landed on.
+    ///
+    /// A drop is a request to put these files here, so the repository's own copy is used rather
+    /// than a move: dragging from elsewhere on the disk should not take the file away from where
+    /// it was. A name already taken gets a number, because a drop that silently replaced a file
+    /// would lose work nobody agreed to lose.
+    pub fn drop_files(&mut self, files: &[std::path::PathBuf], folder: &str) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let base = if folder.is_empty() { open.root.clone() } else { open.root.join(folder) };
+        if !base.is_dir() {
+            self.fail(format!("{} is not a folder", base.display()));
+            return;
+        }
+        let mut copied = 0usize;
+        let mut failures = Vec::new();
+        for file in files {
+            let Some(name) = file.file_name() else {
+                continue;
+            };
+            let target = base.join(crate::tree::unique_name(&base, &name.to_string_lossy()));
+            match ide_vfs::copy(file, &target) {
+                Ok(()) => copied += 1,
+                Err(e) => failures.push(format!("{}: {e}", file.display())),
+            }
+        }
+        self.load_tree();
+        if !failures.is_empty() {
+            self.fail(failures.join("; "));
+        }
+        if copied > 0 {
+            self.say(format!(
+                "Copied {copied} file{} into {}",
+                if copied == 1 { "" } else { "s" },
+                if folder.is_empty() { "the repository root" } else { folder }
+            ));
+        }
+    }
 }
 #[cfg(test)]
 mod tests {
