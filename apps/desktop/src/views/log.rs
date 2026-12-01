@@ -153,6 +153,11 @@ fn filter_bar(app: &App, t: &Theme, k: &Kit) -> El {
                 .child(field("log-filter-branch", "Branch", &app.log_fields.branch, |a| &mut a.log_fields.branch)),
         )
         .child(
+            rune::el()
+                .w(200.0)
+                .child(field("log-filter-range", "Range (a..b)", &app.log_fields.range, |a| &mut a.log_fields.range)),
+        )
+        .child(
             rune_kit::Button::new("Search")
                 .variant(rune_kit::ButtonVariant::Neutral)
                 .control_size(rune_kit::ControlSize::Small)

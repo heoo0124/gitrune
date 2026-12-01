@@ -6,6 +6,7 @@
 //! (the filter, the sorting, the wording of a state) where they can be tested.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use ide_github::{GhAvailability, PrListQuery, PrStateFilter, PullRequestSummary, ReviewEvent};
 
@@ -256,6 +257,36 @@ pub fn add_line_comment(
     };
     ide_github::api(root, &req).map(drop).map_err(|e| e.message)
 }
+
+/// Checks a pull request out onto a local branch, on a worker: `gh pr checkout` fetches and
+/// switches the working tree.
+pub fn checkout(root: PathBuf, number: u32, waker: rune::Waker) -> CheckoutShared {
+    let shared: CheckoutShared = Arc::new(Mutex::new(CheckoutState::Running));
+    let state = Arc::clone(&shared);
+    std::thread::spawn(move || {
+        let cancel = ide_core::CancellationToken::new();
+        let silent = |_: String| {};
+        let outcome = ide_github::checkout(&root, number, &cancel, &silent)
+            .map(|()| format!("Checked out #{number}"))
+            .map_err(|e| e.message);
+        let mut guard = state.lock().unwrap_or_else(|p| p.into_inner());
+        *guard = match outcome {
+            Ok(message) => CheckoutState::Done(message),
+            Err(e) => CheckoutState::Failed(e),
+        };
+        drop(guard);
+        waker();
+    });
+    shared
+}
+
+pub enum CheckoutState {
+    Running,
+    Done(String),
+    Failed(String),
+}
+
+pub type CheckoutShared = Arc<Mutex<CheckoutState>>;
 
 /// A pull request's diff: every changed file's patch, ready for `DiffViewer`.
 ///

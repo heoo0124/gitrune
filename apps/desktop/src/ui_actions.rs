@@ -636,4 +636,21 @@ impl App {
         self.ops = crate::ops::Ops::running(crate::ops::Kind::Merge, slot);
         self.say(format!("{}…", what.label()));
     }
+
+    /// Checks the focused pull request out, which moves the working tree onto its branch.
+    pub fn checkout_pull_request(&mut self) {
+        let (Some(open), Some(number)) = (&self.open, self.pr_selected) else {
+            return;
+        };
+        if !self.may(crate::trust::Op::Write) {
+            self.fail(String::from("Trust this project before checking out: a checkout runs hooks"));
+            return;
+        }
+        if !self.ops.can_start(crate::ops::Kind::Checkout) {
+            return;
+        }
+        let slot = crate::ops::Slot::Checkout(crate::github::checkout(open.root.clone(), number, crate::waker()));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Checkout, slot);
+        self.say(format!("Checking out #{number}…"));
+    }
 }

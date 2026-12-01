@@ -260,6 +260,14 @@ fn details_pane(app: &App, t: &Theme, k: &Kit) -> El {
                     .truncate(),
             )
             .child(
+                Button::new("Checkout")
+                    .variant(ButtonVariant::Neutral)
+                    .control_size(ControlSize::Small)
+                    .on_press(|app: &mut App| app.checkout_pull_request())
+                    .build(k)
+                    .key("pr-checkout"),
+            )
+            .child(
                 Button::new("Review…")
                     .variant(ButtonVariant::Submit)
                     .control_size(ControlSize::Small)

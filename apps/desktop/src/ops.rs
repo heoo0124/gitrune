@@ -78,6 +78,7 @@ pub enum Slot {
     Stash(crate::stashes::Shared),
     Blame(crate::blame::Shared),
     Rebase(crate::rebase::Shared),
+    Checkout(crate::github::CheckoutShared),
 }
 
 /// What a finished operation did, for the caller to apply to its own state.
@@ -137,6 +138,7 @@ impl Ops {
             Slot::Stash(shared) => poll_stash(shared),
             Slot::Blame(shared) => poll_blame(shared),
             Slot::Rebase(shared) => poll_rebase(shared),
+            Slot::Checkout(shared) => poll_pr_checkout(shared),
         };
         if finished.is_some() {
             *self = Ops::Idle;
@@ -177,6 +179,15 @@ fn poll_history(shared: &history_ops::Shared) -> Option<Finished> {
         history_ops::State::Running => None,
         history_ops::State::Done(text) => Some(Finished::Done(text.clone())),
         history_ops::State::Failed(e) => Some(Finished::Failed(e.clone())),
+    }
+}
+
+fn poll_pr_checkout(shared: &crate::github::CheckoutShared) -> Option<Finished> {
+    let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+    match &*state {
+        crate::github::CheckoutState::Running => None,
+        crate::github::CheckoutState::Done(text) => Some(Finished::Done(text.clone())),
+        crate::github::CheckoutState::Failed(e) => Some(Finished::Failed(e.clone())),
     }
 }
 
