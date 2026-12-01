@@ -19,8 +19,9 @@ fn row_metrics(app: &App) -> Metrics {
 
 /// IDEA's Git tool window tabs: Local Changes and Log.
 pub fn tab_bar(app: &App, t: &Theme) -> El {
-    let mut bar =
-        rune::row().w_full().h(Metrics::for_settings(app.settings.as_ref()).tabs_h).px(4.0).gap(2.0).fill(t.bg_elev);
+    let metrics = Metrics::for_settings(app.settings.as_ref());
+    let badges = app.settings.as_ref().is_none_or(|s| s.appearance.show_tool_window_badges);
+    let mut bar = rune::row().w_full().h(metrics.tabs_h).px(4.0).gap(2.0).fill(t.bg_elev);
     for tab in crate::app::Tab::ALL {
         let active = app.tab == tab;
         bar = bar.child(
@@ -39,8 +40,45 @@ pub fn tab_bar(app: &App, t: &Theme) -> El {
                     t.fg_muted
                 })),
         );
+        // Appearance › "Show tool window badges": a count on the tab, so a person knows there is
+        // something to look at without opening it. Only the counts that mean work get one.
+        if badges && let Some((count, ink)) = badge(app, tab, t) {
+            bar = bar.child(
+                rune::row()
+                    .key(format!("tab-badge-{}", tab.label().replace(' ', "-")))
+                    .h(14.0)
+                    .px(4.0)
+                    .items_center()
+                    .radius(7.0)
+                    .fill(t.bg_selected)
+                    .child(rune::text(count.to_string()).font(ty::META).color(ink)),
+            );
+        }
     }
     bar
+}
+
+/// What a tab's badge shows, if anything: the number of rows the tab is holding that want
+/// attention. Local Changes counts the files to commit, the shelf what is shelved.
+fn badge(app: &App, tab: crate::app::Tab, t: &Theme) -> Option<(usize, rune::Color)> {
+    match tab {
+        crate::app::Tab::LocalChanges => {
+            let count = app.changes.len();
+            (count > 0).then_some((count, t.vcs_modified))
+        }
+        crate::app::Tab::Shelf => {
+            let count = app.shelves.len();
+            (count > 0).then_some((count, t.fg_secondary))
+        }
+        crate::app::Tab::Log => {
+            let count = app.log_entries.len();
+            (count > 0).then_some((count, t.fg_secondary))
+        }
+        crate::app::Tab::GitHub => {
+            let count = app.pull_requests.len();
+            (count > 0).then_some((count, t.fg_secondary))
+        }
+    }
 }
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
