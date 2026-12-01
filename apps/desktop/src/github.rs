@@ -107,13 +107,48 @@ pub fn state_of(pr: &PullRequestSummary) -> &'static str {
     }
 }
 
-/// GitHub's review decision, in words.
+/// GitHub's review state, in words.
+///
+/// Two vocabularies arrive here: `reviewDecision` on the pull request (`APPROVED`,
+/// `CHANGES_REQUESTED`, `REVIEW_REQUIRED`) and a timeline entry's `state` (`COMMENTED`,
+/// `DISMISSED`). Both are mapped, so a review that is only words says so in the conversation
+/// instead of showing an empty label.
 fn review_word(decision: &str) -> Option<&'static str> {
     match decision {
         "APPROVED" => Some("Approved"),
         "CHANGES_REQUESTED" => Some("Changes requested"),
         "REVIEW_REQUIRED" => Some("Review required"),
+        "COMMENTED" => Some("Commented"),
         _ => None,
+    }
+}
+
+/// One entry in a pull request's conversation.
+#[derive(Clone)]
+pub struct Comment {
+    pub author: String,
+    pub body: String,
+    /// `Approved`, `Changes requested` or `Commented` for a review, `None` for a plain comment.
+    pub review: Option<&'static str>,
+    /// The day it was written, as GitHub sent it (`2026-12-01T10:00:00Z`) reduced to its date.
+    pub day: String,
+}
+
+fn timeline_comment(item: &ide_github::PrTimelineItem) -> Comment {
+    Comment {
+        author: item.author.clone(),
+        body: item.body.clone(),
+        review: item.review_state.as_deref().and_then(review_word),
+        day: day_of(&item.created_at),
+    }
+}
+
+/// The date part of a GitHub timestamp. GitHub sends ISO-8601, so the date is what precedes the
+/// first `T`; anything else is shown as it came rather than reformatted into something wrong.
+pub fn day_of(timestamp: &str) -> String {
+    match timestamp.split_once('T') {
+        Some((day, _)) => day.to_string(),
+        None => timestamp.to_string(),
     }
 }
 
@@ -131,8 +166,8 @@ pub struct Details {
     pub checks: Vec<(String, bool)>,
     /// The changed files with their counts.
     pub files: Vec<(String, u32, u32)>,
-    /// The conversation: who said what.
-    pub timeline: Vec<(String, String)>,
+    /// The conversation, oldest first: who said what, and whether it was a comment or a review.
+    pub timeline: Vec<Comment>,
     /// The commits the diff compares, and the branch it lands on.
     pub head_oid: String,
     pub base_oid: String,
@@ -151,7 +186,7 @@ pub fn details(root: &Path, number: u32) -> Result<Details, String> {
         mergeable: d.mergeable.clone(),
         checks: d.checks.iter().map(|c| (c.name.clone(), check_passed(c.status))).collect(),
         files: d.files.iter().map(|f| (f.path.clone(), f.additions, f.deletions)).collect(),
-        timeline: d.timeline.iter().map(|item| (item.author.clone(), item.body.clone())).collect(),
+        timeline: d.timeline.iter().map(timeline_comment).collect(),
         head_oid: d.head_oid.clone(),
         base_oid: d.base_oid.clone(),
         base_ref: d.summary.base_ref.clone(),
@@ -427,5 +462,24 @@ mod tests {
         assert_eq!(REVIEW_ACTIONS.len(), 3);
         let labels: Vec<&str> = REVIEW_ACTIONS.iter().map(|(_, l)| *l).collect();
         assert_eq!(labels, vec!["Approve", "Request changes", "Comment"]);
+    }
+
+    /// A review state becomes the word a reader looks for; an unknown one shows nothing rather
+    /// than a guessed label. `COMMENTED` is what GitHub sends for a review that is only words.
+    #[test]
+    fn a_review_state_becomes_a_word() {
+        assert_eq!(review_word("APPROVED"), Some("Approved"));
+        assert_eq!(review_word("CHANGES_REQUESTED"), Some("Changes requested"));
+        assert_eq!(review_word("COMMENTED"), Some("Commented"));
+        assert_eq!(review_word("DISMISSED"), None);
+    }
+
+    /// The date is taken from the timestamp and nothing else; a string that is not ISO-8601 is
+    /// left as it is rather than cut into something misleading.
+    #[test]
+    fn a_timestamp_keeps_its_date() {
+        assert_eq!(day_of("2026-12-01T10:00:00Z"), "2026-12-01");
+        assert_eq!(day_of("2026-12-01"), "2026-12-01");
+        assert_eq!(day_of("not a date"), "not a date");
     }
 }

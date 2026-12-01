@@ -187,6 +187,37 @@ pub fn comment_box(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
         .build(k, layer);
 }
 
+/// One entry in the conversation: who, whether it was a review, the day, and the words.
+fn comment_row(index: usize, c: &crate::github::Comment, t: &Theme) -> El {
+    let mut col = rune::col()
+        .key(format!("timeline-{index}"))
+        .w_full()
+        .py(4.0)
+        .gap(2.0)
+        .border_sides([0.0, 0.0, 0.0, 2.0], t.border)
+        .pl(8.0)
+        .child(
+            rune::row()
+                .w_full()
+                .gap(6.0)
+                .items_center()
+                .child(rune::text(c.author.clone()).font(ty::META).color(t.fg_strong))
+                // A review's word is the point of it, so it is coloured like the decision it is.
+                .child(rune::text(c.review.unwrap_or("").to_string()).font(ty::CAPTION).color(match c.review {
+                    Some("Approved") => t.vcs_added,
+                    Some("Changes requested") => t.danger,
+                    _ => t.fg_muted,
+                }))
+                .child(rune::el().grow(1.0))
+                .child(rune::text(c.day.clone()).font(ty::META).color(t.fg_muted)),
+        );
+    // A review with no words (an approval) has nothing to draw under its header.
+    if !c.body.trim().is_empty() {
+        col = col.child(rune::text(c.body.clone()).font(ty::CAPTION).color(t.fg).wrap());
+    }
+    col
+}
+
 /// The pull request's diff, drawn by the same viewer the change list uses.
 fn pr_diff_pane(app: &App, t: &Theme) -> El {
     if app.pr_diff.files().is_empty() {
@@ -288,6 +319,23 @@ fn details_pane(app: &App, t: &Theme, k: &Kit) -> El {
                     .child(rune::text(path.clone()).font(ty::CAPTION).color(t.fg).truncate().grow(1.0))
                     .child(rune::text(format!("+{add} −{del}")).font(ty::META).color(t.fg_muted)),
             );
+        }
+    }
+
+    // The conversation, oldest first: a pull request's argument is often the part a reviewer
+    // needs most, and it is the one thing a diff cannot show.
+    if !d.timeline.is_empty() {
+        col = col.child(
+            rune::text(format!(
+                "Conversation ({} entr{})",
+                d.timeline.len(),
+                if d.timeline.len() == 1 { "y" } else { "ies" }
+            ))
+            .font(ty::SECTION)
+            .color(t.fg_secondary),
+        );
+        for (i, c) in d.timeline.iter().enumerate() {
+            col = col.child(comment_row(i, c, t));
         }
     }
 
