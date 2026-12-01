@@ -114,6 +114,7 @@ impl App {
             Purpose::NewWorktree => self.add_worktree(&value),
             Purpose::Reword => self.commit_reword(),
             Purpose::CompareWith => self.open_compare(value),
+            Purpose::BrowseRevision => self.open_revision(value),
             Purpose::StashBranch => {
                 // The stash the menu was opened on; the dialog only carries the branch name.
                 let index = self.stash_focus.unwrap_or(0);
@@ -237,6 +238,10 @@ impl App {
             // the view draws them once they are here.
             crate::ops::Finished::Lines(lines) => {
                 self.blame_lines = lines;
+                return true;
+            }
+            crate::ops::Finished::Revision(entries) => {
+                self.revision_entries = entries;
                 return true;
             }
             crate::ops::Finished::Compared(comparison) => {

@@ -66,6 +66,8 @@ pub enum Id {
     DockTreeRight,
     /// Compare HEAD with a branch or revision.
     CompareWith,
+    /// Browse a revision's tree.
+    BrowseRevision,
     /// Stash every change, untracked files included.
     StashChanges,
 }
@@ -165,6 +167,7 @@ pub const COMMANDS: &[Command] = &[
     Command { id: Id::DockTreeLeft, name: "window.dock.tree.left", title: "Dock Project Tree Left", shortcut: None },
     Command { id: Id::DockTreeRight, name: "window.dock.tree.right", title: "Dock Project Tree Right", shortcut: None },
     Command { id: Id::CompareWith, name: "vcs.compare.with", title: "Compare with Branch…", shortcut: None },
+    Command { id: Id::BrowseRevision, name: "vcs.revision.browse", title: "Browse Revision…", shortcut: None },
     Command { id: Id::StashChanges, name: "vcs.stash.changes", title: "Stash Changes", shortcut: None },
     Command {
         id: Id::ShowSettings,
@@ -246,12 +249,12 @@ impl App {
             Id::MoveDown => match self.tab {
                 Tab::Log => self.move_commit(1),
                 Tab::LocalChanges => self.move_selection(1),
-                Tab::Shelf | Tab::GitHub | Tab::Blame | Tab::Compare => {}
+                Tab::Shelf | Tab::GitHub | Tab::Blame | Tab::Compare | Tab::Revision => {}
             },
             Id::MoveUp => match self.tab {
                 Tab::Log => self.move_commit(-1),
                 Tab::LocalChanges => self.move_selection(-1),
-                Tab::Shelf | Tab::GitHub | Tab::Blame | Tab::Compare => {}
+                Tab::Shelf | Tab::GitHub | Tab::Blame | Tab::Compare | Tab::Revision => {}
             },
             Id::ShowCommands => self.toggle_palette(),
             Id::ShowSettings => self.open_settings(crate::settings::PAGES[0].id),
@@ -261,6 +264,10 @@ impl App {
             Id::DockToolBottom => self.dock_tool(crate::dock::Side::Bottom),
             Id::DockTreeLeft => self.dock_tree(crate::dock::Side::Left),
             Id::DockTreeRight => self.dock_tree(crate::dock::Side::Right),
+            Id::BrowseRevision => {
+                self.show_tab(crate::app::Tab::Revision);
+                self.open_name_dialog(crate::views::dialog::Purpose::BrowseRevision);
+            }
             Id::CompareWith => {
                 self.show_tab(crate::app::Tab::Compare);
                 self.open_name_dialog(crate::views::dialog::Purpose::CompareWith);

@@ -86,6 +86,10 @@ fn badge(app: &App, tab: crate::app::Tab, t: &Theme) -> Option<(usize, rune::Col
             let count = app.comparison.as_ref().map_or(0, |c| c.files.len());
             (count > 0).then_some((count, t.fg_secondary))
         }
+        crate::app::Tab::Revision => {
+            let count = app.revision_entries.len();
+            (count > 0).then_some((count, t.fg_secondary))
+        }
     }
 }
 

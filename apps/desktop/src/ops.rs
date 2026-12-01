@@ -80,6 +80,7 @@ pub enum Slot {
     Rebase(crate::rebase::Shared),
     Checkout(crate::github::CheckoutShared),
     Compare(crate::compare::Shared),
+    Revision(crate::revisions::Shared),
 }
 
 /// What a finished operation did, for the caller to apply to its own state.
@@ -90,6 +91,8 @@ pub enum Finished {
     Lines(Vec<crate::blame::Line>),
     /// A comparison, which the view draws.
     Compared(Box<crate::compare::Comparison>),
+    /// A revision's entries, which the browser draws.
+    Revision(Vec<crate::revisions::Entry>),
     Failed(String),
 }
 
@@ -143,6 +146,7 @@ impl Ops {
             Slot::Rebase(shared) => poll_rebase(shared),
             Slot::Checkout(shared) => poll_pr_checkout(shared),
             Slot::Compare(shared) => poll_compare(shared),
+            Slot::Revision(shared) => poll_revision(shared),
         };
         if finished.is_some() {
             *self = Ops::Idle;
@@ -183,6 +187,15 @@ fn poll_history(shared: &history_ops::Shared) -> Option<Finished> {
         history_ops::State::Running => None,
         history_ops::State::Done(text) => Some(Finished::Done(text.clone())),
         history_ops::State::Failed(e) => Some(Finished::Failed(e.clone())),
+    }
+}
+
+fn poll_revision(shared: &crate::revisions::Shared) -> Option<Finished> {
+    let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+    match &*state {
+        crate::revisions::State::Running => None,
+        crate::revisions::State::Done(entries) => Some(Finished::Revision(entries.clone())),
+        crate::revisions::State::Failed(e) => Some(Finished::Failed(e.clone())),
     }
 }
 

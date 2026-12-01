@@ -18,6 +18,7 @@ pub mod new_pr;
 pub mod palette;
 pub mod rebase;
 pub mod review;
+pub mod revisions;
 pub mod settings;
 pub mod shelf;
 pub mod statusbar;

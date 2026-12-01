@@ -35,7 +35,7 @@
 | 单文件 log                  | ✅   | 真实仓库验证                                                                                                               |
 | 选区历史（block history）   | ⊘    | **本外壳没有文本选区**：block history 以「选中哪几行」为输入，没有编辑器就没有选区。要做得先做文本视图，那是明确不做的一项 |
 | Blame                       | ✅   | Alice/Bob/Alice 三行归属正确                                                                                               |
-| Revision browser            | ⬜   | 后端 `revision_files` / `revision_children` 未接                                                                           |
+| Revision browser            | ✅   | 命令面板 Browse Revision；`HEAD — 4 entries`，目录优先                                                                     |
 | 比较窗口（Changes Between） | ✅   | Compare 标签页；`1 file versus main (merge base …)`                                                                        |
 
 ## 3. Branches 与集成

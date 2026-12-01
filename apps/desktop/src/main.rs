@@ -38,6 +38,7 @@ mod ops;
 mod pr_notes;
 mod push;
 mod rebase;
+mod revisions;
 mod settings;
 mod shelf;
 mod stashes;
@@ -124,6 +125,7 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
         app::Tab::GitHub => views::github::build(app, &t, &k),
         app::Tab::Blame => views::blame::build(app, &t, &k),
         app::Tab::Compare => views::compare::build(app, &t, &k),
+        app::Tab::Revision => views::revisions::build(app, &t, &k),
     };
 
     // The tabs sit above the body, so switching between the two shapes is one click.
