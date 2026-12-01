@@ -101,6 +101,7 @@ impl App {
             Purpose::NewFile => self.new_file(&value),
             Purpose::NewFolder => self.new_folder(&value),
             Purpose::RenameFile => self.rename_tree_entry(&value),
+            Purpose::NewWorktree => self.add_worktree(&value),
         }
     }
 

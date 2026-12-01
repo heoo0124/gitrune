@@ -52,6 +52,8 @@ pub enum Id {
     ShowCommands,
     /// The settings window.
     ShowSettings,
+    /// The worktree list.
+    ShowWorktrees,
 }
 
 /// One command's static description.
@@ -137,6 +139,7 @@ pub const COMMANDS: &[Command] = &[
         title: "Show All Commands",
         shortcut: Some(Shortcut::Command('p')),
     },
+    Command { id: Id::ShowWorktrees, name: "vcs.worktrees", title: "Worktrees", shortcut: None },
     Command {
         id: Id::ShowSettings,
         name: "workbench.settings",
@@ -226,6 +229,7 @@ impl App {
             },
             Id::ShowCommands => self.toggle_palette(),
             Id::ShowSettings => self.open_settings(crate::settings::PAGES[0].id),
+            Id::ShowWorktrees => self.toggle_worktrees(),
         }
     }
 }

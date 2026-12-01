@@ -332,4 +332,48 @@ impl App {
             Err(e) => self.merge_editor_error = Some(e.to_string()),
         }
     }
+
+    /// Shows or hides the worktree list.
+    pub fn toggle_worktrees(&mut self) {
+        self.worktrees_open = !self.worktrees_open;
+        if self.worktrees_open {
+            if let Some(open) = &self.open {
+                self.worktrees = crate::worktrees::read(&open.repo);
+            }
+        }
+    }
+
+    /// Adds a worktree beside the repository, on a new branch named after its folder.
+    pub fn add_worktree(&mut self, folder: &str) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let folder = folder.trim();
+        if folder.is_empty() {
+            return;
+        }
+        let path = open.root.parent().unwrap_or(&open.root).join(folder);
+        let branch = folder.replace(' ', "-");
+        let slot = crate::ops::Slot::Worktree(crate::worktrees::add(open.root.clone(), path, branch, crate::waker()));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Checkout, slot);
+        self.say(format!("Adding a worktree at {folder}…"));
+    }
+
+    /// Removes a worktree that is not the main one.
+    pub fn remove_worktree(&mut self, index: usize) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let Some(entry) = self.worktrees.get(index) else {
+            return;
+        };
+        if entry.main {
+            self.fail(String::from("The main working tree cannot be removed"));
+            return;
+        }
+        let path = entry.path.clone();
+        let slot = crate::ops::Slot::Worktree(crate::worktrees::remove(open.root.clone(), path, true, crate::waker()));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Checkout, slot);
+        self.say(String::from(crate::ops::Kind::Checkout.running()));
+    }
 }

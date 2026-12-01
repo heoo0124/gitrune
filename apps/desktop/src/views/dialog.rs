@@ -24,6 +24,8 @@ pub enum Purpose {
     NewFolder,
     /// Renames the tree's focused entry; the field starts with its current name.
     RenameFile,
+    /// A new worktree folder, beside the repository.
+    NewWorktree,
 }
 
 impl Purpose {
@@ -35,6 +37,7 @@ impl Purpose {
             Purpose::NewFile => "New File",
             Purpose::NewFolder => "New Folder",
             Purpose::RenameFile => "Rename",
+            Purpose::NewWorktree => "New Worktree",
         }
     }
 
@@ -46,6 +49,7 @@ impl Purpose {
             Purpose::NewFile => "File name",
             Purpose::NewFolder => "Folder name",
             Purpose::RenameFile => "New name",
+            Purpose::NewWorktree => "Folder name",
         }
     }
 
@@ -57,13 +61,16 @@ impl Purpose {
             Purpose::NewFile => "notes.md",
             Purpose::NewFolder => "docs",
             Purpose::RenameFile => "renamed.txt",
+            Purpose::NewWorktree => "project-feature",
         }
     }
 
     pub fn ok(self) -> &'static str {
         match self {
             Purpose::NewBranch => "Create",
-            Purpose::NewTag | Purpose::NewBranch | Purpose::NewFile | Purpose::NewFolder => "Create",
+            Purpose::NewTag | Purpose::NewBranch | Purpose::NewFile | Purpose::NewFolder | Purpose::NewWorktree => {
+                "Create"
+            }
             Purpose::RenameBranch | Purpose::RenameFile => "Rename",
         }
     }

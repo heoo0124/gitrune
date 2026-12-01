@@ -165,6 +165,10 @@ fn branch_picker(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
             },
         ));
     }
+    menu = menu.item(MenuItem::new("Worktrees…").key("branch-worktrees").on_select(|app: &mut App| {
+        app.branch_menu_open = false;
+        app.toggle_worktrees();
+    }));
     menu = menu.item(
         MenuItem::new("Rename Current Branch…")
             .key("branch-rename")

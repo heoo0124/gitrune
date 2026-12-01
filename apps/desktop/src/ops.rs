@@ -72,6 +72,7 @@ pub enum Slot {
     Merge(merge::Shared),
     History(history_ops::Shared),
     Shelf(shelf::Shared),
+    Worktree(crate::worktrees::Shared),
 }
 
 /// What a finished operation did, for the caller to apply to its own state.
@@ -124,6 +125,7 @@ impl Ops {
             Slot::Merge(shared) => poll_merge(shared),
             Slot::History(shared) => poll_history(shared),
             Slot::Shelf(shared) => poll_shelf(shared),
+            Slot::Worktree(shared) => poll_worktree(shared),
         };
         if finished.is_some() {
             *self = Ops::Idle;
@@ -164,6 +166,15 @@ fn poll_history(shared: &history_ops::Shared) -> Option<Finished> {
         history_ops::State::Running => None,
         history_ops::State::Done(text) => Some(Finished::Done(text.clone())),
         history_ops::State::Failed(e) => Some(Finished::Failed(e.clone())),
+    }
+}
+
+fn poll_worktree(shared: &crate::worktrees::Shared) -> Option<Finished> {
+    let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+    match &*state {
+        crate::worktrees::State::Running => None,
+        crate::worktrees::State::Done(text) => Some(Finished::Done(text.clone())),
+        crate::worktrees::State::Failed(e) => Some(Finished::Failed(e.clone())),
     }
 }
 

@@ -15,3 +15,4 @@ pub mod shelf;
 pub mod statusbar;
 pub mod titlebar;
 pub mod tree;
+pub mod worktrees;

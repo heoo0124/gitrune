@@ -35,6 +35,7 @@ mod tree;
 mod ui;
 mod ui_actions;
 mod views;
+mod worktrees;
 
 use std::path::PathBuf;
 
@@ -72,6 +73,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     views::settings::layer(app, &t, &k, &mut layer);
     views::hunks::layer(app, &t, &k, &mut layer);
     views::merge_editor::layer(app, &t, &k, &mut layer);
+    views::worktrees::layer(app, &t, &k, &mut layer);
 
     // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
     // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.

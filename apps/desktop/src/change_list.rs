@@ -218,6 +218,7 @@ impl App {
             .unwrap_or_else(|| self.selected.min(changes.len().saturating_sub(1)));
         self.changes = changes;
         self.branches = crate::branches::read(&open.repo);
+        self.worktrees = crate::worktrees::read(&open.repo);
         self.shelves = crate::shelf::read(&open.root);
         self.merging = crate::merge::in_progress(&open.repo);
         // Rows moved as files changed; keep the focus on a row that still exists.

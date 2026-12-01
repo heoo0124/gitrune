@@ -145,6 +145,10 @@ pub struct App {
     pub settings_scope: ide_workspace::settings::SettingsScope,
     /// The action whose shortcut is being captured: the next key press becomes its binding.
     pub capturing: Option<&'static str>,
+    /// The repository's worktrees, read with the branches.
+    pub worktrees: Vec<crate::worktrees::Entry>,
+    /// Whether the worktree page is showing.
+    pub worktrees_open: bool,
     /// The three-way merge editor, when a conflicted file is open in it.
     pub merge_editor: Option<crate::views::merge_editor::Editor>,
     /// Why the merge editor could not read or write the file.
@@ -229,6 +233,8 @@ impl Default for App {
             settings_error: None,
             settings_scope: ide_workspace::settings::SettingsScope::Global,
             capturing: None,
+            worktrees: Vec::new(),
+            worktrees_open: false,
             merge_editor: None,
             merge_editor_error: None,
             tree: crate::tree::Tree::new(),
