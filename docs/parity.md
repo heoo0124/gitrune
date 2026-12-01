@@ -53,12 +53,12 @@
 
 ## 4. Stashes 与 Changelists
 
-| 功能                        | 状态 | 证据 / 缺口                      |
-| --------------------------- | ---- | -------------------------------- |
-| Stash push / apply / drop   | ✅   | Pop 后 stash 归零、`f.txt` 恢复  |
-| 从 stash 建分支             | ✅   | 切到 `from-stash`、stash 归零    |
-| Shelves（`.gitrune/shelf`） | ✅   | —                                |
-| Changelists                 | ⬜   | 后端 `ide_vcs::changelists` 未接 |
+| 功能                        | 状态 | 证据 / 缺口                                                        |
+| --------------------------- | ---- | ------------------------------------------------------------------ |
+| Stash push / apply / drop   | ✅   | Pop 后 stash 归零、`f.txt` 恢复                                    |
+| 从 stash 建分支             | ✅   | 切到 `from-stash`、stash 归零                                      |
+| Shelves（`.gitrune/shelf`） | ✅   | —                                                                  |
+| Changelists                 | ✅   | 变更列表顶部显示列表与文件数；`.gitrune/changelists.json` 读写验证 |
 
 ## 5. GitHub
 

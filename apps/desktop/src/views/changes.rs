@@ -90,6 +90,9 @@ fn badge(app: &App, tab: crate::app::Tab, t: &Theme) -> Option<(usize, rune::Col
 }
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
+    // The changelists bar: IDEA puts the active list above the change tree, because which list
+    // receives a new change is the thing a person switches most often.
+    let lists = changelist_bar(app, t, k);
     let header = crate::ui::section_header("", None, t);
 
     let mut body = rune::col().w_full().py(2.0);
@@ -111,8 +114,41 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .grow(1.0)
         .min_h(0.0)
         .fill(t.bg_elev)
+        .child(lists)
         .child(header)
         .child(rune::el().w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec { stick_bottom: false }).child(body))
+}
+
+/// The change lists along the top of the tool window: the active one is what a new change joins.
+fn changelist_bar(app: &App, t: &Theme, k: &Kit) -> El {
+    let mut bar = rune::row().w_full().h(24.0).px(6.0).gap(4.0).items_center().fill(t.bg_elev);
+    for list in &app.changelists.lists {
+        let active = app.changelists.active == list.id;
+        let id = list.id.clone();
+        // How many files the list holds, counted the same way the tree assigns them.
+        let held =
+            app.changes.iter().filter(|c| crate::changelists::list_of(&app.changelists, &c.rel) == list.id).count();
+        bar = bar.child(
+            rune::row()
+                .key(format!("changelist-{}", list.id))
+                .h(20.0)
+                .px(6.0)
+                .gap(4.0)
+                .items_center()
+                .radius(3.0)
+                .fill(if active { t.bg_selected } else { t.bg_elev })
+                .cursor(Cursor::Pointer)
+                .on_press(move |app: &mut App| app.activate_changelist(id.clone()))
+                .child(
+                    rune::text(list.name.clone())
+                        .font(if active { ty::SECTION } else { ty::CAPTION })
+                        .color(if active { t.fg_strong } else { t.fg_muted }),
+                )
+                .child(rune::text(held.to_string()).font(ty::META).color(t.fg_faint)),
+        );
+    }
+    let _ = k;
+    bar
 }
 
 fn empty_row(app: &App, t: &Theme) -> El {

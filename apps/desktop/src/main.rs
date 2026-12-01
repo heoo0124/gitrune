@@ -13,6 +13,7 @@ mod blame;
 mod branch_actions;
 mod branches;
 mod change_list;
+mod changelists;
 mod cleanup;
 mod commands;
 mod compare;

@@ -68,6 +68,9 @@ pub struct App {
     pub rebase_menu_row: usize,
     /// The blame view's file.
     /// The comparison open against another revision, and the file its diff is showing.
+    /// The project's change lists and which file belongs to which.
+    pub changelists: ide_vcs::ChangelistState,
+    /// The comparison open against another revision, and the file its diff is showing.
     pub comparison: Option<crate::compare::Comparison>,
     pub compare_selected: usize,
     pub compare_diff: DiffDocState,
@@ -278,6 +281,7 @@ impl Default for App {
             rebase_entries: Vec::new(),
             rebase_menu: None,
             rebase_menu_row: 0,
+            changelists: ide_vcs::ChangelistState::initial(),
             comparison: None,
             compare_selected: 0,
             compare_diff: DiffDocState::new(Vec::new()),
