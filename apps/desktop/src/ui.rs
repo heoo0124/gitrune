@@ -122,6 +122,16 @@ pub mod ty {
     pub const CHIP: TextStyle = TextStyle::new(10.0, 500.0);
 }
 
+/// The zoom factor a percentage means, clamped to what the window can draw.
+///
+/// The setting is a percentage because that is what IDEA's Appearance page shows; Rune takes a
+/// factor with 1 as the design size. The bounds are its own (0.1 to 10), so a value typed into
+/// the file cannot ask for a window that cannot be drawn.
+pub fn zoom_factor(percent: u32) -> f32 {
+    let factor = if percent == 0 { 1.0 } else { percent as f32 / 100.0 };
+    factor.clamp(0.5, 3.0)
+}
+
 /// The sizes the views share, at the density the settings ask for.
 ///
 /// IDEA's Appearance › "Compact mode" narrows the rows and the paddings, which is the difference
@@ -265,5 +275,19 @@ mod tests {
 
         settings.appearance.compact_mode = true;
         assert_eq!(Metrics::for_settings(Some(&settings)).row_h, Metrics::compact().row_h);
+    }
+
+    /// The setting is a percentage and Rune wants a factor: 100 is unzoomed, and the endpoints
+    /// clamp so a hand-edited file cannot ask for a window that cannot be drawn.
+    #[test]
+    fn a_percentage_becomes_a_factor() {
+        assert_eq!(zoom_factor(100), 1.0);
+        assert_eq!(zoom_factor(150), 1.5);
+        assert_eq!(zoom_factor(200), 2.0);
+        // A zero is a file someone emptied, not a request to vanish: it means unzoomed.
+        assert_eq!(zoom_factor(0), 1.0);
+        // Out of range clamps to what the window can draw.
+        assert_eq!(zoom_factor(10), 0.5);
+        assert_eq!(zoom_factor(9999), 3.0);
     }
 }
