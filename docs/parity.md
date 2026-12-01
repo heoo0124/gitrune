@@ -144,5 +144,14 @@ e2e/            test-results/
 
 保留：`apps/desktop/`（Rune 应用）、`crates/`（全部 Rust）、`docs/`、`fixtures/`、`scripts/`。
 
-**验收**：全新克隆后 `cd apps/desktop && cargo build` 产出可运行的 gitrune；
-`find . -name '*.tsx' -o -name '*.ts' | grep -v node_modules` 为空。
+**验收**（2026-12-01 完成）：
+
+| 项 | 结果 |
+|---|---|
+| 无 JS/TS 前端源码 | ✅ `find` 返回 0（`fixtures/` 是测试样例仓库，保留） |
+| 全新克隆构建 | ✅ `git clone` → `cargo build` 3m16s 产出 `target/debug/gitrune` |
+| 运行渲染 | ✅ 截图 139,470 字节，与删除前完全一致 |
+
+删除时发现并解决的一个真阻断：`apps/desktop` 原本从 `../opencode-rune` 取 diff 查看器，
+**全新克隆根本构建不了**。七个 crate 已迁入 `crates/`，`apps/desktop` 改作根 workspace 成员
+——一个 crate 只能属于一个 workspace，而这些 crate 钉在仓库其余部分不用的 Rune 修订上。
