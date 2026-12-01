@@ -28,7 +28,7 @@ impl Tab {
 
 /// Where the diff pane's file came from, so a press in one list does not leave the other's file
 /// on screen.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiffSource {
     Changes,
     Tree,

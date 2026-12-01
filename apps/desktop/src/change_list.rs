@@ -8,7 +8,7 @@ use std::path::Path;
 use opencode_code_view::diff::DiffDocState;
 use rune_kit::diff::DiffMode;
 
-use crate::app::App;
+use crate::app::{App, DiffSource};
 use crate::git::{Change, Open};
 
 use opencode_code_view::data::parse_diff_entry;
@@ -55,8 +55,34 @@ impl App {
         self.tree_menu = None;
     }
 
+    /// Focuses a tree row. A file's diff is read for the pane; a folder's is not, so the pane
+    /// keeps whatever it was showing rather than blanking.
     pub fn select_tree(&mut self, rel: Option<String>) {
-        self.tree_selected = rel;
+        self.tree_selected = rel.clone();
+        self.diff_source = DiffSource::Tree;
+        let Some(rel) = rel else {
+            self.tree_diff = DiffDocState::new(Vec::new());
+            return;
+        };
+        let (Some(open), Some(node)) = (&self.open, self.tree.node(&rel)) else {
+            return;
+        };
+        if node.dir {
+            return;
+        }
+        // The file's diff against HEAD, so an unchanged file shows "no changes" rather than the
+        // last file's content. `diff_text` takes a repository-relative path.
+        let patch = open.repo.diff_text(&open.root.join(&rel), false, encoding_rs::UTF_8).unwrap_or_default();
+        self.tree_diff = if patch.trim().is_empty() {
+            DiffDocState::new(Vec::new())
+        } else {
+            let entry = serde_json::json!([{ "file": rel, "status": "modified", "patch": patch }]);
+            let files: Vec<_> = entry.as_array().unwrap().iter().filter_map(parse_diff_entry).collect();
+            let mut doc = DiffDocState::new(files);
+            doc.set_mode(if self.diff_split { DiffMode::Split } else { DiffMode::Unified });
+            doc.set_wrap(self.diff_wrap);
+            doc
+        };
     }
 
     pub fn toggle_tree_visible(&mut self) {
@@ -205,6 +231,8 @@ impl App {
     /// A row click: plain replaces the selection, ⇧ takes the range from the anchor, ⌘ toggles
     /// the one row, as IDEA's change list does.
     pub fn click(&mut self, i: usize, shift: bool, cmd: bool) {
+        // A press in the change list takes the diff pane back from the tree.
+        self.diff_source = DiffSource::Changes;
         if shift {
             let (from, to) = (self.anchor.min(i), self.anchor.max(i));
             self.selection = (from..=to).collect();
@@ -343,6 +371,22 @@ impl App {
         if self.diff_side == Some(true) { &mut self.staged_diffs } else { &mut self.diffs }
     }
 
+    /// The diff the pane shows: the tree's file when the tree has the focus, else the change
+    /// list's row.
+    pub fn shown_diff(&self) -> &DiffDocState {
+        match self.diff_source {
+            DiffSource::Tree => &self.tree_diff,
+            DiffSource::Changes => self.current_diff(),
+        }
+    }
+
+    pub fn shown_diff_mut(&mut self) -> &mut DiffDocState {
+        match self.diff_source {
+            DiffSource::Tree => &mut self.tree_diff,
+            DiffSource::Changes => self.current_diff_mut(),
+        }
+    }
+
     /// The diff the pane shows. Both document lists are kept non-empty (see `refresh`), so the
     /// focused row always has an entry.
     pub fn current_diff(&self) -> &DiffDocState {
@@ -417,5 +461,32 @@ impl App {
             }
             Err(e) => self.hunks_error = Some(e),
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use crate::app::{App, DiffSource};
+
+    /// A press in one list takes the diff pane from the other: otherwise the pane could show a
+    /// file the focused list says nothing about.
+    #[test]
+    fn the_two_lists_own_the_pane_in_turn() {
+        let mut app = App::default();
+        assert_eq!(app.diff_source, DiffSource::Changes, "the change list starts with it");
+
+        app.select_tree(Some(String::from("a.txt")));
+        assert_eq!(app.diff_source, DiffSource::Tree);
+
+        app.click(0, false, false);
+        assert_eq!(app.diff_source, DiffSource::Changes);
+    }
+
+    /// Selecting nothing in the tree empties the pane rather than leaving the last file on screen.
+    #[test]
+    fn clearing_the_tree_selection_empties_its_diff() {
+        let mut app = App::default();
+        app.select_tree(Some(String::from("a.txt")));
+        app.select_tree(None);
+        assert!(app.tree_diff.files().is_empty());
     }
 }
