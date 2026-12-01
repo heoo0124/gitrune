@@ -120,6 +120,10 @@ pub struct App {
     pub rules: MessageRules,
     /// Whether the message field has taken focus; asking stops once it has.
     pub focused_message: bool,
+    /// The open hunk picker: the file it is for and its blocks. `None` when closed.
+    pub hunks: Option<(String, Vec<crate::hunks::Hunk>)>,
+    /// Why the hunk picker could not read the file.
+    pub hunks_error: Option<String>,
 }
 
 impl Default for App {
@@ -172,6 +176,8 @@ impl Default for App {
             notice: None,
             rules: MessageRules::default(),
             focused_message: false,
+            hunks: None,
+            hunks_error: None,
         }
     }
 }

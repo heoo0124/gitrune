@@ -237,3 +237,52 @@ pub(crate) fn diff_state(open: &Open, change: &Change, staged: bool, split: bool
     doc.set_wrap(wrap);
     doc
 }
+
+impl App {
+    /// Opens the hunk picker for the focused file: IDEA's "Stage Hunk".
+    pub fn open_hunks(&mut self) {
+        self.hunks = None;
+        self.hunks_error = None;
+        let (Some(open), Some(change)) = (&self.open, self.changes.get(self.selected)) else {
+            return;
+        };
+        let rel = change.rel.clone();
+        match crate::hunks::read(&open.repo, &rel) {
+            Ok(hunks) => self.hunks = Some((rel, hunks)),
+            Err(e) => self.hunks_error = Some(e),
+        }
+    }
+
+    pub fn close_hunks(&mut self) {
+        self.hunks = None;
+        self.hunks_error = None;
+    }
+
+    pub fn toggle_hunk(&mut self, index: usize) {
+        if let Some((_, hunks)) = &mut self.hunks
+            && let Some(h) = hunks.get_mut(index)
+        {
+            h.selected = !h.selected;
+        }
+    }
+
+    /// Stages the picked hunks of the open file and closes the picker.
+    pub fn stage_picked_hunks(&mut self) {
+        let Some((rel, hunks)) = &self.hunks else {
+            return;
+        };
+        let Some(open) = &self.open else {
+            return;
+        };
+        match crate::hunks::stage_picked(&open.repo, rel, hunks) {
+            Ok(0) => self.hunks_error = Some(String::from("Select at least one block")),
+            Ok(n) => {
+                self.notice = Some(format!("Staged {n} block{}", if n == 1 { "" } else { "s" }));
+                self.error = None;
+                self.hunks = None;
+                self.refresh();
+            }
+            Err(e) => self.hunks_error = Some(e),
+        }
+    }
+}

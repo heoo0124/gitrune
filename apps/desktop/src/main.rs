@@ -19,6 +19,7 @@ mod graph;
 mod groups;
 mod history;
 mod history_ops;
+mod hunks;
 mod log;
 mod log_actions;
 mod merge;
