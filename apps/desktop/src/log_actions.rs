@@ -108,11 +108,10 @@ impl App {
         let id = entry.id.clone();
         match open.repo.create_tag(&name, &id, None, false) {
             Ok(()) => {
-                self.notice = Some(format!("Tagged {name}"));
-                self.error = None;
+                self.say(format!("Tagged {name}"));
                 self.reload_log();
             }
-            Err(e) => self.error = Some(e.to_string()),
+            Err(e) => self.fail(e.to_string()),
         }
     }
 }

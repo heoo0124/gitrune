@@ -9,4 +9,5 @@ pub mod log;
 pub mod menu;
 pub mod palette;
 pub mod shelf;
+pub mod statusbar;
 pub mod titlebar;

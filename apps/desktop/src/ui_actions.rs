@@ -176,4 +176,20 @@ impl App {
         self.close_palette();
         self.run_command(id, waker);
     }
+
+    /// Records a completed operation: the panel's notice slot and the history.
+    pub fn say(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        self.centre.info(text.clone());
+        self.notice = Some(text);
+        self.error = None;
+    }
+
+    /// Records a failure. It stays in the history even after the next success.
+    pub fn fail(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        self.centre.error(text.clone());
+        self.error = Some(text);
+        self.notice = None;
+    }
 }

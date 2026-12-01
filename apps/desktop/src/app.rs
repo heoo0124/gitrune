@@ -117,6 +117,10 @@ pub struct App {
     pub error: Option<String>,
     /// A commit that went through, shown until the next edit.
     pub notice: Option<String>,
+    /// The history of results, which the status bar and its list read. `notice` and `error` stay
+    /// as the panel's own two slots; everything that sets them also records here, so a result
+    /// survives the next one starting.
+    pub centre: crate::notifications::Centre,
     pub rules: MessageRules,
     /// Whether the message field has taken focus; asking stops once it has.
     pub focused_message: bool,
@@ -178,6 +182,7 @@ impl Default for App {
             busy: false,
             error: None,
             notice: None,
+            centre: crate::notifications::Centre::default(),
             rules: MessageRules::default(),
             focused_message: false,
             hunks: None,

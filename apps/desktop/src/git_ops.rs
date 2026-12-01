@@ -15,21 +15,21 @@ impl App {
         }
         let message = self.message_string();
         if message.trim().is_empty() && !self.amend {
-            self.error = Some(String::from("Specify commit message"));
+            self.fail(String::from("Specify commit message"));
             return false;
         }
         let problems = self.rules.problems(&message);
         if !problems.is_empty() {
-            self.error = Some(problems.join("; "));
+            self.fail(problems.join("; "));
             return false;
         }
         if self.open.is_none() {
-            self.error = Some(String::from("no repository"));
+            self.fail(String::from("no repository"));
             return false;
         }
         let included_count = self.included_count();
         if included_count == 0 && !self.amend {
-            self.error = Some(String::from("Select at least one file to commit"));
+            self.fail(String::from("Select at least one file to commit"));
             return false;
         }
         self.busy = true;
@@ -45,7 +45,7 @@ impl App {
                     crate::history::remember(&open.root, &message);
                     self.history = crate::history::load(&open.root);
                 }
-                self.notice = Some(format!("Committed {}", id.chars().take(7).collect::<String>()));
+                self.say(format!("Committed {}", id.chars().take(7).collect::<String>()));
                 self.message = TextEdit::new("");
                 self.amend = false;
                 self.busy = false;
@@ -53,7 +53,7 @@ impl App {
                 true
             }
             Err(e) => {
-                self.error = Some(e);
+                self.fail(e);
                 self.busy = false;
                 false
             }
@@ -95,7 +95,7 @@ impl App {
         };
         self.push = Some(crate::push::start(open.root.clone(), action, waker));
         self.error = None;
-        self.notice = Some(String::from("Pushing…"));
+        self.say(String::from("Pushing…"));
     }
 
     /// Collects the worker's outcome. Called from `poll`; true when the panel has to redraw.
@@ -109,8 +109,7 @@ impl App {
             crate::push::State::Done(summary) => {
                 let summary = summary.clone();
                 drop(state);
-                self.notice = Some(summary);
-                self.error = None;
+                self.say(summary);
                 self.push = None;
                 self.refresh();
                 true
@@ -118,8 +117,7 @@ impl App {
             crate::push::State::Failed(e) => {
                 let e = e.clone();
                 drop(state);
-                self.error = Some(e);
-                self.notice = None;
+                self.fail(e);
                 self.push = None;
                 true
             }
@@ -147,11 +145,10 @@ impl App {
         match open.repo.discard(&paths) {
             Ok(()) => {
                 let n = paths.len();
-                self.notice = Some(format!("Rolled back {n} file{}", if n == 1 { "" } else { "s" }));
-                self.error = None;
+                self.say(format!("Rolled back {n} file{}", if n == 1 { "" } else { "s" }));
                 self.refresh();
             }
-            Err(e) => self.error = Some(e.to_string()),
+            Err(e) => self.fail(e.to_string()),
         }
     }
 
@@ -185,11 +182,10 @@ impl App {
         match f(&open.repo, &paths) {
             Ok(()) => {
                 let n = paths.len();
-                self.notice = Some(format!("{verb} {n} file{}", if n == 1 { "" } else { "s" }));
-                self.error = None;
+                self.say(format!("{verb} {n} file{}", if n == 1 { "" } else { "s" }));
                 self.refresh();
             }
-            Err(e) => self.error = Some(e.to_string()),
+            Err(e) => self.fail(e.to_string()),
         }
     }
 
@@ -204,7 +200,7 @@ impl App {
         let (root, id) = (open.root.clone(), entry.id.clone());
         self.history_op = Some(crate::history_ops::start(root, op, id, waker));
         self.error = None;
-        self.notice = Some(format!("{}…", op.label().trim_end_matches('…')));
+        self.say(format!("{}…", op.label().trim_end_matches('…')));
     }
 
     /// Collects a finished history operation. Called from `poll`.
@@ -218,8 +214,7 @@ impl App {
             crate::history_ops::State::Done(summary) => {
                 let summary = summary.clone();
                 drop(state);
-                self.notice = Some(summary);
-                self.error = None;
+                self.say(summary);
                 self.history_op = None;
                 // A history operation moves HEAD, so both the change list and the log are stale.
                 self.refresh();
@@ -229,8 +224,7 @@ impl App {
             crate::history_ops::State::Failed(e) => {
                 let e = e.clone();
                 drop(state);
-                self.error = Some(e);
-                self.notice = None;
+                self.fail(e);
                 self.history_op = None;
                 true
             }
@@ -253,8 +247,7 @@ impl App {
         }
         let (root, branch) = (open.root.clone(), self.current_branch());
         self.shelf_op = Some(crate::shelf::shelve(root, branch, paths, waker));
-        self.notice = Some(String::from("Shelving…"));
-        self.error = None;
+        self.say(String::from("Shelving…"));
     }
 
     pub fn unshelve(&mut self, index: usize, remove: bool, waker: rune::Waker) {
@@ -266,8 +259,7 @@ impl App {
         };
         let (root, id) = (open.root.clone(), entry.id.clone());
         self.shelf_op = Some(crate::shelf::unshelve(root, id, remove, waker));
-        self.notice = Some(String::from("Unshelving…"));
-        self.error = None;
+        self.say(String::from("Unshelving…"));
     }
 
     pub fn delete_shelf(&mut self, index: usize, waker: rune::Waker) {
@@ -293,8 +285,7 @@ impl App {
             crate::shelf::State::Done(message) => {
                 let message = message.clone();
                 drop(state);
-                self.notice = Some(message);
-                self.error = None;
+                self.say(message);
                 self.shelf_op = None;
                 self.refresh();
                 self.reload_shelves();
@@ -303,8 +294,7 @@ impl App {
             crate::shelf::State::Failed(e) => {
                 let e = e.clone();
                 drop(state);
-                self.error = Some(e);
-                self.notice = None;
+                self.fail(e);
                 self.shelf_op = None;
                 true
             }
@@ -325,8 +315,7 @@ impl App {
             return;
         };
         self.merge = Some(crate::merge::merge(open.root.clone(), name.clone(), waker));
-        self.notice = Some(format!("Merging {name}…"));
-        self.error = None;
+        self.say(format!("Merging {name}…"));
     }
 
     /// Collects a finished merge. Called from `poll`.
@@ -340,8 +329,7 @@ impl App {
             crate::merge::State::Done(message) | crate::merge::State::Failed(message) => {
                 let message = message.clone();
                 drop(state);
-                self.notice = Some(message);
-                self.error = None;
+                self.say(message);
                 self.merge = None;
                 self.refresh();
                 self.reload_log();
@@ -357,11 +345,10 @@ impl App {
         };
         match crate::merge::accept(&open.root, rel, side) {
             Ok(message) => {
-                self.notice = Some(message);
-                self.error = None;
+                self.say(message);
                 self.refresh();
             }
-            Err(e) => self.error = Some(e),
+            Err(e) => self.fail(e),
         }
     }
 

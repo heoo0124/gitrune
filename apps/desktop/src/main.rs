@@ -24,6 +24,7 @@ mod hunks;
 mod log;
 mod log_actions;
 mod merge;
+mod notifications;
 mod push;
 mod shelf;
 mod theme;
@@ -91,7 +92,9 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
         .fill(t.bg_app)
         .child(views::titlebar::build(app, &t, &k, &mut layer))
         .child(tabs)
-        .child(body);
+        // The body takes what is left; the status bar keeps its own height at the bottom.
+        .child(rune::col().w_full().grow(1.0).min_h(0.0).child(body))
+        .child(views::statusbar::build(app, &t, &k));
     rune_kit::root(base, layer)
 }
 

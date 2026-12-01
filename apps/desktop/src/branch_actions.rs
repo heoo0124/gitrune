@@ -33,8 +33,7 @@ impl App {
             return;
         };
         self.checkout = Some(crate::branches::checkout(open.root.clone(), name.clone(), waker));
-        self.notice = Some(format!("Checking out {name}…"));
-        self.error = None;
+        self.say(format!("Checking out {name}…"));
     }
 
     /// Creates a branch at `HEAD` and checks it out.
@@ -47,8 +46,7 @@ impl App {
             return;
         };
         self.checkout = Some(crate::branches::create(open.root.clone(), name.clone(), waker));
-        self.notice = Some(format!("Creating {name}…"));
-        self.error = None;
+        self.say(format!("Creating {name}…"));
     }
 
     /// Collects a finished checkout. Called from `poll`.
@@ -62,8 +60,7 @@ impl App {
             crate::branches::State::Done(message) => {
                 let message = message.clone();
                 drop(state);
-                self.notice = Some(message);
-                self.error = None;
+                self.say(message);
                 self.checkout = None;
                 // A checkout rewrites the working tree: everything below is stale.
                 self.refresh();
@@ -78,8 +75,7 @@ impl App {
             crate::branches::State::Failed(e) => {
                 let e = e.clone();
                 drop(state);
-                self.error = Some(e);
-                self.notice = None;
+                self.fail(e);
                 self.checkout = None;
                 true
             }
@@ -98,11 +94,10 @@ impl App {
         let from = self.current_branch();
         match open.repo.rename_branch(&from, &to) {
             Ok(()) => {
-                self.notice = Some(format!("Renamed {from} to {to}"));
-                self.error = None;
+                self.say(format!("Renamed {from} to {to}"));
                 self.refresh();
             }
-            Err(e) => self.error = Some(e.to_string()),
+            Err(e) => self.fail(e.to_string()),
         }
     }
 
@@ -112,16 +107,15 @@ impl App {
             return;
         };
         if name == self.current_branch() {
-            self.error = Some(String::from("Cannot delete the branch that is checked out"));
+            self.fail(String::from("Cannot delete the branch that is checked out"));
             return;
         }
         match open.repo.delete_branch(&name, force) {
             Ok(()) => {
-                self.notice = Some(format!("Deleted {name}"));
-                self.error = None;
+                self.say(format!("Deleted {name}"));
                 self.refresh();
             }
-            Err(e) => self.error = Some(e.to_string()),
+            Err(e) => self.fail(e.to_string()),
         }
     }
 }

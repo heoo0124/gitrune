@@ -277,8 +277,7 @@ impl App {
         match crate::hunks::stage_picked(&open.repo, rel, hunks) {
             Ok(0) => self.hunks_error = Some(String::from("Select at least one block")),
             Ok(n) => {
-                self.notice = Some(format!("Staged {n} block{}", if n == 1 { "" } else { "s" }));
-                self.error = None;
+                self.say(format!("Staged {n} block{}", if n == 1 { "" } else { "s" }));
                 self.hunks = None;
                 self.refresh();
             }
