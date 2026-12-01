@@ -50,6 +50,8 @@ pub enum Id {
     MoveUp,
     /// The command palette itself.
     ShowCommands,
+    /// The settings window.
+    ShowSettings,
 }
 
 /// One command's static description.
@@ -135,6 +137,12 @@ pub const COMMANDS: &[Command] = &[
         title: "Show All Commands",
         shortcut: Some(Shortcut::Command('p')),
     },
+    Command {
+        id: Id::ShowSettings,
+        name: "workbench.settings",
+        title: "Open Settings",
+        shortcut: Some(Shortcut::Command(',')),
+    },
 ];
 
 /// The command with `name`, for a keymap or a menu.
@@ -217,6 +225,7 @@ impl App {
                 Tab::Shelf => {}
             },
             Id::ShowCommands => self.toggle_palette(),
+            Id::ShowSettings => self.open_settings(crate::settings::PAGES[0].id),
         }
     }
 }

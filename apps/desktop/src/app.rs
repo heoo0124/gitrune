@@ -132,6 +132,18 @@ pub struct App {
     pub focused_palette: bool,
     /// The sidebar's share of the window, set by dragging the divider.
     pub sidebar_ratio: f32,
+    /// The layered settings store, once `setup` has opened it.
+    pub settings_store: Option<ide_workspace::settings::SettingsStore>,
+    /// The merged settings, as the settings window draws them.
+    pub settings: Option<ide_core::settings::Settings>,
+    /// The settings page showing, and the tree's filter.
+    pub settings_page: Option<String>,
+    pub settings_filter: String,
+    /// Why a settings write failed.
+    pub settings_error: Option<String>,
+    /// The text fields the settings page is editing, by dotted key. `TextField` borrows a
+    /// `TextEdit` from the app, so the buffer has to live here.
+    pub settings_edits: std::collections::BTreeMap<String, TextEdit>,
     /// Why the hunk picker could not read the file.
     pub hunks_error: Option<String>,
 }
@@ -191,6 +203,12 @@ impl Default for App {
             palette: None,
             focused_palette: false,
             sidebar_ratio: 0.3,
+            settings_store: None,
+            settings: None,
+            settings_page: None,
+            settings_filter: String::new(),
+            settings_error: None,
+            settings_edits: std::collections::BTreeMap::new(),
             hunks_error: None,
         }
     }

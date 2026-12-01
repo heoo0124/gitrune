@@ -26,6 +26,7 @@ mod log_actions;
 mod merge;
 mod notifications;
 mod push;
+mod settings;
 mod shelf;
 mod theme;
 mod ui;
@@ -58,6 +59,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     let mut layer: Vec<El> = views::menu::layer(app, &t, &k, app.menu);
     views::dialog::layer(app, &t, &k, &mut layer);
     views::palette::layer(app, &t, &k, &mut layer);
+    views::settings::layer(app, &t, &k, &mut layer);
 
     // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
     // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.
@@ -112,6 +114,10 @@ fn setup(app: &mut App, waker: rune::Waker) {
     if let Ok(exe) = std::env::current_exe() {
         app.credentials = crate::credentials::Prompter::start(exe, waker);
     }
+    // The settings store must know the project too: a project layer lives in .gitrune/settings.toml.
+    let root = app.open.as_ref().map(|o| o.root.clone());
+    app.settings_store = crate::settings::open_store(root.as_deref());
+    app.reload_settings();
 }
 
 /// The waker the push worker calls when it is done.
