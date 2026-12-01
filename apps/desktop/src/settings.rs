@@ -428,7 +428,7 @@ impl App {
     }
 
     /// Fills the edit buffers from the current values, for every field a text control shows.
-    fn seed_edits(&mut self) {
+    pub(crate) fn seed_edits(&mut self) {
         let Some(values) = &self.settings else {
             return;
         };

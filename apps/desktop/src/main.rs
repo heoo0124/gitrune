@@ -21,6 +21,7 @@ mod groups;
 mod history;
 mod history_ops;
 mod hunks;
+mod keymap;
 mod log;
 mod log_actions;
 mod merge;

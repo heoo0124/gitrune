@@ -1863,6 +1863,7 @@ dependencies = [
  "rune-kit",
  "rune-theme-opencode",
  "serde_json",
+ "toml_edit",
 ]
 
 [[package]]

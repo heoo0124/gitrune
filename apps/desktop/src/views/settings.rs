@@ -67,6 +67,28 @@ fn tree(app: &App, current: &str, t: &Theme, k: &Kit) -> El {
         let selected = page.id == current;
         col = col.child(page_row(page, selected, t));
     }
+    // The keymap page is not in `PAGES` (its rows are commands, not dotted keys), so it joins
+    // the tree here; the filter matches it by its own name.
+    if filter.is_empty() || "keymap".contains(&filter.to_ascii_lowercase()) {
+        let selected = current == KEYMAP_PAGE;
+        col = col.child(
+            rune::row()
+                .key(format!("settings-page-{KEYMAP_PAGE}"))
+                .w_full()
+                .h(24.0)
+                .px(8.0)
+                .items_center()
+                .radius(3.0)
+                .fill(if selected { t.bg_selected } else { t.bg_popup })
+                .cursor(rune::Cursor::Pointer)
+                .on_press(|app: &mut App| app.open_settings(KEYMAP_PAGE))
+                .child(
+                    rune::text("Keymap")
+                        .font(if selected { crate::ui::ty::BODY_STRONG } else { crate::ui::ty::BODY })
+                        .color(if selected { t.fg_strong } else { t.fg }),
+                ),
+        );
+    }
 
     rune::el().w_full().h_full().scroll(rune::ScrollSpec { stick_bottom: false }).child(col)
 }
@@ -93,6 +115,9 @@ fn page_row(page: &'static Page, selected: bool, t: &Theme) -> El {
 
 /// One page's fields.
 fn page(app: &App, id: &str, t: &Theme, k: &Kit) -> El {
+    if id == KEYMAP_PAGE {
+        return keymap_page(app, t, k);
+    }
     let Some(page) = settings::PAGES.iter().find(|p| p.id == id) else {
         return crate::ui::empty("This page is gone", t);
     };
@@ -187,6 +212,78 @@ fn field_row(app: &App, field: &Field, value: String, index: usize, t: &Theme, k
                 .child(rune::text(field.hint.to_string()).font(crate::ui::ty::CAPTION).color(t.fg_muted).truncate()),
         )
         .child(control)
+}
+
+/// The keymap page's id, which is not in `settings::PAGES`: its rows are commands rather than
+/// dotted keys, so it is drawn from `keymap` instead.
+pub const KEYMAP_PAGE: &str = "keymap";
+
+/// The keymap page: every action with the binding in force, and the two ways to change it.
+fn keymap_page(app: &App, t: &Theme, k: &Kit) -> El {
+    let Some(values) = &app.settings else {
+        return crate::ui::empty("The settings could not be read", t);
+    };
+    let bindings = crate::keymap::bindings(values);
+    let shown = crate::keymap::search(&bindings, &app.settings_filter);
+
+    let mut body = rune::col().w_full().h_full().py(8.0).px(16.0).gap(2.0);
+    body = body.child(
+        rune::row()
+            .w_full()
+            .items_center()
+            .gap(10.0)
+            .child(rune::text("Keymap").font(crate::ui::ty::TITLE).color(t.fg_strong))
+            .child(rune::el().grow(1.0))
+            .child(scope_button(app, SettingsScope::Global, "Global", t, k))
+            .child(scope_button(app, SettingsScope::Project, "Project", t, k)),
+    );
+    body = body.child(
+        rune::text(format!(
+            "{} actions · preset {}",
+            bindings.len(),
+            if values.keymap.is_empty() { "default" } else { values.keymap.as_str() }
+        ))
+        .font(crate::ui::ty::CAPTION)
+        .color(t.fg_muted),
+    );
+
+    for binding in shown {
+        let name = binding.command.name;
+        let overridden = binding.overridden;
+        let chords = if binding.chords.is_empty() { String::from("—") } else { binding.chords.join(", ") };
+        let mut row = rune::row()
+            .w_full()
+            .py(3.0)
+            .gap(10.0)
+            .items_center()
+            .child(
+                rune::col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .gap(1.0)
+                    .child(rune::text(binding.command.title).font(crate::ui::ty::BODY).color(t.fg).truncate())
+                    .child(rune::text(name.to_string()).font(crate::ui::ty::CAPTION).color(t.fg_muted).truncate()),
+            )
+            .child(rune::text(chords).font(crate::ui::ty::META).color(if overridden {
+                t.accent
+            } else {
+                t.fg_secondary
+            }));
+        // Reset only means something for an action the user changed.
+        if overridden {
+            row = row.child(
+                Button::new("Reset")
+                    .variant(ButtonVariant::Ghost)
+                    .control_size(ControlSize::Small)
+                    .on_press(move |app: &mut App| app.reset_binding(name))
+                    .build(k)
+                    .key(format!("keymap-reset-{name}")),
+            );
+        }
+        body = body.child(row);
+    }
+
+    rune::el().w_full().h_full().scroll(rune::ScrollSpec { stick_bottom: false }).child(body)
 }
 
 /// One of the two scope switches. The project one is only meaningful with a project open, so it
