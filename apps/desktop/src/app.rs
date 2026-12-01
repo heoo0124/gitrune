@@ -165,6 +165,12 @@ pub struct App {
     pub pr_diff: DiffDocState,
     /// Whether the diff pane is showing the pull request rather than a working-tree file.
     pub pr_diff_open: bool,
+    /// The pull request's line comments, by path and line.
+    pub pr_line_comments: Vec<crate::github::LineComment>,
+    /// The line the comment box is open on: path, line, side.
+    pub comment_target: Option<(String, u32, String)>,
+    /// The comment box's text.
+    pub comment_text: TextEdit,
     /// The review dialog, while it is open.
     pub review: Option<crate::views::review::State>,
     /// Whether the review dialog's field has taken the caret.
@@ -274,6 +280,9 @@ impl Default for App {
             pr_details_error: None,
             pr_diff: DiffDocState::new(Vec::new()),
             pr_diff_open: false,
+            pr_line_comments: Vec::new(),
+            comment_target: None,
+            comment_text: TextEdit::new(""),
             review: None,
             focused_review: false,
             trust_store: None,

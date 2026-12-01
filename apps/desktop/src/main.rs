@@ -28,6 +28,7 @@ mod log_actions;
 mod merge;
 mod notifications;
 mod ops;
+mod pr_notes;
 mod push;
 mod settings;
 mod shelf;
@@ -77,6 +78,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     views::merge_editor::layer(app, &t, &k, &mut layer);
     views::worktrees::layer(app, &t, &k, &mut layer);
     views::review::layer(app, &t, &k, &mut layer);
+    views::github::comment_box(app, &t, &k, &mut layer);
 
     // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
     // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.

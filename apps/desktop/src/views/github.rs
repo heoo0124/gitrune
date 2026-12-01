@@ -122,6 +122,55 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     rune::row().w_full().h_full().child(list).child(crate::ui::vhairline(t)).child(detail)
 }
 
+/// The comment box, over the diff while a line is being commented on.
+pub fn comment_box(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
+    let Some((path, line, side)) = &app.comment_target else {
+        return;
+    };
+    let body = rune::col()
+        .w_full()
+        .gap(8.0)
+        .child(rune::text(format!("Comment on {path}:{line} ({side})")).font(ty::CAPTION).color(t.fg_muted))
+        .child(
+            rune_kit::TextArea::new(&app.comment_text)
+                .placeholder("What should change here?")
+                .rows(3)
+                .on_edit(|app: &mut App| &mut app.comment_text)
+                .build(k)
+                .key("comment-body"),
+        )
+        .child(
+            rune::row()
+                .w_full()
+                .gap(8.0)
+                .justify_end()
+                .child(
+                    Button::new("Cancel")
+                        .variant(ButtonVariant::Ghost)
+                        .control_size(ControlSize::Small)
+                        .on_press(|app: &mut App| app.cancel_comment())
+                        .build(k)
+                        .key("comment-cancel"),
+                )
+                .child(
+                    Button::new("Comment")
+                        .variant(ButtonVariant::Submit)
+                        .control_size(ControlSize::Small)
+                        .on_press(|app: &mut App| app.post_comment())
+                        .build(k)
+                        .key("comment-post"),
+                ),
+        );
+
+    rune_kit::Dialog::new("pr-comment", "Add a line comment")
+        .open(true)
+        .width(560.0)
+        .fit()
+        .on_close(|app: &mut App| app.cancel_comment())
+        .child(body)
+        .build(k, layer);
+}
+
 /// The pull request's diff, drawn by the same viewer the change list uses.
 fn pr_diff_pane(app: &App, t: &Theme) -> El {
     if app.pr_diff.files().is_empty() {
@@ -129,6 +178,9 @@ fn pr_diff_pane(app: &App, t: &Theme) -> El {
     }
     let p = opencode_ui::palette::pal(true);
     opencode_code_view::diff::DiffViewer::new("pr-diff", |app: &App| &app.pr_diff, |app: &mut App| &mut app.pr_diff)
+        // The comments already on the pull request draw under their lines, and the gutter's `+`
+        // opens a box on the line it was pressed on.
+        .notes(crate::pr_notes::notes())
         .sticky_headers(true)
         .whole(true)
         .build(app, p)

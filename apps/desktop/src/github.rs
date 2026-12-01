@@ -163,6 +163,65 @@ fn check_passed(status: ide_github::CheckStatus) -> bool {
     matches!(status, ide_github::CheckStatus::Success)
 }
 
+/// One line comment on a pull request's diff.
+#[derive(Clone)]
+pub struct LineComment {
+    pub path: String,
+    /// The line in the diff, 1-based; `None` when GitHub considers it outdated.
+    pub line: Option<u32>,
+    /// `LEFT` for the base side, `RIGHT` for the head side.
+    pub side: String,
+    pub body: String,
+    pub author: String,
+}
+
+/// Reads a pull request's line comments.
+pub fn line_comments(root: &Path, number: u32) -> Result<Vec<LineComment>, String> {
+    let rows = ide_github::review_comments(root, number).map_err(|e| e.message)?;
+    Ok(rows
+        .into_iter()
+        .map(|c| LineComment { path: c.path, line: c.line, side: c.side, body: c.body, author: c.author })
+        .collect())
+}
+
+/// The GitHub API body that adds one line comment to a pull request's diff.
+///
+/// `gh pr review --comment` writes a conversation comment; a comment anchored to a diff line is
+/// a REST call, which `gh api` carries. The path and line are positional in GitHub's shape.
+pub fn line_comment_body(path: &str, line: u32, side: &str, body: &str, commit: &str) -> serde_json::Value {
+    serde_json::json!({
+        "body": body,
+        "commit_id": commit,
+        "path": path,
+        "line": line,
+        "side": side,
+    })
+}
+
+/// Adds one line comment through `gh api`.
+pub fn add_line_comment(
+    root: &Path,
+    number: u32,
+    path: &str,
+    line: u32,
+    side: &str,
+    commit: &str,
+    body: &str,
+) -> Result<(), String> {
+    if body.trim().is_empty() {
+        return Err(String::from("The comment is empty"));
+    }
+    let req = ide_github::GhApiRequest {
+        method: String::from("POST"),
+        endpoint: format!("repos/{{owner}}/{{repo}}/pulls/{number}/comments"),
+        body: Some(
+            serde_json::to_string(&line_comment_body(path, line, side, body, commit)).map_err(|e| e.to_string())?,
+        ),
+        paginate: false,
+    };
+    ide_github::api(root, &req).map(drop).map_err(|e| e.message)
+}
+
 /// A pull request's diff: every changed file's patch, ready for `DiffViewer`.
 ///
 /// `prepare_diff` fetches the pull request's refs when they are not local and finds the merge

@@ -366,9 +366,16 @@ impl App {
                 // The patch already carries each file's own header (`diff --git a/… b/…`), so it
                 // goes through the multi-file parser rather than being wrapped in one entry.
                 let files = rune_kit::diff::parse(&patch);
-                self.pr_diff = DiffDocState::new(files);
+                let mut doc = DiffDocState::new(files);
+                // A review reads the lines, so the hunks start expanded: collapsed, the rows are
+                // one fold marker per file and a line comment has nowhere to anchor.
+                doc.set_expand_mode(opencode_code_view::fold::ExpandMode::Expand);
+                self.pr_diff = doc;
                 self.pr_diff_open = true;
                 self.pr_error = None;
+                // The diff draws the comments already on the pull request, so they are read
+                // when it opens rather than on the first press.
+                self.reload_line_comments();
             }
             Err(e) => self.pr_error = Some(e),
         }
@@ -421,6 +428,53 @@ impl App {
                     r.error = Some(e);
                 }
             }
+        }
+    }
+
+    /// Reads the focused pull request's line comments, for the diff to draw.
+    pub fn reload_line_comments(&mut self) {
+        let (Some(open), Some(number)) = (&self.open, self.pr_selected) else {
+            return;
+        };
+        let root = open.root.clone();
+        match crate::github::line_comments(&root, number) {
+            Ok(rows) => self.pr_line_comments = rows,
+            Err(e) => self.pr_error = Some(e),
+        }
+    }
+
+    /// Opens the comment box on one diff line.
+    pub fn start_comment(&mut self, path: String, line: u32, side: String) {
+        self.comment_target = Some((path, line, side));
+        self.comment_text = rune::TextEdit::new("");
+    }
+
+    pub fn cancel_comment(&mut self) {
+        self.comment_target = None;
+    }
+
+    /// Posts the comment box's text to the line it is anchored to.
+    pub fn post_comment(&mut self) {
+        let (Some((path, line, side)), Some(number)) = (self.comment_target.clone(), self.pr_selected) else {
+            return;
+        };
+        let (Some(open), Some(details)) = (&self.open, &self.pr_details) else {
+            return;
+        };
+        let body = self.comment_text.text.trim().to_string();
+        if body.is_empty() {
+            self.pr_error = Some(String::from("The comment is empty"));
+            return;
+        }
+        let (root, commit) = (open.root.clone(), details.head_oid.clone());
+        match crate::github::add_line_comment(&root, number, &path, line, &side, &commit, &body) {
+            Ok(()) => {
+                self.comment_target = None;
+                self.comment_text = rune::TextEdit::new("");
+                self.say(format!("Commented on {path}:{line}"));
+                self.reload_line_comments();
+            }
+            Err(e) => self.pr_error = Some(e),
         }
     }
 }
