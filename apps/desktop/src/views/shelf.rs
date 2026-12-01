@@ -31,7 +31,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
 }
 
 fn shelf_row(app: &App, t: &Theme, k: &Kit, i: usize, shelf: &crate::shelf::Entry) -> El {
-    let busy = app.shelf_op.is_some();
+    let busy = !app.ops.is_idle();
     let files = format!("{} file{}", shelf.file_count, if shelf.file_count == 1 { "" } else { "s" });
 
     // Two lines, as IDEA's shelf list has: the name above, what it holds below.

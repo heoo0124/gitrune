@@ -106,7 +106,11 @@ pub fn build(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
 
 /// The current branch as a button, with a menu of the others and "New Branch…".
 fn branch_picker(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
-    let label = if app.is_checking_out() { String::from("Checking out…") } else { app.current_branch() };
+    let label = if app.ops.kind() == Some(crate::ops::Kind::Checkout) {
+        String::from("Checking out…")
+    } else {
+        app.current_branch()
+    };
 
     let mut menu =
         Menu::new("branches").open(app.branch_menu_open).on_close(|app: &mut App| app.branch_menu_open = false);

@@ -201,4 +201,43 @@ impl App {
         self.error = Some(text);
         self.notice = None;
     }
+
+    /// Collects the background operation, applying what its kind means for the rest of the state.
+    ///
+    /// One entry point rather than one per operation: whichever finished, the shell re-reads what
+    /// that operation could have changed.
+    pub fn poll_ops(&mut self) -> bool {
+        let Some(kind) = self.ops.kind() else {
+            return false;
+        };
+        let Some(finished) = self.ops.poll() else {
+            return false;
+        };
+        match finished {
+            crate::ops::Finished::Done(text) => self.say(text),
+            crate::ops::Finished::Failed(e) => self.fail(e),
+        }
+        // Every operation here touches either the working tree or HEAD, so everything that reads
+        // them is stale: the change list, the tree, the branches, the shelves and the log.
+        match kind {
+            crate::ops::Kind::Push
+            | crate::ops::Kind::Pull
+            | crate::ops::Kind::Fetch
+            | crate::ops::Kind::Checkout
+            | crate::ops::Kind::Merge
+            | crate::ops::Kind::History => {
+                self.refresh();
+                self.load_tree();
+                self.reload_log();
+                self.reload_shelves();
+            }
+            // Shelving only moves working-tree changes onto the shelf and back.
+            crate::ops::Kind::Shelve => {
+                self.refresh();
+                self.load_tree();
+                self.reload_shelves();
+            }
+        }
+        true
+    }
 }

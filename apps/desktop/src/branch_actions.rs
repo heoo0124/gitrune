@@ -26,64 +26,40 @@ impl App {
     /// Checks a branch out on a worker, then drops the menu.
     pub fn switch_branch(&mut self, name: String, waker: rune::Waker) {
         self.branch_menu_open = false;
-        if self.checkout.is_some() {
-            return;
-        }
-        let Some(open) = &self.open else {
-            return;
-        };
-        self.checkout = Some(crate::branches::checkout(open.root.clone(), name.clone(), waker));
-        self.say(format!("Checking out {name}…"));
+        self.start_checkout(crate::ops::Kind::Checkout, name.clone(), waker, |root| {
+            crate::branches::checkout(root, name, crate::waker())
+        });
     }
 
     /// Creates a branch at `HEAD` and checks it out.
     pub fn new_branch(&mut self, name: String, waker: rune::Waker) {
         self.branch_menu_open = false;
-        if self.checkout.is_some() || name.trim().is_empty() {
+        if name.trim().is_empty() {
             return;
         }
-        let Some(open) = &self.open else {
+        self.start_checkout(crate::ops::Kind::Checkout, name.clone(), waker, |root| {
+            crate::branches::create(root, name, crate::waker())
+        });
+    }
+
+    /// Starts a checkout-shaped operation: the worker is built from the repository root, and the
+    /// shell records the one it is running.
+    fn start_checkout(
+        &mut self,
+        kind: crate::ops::Kind,
+        name: String,
+        waker: rune::Waker,
+        start: impl FnOnce(std::path::PathBuf) -> crate::branches::Shared,
+    ) {
+        let Some(root) = self.open.as_ref().map(|o| o.root.clone()) else {
             return;
         };
-        self.checkout = Some(crate::branches::create(open.root.clone(), name.clone(), waker));
-        self.say(format!("Creating {name}…"));
-    }
-
-    /// Collects a finished checkout. Called from `poll`.
-    pub fn poll_checkout(&mut self) -> bool {
-        let Some(shared) = &self.checkout else {
-            return false;
-        };
-        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
-        match &*state {
-            crate::branches::State::Running => false,
-            crate::branches::State::Done(message) => {
-                let message = message.clone();
-                drop(state);
-                self.say(message);
-                self.checkout = None;
-                // A checkout rewrites the working tree: everything below is stale.
-                self.refresh();
-                if let Some(open) = &self.open {
-                    self.branches = crate::branches::read(&open.repo);
-                    self.shelves = crate::shelf::read(&open.root);
-                    self.merging = crate::merge::in_progress(&open.repo);
-                }
-                self.reload_log();
-                true
-            }
-            crate::branches::State::Failed(e) => {
-                let e = e.clone();
-                drop(state);
-                self.fail(e);
-                self.checkout = None;
-                true
-            }
+        if !self.ops.can_start(kind) {
+            return;
         }
-    }
-
-    pub fn is_checking_out(&self) -> bool {
-        self.checkout.is_some()
+        let slot = crate::ops::Slot::Branch(start(root));
+        self.ops = crate::ops::Ops::running(kind, slot);
+        self.say(format!("{} {name}…", kind.running().trim_end_matches('…')));
     }
 
     /// Renames the checked-out branch, on the calling thread: it touches one ref.

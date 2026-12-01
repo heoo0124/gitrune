@@ -26,6 +26,14 @@ impl Tab {
     }
 }
 
+/// Where the diff pane's file came from, so a press in one list does not leave the other's file
+/// on screen.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DiffSource {
+    Changes,
+    Tree,
+}
+
 pub struct App {
     pub open: Option<Open>,
     /// The sidebar's tab.
@@ -78,16 +86,10 @@ pub struct App {
     pub menu: crate::views::menu::Point,
     /// Where the Log's context menu opened, in window points.
     pub log_menu: crate::views::menu::Point,
-    /// The running history operation, read by `poll` until it finishes.
-    pub history_op: Option<crate::history_ops::Shared>,
     /// The repository's local branches, for the picker.
     pub branches: Vec<crate::branches::Entry>,
     /// Whether the branch picker is showing.
     pub branch_menu_open: bool,
-    /// The running checkout, read by `poll` until it finishes.
-    pub checkout: Option<crate::branches::Shared>,
-    /// The running merge, read by `poll` until it finishes.
-    pub merge: Option<crate::merge::Shared>,
     /// Whether a merge is in progress in the repository, so the panel offers Commit to finish it.
     pub merging: bool,
     /// The project's shelves, newest first.
@@ -105,10 +107,6 @@ pub struct App {
     pub focused_credential: bool,
     /// Whether the open dialog's field has been focused; asked once per opening.
     pub focused_dialog: bool,
-    /// The running shelf operation, read by `poll` until it finishes.
-    pub shelf_op: Option<crate::shelf::Shared>,
-    /// The running push, read by `poll` until it finishes.
-    pub push: Option<crate::push::Shared>,
     pub message: TextEdit,
     pub amend: bool,
     /// Set while a commit runs, so the button cannot be pressed twice.
@@ -132,6 +130,8 @@ pub struct App {
     pub focused_palette: bool,
     /// The sidebar's share of the window, set by dragging the divider.
     pub sidebar_ratio: f32,
+    /// The one background operation the shell can be running, if any.
+    pub ops: crate::ops::Ops,
     /// The layered settings store, once `setup` has opened it.
     pub settings_store: Option<ide_workspace::settings::SettingsStore>,
     /// The merged settings, as the settings window draws them.
@@ -151,6 +151,10 @@ pub struct App {
     pub tree_visible: bool,
     /// The file the tree has focused, as a repository-relative path.
     pub tree_selected: Option<String>,
+    /// The diff of the tree's focused file, read when the selection moves. Empty for a folder.
+    pub tree_diff: DiffDocState,
+    /// The file the diff pane is showing: `Tree` when the tree has the focus, `Changes` otherwise.
+    pub diff_source: DiffSource,
     /// Where the tree's context menu opened, in window points.
     pub tree_menu: crate::views::menu::Point,
     /// The mono family the window was last set to, so `poll` only asks for a change when the
@@ -191,11 +195,8 @@ impl Default for App {
             history_open: false,
             menu: None,
             log_menu: None,
-            history_op: None,
             branches: Vec::new(),
             branch_menu_open: false,
-            checkout: None,
-            merge: None,
             merging: false,
             shelves: Vec::new(),
             name_dialog: None,
@@ -204,8 +205,6 @@ impl Default for App {
             credential_answer: TextEdit::new(""),
             focused_credential: false,
             focused_dialog: false,
-            shelf_op: None,
-            push: None,
             message: TextEdit::new(""),
             amend: false,
             busy: false,
@@ -218,6 +217,7 @@ impl Default for App {
             palette: None,
             focused_palette: false,
             sidebar_ratio: 0.3,
+            ops: crate::ops::Ops::idle(),
             settings_store: None,
             settings: None,
             settings_page: None,
@@ -228,6 +228,8 @@ impl Default for App {
             tree: crate::tree::Tree::new(),
             tree_visible: true,
             tree_selected: None,
+            tree_diff: DiffDocState::new(Vec::new()),
+            diff_source: DiffSource::Changes,
             tree_menu: None,
             settings_edits: std::collections::BTreeMap::new(),
             applied_mono: String::new(),

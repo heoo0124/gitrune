@@ -87,45 +87,24 @@ impl App {
     }
 
     fn start_network(&mut self, action: crate::push::Action, waker: rune::Waker) {
-        if self.push.is_some() {
-            return;
-        }
-        let Some(open) = &self.open else {
+        let kind = match action {
+            crate::push::Action::Push => crate::ops::Kind::Push,
+            crate::push::Action::Pull => crate::ops::Kind::Pull,
+            crate::push::Action::Fetch => crate::ops::Kind::Fetch,
+        };
+        let Some(root) = self.open.as_ref().map(|o| o.root.clone()) else {
             return;
         };
-        self.push = Some(crate::push::start(open.root.clone(), action, waker));
-        self.error = None;
-        self.say(String::from("Pushing…"));
-    }
-
-    /// Collects the worker's outcome. Called from `poll`; true when the panel has to redraw.
-    pub fn poll_push(&mut self) -> bool {
-        let Some(shared) = &self.push else {
-            return false;
-        };
-        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
-        match &*state {
-            crate::push::State::Running => false,
-            crate::push::State::Done(summary) => {
-                let summary = summary.clone();
-                drop(state);
-                self.say(summary);
-                self.push = None;
-                self.refresh();
-                true
-            }
-            crate::push::State::Failed(e) => {
-                let e = e.clone();
-                drop(state);
-                self.fail(e);
-                self.push = None;
-                true
-            }
+        if !self.ops.can_start(kind) {
+            return;
         }
+        let slot = crate::ops::Slot::Network(crate::push::start(root, action, waker));
+        self.ops = crate::ops::Ops::running(kind, slot);
+        self.say(String::from(kind.running()));
     }
 
     pub fn is_pushing(&self) -> bool {
-        self.push.is_some()
+        self.ops.kind().is_some()
     }
 
     /// Rollback: discards the working-tree changes of the selected rows.
@@ -191,114 +170,65 @@ impl App {
 
     /// Runs a history operation on the focused commit, on a worker thread.
     pub fn run_history_op(&mut self, op: crate::history_ops::Operation, waker: rune::Waker) {
-        if self.history_op.is_some() {
-            return;
-        }
-        let (Some(open), Some(entry)) = (&self.open, self.log_entries.get(self.log_selected)) else {
+        let (Some(root), Some(id)) =
+            (self.open.as_ref().map(|o| o.root.clone()), self.log_entries.get(self.log_selected).map(|e| e.id.clone()))
+        else {
             return;
         };
-        let (root, id) = (open.root.clone(), entry.id.clone());
-        self.history_op = Some(crate::history_ops::start(root, op, id, waker));
-        self.error = None;
+        if !self.ops.can_start(crate::ops::Kind::History) {
+            return;
+        }
+        let slot = crate::ops::Slot::History(crate::history_ops::start(root, op, id, waker));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::History, slot);
         self.say(format!("{}…", op.label().trim_end_matches('…')));
-    }
-
-    /// Collects a finished history operation. Called from `poll`.
-    pub fn poll_history_op(&mut self) -> bool {
-        let Some(shared) = &self.history_op else {
-            return false;
-        };
-        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
-        match &*state {
-            crate::history_ops::State::Running => false,
-            crate::history_ops::State::Done(summary) => {
-                let summary = summary.clone();
-                drop(state);
-                self.say(summary);
-                self.history_op = None;
-                // A history operation moves HEAD, so both the change list and the log are stale.
-                self.refresh();
-                self.reload_log();
-                true
-            }
-            crate::history_ops::State::Failed(e) => {
-                let e = e.clone();
-                drop(state);
-                self.fail(e);
-                self.history_op = None;
-                true
-            }
-        }
     }
 
     /// Saves the picked files to a shelf, then reverts them from the working tree.
     pub fn shelve_selected(&mut self, waker: rune::Waker) {
-        if self.shelf_op.is_some() {
-            return;
-        }
-        let Some(open) = &self.open else {
+        let Some(root) = self.open.as_ref().map(|o| o.root.clone()) else {
             return;
         };
+        if !self.ops.can_start(crate::ops::Kind::Shelve) {
+            return;
+        }
         let rows = self.selected_rows();
         let paths: Vec<std::path::PathBuf> =
             rows.iter().filter_map(|&i| self.changes.get(i)).map(|c| c.path.clone()).collect();
         if paths.is_empty() {
             return;
         }
-        let (root, branch) = (open.root.clone(), self.current_branch());
-        self.shelf_op = Some(crate::shelf::shelve(root, branch, paths, waker));
-        self.say(String::from("Shelving…"));
+        let branch = self.current_branch();
+        let slot = crate::ops::Slot::Shelf(crate::shelf::shelve(root, branch, paths, waker));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Shelve, slot);
+        self.say(String::from(crate::ops::Kind::Shelve.running()));
     }
 
     pub fn unshelve(&mut self, index: usize, remove: bool, waker: rune::Waker) {
-        if self.shelf_op.is_some() {
-            return;
-        }
-        let (Some(open), Some(entry)) = (&self.open, self.shelves.get(index)) else {
+        let (Some(root), Some(id)) =
+            (self.open.as_ref().map(|o| o.root.clone()), self.shelves.get(index).map(|e| e.id.clone()))
+        else {
             return;
         };
-        let (root, id) = (open.root.clone(), entry.id.clone());
-        self.shelf_op = Some(crate::shelf::unshelve(root, id, remove, waker));
-        self.say(String::from("Unshelving…"));
+        if !self.ops.can_start(crate::ops::Kind::Shelve) {
+            return;
+        }
+        let slot = crate::ops::Slot::Shelf(crate::shelf::unshelve(root, id, remove, waker));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Shelve, slot);
+        self.say(String::from(crate::ops::Kind::Shelve.running()));
     }
 
     pub fn delete_shelf(&mut self, index: usize, waker: rune::Waker) {
-        if self.shelf_op.is_some() {
+        if !self.ops.can_start(crate::ops::Kind::Shelve) {
             return;
         }
-        let (Some(open), Some(entry)) = (&self.open, self.shelves.get(index)) else {
+        let (Some(root), Some(id)) =
+            (self.open.as_ref().map(|o| o.root.clone()), self.shelves.get(index).map(|e| e.id.clone()))
+        else {
             return;
         };
-        let (root, id) = (open.root.clone(), entry.id.clone());
-        self.shelf_op = Some(crate::shelf::delete(root, id, waker));
-        self.error = None;
-    }
-
-    /// Collects a finished shelf operation. Called from `poll`.
-    pub fn poll_shelf_op(&mut self) -> bool {
-        let Some(shared) = &self.shelf_op else {
-            return false;
-        };
-        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
-        match &*state {
-            crate::shelf::State::Running => false,
-            crate::shelf::State::Done(message) => {
-                let message = message.clone();
-                drop(state);
-                self.say(message);
-                self.shelf_op = None;
-                self.refresh();
-                self.reload_shelves();
-                true
-            }
-            crate::shelf::State::Failed(e) => {
-                let e = e.clone();
-                drop(state);
-                self.fail(e);
-                self.shelf_op = None;
-                true
-            }
-        }
+        let slot = crate::ops::Slot::Shelf(crate::shelf::delete(root, id, waker));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Shelve, slot);
+        self.say(String::from(crate::ops::Kind::Shelve.running()));
     }
 
     pub fn reload_shelves(&mut self) {
@@ -308,34 +238,15 @@ impl App {
     /// Merges a branch into the checked-out one, on a worker.
     pub fn merge_branch(&mut self, name: String, waker: rune::Waker) {
         self.branch_menu_open = false;
-        if self.merge.is_some() {
-            return;
-        }
-        let Some(open) = &self.open else {
+        let Some(root) = self.open.as_ref().map(|o| o.root.clone()) else {
             return;
         };
-        self.merge = Some(crate::merge::merge(open.root.clone(), name.clone(), waker));
+        if !self.ops.can_start(crate::ops::Kind::Merge) {
+            return;
+        }
+        let slot = crate::ops::Slot::Merge(crate::merge::merge(root, name.clone(), waker));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Merge, slot);
         self.say(format!("Merging {name}…"));
-    }
-
-    /// Collects a finished merge. Called from `poll`.
-    pub fn poll_merge(&mut self) -> bool {
-        let Some(shared) = &self.merge else {
-            return false;
-        };
-        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
-        match &*state {
-            crate::merge::State::Running => false,
-            crate::merge::State::Done(message) | crate::merge::State::Failed(message) => {
-                let message = message.clone();
-                drop(state);
-                self.say(message);
-                self.merge = None;
-                self.refresh();
-                self.reload_log();
-                true
-            }
-        }
     }
 
     /// Takes one side of a conflicted file and stages it.
