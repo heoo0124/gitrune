@@ -161,6 +161,10 @@ pub struct App {
     pub pr_details: Option<crate::github::Details>,
     /// Why the details could not be read.
     pub pr_details_error: Option<String>,
+    /// The pull request's diff, parsed for the viewer.
+    pub pr_diff: DiffDocState,
+    /// Whether the diff pane is showing the pull request rather than a working-tree file.
+    pub pr_diff_open: bool,
     /// The trust store, once `setup` has opened it.
     pub trust_store: Option<crate::trust::Store>,
     /// What is known about the open repository's trust.
@@ -264,6 +268,8 @@ impl Default for App {
             pr_selected: None,
             pr_details: None,
             pr_details_error: None,
+            pr_diff: DiffDocState::new(Vec::new()),
+            pr_diff_open: false,
             trust_store: None,
             trust: crate::trust::Trust::Unknown,
             welcome: false,

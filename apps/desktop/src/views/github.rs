@@ -4,7 +4,7 @@
 //! `gh` is the only source, so when it cannot serve the project the window says which of the four
 //! reasons applies rather than showing an empty list that looks like "no pull requests".
 
-use rune::{Cursor, El, TextStyle};
+use rune::{Cursor, El};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use crate::app::App;
@@ -73,15 +73,149 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     }
 
     for (i, pr) in app.pull_requests.iter().enumerate() {
-        body = body.child(pr_row(i, pr, t));
+        let number = pr.number;
+        let selected = app.pr_selected == Some(number);
+        body = body.child(
+            pr_row(i, pr, t)
+                .fill(crate::ui::row_fill(selected, t))
+                .on_press(move |app: &mut App| app.select_pr(number)),
+        );
     }
 
-    rune::col()
-        .w_full()
-        .h_full()
-        .fill(t.bg_elev)
-        .child(bar)
-        .child(rune::el().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(body))
+    let list =
+        rune::col().w(560.0).h_full().fill(t.bg_elev).child(bar).child(
+            rune::el().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(body),
+        );
+
+    let detail = details_pane(app, t, k);
+
+    // With View Diff pressed the pull request's diff takes the pane beside the list, the way the
+    // change list shows a working-tree file.
+    let detail = if app.pr_diff_open {
+        rune::col()
+            .w_full()
+            .h_full()
+            .child(
+                rune::row()
+                    .w_full()
+                    .h(28.0)
+                    .px(10.0)
+                    .items_center()
+                    .fill(t.bg_elev)
+                    .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+                    .child(rune::text("Files changed").font(ty::SECTION).color(t.fg_secondary).grow(1.0))
+                    .child(
+                        Button::new("Back")
+                            .variant(ButtonVariant::Ghost)
+                            .control_size(ControlSize::Small)
+                            .on_press(|app: &mut App| app.close_pr_diff())
+                            .build(k)
+                            .key("pr-diff-back"),
+                    ),
+            )
+            .child(pr_diff_pane(app, t))
+    } else {
+        detail
+    };
+
+    // The focused pull request beside the list, as the Log tab has its commit.
+    rune::row().w_full().h_full().child(list).child(crate::ui::vhairline(t)).child(detail)
+}
+
+/// The pull request's diff, drawn by the same viewer the change list uses.
+fn pr_diff_pane(app: &App, t: &Theme) -> El {
+    if app.pr_diff.files().is_empty() {
+        return crate::ui::empty("Reading the diff…", t);
+    }
+    let p = opencode_ui::palette::pal(true);
+    opencode_code_view::diff::DiffViewer::new("pr-diff", |app: &App| &app.pr_diff, |app: &mut App| &mut app.pr_diff)
+        .sticky_headers(true)
+        .whole(true)
+        .build(app, p)
+}
+
+/// The focused pull request: its body, the merge box, its checks, its files and its diff button.
+fn details_pane(app: &App, t: &Theme, k: &Kit) -> El {
+    if app.pr_selected.is_none() {
+        return crate::ui::empty("Select a pull request", t);
+    }
+    if let Some(error) = &app.pr_details_error {
+        return crate::ui::empty(error, t);
+    }
+    let Some(d) = &app.pr_details else {
+        return crate::ui::empty("Reading the pull request…", t);
+    };
+
+    let mut col = rune::col().w_full().grow(1.0).min_h(0.0).py(10.0).px(14.0).gap(6.0);
+    // The diff is what a review starts from, so its button sits beside the title.
+    col = col.child(
+        rune::row()
+            .w_full()
+            .items_center()
+            .gap(8.0)
+            .child(
+                rune::text(format!("#{} {}", d.number, d.title))
+                    .font(ty::TITLE)
+                    .color(t.fg_strong)
+                    .grow(1.0)
+                    .truncate(),
+            )
+            .child(
+                Button::new("View Diff")
+                    .variant(ButtonVariant::Neutral)
+                    .control_size(ControlSize::Small)
+                    .on_press(|app: &mut App| app.open_pr_diff())
+                    .build(k)
+                    .key("pr-view-diff"),
+            ),
+    );
+    col = col.child(rune::text(format!("{}  ·  {}", d.author, d.merge_state)).font(ty::META).color(t.fg_muted));
+
+    if !d.body.trim().is_empty() {
+        col = col.child(
+            rune::text(d.body.lines().take(6).collect::<Vec<_>>().join("\n"))
+                .font(ty::BODY)
+                .color(t.fg_secondary)
+                .truncate(),
+        );
+    }
+
+    if !d.checks.is_empty() {
+        let passed = d.checks.iter().filter(|(_, ok)| *ok).count();
+        col = col.child(
+            rune::text(format!("Checks {passed}/{} passing", d.checks.len()))
+                .font(ty::SECTION)
+                .color(if passed == d.checks.len() { t.vcs_added } else { t.warning }),
+        );
+        for (name, ok) in d.checks.iter().take(6) {
+            col = col.child(
+                rune::text(format!("{} {name}", if *ok { "✓" } else { "✗" })).font(ty::CAPTION).color(if *ok {
+                    t.vcs_added
+                } else {
+                    t.danger
+                }),
+            );
+        }
+    }
+
+    if !d.files.is_empty() {
+        col = col.child(
+            rune::text(format!("{} file{}", d.files.len(), if d.files.len() == 1 { "" } else { "s" }))
+                .font(ty::SECTION)
+                .color(t.fg_secondary),
+        );
+        for (path, add, del) in d.files.iter().take(10) {
+            col = col.child(
+                rune::row()
+                    .w_full()
+                    .gap(8.0)
+                    .child(rune::text(path.clone()).font(ty::CAPTION).color(t.fg).truncate().grow(1.0))
+                    .child(rune::text(format!("+{add} −{del}")).font(ty::META).color(t.fg_muted)),
+            );
+        }
+    }
+
+    rune::el().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(col)
 }
 
 /// One pull request: its number, state, title, author and size.

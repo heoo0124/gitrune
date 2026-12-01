@@ -5,6 +5,8 @@
 
 use rune::TextEdit;
 
+use opencode_code_view::diff::DiffDocState;
+
 use crate::app::{App, Tab};
 
 impl App {
@@ -346,5 +348,33 @@ impl App {
         self.pr_selected = None;
         self.pr_details = None;
         self.pr_details_error = None;
+    }
+
+    /// Reads the focused pull request's diff and shows it in the pane.
+    pub fn open_pr_diff(&mut self) {
+        let (Some(open), Some(details), Some(number)) = (&self.open, &self.pr_details, self.pr_selected) else {
+            return;
+        };
+        let Some(crate::github::Ready::Available { repo, .. }) = &self.gh else {
+            return;
+        };
+        let root = open.root.clone();
+        let (repo, head, base, base_ref) =
+            (repo.clone(), details.head_oid.clone(), details.base_oid.clone(), details.base_ref.clone());
+        match crate::github::diff(&root, number, &head, &base, &base_ref, &repo) {
+            Ok(patch) => {
+                // The patch already carries each file's own header (`diff --git a/… b/…`), so it
+                // goes through the multi-file parser rather than being wrapped in one entry.
+                let files = rune_kit::diff::parse(&patch);
+                self.pr_diff = DiffDocState::new(files);
+                self.pr_diff_open = true;
+                self.pr_error = None;
+            }
+            Err(e) => self.pr_error = Some(e),
+        }
+    }
+
+    pub fn close_pr_diff(&mut self) {
+        self.pr_diff_open = false;
     }
 }

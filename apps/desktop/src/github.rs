@@ -133,6 +133,10 @@ pub struct Details {
     pub files: Vec<(String, u32, u32)>,
     /// The conversation: who said what.
     pub timeline: Vec<(String, String)>,
+    /// The commits the diff compares, and the branch it lands on.
+    pub head_oid: String,
+    pub base_oid: String,
+    pub base_ref: String,
 }
 
 /// Reads one pull request's details.
@@ -148,12 +152,58 @@ pub fn details(root: &Path, number: u32) -> Result<Details, String> {
         checks: d.checks.iter().map(|c| (c.name.clone(), check_passed(c.status))).collect(),
         files: d.files.iter().map(|f| (f.path.clone(), f.additions, f.deletions)).collect(),
         timeline: d.timeline.iter().map(|item| (item.author.clone(), item.body.clone())).collect(),
+        head_oid: d.head_oid.clone(),
+        base_oid: d.base_oid.clone(),
+        base_ref: d.summary.base_ref.clone(),
     })
 }
 
 /// Whether a check is green. A check still running is not: a merge waits for it.
 fn check_passed(status: ide_github::CheckStatus) -> bool {
     matches!(status, ide_github::CheckStatus::Success)
+}
+
+/// A pull request's diff: every changed file's patch, ready for `DiffViewer`.
+///
+/// `prepare_diff` fetches the pull request's refs when they are not local and finds the merge
+/// base, so this matches GitHub's "Files changed". The patches are built here from the two
+/// revisions' contents rather than shelled out for, so the same `ide-vcs` calls serve it.
+pub fn diff(
+    root: &Path,
+    number: u32,
+    head_oid: &str,
+    base_oid: &str,
+    base_ref: &str,
+    repo_name: &str,
+) -> Result<String, String> {
+    let cancel = ide_core::CancellationToken::new();
+    let lines = std::sync::Mutex::new(Vec::<String>::new());
+    let revisions = ide_github::prepare_diff(root, number, head_oid, base_oid, base_ref, repo_name, &cancel, &|line| {
+        lines.lock().unwrap_or_else(|p| p.into_inner()).push(line);
+    })
+    .map_err(|e| e.message)?;
+
+    let repo = ide_vcs::Repo::discover(root)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| String::from("not a git repository"))?;
+    let mut patch = String::new();
+    for file in &revisions.files {
+        let path = root.join(&file.path);
+        let before = repo.file_at(&path, Some(&revisions.base), encoding_rs::UTF_8).ok().flatten();
+        let after = repo.file_at(&path, Some(&revisions.head), encoding_rs::UTF_8).ok().flatten();
+        let (old, new) = (before.unwrap_or_default(), after.unwrap_or_default());
+        // A binary or absent pair has no line diff; the file list already says it changed.
+        if old.is_empty() && new.is_empty() {
+            continue;
+        }
+        patch.push_str(&ide_vcs::build_partial_patch(&file.path, &old, &new, &all_hunks(&old, &new)));
+    }
+    Ok(patch)
+}
+
+/// Every hunk index of `old` → `new`, which is what a whole-file patch selects.
+fn all_hunks(old: &str, new: &str) -> Vec<usize> {
+    (0..ide_vcs::diff_hunks(old, new).len()).collect()
 }
 
 /// Checks whether `gh` can serve `root`, for the window's empty state.

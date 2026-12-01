@@ -48,7 +48,7 @@ impl App {
         &mut self,
         kind: crate::ops::Kind,
         name: String,
-        waker: rune::Waker,
+        _waker: rune::Waker,
         start: impl FnOnce(std::path::PathBuf) -> crate::branches::Shared,
     ) {
         let Some(root) = self.open.as_ref().map(|o| o.root.clone()) else {

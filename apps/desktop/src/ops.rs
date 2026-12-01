@@ -10,8 +10,6 @@
 //! state machine rule `opencode-rune` states in its AGENTS.md: no encoded state in combinations
 //! of flags, one transition, and the caller runs the effects.
 
-use std::sync::{Arc, Mutex};
-
 use rune::Waker;
 
 use crate::branches;
