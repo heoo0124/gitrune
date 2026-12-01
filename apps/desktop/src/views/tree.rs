@@ -17,6 +17,9 @@ use crate::ui::{metrics, ty};
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     let _ = k;
     let changed: BTreeSet<String> = app.changes.iter().map(|c| c.rel.clone()).collect();
+    // IDEA's VcsConfiguration.SHOW_DIRTY_RECURSIVELY: a folder whose subtree holds a change is
+    // coloured, so a collapsed folder still says there is work under it.
+    let show_dirty = app.settings.as_ref().is_some_and(|s| s.vcs.show_dirty_directories);
     let rows = app.tree.rows(&changed);
 
     let mut body = rune::col().w_full().py(2.0);
@@ -37,6 +40,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         let open = row.open;
         let selected = app.tree_selected.as_deref() == Some(node.rel.as_str());
         let changed_here = node.changed || changed.contains(&node.rel);
+        let dirty = show_dirty && row.dirty;
         let rel = node.rel.clone();
         let rel_menu = rel.clone();
         let name = node.name.clone();
@@ -44,7 +48,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
 
         let arrow = if dir { if open { "▾" } else { "▸" } } else { " " };
         // A changed file's name takes the change mark's ink; an ignored one is dimmed.
-        let ink = if changed_here {
+        let ink = if changed_here || dirty {
             t.vcs_modified
         } else if node.ignored || node.excluded {
             t.fg_muted

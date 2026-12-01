@@ -47,6 +47,9 @@ pub struct Row<'a> {
     pub depth: usize,
     /// Whether this is a folder whose children are shown.
     pub open: bool,
+    /// Whether a folder holds a changed file somewhere below it. A file is never dirty: it is
+    /// either changed or not.
+    pub dirty: bool,
 }
 
 impl Tree {
@@ -113,7 +116,8 @@ impl Tree {
                 continue;
             }
             let open = node.dir && self.open.contains(&node.rel);
-            out.push(Row { node, depth, open });
+            let dirty = node.dir && holds_a_change(&node.rel, changed);
+            out.push(Row { node, depth, open, dirty });
             if open {
                 self.push_rows(&node.rel, depth + 1, changed, out);
             }
@@ -125,6 +129,19 @@ impl Tree {
         let (parent, name) = rel.rsplit_once('/').unwrap_or(("", rel));
         self.children.get(parent)?.iter().find(|n| n.name == name)
     }
+}
+
+/// Whether any changed path sits under `dir`.
+///
+/// The comparison is on whole segments: `src` holds `src/main.rs` but not `srcx/a.rs`, which a
+/// plain `starts_with` on the string would get wrong.
+pub fn holds_a_change(dir: &str, changed: &BTreeSet<String>) -> bool {
+    // The root has no name to prefix with, and everything is under it.
+    if dir.is_empty() {
+        return !changed.is_empty();
+    }
+    let prefix = format!("{dir}/");
+    changed.iter().any(|path| path.starts_with(&prefix))
 }
 
 /// One `FileEntry` as a tree node.
@@ -273,5 +290,35 @@ mod tests {
         let mut tree = Tree::new();
         let missing = std::env::temp_dir().join("gitrune-tree-does-not-exist");
         assert!(tree.load(&missing).is_err());
+    }
+
+    /// A folder is dirty when a changed file sits anywhere under it, at any depth — which is
+    /// what IDEA's "show dirty directories" means and what makes a collapsed folder useful.
+    #[test]
+    fn a_folder_is_dirty_by_its_subtree() {
+        let mut changed = BTreeSet::new();
+        changed.insert(String::from("src/app/main.rs"));
+        assert!(holds_a_change("src", &changed), "a change two levels down still counts");
+        assert!(holds_a_change("src/app", &changed), "the direct parent counts");
+        assert!(!holds_a_change("src/app/main.rs", &changed), "a file is not a folder above itself");
+        assert!(!holds_a_change("docs", &changed));
+    }
+
+    /// Whole segments, not characters: `src` must not be dirtied by `srcx/a.rs`. A string prefix
+    /// check would say it was, and the folder would light up for a file it does not hold.
+    #[test]
+    fn a_sibling_with_a_shared_prefix_does_not_count() {
+        let mut changed = BTreeSet::new();
+        changed.insert(String::from("srcx/a.rs"));
+        assert!(!holds_a_change("src", &changed));
+        assert!(!holds_a_change("src/app", &changed));
+    }
+
+    /// A folder holding a change directly at its top is dirty too.
+    #[test]
+    fn a_change_at_the_top_counts() {
+        let mut changed = BTreeSet::new();
+        changed.insert(String::from("notes.md"));
+        assert!(holds_a_change("", &changed), "the root holds everything");
     }
 }
