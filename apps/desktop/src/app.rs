@@ -45,7 +45,9 @@ pub struct App {
     /// The focused commit in the Log tab.
     pub log_selected: usize,
     /// When set, the log lists only the commits that touched this repository-relative path.
-    pub log_path: Option<String>,
+    pub log_filter: crate::log::Filter,
+    /// The filter bar's editable buffers, which are copied into `log_filter` on Search.
+    pub log_fields: crate::views::log::FilterFields,
     /// The focused commit's changes, read when the selection moves.
     pub log_details: Option<crate::log::Details>,
     /// Why the details could not be read.
@@ -232,7 +234,8 @@ impl Default for App {
             tab: Tab::LocalChanges,
             log_entries: Vec::new(),
             log_selected: 0,
-            log_path: None,
+            log_filter: crate::log::Filter::default(),
+            log_fields: crate::views::log::FilterFields::default(),
             log_details: None,
             log_details_error: None,
             log_empty_diff: DiffDocState::new(Vec::new()),

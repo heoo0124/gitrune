@@ -49,21 +49,73 @@ pub fn details(repo: &Repo, id: &str) -> Result<Details, String> {
     Ok(Details { message: String::new(), diff: DiffDocState::new(files), file_count })
 }
 
+/// What narrows the log, beyond the branch it starts from.
+///
+/// IDEA's Log has a filter bar with a text, an author and a path; this is the same three, and the
+/// empty filter reads everything, so the default costs nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Filter {
+    /// Matched against the message fields.
+    pub text: String,
+    /// An author name or email; the log keeps the commits whose author contains it.
+    pub author: String,
+    /// A repository-relative path: the file's or folder's history.
+    pub path: String,
+    /// The branch or revision to start from; empty is `HEAD`.
+    pub branch: String,
+}
+
+impl Filter {
+    /// Whether anything is narrowing the log.
+    pub fn is_empty(&self) -> bool {
+        self.text.trim().is_empty()
+            && self.author.trim().is_empty()
+            && self.path.trim().is_empty()
+            && self.branch.trim().is_empty()
+    }
+
+    /// The words the log's status line shows, so a filtered list cannot be mistaken for the
+    /// whole history.
+    pub fn label(&self) -> String {
+        let mut parts = Vec::new();
+        if !self.text.trim().is_empty() {
+            parts.push(format!("text \"{}\"", self.text.trim()));
+        }
+        if !self.author.trim().is_empty() {
+            parts.push(format!("author \"{}\"", self.author.trim()));
+        }
+        if !self.path.trim().is_empty() {
+            parts.push(format!("path {}", self.path.trim()));
+        }
+        if !self.branch.trim().is_empty() {
+            parts.push(format!("from {}", self.branch.trim()));
+        }
+        parts.join(", ")
+    }
+}
+
 /// Reads the first `PAGE` commits reachable from `HEAD`, newest first.
 pub fn read(repo: &Repo) -> Result<Vec<Entry>, String> {
-    read_filtered(repo, None)
+    read_filtered(repo, &Filter::default())
 }
 
 /// Reads the commits that touched `path` (and, with `follow`, its earlier names).
 ///
 /// This is IDEA's "Show History" on a file: the same list and graph, narrowed by git.
-pub fn read_filtered(repo: &Repo, path: Option<&str>) -> Result<Vec<Entry>, String> {
+pub fn read_filtered(repo: &Repo, filter: &Filter) -> Result<Vec<Entry>, String> {
+    let path = filter.path.trim();
+    let text = filter.text.trim();
+    let author = filter.author.trim();
+    let branch = filter.branch.trim();
     let query = LogQuery {
         limit: PAGE,
-        path: path.map(|p| ide_core::IpcPath::from(repo.root().join(p))),
+        path: (!path.is_empty()).then(|| ide_core::IpcPath::from(repo.root().join(path))),
         // A single file's history is far more useful when rename-following is on: a moved file
         // would otherwise start at the move.
-        follow: path.is_some(),
+        follow: !path.is_empty(),
+        text: (!text.is_empty()).then(|| text.to_string()),
+        author: (!author.is_empty()).then(|| author.to_string()),
+        branch: (!branch.is_empty()).then(|| branch.to_string()),
         ..LogQuery::default()
     };
     let commits = repo.log(&query).map_err(|e| e.to_string())?;
@@ -199,5 +251,51 @@ mod tests {
         assert!(first > 1_700_000_000_000.0, "sometime after 2023");
         std::thread::sleep(std::time::Duration::from_millis(5));
         assert!(now_ms() > first);
+    }
+
+    /// The default filter narrows nothing, so opening the tab reads the whole branch.
+    #[test]
+    fn the_default_filter_narrows_nothing() {
+        assert!(Filter::default().is_empty());
+        assert_eq!(Filter::default().label(), "");
+    }
+
+    /// Whitespace is not a filter: a field holding a space must not be read as "narrow to
+    /// nothing".
+    #[test]
+    fn a_blank_field_is_not_a_filter() {
+        let filter = Filter { text: String::from("   "), ..Default::default() };
+        assert!(filter.is_empty());
+        assert_eq!(filter.label(), "");
+    }
+
+    /// Every field that narrows the log is named in the label, so a filtered list cannot be
+    /// mistaken for the whole history.
+    #[test]
+    fn the_label_names_what_narrows() {
+        let filter = Filter {
+            text: String::from("fix"),
+            author: String::from("alice"),
+            path: String::from("src/main.rs"),
+            branch: String::from("main"),
+        };
+        let label = filter.label();
+        for part in ["text \"fix\"", "author \"alice\"", "path src/main.rs", "from main"] {
+            assert!(label.contains(part), "{part} missing from {label}");
+        }
+    }
+
+    /// One field alone is enough to make the filter real.
+    #[test]
+    fn one_field_is_enough() {
+        for filter in [
+            Filter { text: String::from("x"), ..Default::default() },
+            Filter { author: String::from("x"), ..Default::default() },
+            Filter { path: String::from("x"), ..Default::default() },
+            Filter { branch: String::from("x"), ..Default::default() },
+        ] {
+            assert!(!filter.is_empty());
+            assert!(!filter.label().is_empty());
+        }
     }
 }

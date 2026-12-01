@@ -22,6 +22,15 @@ const LANE_W: f32 = 13.0;
 const NODE_D: f32 = 7.0;
 const LINE_W: f32 = 1.5;
 
+/// The filter bar's editable buffers. They live beside the filter because a `TextEdit` is what a
+/// field edits, while `log::Filter` is what the repository read is given.
+#[derive(Default)]
+pub struct FilterFields {
+    pub text: rune::TextEdit,
+    pub author: rune::TextEdit,
+    pub branch: rune::TextEdit,
+}
+
 /// The Log tab: the commit list beside the focused commit's changes, as IDEA's Log window has
 /// the table and its details side by side.
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
@@ -33,7 +42,26 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
             .child(rune::text(error.clone()).font(ty::BODY).color(t.danger));
     }
     if app.log_entries.is_empty() {
-        return rune::col().w_full().h_full().center().child(rune::text("No commits").font(ty::BODY).color(t.fg_muted));
+        // A filter that matched nothing is not the same as a repository with no commits, and
+        // saying "no commits" to someone who just typed a filter is a lie that wastes a minute.
+        let (text, filter) = if app.log_filter.is_empty() {
+            (String::from("No commits"), false)
+        } else {
+            (format!("No commits match: {}", app.log_filter.label()), true)
+        };
+        let mut empty =
+            rune::col().w_full().h_full().center().gap(8.0).child(rune::text(text).font(ty::BODY).color(t.fg_muted));
+        if filter {
+            empty = empty.child(
+                rune_kit::Button::new("Clear the filter")
+                    .variant(rune_kit::ButtonVariant::Ghost)
+                    .control_size(rune_kit::ControlSize::Small)
+                    .on_press(|app: &mut App| app.clear_log_filter())
+                    .build(k)
+                    .key("log-clear-filter"),
+            );
+        }
+        return rune::col().w_full().h_full().child(filter_bar(app, t, k)).child(empty);
     }
 
     let mut list = rune::col().w_full().py(2.0);
@@ -44,7 +72,8 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     // The file filter, when one is on: which file's history this is, and a way back to the
     // whole branch.
     let mut table = rune::col().w(520.0).h_full();
-    if let Some(path) = &app.log_path {
+    if !app.log_filter.path.trim().is_empty() {
+        let path = app.log_filter.path.clone();
         table = table.child(
             rune::row()
                 .w_full()
@@ -70,15 +99,77 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .child(rune::el().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(list));
 
     // The commit list beside the focused commit's changes, as IDEA's Log window has the table
-    // and its details side by side.
-    rune::row()
+    // and its details side by side, with the filter above both.
+    rune::col().w_full().h_full().child(filter_bar(app, t, k)).child(
+        rune::row()
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .items_stretch()
+            .child(table)
+            .child(rune::el().w(1.0).h_full().fill(t.border))
+            .child(details(app, t, k)),
+    )
+}
+
+/// The log's filter bar: a text, an author and a branch, as IDEA's Log window has.
+///
+/// Each commits on Return rather than on every keystroke: a log read walks the repository, and
+/// re-reading it per character would make typing feel like the window had stopped.
+fn filter_bar(app: &App, t: &Theme, k: &Kit) -> El {
+    let field = |key: &str, placeholder: &str, text: &rune::TextEdit, buffer: fn(&mut App) -> &mut rune::TextEdit| {
+        rune_kit::TextField::new("", text)
+            .placeholder(placeholder)
+            // The edit lands in the field's buffer; Search (or Return while the field has the
+            // caret) is what re-reads the log, because a read walks the repository.
+            .on_edit(move |app: &mut App| buffer(app))
+            .build(k)
+            .key(key.to_string())
+    };
+
+    let mut bar = rune::row()
         .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .items_stretch()
-        .child(table)
-        .child(rune::el().w(1.0).h_full().fill(t.border))
-        .child(details(app, t, k))
+        .h(30.0)
+        .px(6.0)
+        .gap(4.0)
+        .items_center()
+        .fill(t.bg_elev)
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+        .child(
+            rune::el()
+                .w(230.0)
+                .child(field("log-filter-text", "Message", &app.log_fields.text, |a| &mut a.log_fields.text)),
+        )
+        .child(
+            rune::el()
+                .w(150.0)
+                .child(field("log-filter-author", "Author", &app.log_fields.author, |a| &mut a.log_fields.author)),
+        )
+        .child(
+            rune::el()
+                .w(150.0)
+                .child(field("log-filter-branch", "Branch", &app.log_fields.branch, |a| &mut a.log_fields.branch)),
+        )
+        .child(
+            rune_kit::Button::new("Search")
+                .variant(rune_kit::ButtonVariant::Neutral)
+                .control_size(rune_kit::ControlSize::Small)
+                .on_press(|app: &mut App| app.apply_log_filter())
+                .build(k)
+                .key("log-filter-search"),
+        );
+
+    if !app.log_filter.is_empty() {
+        bar = bar.child(
+            rune_kit::Button::new("Clear")
+                .variant(rune_kit::ButtonVariant::Ghost)
+                .control_size(rune_kit::ControlSize::Small)
+                .on_press(|app: &mut App| app.clear_log_filter())
+                .build(k)
+                .key("log-filter-clear"),
+        );
+    }
+    bar
 }
 
 /// The focused commit's message and changes.

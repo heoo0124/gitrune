@@ -12,7 +12,7 @@ impl App {
         let Some(open) = &self.open else {
             return;
         };
-        match crate::log::read_filtered(&open.repo, self.log_path.as_deref()) {
+        match crate::log::read_filtered(&open.repo, &self.log_filter) {
             Ok(mut entries) => {
                 // Version Control › "Limit history": a big repository's log is bounded, and a
                 // person who set a limit expects the list to stop there rather than to be told
@@ -87,7 +87,7 @@ impl App {
     /// The log keeps the file filter until the header's clear control is used, so following a
     /// file's past does not require re-opening it between commits.
     pub fn show_file_history(&mut self, rel: String) {
-        self.log_path = Some(rel);
+        self.log_filter.path = rel;
         self.log_selected = 0;
         self.log_details = None;
         self.log_entries.clear();
@@ -97,10 +97,10 @@ impl App {
 
     /// Drops the file filter, so the log lists the whole branch again.
     pub fn clear_file_history(&mut self) {
-        if self.log_path.is_none() {
+        if self.log_filter.path.trim().is_empty() {
             return;
         }
-        self.log_path = None;
+        self.log_filter.path.clear();
         self.log_selected = 0;
         self.log_details = None;
         self.log_entries.clear();
@@ -123,5 +123,28 @@ impl App {
             }
             Err(e) => self.fail(e.to_string()),
         }
+    }
+
+    /// Copies the filter bar's fields into the filter and re-reads the log.
+    ///
+    /// Kept apart from the edit so a read happens on a press, not per keystroke: a log read walks
+    /// the repository.
+    pub fn apply_log_filter(&mut self) {
+        let (text, author, branch) = (
+            self.log_fields.text.text.trim().to_string(),
+            self.log_fields.author.text.trim().to_string(),
+            self.log_fields.branch.text.trim().to_string(),
+        );
+        self.log_filter.text = text;
+        self.log_filter.author = author;
+        self.log_filter.branch = branch;
+        self.reload_log();
+    }
+
+    /// Clears every filter, including the file whose history was being shown.
+    pub fn clear_log_filter(&mut self) {
+        self.log_filter = crate::log::Filter::default();
+        self.log_fields = crate::views::log::FilterFields::default();
+        self.reload_log();
     }
 }
