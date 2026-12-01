@@ -20,7 +20,39 @@ impl App {
             app.history = crate::history::load(&open.root);
         }
         app.refresh();
+        app.load_tree();
         app
+    }
+
+    /// Reads the tree's root, and drops any directory it had cached: a refresh may have created
+    /// or removed files.
+    pub fn load_tree(&mut self) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        self.tree.invalidate();
+        if let Err(e) = self.tree.load(&open.root) {
+            self.fail(e);
+        }
+    }
+
+    /// Opens or closes a folder in the tree.
+    pub fn toggle_tree(&mut self, rel: String) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let root = open.root.clone();
+        if let Err(e) = self.tree.toggle(&rel, &root) {
+            self.fail(e);
+        }
+    }
+
+    pub fn select_tree(&mut self, rel: Option<String>) {
+        self.tree_selected = rel;
+    }
+
+    pub fn toggle_tree_visible(&mut self) {
+        self.tree_visible = !self.tree_visible;
     }
 
     pub fn root_label(&self) -> String {

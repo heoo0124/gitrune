@@ -30,6 +30,7 @@ mod push;
 mod settings;
 mod shelf;
 mod theme;
+mod tree;
 mod ui;
 mod ui_actions;
 mod views;
@@ -98,6 +99,23 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
 
     // The tabs sit above the body, so switching between the two shapes is one click.
     let tabs = views::changes::tab_bar(app, &t);
+
+    // The project tree sits at the window's left edge, as IDEA's Project view does, with the
+    // tool window and the diff to its right.
+    let body = if app.tree_visible {
+        rune_kit::SplitPane::horizontal(
+            0.22,
+            views::tree::build(app, &t, &k),
+            rune::col().w_full().h_full().child(body),
+        )
+        .key("tree-split")
+        .min_sizes(180.0, 480.0)
+        .divider_color(t.border)
+        .active_color(t.accent)
+        .build(&k)
+    } else {
+        body
+    };
 
     let base = rune::col()
         .w_full()

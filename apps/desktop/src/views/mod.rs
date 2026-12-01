@@ -12,3 +12,4 @@ pub mod settings;
 pub mod shelf;
 pub mod statusbar;
 pub mod titlebar;
+pub mod tree;

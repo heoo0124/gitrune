@@ -145,6 +145,12 @@ pub struct App {
     pub settings_scope: ide_workspace::settings::SettingsScope,
     /// The action whose shortcut is being captured: the next key press becomes its binding.
     pub capturing: Option<&'static str>,
+    /// The project tree, read lazily as folders open.
+    pub tree: crate::tree::Tree,
+    /// Whether the project tree is showing beside the tool window.
+    pub tree_visible: bool,
+    /// The file the tree has focused, as a repository-relative path.
+    pub tree_selected: Option<String>,
     /// The mono family the window was last set to, so `poll` only asks for a change when the
     /// setting moved (the request walks every runtime on the thread).
     pub applied_mono: String,
@@ -217,6 +223,9 @@ impl Default for App {
             settings_error: None,
             settings_scope: ide_workspace::settings::SettingsScope::Global,
             capturing: None,
+            tree: crate::tree::Tree::new(),
+            tree_visible: true,
+            tree_selected: None,
             settings_edits: std::collections::BTreeMap::new(),
             applied_mono: String::new(),
             hunks_error: None,

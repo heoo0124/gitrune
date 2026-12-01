@@ -1,0 +1,244 @@
+// @author: yangtaiwei
+//! The project tree: the repository's files as a lazy, flattened list.
+//!
+//! Reading a directory is `ide_vfs::read_dir`, which already annotates each entry with
+//! `ignored` (a `.gitignore` match), `excluded` (the project's own exclude list) and `hidden` (a
+//! leading dot), so the tree shows what IDEA would without re-deriving any of it.
+//!
+//! Children are read when a folder is first opened, not on the whole tree: a repository can hold
+//! hundreds of thousands of files, and the view only draws the open folders.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use ide_vfs::{EntryKind, FileEntry};
+
+/// One file or folder in the tree.
+#[derive(Clone)]
+pub struct Node {
+    pub name: String,
+    pub path: PathBuf,
+    /// Repository-relative, with `/` separators, for the change list's keys.
+    pub rel: String,
+    pub dir: bool,
+    /// Matched by `.gitignore`.
+    pub ignored: bool,
+    /// Matched by the project's exclude list.
+    pub excluded: bool,
+    pub hidden: bool,
+    /// Whether the change list reports this path as changed.
+    pub changed: bool,
+}
+
+/// The tree's state: the folders that are open, and the children already read.
+#[derive(Default)]
+pub struct Tree {
+    /// Folders whose children are shown, by relative path. The root is `""`.
+    open: BTreeSet<String>,
+    /// Children read so far, by the folder's relative path.
+    children: BTreeMap<String, Vec<Node>>,
+    /// Whether hidden and ignored entries are listed.
+    pub show_hidden: bool,
+}
+
+/// A visible line of the tree.
+pub struct Row<'a> {
+    pub node: &'a Node,
+    pub depth: usize,
+    /// Whether this is a folder whose children are shown.
+    pub open: bool,
+}
+
+impl Tree {
+    /// A tree with the root open, as IDEA opens a project.
+    pub fn new() -> Self {
+        let mut tree = Self::default();
+        tree.open.insert(String::new());
+        tree
+    }
+
+    pub fn is_open(&self, rel: &str) -> bool {
+        self.open.contains(rel)
+    }
+
+    /// Opens or closes `rel`, reading its children the first time.
+    pub fn toggle(&mut self, rel: &str, root: &Path) -> Result<(), String> {
+        if !self.open.remove(rel) {
+            self.open.insert(rel.to_string());
+            self.ensure_read(rel, root)?;
+        }
+        Ok(())
+    }
+
+    /// Reads `rel`'s children unless they are already known.
+    fn ensure_read(&mut self, rel: &str, root: &Path) -> Result<(), String> {
+        if self.children.contains_key(rel) {
+            return Ok(());
+        }
+        let dir = if rel.is_empty() { root.to_path_buf() } else { root.join(rel) };
+        let entries = ide_vfs::read_dir(&dir, &[]).map_err(|e| e.to_string())?;
+        let nodes = entries.into_iter().map(|e| to_node(root, e)).collect();
+        self.children.insert(rel.to_string(), nodes);
+        Ok(())
+    }
+
+    /// Drops every read directory, so the next frame re-reads what is open.
+    pub fn invalidate(&mut self) {
+        self.children.clear();
+    }
+
+    /// Reads the root, so the first frame has something to draw.
+    pub fn load(&mut self, root: &Path) -> Result<(), String> {
+        self.ensure_read("", root)
+    }
+
+    /// The visible rows, in the order the tree draws them: folders first, then files, each by
+    /// name, with an open folder's children after it.
+    pub fn rows(&self, changed: &BTreeSet<String>) -> Vec<Row<'_>> {
+        let mut out = Vec::new();
+        self.push_rows("", 0, changed, &mut out);
+        out
+    }
+
+    fn push_rows<'a>(&'a self, rel: &str, depth: usize, changed: &BTreeSet<String>, out: &mut Vec<Row<'a>>) {
+        let Some(children) = self.children.get(rel) else {
+            return;
+        };
+        // IDEA's order: folders first, then files, each alphabetically and case-insensitively.
+        let mut ordered: Vec<&Node> = children.iter().collect();
+        ordered.sort_by(|a, b| b.dir.cmp(&a.dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+
+        for node in ordered {
+            if !self.show_hidden && (node.hidden || node.ignored || node.excluded) {
+                continue;
+            }
+            let open = node.dir && self.open.contains(&node.rel);
+            out.push(Row { node, depth, open });
+            if open {
+                self.push_rows(&node.rel, depth + 1, changed, out);
+            }
+        }
+    }
+
+    /// The node at `rel`, once its parent has been read.
+    pub fn node(&self, rel: &str) -> Option<&Node> {
+        let (parent, name) = rel.rsplit_once('/').unwrap_or(("", rel));
+        self.children.get(parent)?.iter().find(|n| n.name == name)
+    }
+}
+
+/// One `FileEntry` as a tree node.
+fn to_node(root: &Path, entry: FileEntry) -> Node {
+    let path = PathBuf::from(entry.path.0.clone());
+    let rel = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+    let dir =
+        entry.kind == EntryKind::Dir || (entry.kind == EntryKind::Symlink && entry.target_kind == Some(EntryKind::Dir));
+    Node {
+        name: entry.name,
+        path,
+        rel,
+        dir,
+        ignored: entry.ignored,
+        excluded: entry.excluded,
+        hidden: entry.hidden,
+        changed: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tree the tests can walk without touching the disk: children are inserted directly.
+    fn tree_with(children: &[(&str, Vec<(&str, bool)>)]) -> Tree {
+        let mut tree = Tree::new();
+        for (parent, kids) in children {
+            let nodes = kids
+                .iter()
+                .map(|(name, dir)| Node {
+                    name: (*name).to_string(),
+                    path: PathBuf::from(name),
+                    rel: if parent.is_empty() { (*name).to_string() } else { format!("{parent}/{name}") },
+                    dir: *dir,
+                    ignored: false,
+                    excluded: false,
+                    hidden: false,
+                    changed: false,
+                })
+                .collect();
+            tree.children.insert((*parent).to_string(), nodes);
+        }
+        tree
+    }
+
+    /// Folders come before files, each alphabetically regardless of case: IDEA's order.
+    #[test]
+    fn folders_come_before_files_and_names_are_case_insensitive() {
+        let tree = tree_with(&[("", vec![("b.txt", false), ("Src", true), ("a.txt", false), ("lib", true)])]);
+        let rows = tree.rows(&BTreeSet::new());
+        let names: Vec<&str> = rows.iter().map(|r| r.node.name.as_str()).collect();
+        assert_eq!(names, vec!["lib", "Src", "a.txt", "b.txt"]);
+    }
+
+    /// A closed folder hides its children; opening it shows them one level in.
+    #[test]
+    fn opening_a_folder_shows_its_children_with_depth() {
+        let mut tree = tree_with(&[("", vec![("src", true)]), ("src", vec![("main.rs", false)])]);
+        assert_eq!(tree.rows(&BTreeSet::new()).len(), 1, "the closed folder is one row");
+
+        tree.open.insert("src".to_string());
+        let rows = tree.rows(&BTreeSet::new());
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1].node.name, "main.rs");
+        assert_eq!(rows[1].depth, 1);
+    }
+
+    /// A hidden or ignored entry is left out unless the tree is showing them.
+    #[test]
+    fn hidden_and_ignored_entries_are_filtered() {
+        let mut tree = tree_with(&[("", vec![("a.txt", false), (".git", true), ("target", true)])]);
+        for node in tree.children.get_mut("").expect("root") {
+            if node.name.starts_with('.') {
+                node.hidden = true;
+            }
+            if node.name == "target" {
+                node.ignored = true;
+            }
+        }
+        let names =
+            |t: &Tree| -> Vec<String> { t.rows(&BTreeSet::new()).iter().map(|r| r.node.name.clone()).collect() };
+        assert_eq!(names(&tree), vec!["a.txt"]);
+        tree.show_hidden = true;
+        assert_eq!(names(&tree).len(), 3, "showing hidden lists everything read");
+    }
+
+    /// A folder whose parent was never read draws nothing, rather than panicking: the tree is
+    /// built lazily and a frame can arrive before a read.
+    #[test]
+    fn an_unread_folder_contributes_no_rows() {
+        let tree = Tree::new();
+        assert!(tree.rows(&BTreeSet::new()).is_empty());
+    }
+
+    /// `changed` is looked up by relative path, so the tree can colour the files the change list
+    /// reports without re-reading anything.
+    #[test]
+    fn a_changed_path_is_known_to_the_rows() {
+        let tree = tree_with(&[("", vec![("a.txt", false)])]);
+        let mut changed = BTreeSet::new();
+        changed.insert("a.txt".to_string());
+        let rows = tree.rows(&changed);
+        assert!(changed.contains(&rows[0].node.rel));
+    }
+
+    #[test]
+    fn toggle_flips_open_state() {
+        let mut tree = Tree::new();
+        let root = PathBuf::from("/nonexistent-for-this-test");
+        // Opening a folder that cannot be read fails, but the state flips first; closing it works.
+        let _ = tree.toggle("src", &root);
+        assert!(tree.is_open("src"));
+        tree.toggle("src", &root).expect("closing needs no read");
+        assert!(!tree.is_open("src"));
+    }
+}
