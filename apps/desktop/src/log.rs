@@ -119,7 +119,74 @@ pub fn read_filtered(repo: &Repo, filter: &Filter) -> Result<Vec<Entry>, String>
         ..LogQuery::default()
     };
     let commits = repo.log(&query).map_err(|e| e.to_string())?;
-    Ok(lay_out(&commits))
+    // The commit list carries no decoration of its own: `ide-vcs` keeps the refs in a separate
+    // map, so a log that does not ask for them draws no branch or tag labels at all.
+    let refs = repo.log_refs().unwrap_or_default();
+    let decoration = decorate(&refs, &commits);
+    let mut entries = lay_out(&commits);
+    for entry in &mut entries {
+        if let Some(names) = decoration.get(&entry.id) {
+            entry.refs = names.clone();
+        }
+    }
+    Ok(entries)
+}
+
+/// Attaches each ref to the commit it points at.
+///
+/// `ide-vcs`'s `log_refs` is a map of name to commit id (it is a list of names per commit turned
+/// inside out), so this inverts it. A commit keeps its refs in a fixed order — branches before
+/// tags, then by name — so a row does not change its labels between two reads of the same log.
+///
+/// The order is decided from the full name, before the prefix that says "this is a tag" is
+/// stripped: a name alone cannot tell `v1.0` the tag from `v1.0` the branch.
+pub fn decorate(
+    refs: &std::collections::BTreeMap<String, String>,
+    commits: &[Commit],
+) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut by_id: std::collections::BTreeMap<String, Vec<(u8, String)>> = std::collections::BTreeMap::new();
+    for (name, id) in refs {
+        by_id.entry(id.clone()).or_default().push((ref_order(name), shorten_ref(name)));
+    }
+    let mut out = std::collections::BTreeMap::new();
+    for (id, mut names) in by_id {
+        names.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        names.dedup();
+        // A ref pointing at a commit outside this page is never read, and keeping it would grow
+        // the map with the whole repository's refs for a page of twenty commits.
+        if commits.iter().any(|c| c.id == id) {
+            out.insert(id, names.into_iter().map(|(_, name)| name).collect::<Vec<String>>());
+        }
+    }
+    out
+}
+
+/// The name a chip shows.
+///
+/// `ide-vcs` hands these over already shortened — `main`, `origin/main`, and a tag as
+/// `tag: v1.0` — so this only takes the marker off, keeping the tags' own prefix out of the
+/// chip while `ref_order` still knows what it was.
+pub fn shorten_ref(name: &str) -> String {
+    if let Some(tag) = name.strip_prefix("tag: ") {
+        return tag.to_string();
+    }
+    for prefix in ["refs/heads/", "refs/tags/", "refs/remotes/"] {
+        if let Some(rest) = name.strip_prefix(prefix) {
+            return rest.to_string();
+        }
+    }
+    name.strip_prefix("refs/").unwrap_or(name).to_string()
+}
+
+/// Where a ref sorts and how it is drawn: HEAD first as the anchor, then branches, then tags.
+fn ref_order(name: &str) -> u8 {
+    if name == "HEAD" {
+        0
+    } else if name.starts_with("tag: ") || name.starts_with("refs/tags/") {
+        2
+    } else {
+        1
+    }
 }
 
 /// Lays `commits` out into entries, computing the graph lanes as it goes.
@@ -296,6 +363,86 @@ mod tests {
         ] {
             assert!(!filter.is_empty());
             assert!(!filter.label().is_empty());
+        }
+    }
+
+    /// A commit's refs are ordered HEAD, then branches, then tags, each by name, so a row does
+    /// not shuffle its labels between two reads of the same log.
+    #[test]
+    fn refs_are_ordered_for_a_row() {
+        let mut refs = std::collections::BTreeMap::new();
+        refs.insert(String::from("tag: v1.0"), String::from("aaa"));
+        refs.insert(String::from("main"), String::from("aaa"));
+        refs.insert(String::from("HEAD"), String::from("aaa"));
+        refs.insert(String::from("origin/main"), String::from("aaa"));
+        let commits = vec![commit("aaa")];
+
+        let decoration = decorate(&refs, &commits);
+        assert_eq!(
+            decoration.get("aaa").expect("the commit has refs"),
+            &vec![String::from("HEAD"), String::from("main"), String::from("origin/main"), String::from("v1.0"),]
+        );
+    }
+
+    /// A tag is told from a branch by its marker, not by its name: `tag: v1.0` sorts after a
+    /// branch called `v1.0` would, and it shows without the marker.
+    #[test]
+    fn a_tag_is_known_by_its_marker() {
+        assert_eq!(shorten_ref("tag: v1.0"), "v1.0");
+        assert_eq!(shorten_ref("main"), "main");
+        assert_eq!(shorten_ref("origin/main"), "origin/main");
+        assert_eq!(shorten_ref("refs/heads/main"), "main");
+        assert_eq!(shorten_ref("refs/tags/v2"), "v2");
+        assert_eq!(ref_order("tag: v1.0"), 2);
+        assert_eq!(ref_order("v1.0"), 1, "a branch named like a tag is still a branch");
+        assert_eq!(ref_order("HEAD"), 0);
+    }
+
+    /// A ref pointing at a commit outside the page is dropped: the map would otherwise carry the
+    /// whole repository's refs for a page of twenty commits.
+    #[test]
+    fn a_ref_outside_the_page_is_dropped() {
+        let mut refs = std::collections::BTreeMap::new();
+        refs.insert(String::from("main"), String::from("aaa"));
+        refs.insert(String::from("ancient"), String::from("zzz"));
+        let decoration = decorate(&refs, &[commit("aaa")]);
+        assert!(decoration.contains_key("aaa"));
+        assert!(!decoration.contains_key("zzz"));
+    }
+
+    /// A commit with several refs of the same name reports it once.
+    #[test]
+    fn a_ref_is_not_repeated() {
+        let mut refs = std::collections::BTreeMap::new();
+        refs.insert(String::from("main"), String::from("aaa"));
+        let decoration = decorate(&refs, &[commit("aaa")]);
+        assert_eq!(decoration.get("aaa").expect("refs").len(), 1);
+    }
+
+    /// A commit with nothing but an id: the decoration only reads that field.
+    fn commit(id: &str) -> ide_vcs::Commit {
+        ide_vcs::Commit {
+            id: id.to_string(),
+            short_id: id.chars().take(7).collect(),
+            parents: Vec::new(),
+            summary: String::new(),
+            message: String::new(),
+            author: String::new(),
+            email: String::new(),
+            time_ms: 0.0,
+            refs: Vec::new(),
+            graph_parents: None,
+            graph_dashed: Vec::new(),
+            graph_boundary_parents: Vec::new(),
+            history_path: None,
+            log_position: None,
+            log_total: None,
+            on_current_branch: None,
+            committer: String::new(),
+            committer_email: String::new(),
+            message_truncated: false,
+            commit_time_ms: 0.0,
+            dashed: Vec::new(),
         }
     }
 }
