@@ -255,6 +255,8 @@ pub struct App {
     pub diff_source: DiffSource,
     /// Where the tree's context menu opened, in window points.
     pub tree_menu: crate::views::menu::Point,
+    /// The tree row being dragged, and where the pointer is over another row.
+    pub tree_drag: Option<String>,
     /// The mono family the window was last set to, so `poll` only asks for a change when the
     /// setting moved (the request walks every runtime on the thread).
     pub applied_mono: String,
@@ -376,6 +378,7 @@ impl Default for App {
             tree_diff: DiffDocState::new(Vec::new()),
             diff_source: DiffSource::Changes,
             tree_menu: None,
+            tree_drag: None,
             settings_edits: std::collections::BTreeMap::new(),
             applied_mono: String::new(),
             hunks_error: None,

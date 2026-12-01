@@ -403,6 +403,29 @@ impl App {
         let i = self.selected.min(self.side_diffs_mut().len() - 1);
         &mut self.side_diffs_mut()[i]
     }
+    /// Moves a file into `folder`, which is what dragging a row onto another asks for.
+    ///
+    /// `ide-vfs::rename` is the operation: it checks the destination first, so a move onto an
+    /// existing name is refused rather than silently replacing a file.
+    pub fn move_tree_entry(&mut self, path: String, folder: String) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let Some(target) = crate::tree::move_target(&path, &folder) else {
+            return;
+        };
+        let from = open.root.join(&path);
+        let to = open.root.join(&target);
+        match ide_vfs::rename(&from, &to) {
+            Ok(()) => {
+                self.tree_selected = Some(target.clone());
+                self.load_tree();
+                self.refresh();
+                self.say(format!("Moved {path} to {target}"));
+            }
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
 }
 
 /// `ide-vcs` already prints git's own patch format (`--src-prefix=a/ --dst-prefix=b/`), which

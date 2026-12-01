@@ -44,6 +44,8 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         let rel = node.rel.clone();
         let rel_menu = rel.clone();
         let rel_drop = rel.clone();
+        let rel_drag = rel.clone();
+        let rel_move = rel.clone();
         let name = node.name.clone();
         let depth = row.depth;
 
@@ -89,6 +91,29 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                 .on_drop_files(move |app: &mut App, files: &[std::path::PathBuf], _tx: &mut Tx| {
                     let folder = crate::tree::drop_folder(Some(&rel_drop), dir);
                     app.drop_files(files, &folder);
+                })
+                // Dragging a row onto another moves it: the dragged path is remembered on the
+                // row that started the drag, and the row it is released on decides the folder.
+                .on_drag(move |app: &mut App, drag: &mut rune::Drag, _tx: &mut Tx| {
+                    match drag.phase {
+                        // A press that travelled far enough to be a drag remembers what is moving.
+                        rune::Phase::Move if !app.tree_drag.is_some() => {
+                            app.tree_drag = Some(rel_drag.clone());
+                        }
+                        rune::Phase::Up => app.tree_drag = None,
+                        _ => {}
+                    }
+                })
+                .on_drop_move(move |app: &mut App, _p: rune::PointerEvent, _tx: &mut Tx| {
+                    // The pointer is over this row: if a drag is in flight from another row, the
+                    // release lands here.
+                    if let Some(from) = app.tree_drag.clone()
+                        && from != rel_move
+                    {
+                        let folder = crate::tree::drop_folder(Some(&rel_move), dir);
+                        app.move_tree_entry(from, folder);
+                        app.tree_drag = None;
+                    }
                 })
                 .child(rune::text(arrow).font(ty::CHIP).color(t.fg_muted))
                 .child(rune::text(name).font(if selected { ty::BODY_STRONG } else { ty::BODY }).color(ink).truncate()),

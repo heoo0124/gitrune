@@ -180,6 +180,16 @@ pub fn unique_name(folder: &Path, name: &str) -> std::ffi::OsString {
     name.into()
 }
 
+/// Where a file dragged onto `folder` lands: its new relative path.
+///
+/// A move onto its own folder, or onto itself, is not a move at all, and returning the same path
+/// rather than an error keeps the caller from reporting a failure for a gesture that meant nothing.
+pub fn move_target(path: &str, folder: &str) -> Option<String> {
+    let name = path.rsplit('/').next()?;
+    let target = if folder.is_empty() { name.to_string() } else { format!("{folder}/{name}") };
+    (target != path).then_some(target)
+}
+
 /// One `FileEntry` as a tree node.
 fn to_node(root: &Path, entry: FileEntry) -> Node {
     let path = PathBuf::from(entry.path.0.clone());
@@ -388,6 +398,53 @@ mod tests {
         // A file with no extension keeps its whole name as the stem.
         std::fs::write(dir.join("LICENSE"), "x").expect("write");
         assert_eq!(unique_name(&dir, "LICENSE"), std::ffi::OsString::from("LICENSE (2)"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A move computes the new path from the file's own name and the folder it lands in; the root
+    /// has no name to prefix with.
+    #[test]
+    fn a_move_computes_the_new_path() {
+        assert_eq!(move_target("src/a.rs", "docs").as_deref(), Some("docs/a.rs"));
+        assert_eq!(move_target("src/a.rs", "").as_deref(), Some("a.rs"));
+        assert_eq!(move_target("a.rs", "src").as_deref(), Some("src/a.rs"));
+    }
+
+    /// A move onto its own folder changes nothing, and says so rather than reporting a failure
+    /// for a gesture that meant nothing.
+    #[test]
+    fn a_move_that_changes_nothing_is_not_a_move() {
+        assert_eq!(move_target("src/a.rs", "src"), None);
+        assert_eq!(move_target("a.rs", ""), None);
+    }
+}
+
+#[cfg(test)]
+mod move_tests {
+    /// A move through `ide-vfs::rename` on a real directory: the path computation was tested,
+    /// and this is the operation itself, which is where a destination check lives.
+    #[test]
+    fn a_move_renames_on_disk_and_refuses_a_taken_name() {
+        let dir = std::env::temp_dir().join(format!("gitrune-move-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src")).expect("mkdir");
+        std::fs::create_dir_all(dir.join("docs")).expect("mkdir");
+        std::fs::write(dir.join("src/a.txt"), "content").expect("write");
+
+        ide_vfs::rename(&dir.join("src/a.txt"), &dir.join("docs/a.txt")).expect("move");
+        assert!(!dir.join("src/a.txt").exists());
+        assert_eq!(std::fs::read_to_string(dir.join("docs/a.txt")).expect("read"), "content");
+
+        // A second file of the same name in the destination: the move is refused rather than
+        // replacing what is there.
+        std::fs::write(dir.join("src/a.txt"), "other").expect("write");
+        assert!(ide_vfs::rename(&dir.join("src/a.txt"), &dir.join("docs/a.txt")).is_err());
+        assert_eq!(
+            std::fs::read_to_string(dir.join("docs/a.txt")).expect("read"),
+            "content",
+            "the file already there must keep its bytes"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
