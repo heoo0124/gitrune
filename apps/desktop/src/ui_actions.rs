@@ -24,6 +24,8 @@ impl App {
         }
         if tab == Tab::GitHub && self.gh.is_none() {
             self.reload_pull_requests();
+            // With gh known to serve this project, the log can show the branch's checks.
+            self.reload_branch_checks();
         }
     }
 
@@ -240,6 +242,10 @@ impl App {
                 self.blame_lines = lines;
                 return true;
             }
+            crate::ops::Finished::BranchChecks(checks) => {
+                self.branch_checks = checks;
+                return true;
+            }
             crate::ops::Finished::Revision(entries) => {
                 self.revision_entries = entries;
                 return true;
@@ -333,6 +339,30 @@ impl App {
             return;
         };
         self.trust = store.get(&open.root);
+    }
+
+    /// Reads the current branch's pull request checks, when `gh` can serve the project.
+    ///
+    /// It runs only when the GitHub window has been opened at least once: a log must not shell
+    /// out to `gh` for every repository, and a project with no GitHub remote must not pay for a
+    /// check it cannot use.
+    pub fn reload_branch_checks(&mut self) {
+        let Some(crate::github::Ready::Available { .. }) = &self.gh else {
+            return;
+        };
+        let Some(open) = &self.open else {
+            return;
+        };
+        let branch = self.current_branch();
+        if branch.is_empty() || !self.ops.is_idle() {
+            return;
+        }
+        let slot = crate::ops::Slot::BranchChecks(crate::github::start_branch_checks(
+            open.root.clone(),
+            branch,
+            crate::waker(),
+        ));
+        self.ops = crate::ops::Ops::running(crate::ops::Kind::Push, slot);
     }
 
     /// Reads whether `gh` can serve this project, and the list behind the current filter.

@@ -72,6 +72,8 @@ pub struct App {
     /// The blame view's file.
     /// The project's change lists and which file belongs to which.
     pub changelists: ide_vcs::ChangelistState,
+    /// The pull request on the current branch and its passing/total check counts, for the log.
+    pub branch_checks: Option<(u32, usize, usize)>,
     /// The revision the browser is showing, and its entries.
     pub revision_name: Option<String>,
     pub revision_entries: Vec<crate::revisions::Entry>,
@@ -289,6 +291,7 @@ impl Default for App {
             rebase_menu: None,
             rebase_menu_row: 0,
             changelists: ide_vcs::ChangelistState::initial(),
+            branch_checks: None,
             revision_name: None,
             revision_entries: Vec::new(),
             comparison: None,

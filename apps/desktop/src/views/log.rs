@@ -100,9 +100,32 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     let table = table
         .child(rune::el().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(list));
 
+    // The current branch's pull request checks, when it has a pull request: the log is where a
+    // person looks before pushing, and a red check is the reason not to.
+    let checks = match app.branch_checks {
+        Some((number, passing, total)) => {
+            let row = rune::row()
+                .key("log-checks")
+                .w_full()
+                .h(20.0)
+                .px(8.0)
+                .gap(6.0)
+                .items_center()
+                .fill(t.bg_elev)
+                .child(rune::text(format!("PR #{number}")).font(ty::META).color(t.accent))
+                .child(
+                    rune::text(format!("{passing}/{total} checks passing"))
+                        .font(ty::META)
+                        .color(if total > 0 && passing == total { t.vcs_added } else { t.warning }),
+                );
+            Some(row)
+        }
+        None => None,
+    };
+
     // The commit list beside the focused commit's changes, as IDEA's Log window has the table
     // and its details side by side, with the filter above both.
-    rune::col().w_full().h_full().child(filter_bar(app, t, k)).child(
+    let mut column = rune::col().w_full().h_full().child(filter_bar(app, t, k)).child(
         rune::row()
             .w_full()
             .grow(1.0)
@@ -111,7 +134,11 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
             .child(table)
             .child(rune::el().w(1.0).h_full().fill(t.border))
             .child(details(app, t, k)),
-    )
+    );
+    if let Some(checks) = checks {
+        column = column.child(checks);
+    }
+    column
 }
 
 /// The log's filter bar: a text, an author and a branch, as IDEA's Log window has.

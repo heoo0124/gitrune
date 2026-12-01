@@ -81,6 +81,7 @@ pub enum Slot {
     Checkout(crate::github::CheckoutShared),
     Compare(crate::compare::Shared),
     Revision(crate::revisions::Shared),
+    BranchChecks(crate::github::BranchChecksShared),
 }
 
 /// What a finished operation did, for the caller to apply to its own state.
@@ -93,6 +94,8 @@ pub enum Finished {
     Compared(Box<crate::compare::Comparison>),
     /// A revision's entries, which the browser draws.
     Revision(Vec<crate::revisions::Entry>),
+    /// The current branch's pull request checks: number, passing, total.
+    BranchChecks(Option<(u32, usize, usize)>),
     Failed(String),
 }
 
@@ -147,6 +150,7 @@ impl Ops {
             Slot::Checkout(shared) => poll_pr_checkout(shared),
             Slot::Compare(shared) => poll_compare(shared),
             Slot::Revision(shared) => poll_revision(shared),
+            Slot::BranchChecks(shared) => poll_branch_checks(shared),
         };
         if finished.is_some() {
             *self = Ops::Idle;
@@ -187,6 +191,15 @@ fn poll_history(shared: &history_ops::Shared) -> Option<Finished> {
         history_ops::State::Running => None,
         history_ops::State::Done(text) => Some(Finished::Done(text.clone())),
         history_ops::State::Failed(e) => Some(Finished::Failed(e.clone())),
+    }
+}
+
+fn poll_branch_checks(shared: &crate::github::BranchChecksShared) -> Option<Finished> {
+    let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+    match &*state {
+        crate::github::BranchChecksState::Running => None,
+        crate::github::BranchChecksState::Done(checks) => Some(Finished::BranchChecks(*checks)),
+        crate::github::BranchChecksState::Failed(e) => Some(Finished::Failed(e.clone())),
     }
 }
 

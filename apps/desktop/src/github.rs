@@ -258,6 +258,30 @@ pub fn add_line_comment(
     ide_github::api(root, &req).map(drop).map_err(|e| e.message)
 }
 
+/// The check status of the pull request whose head is `branch`, if there is one.
+///
+/// `gh pr list --search head:<branch>` is how a branch's pull request is found; an empty list
+/// means the branch has none, which is not an error and must not read as one.
+pub fn branch_checks(root: &Path, branch: &str) -> Option<(u32, usize, usize)> {
+    if branch.trim().is_empty() {
+        return None;
+    }
+    let query = PrListQuery {
+        state: PrStateFilter::All,
+        author_me: false,
+        review_requested: false,
+        assignee_me: false,
+        search: format!("head:{}", branch.trim()),
+        limit: 1,
+    };
+    let prs = ide_github::list(root, &query).ok()?;
+    let pr = prs.first()?;
+    let details = ide_github::view(root, pr.number).ok()?;
+    let total = details.checks.len();
+    let passing = details.checks.iter().filter(|c| matches!(c.status, ide_github::CheckStatus::Success)).count();
+    Some((pr.number, passing, total))
+}
+
 /// Checks a pull request out onto a local branch, on a worker: `gh pr checkout` fetches and
 /// switches the working tree.
 pub fn checkout(root: PathBuf, number: u32, waker: rune::Waker) -> CheckoutShared {
@@ -274,6 +298,28 @@ pub fn checkout(root: PathBuf, number: u32, waker: rune::Waker) -> CheckoutShare
             Ok(message) => CheckoutState::Done(message),
             Err(e) => CheckoutState::Failed(e),
         };
+        drop(guard);
+        waker();
+    });
+    shared
+}
+
+/// The check status read for the log's branch, on a worker: it calls gh twice.
+pub enum BranchChecksState {
+    Running,
+    Done(Option<(u32, usize, usize)>),
+    Failed(String),
+}
+
+pub type BranchChecksShared = Arc<Mutex<BranchChecksState>>;
+
+pub fn start_branch_checks(root: PathBuf, branch: String, waker: rune::Waker) -> BranchChecksShared {
+    let shared: BranchChecksShared = Arc::new(Mutex::new(BranchChecksState::Running));
+    let state = Arc::clone(&shared);
+    std::thread::spawn(move || {
+        let outcome = branch_checks(&root, &branch);
+        let mut guard = state.lock().unwrap_or_else(|p| p.into_inner());
+        *guard = BranchChecksState::Done(outcome);
         drop(guard);
         waker();
     });
