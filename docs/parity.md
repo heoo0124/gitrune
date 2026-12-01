@@ -27,16 +27,16 @@
 
 ## 2. History（历史）
 
-| 功能                        | 状态 | 证据 / 缺口                                         |
-| --------------------------- | ---- | --------------------------------------------------- |
-| 带提交图的 log              | ✅   | 图算法 9 个测试                                     |
-| refs / tags / 分支列        | ✅   | 修复过：`log_refs` 从未被调用，chip 从来没画出来    |
-| 按 revision range 的 log    | ⬜   | 过滤器有 branch 无 range；`LogQuery` 已支持 `range` |
-| 单文件 log                  | ✅   | 真实仓库验证                                        |
-| 选区历史（block history）   | ⬜   | 后端 `block_history` 未接                           |
-| Blame                       | ✅   | Alice/Bob/Alice 三行归属正确                        |
-| Revision browser            | ⬜   | 后端 `revision_files` / `revision_children` 未接    |
-| 比较窗口（Changes Between） | ⬜   | 后端 `diff_revisions` 未接                          |
+| 功能                        | 状态 | 证据 / 缺口                                                                                                                |
+| --------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 带提交图的 log              | ✅   | 图算法 9 个测试                                                                                                            |
+| refs / tags / 分支列        | ✅   | 修复过：`log_refs` 从未被调用，chip 从来没画出来                                                                           |
+| 按 revision range 的 log    | ✅   | 填 `main..feature` 得到 2 行，与 `git log` 一致                                                                            |
+| 单文件 log                  | ✅   | 真实仓库验证                                                                                                               |
+| 选区历史（block history）   | ⊘    | **本外壳没有文本选区**：block history 以「选中哪几行」为输入，没有编辑器就没有选区。要做得先做文本视图，那是明确不做的一项 |
+| Blame                       | ✅   | Alice/Bob/Alice 三行归属正确                                                                                               |
+| Revision browser            | ⬜   | 后端 `revision_files` / `revision_children` 未接                                                                           |
+| 比较窗口（Changes Between） | ✅   | Compare 标签页；`1 file versus main (merge base …)`                                                                        |
 
 ## 3. Branches 与集成
 
@@ -46,7 +46,7 @@
 | 分支 / 标签 / ref 管理    | ✅   | 标签 create/delete/restore/push 全验证       |
 | Merge                     | ✅   | 三方合并编辑器验证                           |
 | Rebase（含交互式规划）    | 🟡   | 交互式 todo 列表已建；下拉浮层曾丢失，正在修 |
-| Merge-base 查看           | ⬜   | 后端 `merge_base` 未接                       |
+| Merge-base 查看           | ✅   | 比较窗口标题显示所用 merge base              |
 | 冲突解决 + 三方合并编辑器 | ✅   | UU → 选 Theirs → M（已暂存）                 |
 | Worktree 增删             | ✅   | `git worktree list` 验证                     |
 | Worktree 之间 diff        | ⬜   | 只做了增删                                   |
@@ -71,7 +71,7 @@
 | 行内评论                     | ✅   | 第 5 行下画出评论                         |
 | 提交 review（三种）          | ✅   | GitHub 上出现 COMMENTED                   |
 | 创建 PR                      | ✅   | 真实创建 #2                               |
-| Checkout 一个 PR             | ⬜   | 后端 `ide_github::checkout` 未接          |
+| Checkout 一个 PR             | ✅   | 详情面板 Checkout，分支切到 PR 分支       |
 | Review 模式（diff 查看器内） | 🟡   | 行内评论已通；review 态未做               |
 | 提交检查状态显示在 log       | ⬜   | 未做                                      |
 
@@ -109,9 +109,9 @@
 
 |            | 数量                  |
 | ---------- | --------------------- |
-| ✅ 已对等  | 30                    |
+| ✅ 已对等  | 34                    |
 | 🟡 部分    | 5                     |
-| ⬜ 待做    | 12                    |
+| ⬜ 待做    | 8                     |
 | ⊘ 明确不做 | 2（编辑器类，附理由） |
 
 ---

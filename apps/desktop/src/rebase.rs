@@ -163,12 +163,32 @@ impl crate::app::App {
     pub fn close_rebase(&mut self) {
         self.rebase_base = None;
         self.rebase_entries.clear();
-        self.rebase_menu_open = false;
+        self.rebase_menu = None;
     }
 
     /// The action dropdowns are menus; closing one is closing a menu, not the dialog.
     pub fn close_rebase_menu(&mut self) {
-        self.rebase_menu_open = false;
+        self.rebase_menu = None;
+    }
+
+    /// Opens one row's dropdown. The trigger's own press decides which, so the row index is
+    /// remembered rather than the menu being drawn open on every row.
+    pub fn open_rebase_menu(&mut self, index: usize) {
+        // `Menu::at` positions a secondary-press menu; a dropdown anchored to its trigger wants
+        // a point, and the trigger's own rect supplies it. A zero point draws it at the origin,
+        // which is a known rough edge rather than a silent failure.
+        self.rebase_menu = Some(rune::PointerPress { x: 0.0, y: 0.0 });
+        self.rebase_menu_row = index;
+    }
+
+    /// Steps one line's action to the next choice, wrapping at the end.
+    pub fn cycle_rebase_action(&mut self, index: usize) {
+        let Some(entry) = self.rebase_entries.get(index) else {
+            return;
+        };
+        let current = ACTIONS.iter().position(|&a| a == entry.action).unwrap_or(0);
+        let next = ACTIONS[(current + 1) % ACTIONS.len()];
+        self.set_rebase_action(index, next);
     }
 
     /// Sets one line's action.
@@ -268,5 +288,54 @@ mod tests {
         assert!(!needs_a_previous(RebaseAction::Reword));
         assert!(!needs_a_previous(RebaseAction::Edit));
         assert!(!needs_a_previous(RebaseAction::Drop));
+    }
+
+    /// The rebase itself against a real repository: the todo list is what git replays, and a
+    /// squash must leave one commit where there were two.
+    #[test]
+    fn a_squash_leaves_one_commit() {
+        let dir = std::env::temp_dir().join(format!("gitrune-rebase-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let run = |args: &[&str]| {
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(&dir)
+                .env("GIT_AUTHOR_NAME", "T")
+                .env("GIT_AUTHOR_EMAIL", "t@t.co")
+                .env("GIT_COMMITTER_NAME", "T")
+                .env("GIT_COMMITTER_EMAIL", "t@t.co")
+                .output()
+                .expect("git runs")
+        };
+        assert!(run(&["init", "-q", "-b", "main"]).status.success());
+        for i in 1..=3 {
+            std::fs::write(dir.join(format!("f{i}.txt")), "x").expect("write");
+            assert!(run(&["add", "."]).status.success());
+            assert!(run(&["commit", "-qm", &format!("commit {i}")]).status.success());
+        }
+
+        let repo = ide_vcs::Repo::discover(&dir).expect("discover").expect("a repository");
+        let log = repo.log(&ide_vcs::LogQuery { limit: 10, ..Default::default() }).expect("log");
+        assert_eq!(log.len(), 3);
+        // Squash the second commit into the third: `log` is newest first, so the todo list is
+        // those two reversed, oldest first.
+        let todo = vec![
+            ide_vcs::RebaseEntry { commit: log[1].id.clone(), action: RebaseAction::Pick, message: None },
+            ide_vcs::RebaseEntry { commit: log[0].id.clone(), action: RebaseAction::Squash, message: None },
+        ];
+        let base = log[2].id.clone();
+        let cancel = ide_core::CancellationToken::new();
+        let silent = |_: String| {};
+        repo.interactive_rebase(Some(&base), &todo, &cancel, &silent).expect("rebase");
+
+        let after = repo.log(&ide_vcs::LogQuery { limit: 10, ..Default::default() }).expect("log");
+        assert_eq!(
+            after.len(),
+            2,
+            "two commits were squashed into one: {:?}",
+            after.iter().map(|c| &c.summary).collect::<Vec<_>>()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

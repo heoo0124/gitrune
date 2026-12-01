@@ -63,7 +63,9 @@ pub struct App {
     pub rebase_base: Option<String>,
     pub rebase_entries: Vec<crate::rebase::Entry>,
     /// Whether an action dropdown is open over the todo list.
-    pub rebase_menu_open: bool,
+    pub rebase_menu: crate::views::menu::Point,
+    /// Which row's action dropdown is open.
+    pub rebase_menu_row: usize,
     /// The blame view's file.
     /// The comparison open against another revision, and the file its diff is showing.
     pub comparison: Option<crate::compare::Comparison>,
@@ -274,7 +276,8 @@ impl Default for App {
             head_change: None,
             rebase_base: None,
             rebase_entries: Vec::new(),
-            rebase_menu_open: false,
+            rebase_menu: None,
+            rebase_menu_row: 0,
             comparison: None,
             compare_selected: 0,
             compare_diff: DiffDocState::new(Vec::new()),

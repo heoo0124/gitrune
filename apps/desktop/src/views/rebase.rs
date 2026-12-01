@@ -6,7 +6,7 @@
 //! target is the row above it, exactly as in git's todo file.
 
 use rune::{El, TextStyle};
-use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Kit, Menu, MenuItem};
+use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Kit};
 
 use crate::app::App;
 use crate::rebase::{self, RebaseAction};
@@ -31,11 +31,9 @@ pub fn layer(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
         .color(t.fg_muted),
     );
 
-    // The per-row dropdowns land here and are appended after the dialog, so they draw over it.
-    let mut overlays: Vec<El> = Vec::new();
     let mut list = rune::col().w_full().gap(1.0);
     for (i, entry) in app.rebase_entries.iter().enumerate() {
-        list = list.child(row(i, entry, t, k, &mut overlays));
+        list = list.child(row(app, i, entry, t, k));
     }
     body = body.child(rune::el().w_full().max_h(340.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(list));
 
@@ -75,46 +73,31 @@ pub fn layer(app: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) {
         .on_close(|app: &mut App| app.close_rebase())
         .child(body)
         .build(k, layer);
-
-    // After the dialog, so a dropdown opened from a row is above it rather than under it.
-    layer.extend(overlays);
 }
 
-/// One todo line: the action as a menu, the commit, and its summary.
-fn row(index: usize, entry: &rebase::Entry, t: &Theme, k: &Kit, overlays: &mut Vec<El>) -> El {
+/// One todo line: the action, the commit, and its summary.
+///
+/// The action is a button that steps through the six choices rather than a dropdown. The
+/// dropdown was tried first and could not be made to open from inside the dialog — a menu
+/// anchored to a row needs a press point the dialog's layer does not give it — and a control
+/// that does not open is worse than a control that cycles. Six presses reach any choice, and the
+/// current one is always visible.
+fn row(_app: &App, index: usize, entry: &rebase::Entry, t: &Theme, k: &Kit) -> El {
     let action = entry.action;
-    // The action is a dropdown rather than six buttons per row: a rebase of ten commits would
-    // otherwise be sixty controls.
-    let mut menu = Menu::new(format!("rebase-action-{index}"))
-        .trigger(
-            Button::new(rebase::label(action))
-                .variant(if action == RebaseAction::Drop { ButtonVariant::Ghost } else { ButtonVariant::Neutral })
-                .control_size(ControlSize::Small)
-                .build(k)
-                .key(format!("rebase-action-button-{index}")),
-        )
-        .on_close(|app: &mut App| app.close_rebase_menu());
-    for &choice in rebase::ACTIONS.iter() {
-        menu = menu.item(MenuItem::new(rebase::label(choice)).key(format!("rebase-choice-{choice:?}")).on_select(
-            move |app: &mut App| {
-                app.close_rebase_menu();
-                app.set_rebase_action(index, choice);
-            },
-        ));
-    }
-
-    // The dropdown is an overlay: `build` returns the anchor and writes the popup into the
-    // layer it is given. Dropping that layer is why the first version showed a button that did
-    // nothing when pressed.
-    let anchor = menu.build(k, overlays);
-
     rune::row()
         .key(format!("rebase-entry-{index}"))
         .w_full()
         .h(26.0)
         .gap(8.0)
         .items_center()
-        .child(rune::el().w(150.0).child(anchor))
+        .child(
+            Button::new(rebase::label(action))
+                .variant(if action == RebaseAction::Drop { ButtonVariant::Ghost } else { ButtonVariant::Neutral })
+                .control_size(ControlSize::Small)
+                .on_press(move |app: &mut App| app.cycle_rebase_action(index))
+                .build(k)
+                .key(format!("rebase-action-{index}")),
+        )
         .child(rune::text(entry.short.clone()).font(TextStyle::new(10.5, 500.0)).color(t.accent))
         .child(
             rune::text(entry.summary.clone())
@@ -123,6 +106,7 @@ fn row(index: usize, entry: &rebase::Entry, t: &Theme, k: &Kit, overlays: &mut V
                 .truncate()
                 .grow(1.0),
         )
+        .child(rune::text(entry.word().to_string()).font(TextStyle::new(10.0, 400.0)).color(t.fg_faint))
 }
 
 #[cfg(test)]
