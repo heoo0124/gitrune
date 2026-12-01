@@ -26,6 +26,7 @@ mod keymap;
 mod log;
 mod log_actions;
 mod merge;
+mod new_pr;
 mod notifications;
 mod ops;
 mod pr_notes;
@@ -79,6 +80,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     views::worktrees::layer(app, &t, &k, &mut layer);
     views::review::layer(app, &t, &k, &mut layer);
     views::github::comment_box(app, &t, &k, &mut layer);
+    views::new_pr::layer(app, &t, &k, &mut layer);
 
     // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
     // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.
@@ -186,6 +188,9 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
     if app.poll_ops() {
         return true;
     }
+    if app.poll_new_pr() {
+        return true;
+    }
     // The editor's mono family is a runtime setting; the sans face stays the shell's own.
     if let Some(settings) = &app.settings {
         let mono = settings.editor.font_family.clone();
@@ -200,6 +205,11 @@ fn poll(app: &mut App, _t: f64, tx: &mut Tx) -> bool {
         return true;
     }
     // A credential prompt takes the caret when it opens, as the name dialog does.
+    if app.new_pr.is_some() && !app.focused_new_pr {
+        app.focused_new_pr = true;
+        tx.focus_when_shown(views::new_pr::TITLE_KEY, false);
+        return true;
+    }
     if app.review.is_some() && !app.focused_review {
         app.focused_review = true;
         tx.focus_when_shown(views::review::BODY_KEY, false);

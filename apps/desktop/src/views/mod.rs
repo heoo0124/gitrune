@@ -10,6 +10,7 @@ pub mod hunks;
 pub mod log;
 pub mod menu;
 pub mod merge_editor;
+pub mod new_pr;
 pub mod palette;
 pub mod review;
 pub mod settings;

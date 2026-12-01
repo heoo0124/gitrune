@@ -477,4 +477,95 @@ impl App {
             Err(e) => self.pr_error = Some(e),
         }
     }
+
+    /// Opens the new-pull-request dialog with the base branch filled in.
+    pub fn open_new_pr(&mut self) {
+        // The base is the remote's default when the tool window knows it, else the current
+        // branch's own base, else "main": the first guess is usually right.
+        let base = self
+            .pr_details
+            .as_ref()
+            .map(|d| d.base_ref.clone())
+            .filter(|b| !b.is_empty())
+            .unwrap_or_else(|| String::from("main"));
+        self.new_pr_fields = crate::views::new_pr::Buffers { base: rune::TextEdit::new(&base), ..Default::default() };
+        self.new_pr = Some(crate::new_pr::Draft::new(base));
+        self.focused_new_pr = false;
+    }
+
+    pub fn close_new_pr(&mut self) {
+        self.new_pr = None;
+        self.focused_new_pr = false;
+    }
+
+    /// Copies the dialog's fields into the draft it will hand to `gh`.
+    ///
+    /// The fields edit `TextEdit` buffers and the draft is what `gh` is given; they are separate
+    /// so a press can read one consistent snapshot, and this is the one place they meet.
+    fn sync_new_pr_fields(&mut self) {
+        let (title, body, base) = (
+            self.new_pr_fields.title.text.trim().to_string(),
+            self.new_pr_fields.body.text.clone(),
+            self.new_pr_fields.base.text.trim().to_string(),
+        );
+        if let Some(draft) = self.new_pr.as_mut() {
+            draft.title = title;
+            draft.body = body;
+            draft.base = base;
+        }
+    }
+
+    /// Starts creating the pull request, or reports what the dialog is missing.
+    pub fn submit_new_pr(&mut self) {
+        self.sync_new_pr_fields();
+        let Some(draft) = &self.new_pr else {
+            return;
+        };
+        if let Some(problem) = draft.problems() {
+            if let Some(d) = self.new_pr.as_mut() {
+                d.error = Some(problem);
+            }
+            return;
+        }
+        let Some(open) = &self.open else {
+            return;
+        };
+        if self.new_pr_op.is_some() {
+            return;
+        }
+        let root = open.root.clone();
+        let request = crate::new_pr::DraftRequest::from(draft);
+        self.new_pr_op = Some(crate::new_pr::start(root, request, crate::waker()));
+    }
+
+    /// Collects a finished creation. Called from `poll`.
+    pub fn poll_new_pr(&mut self) -> bool {
+        let Some(shared) = &self.new_pr_op else {
+            return false;
+        };
+        let state = shared.lock().unwrap_or_else(|p| p.into_inner());
+        match &*state {
+            crate::new_pr::State::Running => false,
+            crate::new_pr::State::Done(url) => {
+                let url = url.clone();
+                drop(state);
+                self.new_pr_op = None;
+                self.close_new_pr();
+                self.say(if url.is_empty() { String::from("Pull request created") } else { format!("Created {url}") });
+                // The list is what the shell shows next, so it is re-read.
+                self.gh = None;
+                self.reload_pull_requests();
+                true
+            }
+            crate::new_pr::State::Failed(e) => {
+                let e = e.clone();
+                drop(state);
+                self.new_pr_op = None;
+                if let Some(d) = self.new_pr.as_mut() {
+                    d.error = Some(e);
+                }
+                true
+            }
+        }
+    }
 }

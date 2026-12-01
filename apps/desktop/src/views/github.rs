@@ -38,17 +38,27 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                 .key(format!("pr-filter-{}", filter.label().replace(' ', "-"))),
         );
     }
-    bar = bar.child(rune::el().grow(1.0)).child(
-        Button::new("Reload")
-            .variant(ButtonVariant::Ghost)
-            .control_size(ControlSize::Small)
-            .on_press(|app: &mut App| {
-                app.gh = None;
-                app.reload_pull_requests();
-            })
-            .build(k)
-            .key("pr-reload"),
-    );
+    bar = bar
+        .child(rune::el().grow(1.0))
+        .child(
+            Button::new("New Pull Request…")
+                .variant(ButtonVariant::Neutral)
+                .control_size(ControlSize::Small)
+                .on_press(|app: &mut App| app.open_new_pr())
+                .build(k)
+                .key("pr-new"),
+        )
+        .child(
+            Button::new("Reload")
+                .variant(ButtonVariant::Ghost)
+                .control_size(ControlSize::Small)
+                .on_press(|app: &mut App| {
+                    app.gh = None;
+                    app.reload_pull_requests();
+                })
+                .build(k)
+                .key("pr-reload"),
+        );
 
     let mut body = rune::col().w_full().grow(1.0).min_h(0.0).py(2.0);
     if let Some(error) = &app.pr_error {

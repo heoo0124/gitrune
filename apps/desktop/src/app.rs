@@ -165,6 +165,14 @@ pub struct App {
     pub pr_diff: DiffDocState,
     /// Whether the diff pane is showing the pull request rather than a working-tree file.
     pub pr_diff_open: bool,
+    /// The new-pull-request dialog, while it is open.
+    pub new_pr: Option<crate::new_pr::Draft>,
+    /// The worker creating it, read by `poll` until it finishes.
+    pub new_pr_op: Option<crate::new_pr::Shared>,
+    /// Whether the new-pull-request dialog's title field has taken the caret.
+    pub focused_new_pr: bool,
+    /// The dialog's editable buffers.
+    pub new_pr_fields: crate::views::new_pr::Buffers,
     /// The pull request's line comments, by path and line.
     pub pr_line_comments: Vec<crate::github::LineComment>,
     /// The line the comment box is open on: path, line, side.
@@ -280,6 +288,10 @@ impl Default for App {
             pr_details_error: None,
             pr_diff: DiffDocState::new(Vec::new()),
             pr_diff_open: false,
+            new_pr: None,
+            new_pr_op: None,
+            focused_new_pr: false,
+            new_pr_fields: crate::views::new_pr::Buffers::default(),
             pr_line_comments: Vec::new(),
             comment_target: None,
             comment_text: TextEdit::new(""),
