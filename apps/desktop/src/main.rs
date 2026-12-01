@@ -70,6 +70,7 @@ fn view(app: &App, _cx: &mut Cx<App>) -> El {
     views::dialog::layer(app, &t, &k, &mut layer);
     views::palette::layer(app, &t, &k, &mut layer);
     views::settings::layer(app, &t, &k, &mut layer);
+    views::hunks::layer(app, &t, &k, &mut layer);
 
     // IDEA's Git log fills the window: its columns (graph, refs, summary, author, date, id) do
     // not fit a 320-point tool window. Local Changes keeps the sidebar-and-diff split.

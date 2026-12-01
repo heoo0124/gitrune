@@ -195,6 +195,10 @@ fn change_menu(app: &App, _t: &Theme, k: &Kit, point: Option<PointerPress>) -> V
             app.clear_menu();
             app.unstage_selected();
         }))
+        .item(MenuItem::new("Stage Blocks…").on_select(|app: &mut App| {
+            app.clear_menu();
+            app.open_hunks();
+        }))
         .separator()
         .item(MenuItem::new("Show History").on_select(move |app: &mut App| {
             app.clear_menu();
