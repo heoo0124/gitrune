@@ -68,6 +68,8 @@ pub enum Id {
     CompareWith,
     /// Browse a revision's tree.
     BrowseRevision,
+    /// Write the open document back to disk.
+    SaveFile,
     /// Stash every change, untracked files included.
     StashChanges,
 }
@@ -92,6 +94,9 @@ pub enum Shortcut {
     CommandEnter,
     Up,
     Down,
+    /// ⌘Z and ⇧⌘Z, which belong to the editor's model rather than to a command of the shell's.
+    Undo,
+    Redo,
 }
 
 impl Shortcut {
@@ -102,6 +107,8 @@ impl Shortcut {
             Shortcut::CommandEnter => String::from("⌘↩"),
             Shortcut::Up => String::from("↑"),
             Shortcut::Down => String::from("↓"),
+            Shortcut::Undo => String::from("⌘Z"),
+            Shortcut::Redo => String::from("⇧⌘Z"),
         }
     }
 }
@@ -168,6 +175,7 @@ pub const COMMANDS: &[Command] = &[
     Command { id: Id::DockTreeRight, name: "window.dock.tree.right", title: "Dock Project Tree Right", shortcut: None },
     Command { id: Id::CompareWith, name: "vcs.compare.with", title: "Compare with Branch…", shortcut: None },
     Command { id: Id::BrowseRevision, name: "vcs.revision.browse", title: "Browse Revision…", shortcut: None },
+    Command { id: Id::SaveFile, name: "editor.save", title: "Save File", shortcut: Some(Shortcut::Command('s')) },
     Command { id: Id::StashChanges, name: "vcs.stash.changes", title: "Stash Changes", shortcut: None },
     Command {
         id: Id::ShowSettings,
@@ -264,6 +272,7 @@ impl App {
             Id::DockToolBottom => self.dock_tool(crate::dock::Side::Bottom),
             Id::DockTreeLeft => self.dock_tree(crate::dock::Side::Left),
             Id::DockTreeRight => self.dock_tree(crate::dock::Side::Right),
+            Id::SaveFile => self.save_editor(),
             Id::BrowseRevision => {
                 self.show_tab(crate::app::Tab::Revision);
                 self.open_name_dialog(crate::views::dialog::Purpose::BrowseRevision);

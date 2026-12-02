@@ -70,6 +70,8 @@ pub fn chord_of(shortcut: Shortcut) -> String {
         Shortcut::CommandEnter => String::from("Meta+Enter"),
         Shortcut::Up => String::from("Up"),
         Shortcut::Down => String::from("Down"),
+        Shortcut::Undo => String::from("Meta+Z"),
+        Shortcut::Redo => String::from("Meta+Shift+Z"),
     }
 }
 

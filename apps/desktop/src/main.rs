@@ -278,6 +278,24 @@ fn on_key(app: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
         app.finish_capture(chord);
         return true;
     }
+    // Undo and redo belong to the open document's model, not to a command: `rune-edit` keeps the
+    // history and no rune runtime key handler calls it, so the shell has to. Shift decides which.
+    let undo_redo = match &k.key {
+        Key::Command('z') if k.mods.cmd => {
+            Some(if k.mods.shift { commands::Shortcut::Redo } else { commands::Shortcut::Undo })
+        }
+        _ => None,
+    };
+    if let Some(what) = undo_redo
+        && let Some(doc) = app.editor.as_mut()
+    {
+        match what {
+            commands::Shortcut::Undo => doc.model.undo(),
+            _ => doc.model.redo(),
+        }
+        doc.dirty = true;
+        return true;
+    }
     // The key is resolved against the command registry rather than a match here, so a command's
     // shortcut, its title and its palette entry are one fact.
     let shortcut = match &k.key {

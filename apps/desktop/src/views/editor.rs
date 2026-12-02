@@ -1,28 +1,26 @@
 // @author: yangtaiwei
-//! The editor pane: a file's lines, virtualised, drawn with the theme's syntax colours.
+//! The editor pane: a file, edited through `rune-edit` and drawn by `text_input`.
 //!
-//! Only the rows inside the scroll window become elements. A 5000-line file therefore costs what
-//! a screenful costs, and the cost does not grow with the file — which is the difference between
-//! a viewer that opens a real source file and one that hangs on it.
+//! The text field is what does the work. `rune-edit` owns the text, the caret, the selection and
+//! the undo history, and `rune::text_input` draws and scrolls it — it lays out only the rows on
+//! screen, so a 5000-line file costs a screenful rather than 5000 rows. Rebuilding either here
+//! would be a second, worse text editor.
+//!
+//! The syntax colours are `Mark::Color` marks on the model. `rune-edit`'s history records the
+//! marks either side of every change, so typing inside a coloured document keeps its colours.
 
 use rune::{Color, El, TextStyle};
 use rune_kit::Kit;
 
 use crate::app::App;
-use crate::editor::{code_style, token_color, visible_rows, Document, SyntaxColors};
+use crate::editor::{code_style, language_of, SyntaxColors};
 use crate::theme::Theme;
-
-/// A code row's height.
-pub const ROW_H: f32 = 18.0;
-/// The gutter's width, wide enough for a five-digit line number.
-pub const GUTTER_W: f32 = 52.0;
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     let _ = k;
     let Some(doc) = &app.editor else {
         return crate::ui::empty("Open a file to edit it", t);
     };
-    let syntax = SyntaxColors::new(t.syntax.iter().map(|(n, c)| ((*n).to_string(), *c)).collect());
 
     let header = rune::row()
         .w_full()
@@ -33,45 +31,37 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .fill(t.bg_elev)
         .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
         .child(
-            rune::text(doc.rel.clone())
+            // A changed document says so where the name is, as an editor's tab does.
+            rune::text(if doc.dirty { format!("{} •", doc.rel) } else { doc.rel.clone() })
                 .font(crate::ui::ty::SECTION)
-                .color(t.fg_strong)
+                .color(if doc.dirty { t.vcs_modified } else { t.fg_strong })
                 .truncate()
                 .grow(1.0),
         )
         .child(
             rune::text(format!(
-                "{}  ·  {} lines{}",
+                "{}  ·  {} lines",
                 doc.language.as_deref().unwrap_or("plain text"),
-                doc.line_count(),
-                // The count of drawn rows is what proves the virtualisation; naming it here is
-                // also the cheapest way for a test to read it.
-                ""
+                doc.line_count()
             ))
             .font(crate::ui::ty::META)
             .color(t.fg_muted),
         );
 
-    // Every line's element is built only when it is on screen. `visible_rows` answers which.
-    let viewport_h = 600.0;
-    let (first, last) = visible_rows(app.editor_scroll, ROW_H, viewport_h);
-    let last = last.min(doc.line_count());
-
-    let mut rows = rune::col().w_full().py(2.0);
-    // A spacer above stands in for the rows that are not drawn, so the scroll position is the
-    // file's position rather than the window's.
-    if first > 0 {
-        rows = rows.child(rune::el().w_full().h(first as f32 * ROW_H).key("editor-lead"));
-    }
-    for index in first..last {
-        let Some(line) = doc.lines.get(index) else {
-            continue;
-        };
-        rows = rows.child(row(index, line, &syntax, t));
-    }
-    if last < doc.line_count() {
-        rows = rows.child(rune::el().w_full().h((doc.line_count() - last) as f32 * ROW_H).key("editor-tail"));
-    }
+    // The field carries the model; every edit goes back into it, which is what gives the pane
+    // undo, a caret and selection without any of it being written here.
+    let field = rune::text_input(&doc.model, code_style())
+        .key("editor-field")
+        .w_full()
+        .on_edit(|app: &mut App| {
+            let Some(doc) = app.editor.as_mut() else {
+                unreachable!("the field is only built while a document is open")
+            };
+            if !doc.dirty {
+                doc.dirty = true;
+            }
+            &mut doc.model
+        });
 
     rune::col()
         .w_full()
@@ -84,100 +74,46 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                 .grow(1.0)
                 .min_h(0.0)
                 .scroll(rune::ScrollSpec { stick_bottom: false })
-                .child(rows),
+                .child(field),
         )
 }
 
-/// One line: its number in the gutter, then its text in as many coloured pieces as it has runs.
-fn row(index: usize, line: &crate::editor::Line, syntax: &SyntaxColors, t: &Theme) -> El {
-    let style = code_style();
-    let mut content = rune::row().h(ROW_H).items_center().gap(0.0);
-
-    // The text is split at the runs' boundaries, so a line with three tokens is three text
-    // elements and a plain line is one. Segments between runs keep the body colour.
-    let mut at = 0usize;
-    for run in &line.runs {
-        if run.range.start > at
-            && let Some(plain) = line.text.get(at..run.range.start)
-        {
-            content = content.child(text(plain, style, t.fg));
-        }
-        if let Some(coloured) = line.text.get(run.range.clone()) {
-            content = content.child(text(coloured, style, token_color(&run.token, syntax, t.fg)));
-        }
-        at = run.range.end;
-    }
-    if at < line.text.len()
-        && let Some(rest) = line.text.get(at..)
-    {
-        content = content.child(text(rest, style, t.fg));
-    }
-
-    rune::row()
-        .key(format!("editor-line-{}", index + 1))
-        .w_full()
-        .h(ROW_H)
-        .px(8.0)
-        .gap(8.0)
-        .items_center()
-        .child(
-            rune::text(format!("{:>5}", index + 1))
-                .font(TextStyle::new(11.0, 400.0))
-                .color(t.fg_faint)
-                .w(GUTTER_W),
-        )
-        .child(content)
+/// The syntax colours of a theme as the model's marks need them.
+pub fn colours(t: &Theme) -> SyntaxColors {
+    SyntaxColors::new(t.syntax.iter().map(|(name, colour)| ((*name).to_string(), *colour)).collect())
 }
 
-fn text(value: &str, style: TextStyle, color: Color) -> El {
-    rune::text(value.to_string()).font(style).color(color)
+/// A file's body colour: the colour unmarked text draws in.
+pub fn body(t: &Theme) -> Color {
+    t.fg
 }
 
-/// The rows a document actually builds at a scroll offset: what a test measures to prove the
-/// view is virtualised rather than drawing the whole file.
-pub fn drawn_rows(doc: &Document, scroll: f32) -> usize {
-    let (first, last) = visible_rows(scroll, ROW_H, 600.0);
-    last.min(doc.line_count()).saturating_sub(first)
+/// Whether the document can be coloured at all: a file whose extension has no lexer keeps the
+/// body colour, which is honest rather than a guess at a grammar.
+pub fn can_colour(t: &Theme, path: &std::path::Path) -> bool {
+    let _ = t;
+    language_of(path).is_some()
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::editor::{read, Document};
-    use std::path::PathBuf;
+    use super::*;
+    use crate::editor::read;
 
-    fn document(lines: usize) -> Document {
-        let dir = std::env::temp_dir().join(format!("gitrune-view-{}-{}", std::process::id(), lines));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("mkdir");
-        let file = dir.join("big.rs");
-        let body: String = (0..lines).map(|i| format!("let x{i} = {i};\n")).collect();
-        std::fs::write(&file, body).expect("write");
-        let doc = read(&file, String::from("big.rs")).expect("read");
-        let _ = std::fs::remove_dir_all(&dir);
-        let _ = PathBuf::new();
-        doc
-    }
-
-    /// The reason the viewer can open a real file: a 5000-line document builds a screenful of
-    /// rows, not 5000 of them.
+    /// The colour table a document is given comes from the theme, and every name in it survives
+    /// as a mark colour. This is the join between the theme and the model.
     #[test]
-    fn a_large_file_draws_a_screenful() {
-        let doc = document(5000);
-        assert_eq!(doc.line_count(), 5000);
-
-        let at_top = super::drawn_rows(&doc, 0.0);
-        assert!(at_top > 0 && at_top <= 40, "the top draws {at_top} rows, not a screenful");
-
-        // Scrolled into the middle it draws the same count, from a different place.
-        let middle = super::drawn_rows(&doc, 18.0 * 2500.0);
-        assert!(middle > 0 && middle <= 40, "the middle draws {middle} rows");
-        assert_eq!(at_top, middle, "the count does not change with depth");
-    }
-
-    /// A small file draws all of it: virtualisation must not hide rows that fit.
-    #[test]
-    fn a_small_file_draws_every_line() {
-        let doc = document(10);
-        assert_eq!(super::drawn_rows(&doc, 0.0), 10);
+    fn the_theme_becomes_mark_colours() {
+        let t = crate::theme::Theme::light();
+        assert!(!t.syntax.is_empty(), "the theme carries a syntax table");
+        let colours = colours(&t);
+        // Every name in the table resolves to its colour.
+        for (name, colour) in t.syntax.iter() {
+            assert_eq!(
+                crate::editor::token_color(name, &colours, t.fg),
+                *colour,
+                "{name} must resolve to its own colour"
+            );
+        }
     }
 }

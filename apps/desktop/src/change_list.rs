@@ -448,7 +448,22 @@ impl App {
         self.show_tab(crate::app::Tab::Editor);
         self.editor_scroll = 0.0;
         match crate::editor::read(&path, rel) {
-            Ok(doc) => {
+            Ok(mut doc) => {
+                // The colours come from the theme, which the read does not know about; the marks
+                // are applied here so the field opens already coloured.
+                let theme = crate::theme::Theme::for_setting(
+                    self.settings.as_ref().map(|s| s.appearance.theme.as_str()),
+                );
+                if let Some((_, lang)) = crate::editor::language_of(&doc.path) {
+                    let look = crate::views::editor::colours(&theme);
+                    let marks = crate::editor::colour_marks(
+                        &doc.model.text,
+                        lang,
+                        &look,
+                        crate::views::editor::body(&theme),
+                    );
+                    doc.model = rune_edit::TextEdit::from_parts(doc.model.text.clone(), marks, Vec::new());
+                }
                 self.say(format!("Opened {}", doc.rel));
                 self.editor = Some(doc);
             }
@@ -456,6 +471,28 @@ impl App {
                 self.editor = None;
                 self.fail(e);
             }
+        }
+    }
+
+    /// Writes the document back to disk.
+    ///
+    /// The text the model holds is what is written, not the text the file had: the model is the
+    /// editor's truth, and a save that wrote anything else would silently discard the edit.
+    pub fn save_editor(&mut self) {
+        let Some(doc) = &self.editor else {
+            return;
+        };
+        let text = doc.model.text.clone();
+        let path = doc.path.clone();
+        match std::fs::write(&path, &text) {
+            Ok(()) => {
+                if let Some(doc) = self.editor.as_mut() {
+                    doc.dirty = false;
+                }
+                self.refresh();
+                self.say(format!("Saved {}", path.display()));
+            }
+            Err(e) => self.fail(format!("{}: {e}", path.display())),
         }
     }
 

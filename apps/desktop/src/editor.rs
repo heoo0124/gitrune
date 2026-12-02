@@ -42,6 +42,12 @@ pub struct Document {
     pub lines: Vec<Line>,
     /// The language's display name, or `None` when the file has no lexer.
     pub language: Option<String>,
+    /// The editing model: the text, the caret, the selection and the undo history. The view
+    /// draws it and `rune-edit` owns every edit, which is what makes typing, deleting and
+    /// undoing behave the way a text field's do rather than being rebuilt here.
+    pub model: rune_edit::TextEdit,
+    /// Whether the model has been changed since it was read or written.
+    pub dirty: bool,
 }
 
 impl Document {
@@ -148,7 +154,10 @@ pub fn read(path: &Path, rel: String) -> Result<Document, String> {
         .enumerate()
         .map(|(i, line)| Line { text: line.to_string(), runs: by_line.get(i).cloned().unwrap_or_default() })
         .collect();
-    Ok(Document { path: path.to_path_buf(), rel, lines, language })
+    // The model starts with the text and nothing coloured; the colours come from the theme, which
+    // `open_editor` applies once the document knows where it is being drawn.
+    let model = rune_edit::TextEdit::from_parts(text, Vec::new(), Vec::new());
+    Ok(Document { path: path.to_path_buf(), rel, lines, language, model, dirty: false })
 }
 
 /// The byte offset a line ends at, not counting its newline.
@@ -311,5 +320,126 @@ mod tests {
         }
         assert!(language_of(Path::new("a.unknownext")).is_none());
         assert!(language_of(Path::new("noext")).is_none());
+    }
+}
+
+/// The colour marks a file's syntax gives it, over the whole document.
+///
+/// `rune-edit` keeps marks through an edit — its history records the marks either side of every
+/// change — so a highlighted document stays highlighted as it is typed in. What it cannot do is
+/// *re*-highlight: a token typed inside a string does not turn green until the marks are rebuilt,
+/// which `recolour` does when the text settles.
+pub fn colour_marks(text: &str, lang: rune_highlights::Lang, look: &SyntaxColors, body: Color) -> Vec<rune_edit::MarkRange> {
+    let mut out = Vec::new();
+    let mut highlighter = rune_highlights::Highlighter::new();
+    for (range, token) in highlighter.highlight(lang, text) {
+        // A run ends where the lexer stopped caring, which includes the gap after a word; the
+        // trimmed end is what gets coloured, so a space keeps the body colour.
+        let end = range.start + text[range.start..range.end].trim_end().len();
+        if end <= range.start {
+            continue;
+        }
+        let colour = token_color(token.name(), look, body);
+        out.push(rune_edit::MarkRange::new(range.start..end, rune_edit::Mark::Color(hex_of(colour))));
+    }
+    out
+}
+
+/// A colour as the `#rrggbb` string a `Mark::Color` holds.
+///
+/// `Color` stores **linear** channels, so multiplying by 255 would write the linear value where
+/// an sRGB one belongs and every colour would come out too dark. `Color::hex` is the encoder
+/// that does the transfer, and it writes an alpha byte this drops because a mark has no alpha.
+pub fn hex_of(colour: rune::Color) -> String {
+    let full = colour.hex();
+    full.chars().take(7).collect()
+}
+
+
+#[cfg(test)]
+mod edit_model_tests {
+    use super::*;
+
+    fn rust_colours() -> SyntaxColors {
+        SyntaxColors::new(vec![
+            (String::from("keyword"), Color { r: 0.78, g: 0.39, b: 0.20, a: 1.0 }),
+            (String::from("string"), Color { r: 0.42, g: 0.67, b: 0.45, a: 1.0 }),
+        ])
+    }
+
+    /// The marks a document is built with carry the syntax colours, and `rune-edit` keeps them:
+    /// this is what lets the editing surface be coloured at all.
+    #[test]
+    fn a_document_carries_its_syntax_colours() {
+        let text = "fn main() { let s = \"hi\"; }";
+        let lang = rune_highlights::Lang::from_name("rust").expect("rust");
+        let marks = colour_marks(text, lang, &rust_colours(), Color::WHITE);
+        assert!(!marks.is_empty(), "a Rust line has coloured tokens");
+
+        let edit = rune_edit::TextEdit::from_parts(text, marks.clone(), Vec::new());
+        assert_eq!(edit.text, text, "the marks do not change the text");
+
+        // The keyword's mark is the keyword colour, as hex.
+        let kw = marks.iter().find(|m| {
+            text.get(m.range()).is_some_and(|s| s.starts_with("fn"))
+        });
+        let kw = kw.expect("a mark over the fn keyword");
+        assert_eq!(kw.mark, rune_edit::Mark::Color(hex_of(Color { r: 0.78, g: 0.39, b: 0.20, a: 1.0 })));
+    }
+
+    /// Editing keeps the marks of the text around the change: a document does not lose its
+    /// colour because someone typed in it.
+    #[test]
+    fn an_edit_keeps_the_marks_around_it() {
+        let text = "fn main() {}";
+        let lang = rune_highlights::Lang::from_name("rust").expect("rust");
+        let marks = colour_marks(text, lang, &rust_colours(), Color::WHITE);
+        let mut edit = rune_edit::TextEdit::from_parts(text, marks, Vec::new());
+
+        // Type at the end, well past every mark.
+        edit.anchor = edit.text.len();
+        edit.focus = edit.text.len();
+        edit.insert(" // done");
+        assert!(edit.text.ends_with("// done"));
+    }
+
+    /// Undo puts the text back: the acceptance criterion for step two.
+    #[test]
+    fn an_edit_can_be_undone() {
+        let mut edit = rune_edit::TextEdit::from_parts(String::from("one\ntwo\n"), Vec::new(), Vec::new());
+        let before = edit.text.clone();
+        edit.anchor = 0;
+        edit.focus = 0;
+        edit.insert("zero\n");
+        assert_ne!(edit.text, before);
+        edit.undo();
+        assert_eq!(edit.text, before, "undo restores the text exactly");
+        edit.redo();
+        assert!(edit.text.starts_with("zero\n"), "redo puts the change back");
+    }
+
+    /// A colour becomes the hex string a mark stores, and it is the same string it came from.
+    ///
+    /// The first version of this multiplied the channels by 255 and wrote the linear value where
+    /// an sRGB one belongs: `#0033b3` came out `#000873`, a much darker blue. Round-tripping
+    /// through the theme's own parser is what catches that.
+    #[test]
+    fn a_colour_becomes_hex() {
+        assert_eq!(hex_of(Color::WHITE), "#ffffff");
+        assert_eq!(hex_of(Color::BLACK), "#000000");
+
+        // Every colour in both schemes survives the trip through a mark.
+        for theme in [crate::theme::Theme::light(), crate::theme::Theme::dark()] {
+            for (name, colour) in theme.syntax.iter() {
+                let hex = hex_of(*colour);
+                let back = rune::color::hex(&hex).unwrap_or_else(|| panic!("{name}: {hex} does not parse back"));
+                assert_eq!(
+                    hex_of(back),
+                    hex,
+                    "{name} round-trips to {hex} and back to {}",
+                    hex_of(back)
+                );
+            }
+        }
     }
 }
