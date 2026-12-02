@@ -34,6 +34,9 @@ pub struct Theme {
     pub fg_muted: Color,
     /// `--fg-faint`: the least important text, such as a hint on the welcome screen.
     pub fg_faint: Color,
+    /// The syntax colours, `--syn-*` in `tokens.css`: IDEA's Islands scheme, which is what the
+    /// old editor coloured code with. A token the theme does not name draws in `fg`.
+    pub syntax: Vec<(&'static str, Color)>,
     /// `--accent`: the brand blue, used for the primary button.
     pub accent: Color,
     /// `--vcs-*`: the change-list marks.
@@ -69,6 +72,7 @@ impl Theme {
             fg_secondary: white,
             fg_muted: white,
             fg_faint: white,
+            syntax: Vec::new(),
             accent: white,
             vcs_modified: white,
             vcs_added: white,
@@ -90,6 +94,26 @@ impl Theme {
         t.fg_secondary = c("#9fa2a8", white);
         t.fg_muted = c("#8c8f95", white);
         t.fg_faint = c("#5f6269", white);
+        // Islands Dark, the scheme the old editor used in dark mode.
+        t.syntax = vec![
+            ("keyword", c("#cf8e6d", white)),
+            ("string", c("#6aab73", white)),
+            ("comment", c("#7a7e85", white)),
+            ("function", c("#56a8f5", white)),
+            ("number", c("#2aacb8", white)),
+            ("type", c("#bcbec4", white)),
+            ("variable", c("#bcbec4", white)),
+            ("property", c("#c77dbb", white)),
+            ("constant", c("#c77dbb", white)),
+            ("operator", c("#bcbec4", white)),
+            ("punctuation", c("#bcbec4", white)),
+            ("tag", c("#d5b778", white)),
+            ("attribute", c("#bcbec4", white)),
+            ("escape", c("#cf8e6d", white)),
+            ("regexp", c("#42c3d4", white)),
+            ("builtin", c("#8888c6", white)),
+            ("label", c("#94558d", white)),
+        ];
         t.accent = c("#3871e1", white);
         t.vcs_modified = c("#70aeff", white);
         t.vcs_added = c("#73bd79", white);
@@ -117,6 +141,7 @@ impl Theme {
             fg_secondary: black,
             fg_muted: black,
             fg_faint: black,
+            syntax: Vec::new(),
             accent: black,
             vcs_modified: black,
             vcs_added: black,
@@ -138,6 +163,26 @@ impl Theme {
         t.fg_secondary = c("#5f6269", black);
         t.fg_muted = c("#818594", black);
         t.fg_faint = c("#73767c", black);
+        // Islands Light.
+        t.syntax = vec![
+            ("keyword", c("#0033b3", black)),
+            ("string", c("#067d17", black)),
+            ("comment", c("#8c8c8c", black)),
+            ("function", c("#00627a", black)),
+            ("number", c("#1750eb", black)),
+            ("type", c("#000000", black)),
+            ("variable", c("#000000", black)),
+            ("property", c("#871094", black)),
+            ("constant", c("#871094", black)),
+            ("operator", c("#000000", black)),
+            ("punctuation", c("#000000", black)),
+            ("tag", c("#0033b3", black)),
+            ("attribute", c("#000000", black)),
+            ("escape", c("#0033b3", black)),
+            ("regexp", c("#0d5c5c", black)),
+            ("builtin", c("#3300bb", black)),
+            ("label", c("#871094", black)),
+        ];
         t.accent = c("#3871e1", black);
         t.link = c("#2f5eb9", black);
         t.success = c("#338555", black);

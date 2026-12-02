@@ -27,6 +27,8 @@ ide-github = { path = "../../crates/ide-github" }
 ide-vfs = { path = "../../crates/ide-vfs" }
 rune.workspace = true
 rune-kit.workspace = true
+rune-highlights.workspace = true
+rune-edit.workspace = true
 rune-theme-opencode.workspace = true
 # The diff viewer and its design system.
 opencode-code-view = { path = "../../crates/opencode-code-view" }

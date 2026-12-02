@@ -90,6 +90,10 @@ fn badge(app: &App, tab: crate::app::Tab, t: &Theme) -> Option<(usize, rune::Col
             let count = app.revision_entries.len();
             (count > 0).then_some((count, t.fg_secondary))
         }
+        crate::app::Tab::Editor => {
+            let count = app.editor.as_ref().map_or(0, |d| d.line_count());
+            (count > 0).then_some((count, t.fg_secondary))
+        }
     }
 }
 

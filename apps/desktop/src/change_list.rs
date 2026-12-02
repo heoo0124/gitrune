@@ -436,6 +436,29 @@ impl App {
             Err(e) => self.fail(e.to_string()),
         }
     }
+    /// Opens a file in the editor pane.
+    ///
+    /// The tab switches even when the read fails, so the reason lands where the file would have
+    /// been rather than in a notification that scrolls away.
+    pub fn open_editor(&mut self, rel: String) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let path = open.root.join(&rel);
+        self.show_tab(crate::app::Tab::Editor);
+        self.editor_scroll = 0.0;
+        match crate::editor::read(&path, rel) {
+            Ok(doc) => {
+                self.say(format!("Opened {}", doc.rel));
+                self.editor = Some(doc);
+            }
+            Err(e) => {
+                self.editor = None;
+                self.fail(e);
+            }
+        }
+    }
+
 }
 
 /// `ide-vcs` already prints git's own patch format (`--src-prefix=a/ --dst-prefix=b/`), which

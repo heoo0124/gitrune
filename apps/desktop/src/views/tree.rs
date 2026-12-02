@@ -79,7 +79,10 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                         app.select_tree(Some(rel.clone()));
                         app.toggle_tree(rel);
                     } else {
-                        app.select_tree(Some(rel));
+                        app.select_tree(Some(rel.clone()));
+                        // A file's press opens it: the tree is the way into the editor, as it is
+                        // in an IDE.
+                        app.open_editor(rel);
                     }
                 })
                 .on_secondary_press(move |app: &mut App, p: PointerPress, _tx: &mut Tx| {

@@ -249,12 +249,12 @@ impl App {
             Id::MoveDown => match self.tab {
                 Tab::Log => self.move_commit(1),
                 Tab::LocalChanges => self.move_selection(1),
-                Tab::Shelf | Tab::GitHub | Tab::Blame | Tab::Compare | Tab::Revision => {}
+                Tab::Shelf | Tab::GitHub | Tab::Blame | Tab::Compare | Tab::Revision | Tab::Editor => {}
             },
             Id::MoveUp => match self.tab {
                 Tab::Log => self.move_commit(-1),
                 Tab::LocalChanges => self.move_selection(-1),
-                Tab::Shelf | Tab::GitHub | Tab::Blame | Tab::Compare | Tab::Revision => {}
+                Tab::Shelf | Tab::GitHub | Tab::Blame | Tab::Compare | Tab::Revision | Tab::Editor => {}
             },
             Id::ShowCommands => self.toggle_palette(),
             Id::ShowSettings => self.open_settings(crate::settings::PAGES[0].id),

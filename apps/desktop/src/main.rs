@@ -19,6 +19,7 @@ mod commands;
 mod compare;
 mod credentials;
 mod dock;
+mod editor;
 mod git;
 mod git_ops;
 mod github;
@@ -126,6 +127,7 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
         app::Tab::Blame => views::blame::build(app, &t, &k),
         app::Tab::Compare => views::compare::build(app, &t, &k),
         app::Tab::Revision => views::revisions::build(app, &t, &k),
+        app::Tab::Editor => views::editor::build(app, &t, &k),
     };
 
     // The tabs sit above the body, so switching between the two shapes is one click.
