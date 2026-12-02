@@ -129,11 +129,12 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
         app::Tab::Blame => views::blame::build(app, &t, &k),
         app::Tab::Compare => views::compare::build(app, &t, &k),
         app::Tab::Revision => views::revisions::build(app, &t, &k),
-        app::Tab::Editor => views::editor::build(app, &t, &k),
     };
 
     // The tabs sit above the body, so switching between the two shapes is one click.
-    let tabs = views::changes::tab_bar(app, &t);
+    // The tab bar and the panel's body are built per use: an `El` is owned, and the two
+    // branches below each need one.
+    let tab_bar = || views::changes::tab_bar(app, &t);
 
     // With no project open the shell shows its welcome screen instead of an empty tool window.
     if app.welcome || app.open.is_none() {
@@ -150,9 +151,29 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
 
     // The panels sit where the layout says: the tree and the tool window each on an edge, with
     // the diff taking what is left. A panel on the bottom becomes a strip under the body.
+    // The editor is the main area. The tool window is a panel on an edge, and swapping between
+    // them is what the tool window's own tabs do: an IDE shows one at a time, not both stacked.
+    let showing_editor = app.open_in_editor && !app.tabs.is_empty();
+    // With a file open the editor is the main area and the tool window is a list beside it;
+    // otherwise the tool window is the main area, as it was before the editor existed.
+    let main: El = if showing_editor {
+        rune::col().w_full().h_full().child(views::editor::build(app, &t, &k))
+    } else {
+        rune::col()
+            .w_full()
+            .h_full()
+            .fill(t.bg_elev)
+            .child(tab_bar())
+            .child(rune::el().w_full().grow(1.0).min_h(0.0).child(body))
+    };
+    let tool = rune::col()
+        .w_full()
+        .h_full()
+        .fill(t.bg_elev)
+        .child(tab_bar())
+        .child(rune::el().w_full().grow(1.0).min_h(0.0).child(views::changes::build(app, &t, &k)));
     let tree = if app.tree_visible { Some(views::tree::build(app, &t, &k)) } else { None };
-    let tool = rune::col().w_full().h_full().child(body);
-    let body = crate::views::dock_layout::arrange(app.dock, tree, tool, &t, &k);
+    let body = crate::views::dock_layout::arrange(app.dock, tree, main, tool, &t, &k);
     // The tool window bars along the left edge, which reopen a panel that was closed.
     let body = if views::bars::enabled(app) {
         rune::row()
@@ -181,7 +202,6 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
         base = base.child(bar);
     }
     let base = base
-        .child(tabs)
         // The body takes what is left; the status bar keeps its own height at the bottom.
         .child(rune::col().w_full().grow(1.0).min_h(0.0).child(body))
         .child(views::statusbar::build(app, &t, &k));

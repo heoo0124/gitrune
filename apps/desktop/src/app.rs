@@ -16,12 +16,11 @@ pub enum Tab {
     Blame,
     Compare,
     Revision,
-    Editor,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 8] =
-        [Tab::LocalChanges, Tab::Log, Tab::Shelf, Tab::GitHub, Tab::Blame, Tab::Compare, Tab::Revision, Tab::Editor];
+    pub const ALL: [Tab; 7] =
+        [Tab::LocalChanges, Tab::Log, Tab::Shelf, Tab::GitHub, Tab::Blame, Tab::Compare, Tab::Revision];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -32,7 +31,6 @@ impl Tab {
             Tab::Blame => "Blame",
             Tab::Compare => "Compare",
             Tab::Revision => "Revision",
-            Tab::Editor => "Editor",
         }
     }
 }
@@ -83,6 +81,9 @@ pub struct App {
     pub comparison: Option<crate::compare::Comparison>,
     pub compare_selected: usize,
     pub compare_diff: DiffDocState,
+    /// Whether the editor is showing instead of the tool window. Opening a file turns it on;
+    /// a tool window's tab turns it off, so the panel's tabs and the editor take turns.
+    pub open_in_editor: bool,
     /// Whether a main-menu dropdown is open.
     pub main_menu: crate::views::menu::Point,
     /// The files open in the editor, as tabs.
@@ -303,6 +304,7 @@ impl Default for App {
             comparison: None,
             compare_selected: 0,
             compare_diff: DiffDocState::new(Vec::new()),
+            open_in_editor: false,
             main_menu: None,
             tabs: crate::tabs::Tabs::new(),
             blame_path: None,

@@ -445,7 +445,7 @@ impl App {
             return;
         };
         let path = open.root.join(&rel);
-        self.show_tab(crate::app::Tab::Editor);
+        self.open_in_editor = true;
         // Already open: bring it forward without reading the file again, which would throw away
         // the edits in the tab that is already there.
         if self.tabs.all().iter().any(|d| d.path == path) {
