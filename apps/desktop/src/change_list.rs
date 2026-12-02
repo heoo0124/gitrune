@@ -446,7 +446,14 @@ impl App {
         };
         let path = open.root.join(&rel);
         self.show_tab(crate::app::Tab::Editor);
-        self.editor_scroll = 0.0;
+        // Already open: bring it forward without reading the file again, which would throw away
+        // the edits in the tab that is already there.
+        if self.tabs.all().iter().any(|d| d.path == path) {
+            if let Some(index) = self.tabs.all().iter().position(|d| d.path == path) {
+                self.tabs.select(index);
+            }
+            return;
+        }
         match crate::editor::read(&path, rel) {
             Ok(mut doc) => {
                 // The colours come from the theme, which the read does not know about; the marks
@@ -465,10 +472,10 @@ impl App {
                     doc.model = rune_edit::TextEdit::from_parts(doc.model.text.clone(), marks, Vec::new());
                 }
                 self.say(format!("Opened {}", doc.rel));
-                self.editor = Some(doc);
+                self.tabs.open(doc);
             }
             Err(e) => {
-                self.editor = None;
+                self.tabs = crate::tabs::Tabs::new();
                 self.fail(e);
             }
         }
@@ -479,20 +486,35 @@ impl App {
     /// The text the model holds is what is written, not the text the file had: the model is the
     /// editor's truth, and a save that wrote anything else would silently discard the edit.
     pub fn save_editor(&mut self) {
-        let Some(doc) = &self.editor else {
+        let Some(doc) = self.tabs.active() else {
             return;
         };
         let text = doc.model.text.clone();
         let path = doc.path.clone();
         match std::fs::write(&path, &text) {
             Ok(()) => {
-                if let Some(doc) = self.editor.as_mut() {
+                if let Some(doc) = self.tabs.active_mut() {
                     doc.dirty = false;
                 }
                 self.refresh();
                 self.say(format!("Saved {}", path.display()));
             }
             Err(e) => self.fail(format!("{}: {e}", path.display())),
+        }
+    }
+
+    /// Brings one tab in front.
+    pub fn select_tab(&mut self, index: usize) {
+        self.tabs.select(index);
+    }
+
+    /// Closes one tab. A tab with unsaved changes closes anyway and says so: the shell has no
+    /// confirm-dialog framework, and a silent close is the one outcome a person cannot undo.
+    pub fn close_tab(&mut self, index: usize) {
+        let name = self.tabs.all().get(index).map(|d| d.rel.clone());
+        let dirty = self.tabs.close(index);
+        if let (true, Some(name)) = (dirty, name) {
+            self.say(format!("Closed {name} with unsaved changes"));
         }
     }
 

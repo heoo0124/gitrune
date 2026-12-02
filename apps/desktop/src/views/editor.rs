@@ -1,13 +1,14 @@
 // @author: yangtaiwei
-//! The editor pane: a file, edited through `rune-edit` and drawn by `text_input`.
+//! The editor pane: a tab strip over the file that is in front.
 //!
 //! The text field is what does the work. `rune-edit` owns the text, the caret, the selection and
 //! the undo history, and `rune::text_input` draws and scrolls it — it lays out only the rows on
-//! screen, so a 5000-line file costs a screenful rather than 5000 rows. Rebuilding either here
-//! would be a second, worse text editor.
+//! screen, so a 5000-line file costs a screenful rather than 5000 rows.
 //!
-//! The syntax colours are `Mark::Color` marks on the model. `rune-edit`'s history records the
-//! marks either side of every change, so typing inside a coloured document keeps its colours.
+//! **The field's key carries the tab's index.** Rune keys element state, and the text field's
+//! state is the model it was built with; reusing one key across two documents would leave the
+//! second showing the first one's text. Each tab therefore gets its own field, and switching
+//! builds the one belonging to the document that came forward.
 
 use rune::{Color, El, TextStyle};
 use rune_kit::Kit;
@@ -18,44 +19,41 @@ use crate::theme::Theme;
 
 pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
     let _ = k;
-    let Some(doc) = &app.editor else {
+    if app.tabs.is_empty() {
+        return crate::ui::empty("Open a file to edit it", t);
+    }
+    let Some(doc) = app.tabs.active() else {
         return crate::ui::empty("Open a file to edit it", t);
     };
 
-    let header = rune::row()
+    let strip = tab_strip(app, t);
+    let status = rune::row()
         .w_full()
-        .h(26.0)
+        .h(22.0)
         .px(8.0)
         .gap(8.0)
         .items_center()
         .fill(t.bg_elev)
-        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-        .child(
-            // A changed document says so where the name is, as an editor's tab does.
-            rune::text(if doc.dirty { format!("{} •", doc.rel) } else { doc.rel.clone() })
-                .font(crate::ui::ty::SECTION)
-                .color(if doc.dirty { t.vcs_modified } else { t.fg_strong })
-                .truncate()
-                .grow(1.0),
-        )
+        .border_sides([0.0, 1.0, 0.0, 0.0], t.border)
         .child(
             rune::text(format!(
-                "{}  ·  {} lines",
+                "{}  ·  {} lines{}",
                 doc.language.as_deref().unwrap_or("plain text"),
-                doc.line_count()
+                doc.line_count(),
+                if doc.dirty { "  ·  unsaved" } else { "" }
             ))
             .font(crate::ui::ty::META)
-            .color(t.fg_muted),
+            .color(if doc.dirty { t.vcs_modified } else { t.fg_muted }),
         );
 
-    // The field carries the model; every edit goes back into it, which is what gives the pane
-    // undo, a caret and selection without any of it being written here.
+    // The key holds the tab index so each document gets its own field, and with it its own model.
+    let key = format!("editor-field-{}", app.tabs.active_index());
     let field = rune::text_input(&doc.model, code_style())
-        .key("editor-field")
+        .key(key)
         .w_full()
         .on_edit(|app: &mut App| {
-            let Some(doc) = app.editor.as_mut() else {
-                unreachable!("the field is only built while a document is open")
+            let Some(doc) = app.tabs.active_mut() else {
+                unreachable!("the field is only built while a document is in front")
             };
             if !doc.dirty {
                 doc.dirty = true;
@@ -67,7 +65,7 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
         .w_full()
         .h_full()
         .fill(t.bg_app)
-        .child(header)
+        .child(strip)
         .child(
             rune::el()
                 .w_full()
@@ -76,6 +74,63 @@ pub fn build(app: &App, t: &Theme, k: &Kit) -> El {
                 .scroll(rune::ScrollSpec { stick_bottom: false })
                 .child(field),
         )
+        .child(status)
+}
+
+/// The tab strip: one tab per open document, the front one lit, a changed one marked.
+fn tab_strip(app: &App, t: &Theme) -> El {
+    let mut strip = rune::row()
+        .w_full()
+        .h(28.0)
+        .px(4.0)
+        .gap(2.0)
+        .items_center()
+        .fill(t.bg_elev)
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border);
+
+    for (index, doc) in app.tabs.all().iter().enumerate() {
+        let active = index == app.tabs.active_index();
+        let dirty = doc.dirty;
+        let name = doc.rel.rsplit('/').next().unwrap_or(&doc.rel).to_string();
+        strip = strip.child(
+            rune::row()
+                .key(format!("editor-tab-{index}"))
+                .h(22.0)
+                .px(8.0)
+                .gap(6.0)
+                .items_center()
+                .radius(3.0)
+                .fill(if active { t.bg_popup } else { t.bg_elev })
+                .cursor(rune::Cursor::Pointer)
+                .on_press(move |app: &mut App| app.select_tab(index))
+                .child(
+                    // A changed tab keeps its name and gains a mark, so the strip does not
+                    // reflow every time a character is typed.
+                    rune::text(if dirty { format!("{name} •") } else { name })
+                        .font(if active { crate::ui::ty::SECTION } else { crate::ui::ty::CAPTION })
+                        .color(if dirty {
+                            t.vcs_modified
+                        } else if active {
+                            t.fg_strong
+                        } else {
+                            t.fg_muted
+                        }),
+                )
+                .child(
+                    rune::row()
+                        .key(format!("editor-tab-close-{index}"))
+                        .w(14.0)
+                        .h(14.0)
+                        .items_center()
+                        .justify_center()
+                        .radius(3.0)
+                        .cursor(rune::Cursor::Pointer)
+                        .on_press(move |app: &mut App| app.close_tab(index))
+                        .child(rune::text("×").font(TextStyle::new(11.0, 400.0)).color(t.fg_muted)),
+                ),
+        );
+    }
+    strip
 }
 
 /// The syntax colours of a theme as the model's marks need them.
@@ -90,15 +145,13 @@ pub fn body(t: &Theme) -> Color {
 
 /// Whether the document can be coloured at all: a file whose extension has no lexer keeps the
 /// body colour, which is honest rather than a guess at a grammar.
-pub fn can_colour(t: &Theme, path: &std::path::Path) -> bool {
-    let _ = t;
+pub fn can_colour(path: &std::path::Path) -> bool {
     language_of(path).is_some()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::read;
 
     /// The colour table a document is given comes from the theme, and every name in it survives
     /// as a mark colour. This is the join between the theme and the model.
@@ -107,7 +160,6 @@ mod tests {
         let t = crate::theme::Theme::light();
         assert!(!t.syntax.is_empty(), "the theme carries a syntax table");
         let colours = colours(&t);
-        // Every name in the table resolves to its colour.
         for (name, colour) in t.syntax.iter() {
             assert_eq!(
                 crate::editor::token_color(name, &colours, t.fg),
@@ -115,5 +167,15 @@ mod tests {
                 "{name} must resolve to its own colour"
             );
         }
+    }
+
+    /// A tab's name is the file's own name, not its path: a strip of three paths would not fit
+    /// and would not tell three files apart any better.
+    #[test]
+    fn a_tab_shows_the_file_name() {
+        let rel = "src/app/main.rs";
+        assert_eq!(rel.rsplit('/').next(), Some("main.rs"));
+        let flat = "README.md";
+        assert_eq!(flat.rsplit('/').next(), Some("README.md"));
     }
 }

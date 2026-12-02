@@ -169,17 +169,6 @@ fn text_line_end(text: &str, starts: &[usize], line: usize) -> usize {
     }
 }
 
-/// How many rows the view draws at once: enough to cover the window, plus a page either side so
-/// a scroll does not show a blank edge.
-pub fn visible_rows(scroll: f32, row_h: f32, height: f32) -> (usize, usize) {
-    if row_h <= 0.0 {
-        return (0, 0);
-    }
-    let first = (scroll / row_h).floor().max(0.0) as usize;
-    let on_screen = (height / row_h).ceil() as usize + 1;
-    (first, first + on_screen)
-}
-
 /// The colour for a token name, or the body colour for one no theme covers.
 ///
 /// A name is looked up whole (`keyword.declaration`) and then by its parent (`keyword`), which is
@@ -260,27 +249,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The window decides how many rows exist. A 5000-line file draws a screenful, not 5000
-    /// elements — this function is the whole reason the viewer can open one.
-    #[test]
-    fn only_a_screenful_of_rows_is_drawn() {
-        let (first, last) = visible_rows(0.0, 18.0, 600.0);
-        assert_eq!(first, 0);
-        assert!(last <= 40, "600 points at 18 a row is 34 rows, not {last}");
 
-        // Scrolled to line 1000, the window starts near it and still covers a screenful.
-        let (first, last) = visible_rows(18.0 * 1000.0, 18.0, 600.0);
-        assert_eq!(first, 1000);
-        assert!(last - first <= 40);
-    }
-
-    /// A scrolled-to window never starts before the first line, and a zero row height draws
-    /// nothing rather than dividing by zero.
-    #[test]
-    fn the_window_edges() {
-        assert_eq!(visible_rows(-50.0, 18.0, 600.0).0, 0);
-        assert_eq!(visible_rows(0.0, 0.0, 600.0), (0, 0));
-    }
 
     /// A token is coloured by its whole name first, then by its parent: that is how a theme that
     /// says `keyword` catches `keyword.declaration`.

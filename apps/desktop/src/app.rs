@@ -83,10 +83,8 @@ pub struct App {
     pub comparison: Option<crate::compare::Comparison>,
     pub compare_selected: usize,
     pub compare_diff: DiffDocState,
-    /// The file open in the editor pane.
-    pub editor: Option<crate::editor::Document>,
-    /// The editor's scroll offset, in points.
-    pub editor_scroll: f32,
+    /// The files open in the editor, as tabs.
+    pub tabs: crate::tabs::Tabs,
     /// The blame view's file.
     pub blame_path: Option<String>,
     pub blame_lines: Vec<crate::blame::Line>,
@@ -303,8 +301,7 @@ impl Default for App {
             comparison: None,
             compare_selected: 0,
             compare_diff: DiffDocState::new(Vec::new()),
-            editor: None,
-            editor_scroll: 0.0,
+            tabs: crate::tabs::Tabs::new(),
             blame_path: None,
             blame_lines: Vec::new(),
             reword_target: None,

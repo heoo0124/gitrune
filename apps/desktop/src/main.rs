@@ -43,6 +43,7 @@ mod revisions;
 mod settings;
 mod shelf;
 mod stashes;
+mod tabs;
 mod theme;
 mod tree;
 mod trust;
@@ -287,7 +288,7 @@ fn on_key(app: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
         _ => None,
     };
     if let Some(what) = undo_redo
-        && let Some(doc) = app.editor.as_mut()
+        && let Some(doc) = app.tabs.active_mut()
     {
         match what {
             commands::Shortcut::Undo => doc.model.undo(),
