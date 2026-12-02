@@ -83,6 +83,8 @@ pub struct App {
     pub comparison: Option<crate::compare::Comparison>,
     pub compare_selected: usize,
     pub compare_diff: DiffDocState,
+    /// Whether a main-menu dropdown is open.
+    pub main_menu: crate::views::menu::Point,
     /// The files open in the editor, as tabs.
     pub tabs: crate::tabs::Tabs,
     /// The blame view's file.
@@ -301,6 +303,7 @@ impl Default for App {
             comparison: None,
             compare_selected: 0,
             compare_diff: DiffDocState::new(Vec::new()),
+            main_menu: None,
             tabs: crate::tabs::Tabs::new(),
             blame_path: None,
             blame_lines: Vec::new(),

@@ -197,4 +197,82 @@ git diff: 空
 | 无横向滚动 | 长行被裁剪 |
 | 标签不可拖动/重排 | 未做 |
 
-## 第四步：IDE 外观 ⬜ 未开始
+## 第四步：IDE 外观 ✅
+
+### 做了什么
+
+新增 `apps/desktop/src/menu_bar.rs`：File / Edit / View / Git / Window / Help 六个菜单，
+每一项都是**命令注册表里的 id**（不是字符串标签）。
+
+深色主题本来就有（`Theme::dark()`），这一步是验证它真的能用。
+
+### 为什么只有六个菜单
+
+改造前 Tauri 版有 12 个：`GitRune / File / Edit / View / Navigate / Code / Refactor / Build /
+Run / Git / Tools / Window`。其中 **Code / Refactor / Build / Run 是 gitrune 主动剥离的代码
+开发面**（README「What this is」），所以不做；Navigate / Tools 没有对应命令，不做空菜单。
+
+**不做「画出来但是空的」菜单**——那比没有更糟。
+
+### 菜单项与注册表绑定的测试
+
+`every_menu_entry_names_a_command` 遍历所有菜单项，断言 `commands::by_id` 能找到对应命令。
+这样删掉一个命令时，菜单项会当场测试失败，而不是变成点了没反应的死项。
+
+另测：分隔符不在首尾、不连续出现；无仓库时 `available(false)` 会滤掉需要仓库的命令，
+且不留下空标题。
+
+### 端到端验收
+
+**验收 1：元素树确认菜单栏存在**
+
+```
+menu-button-File, menu-button-Edit, menu-button-View,
+menu-button-Git, menu-button-Window, menu-button-Help
+菜单栏容器: menu-bar
+```
+
+点开 Git 菜单，运行时从注册表取名并带快捷键：
+
+```
+Commit    ⌘↩ | Push | Update Project | Fetch | New Branch | Merge Branch | New Tag | Worktrees
+```
+
+**验收 2：像素采样确认深色**
+
+```
+settings.toml: [appearance] theme = "dark"
+背景采样: (25, 26, 28) = #191a1c
+```
+`#191a1c` 正是 `tokens.css` 的 `--bg-app`（Islands Dark）。
+
+### 途中发现的一个真 bug：TOML 层级写错
+
+我第一次写的是：
+
+```toml
+theme = "dark"     # 顶层，读不到
+```
+
+正确是：
+
+```toml
+[appearance]
+theme = "dark"
+```
+
+`theme` 属于 `AppearanceSettings`。**设置写错层级不会报错，只会静默地用默认值**——
+我是加了一句 `THEME-READ` 诊断才看出读到的是 `"light"` 而不是我写的 `"dark"`。
+
+### 门禁
+
+`cargo build` 零警告，`cargo clippy` 零警告，**245 个测试全绿**（menu_bar 4 个）。
+
+### 留下的缺口
+
+| 缺口 | 说明 |
+|---|---|
+| 菜单不可用键盘导航 | 无方向键/Enter 遍历 |
+| 无 Alt 打开菜单 | 老版有 Alt 单键打开 |
+| 深色只验证了背景色 | 语法色在深色下未逐 token 采样 |
+| 无状态栏整合 | 现有状态栏在底部，未与菜单栏联动 |

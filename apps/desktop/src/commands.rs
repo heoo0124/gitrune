@@ -191,6 +191,11 @@ pub fn by_name(name: &str) -> Option<&'static Command> {
 }
 
 /// The command a shortcut is bound to.
+/// The command with this id, for the menu bar and the tests that keep it honest.
+pub fn by_id(id: Id) -> Option<&'static Command> {
+    COMMANDS.iter().find(|c| c.id == id)
+}
+
 pub fn by_shortcut(shortcut: Shortcut) -> Option<&'static Command> {
     COMMANDS.iter().find(|c| c.shortcut == Some(shortcut))
 }

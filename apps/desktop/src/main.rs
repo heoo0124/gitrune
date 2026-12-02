@@ -30,6 +30,7 @@ mod history_ops;
 mod hunks;
 mod in_progress;
 mod keymap;
+mod menu_bar;
 mod log;
 mod log_actions;
 mod merge;
@@ -137,7 +138,12 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
     // With no project open the shell shows its welcome screen instead of an empty tool window.
     if app.welcome || app.open.is_none() {
         let mut base =
-            rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer));
+            rune::col()
+                .w_full()
+                .h_full()
+                .fill(t.bg_app)
+                .child(views::titlebar::build(app, &t, &k, &mut layer))
+                .child(menu_bar::build(app, &t, &k, &mut layer));
         base = base.child(views::welcome::build(app, &t, &k));
         return rune_kit::root(base, layer);
     }
@@ -158,7 +164,14 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
         body
     };
 
-    let mut base = rune::col().w_full().h_full().fill(t.bg_app).child(views::titlebar::build(app, &t, &k, &mut layer));
+    // The menu bar sits under the title bar, as an IDE's does: the title bar is the window's, the
+    // menu is the application's.
+    let mut base = rune::col()
+        .w_full()
+        .h_full()
+        .fill(t.bg_app)
+        .child(views::titlebar::build(app, &t, &k, &mut layer))
+        .child(menu_bar::build(app, &t, &k, &mut layer));
     // A repository the shell will not write to says so above everything else it shows.
     if let Some(bar) = views::welcome::trust_bar(app, &t, &k) {
         base = base.child(bar);
