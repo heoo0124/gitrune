@@ -77,6 +77,103 @@
 
 ---
 
+## 第一部分补充 2026-12-12 上游更新核查
+
+> 两个上游项目在此期间大幅推进，规划的技术前提需要更新。以下为实测数据。
+
+### 补 1：rune 已拆分组件库，并新增代码编辑器
+
+| | gitrune 锁定 `f93467e`（11-30） | 现行 `dev` `19a6eb9`（12-12） |
+|---|---|---|
+| 距今天数 | — | **12 天，2,249 个提交** |
+| 组件库 crate | `rune-kit` | **`rune-kit` + `rune-kit-core`**（拆分） |
+| `rune-kit` 导出 | 159 | 1（转发壳） |
+| `rune-kit-core` 导出 | — | **270** |
+| **代码编辑器** | **无** | **`code_editor` 模块 8,128 行** |
+
+`rune-kit-core::CodeEditor` 的实测 API：
+
+```rust
+use rune::TextEdit;
+use rune_kit_core::{CodeEditor, Kit};
+
+CodeEditor::new(&s.code)
+    .language("rust")
+    .on_edit(|s: &mut App| &mut s.code)
+    .build(&k)
+```
+
+内置能力（源码注释原文）：
+
+> 多行代码编辑器、只读 `&str` 源码视图、独立行号栏，共享缓存的语法高亮、活动行高亮、可配置的 `first_line` / 数字道宽度、横向滚动、自动换行、`wrap_anywhere` 可视行对齐。
+
+外加：`brackets`（括号匹配）、`fold`（折叠）、`gutter`（行号栏）、`anchor`（坐标换算）。
+
+**这直接命中第二轮的死结**：当时 `text_input` 按内容全高布局，`h_full` / `max_h` / `scroll` 三种约束都无效；现在有专门的 `CodeEditor` 提供视口、滚动条、行号栏。
+
+引入时间：`e6a9fc4e9`（12-10）"split canonical implementation into rune-kit-core with opt-in studio feature"——**gitrune 锁定的 11-30 版本里它还不存在。**
+
+### 补 2：主题可完全自定义
+
+```rust
+// crates/rune-kit-core/src/tokens/theme.rs
+pub struct KitTheme(Provided<Source>);
+impl KitTheme {
+    pub fn new(build: impl Fn(&KitEnv) -> Kit + 'static) -> Self;
+    pub fn fixed(kit: Kit) -> Self;
+}
+```
+
+`KitTheme::new(|env| Kit { ... })` 允许**用任意配色构造 Kit**。因此 `tokens.css` 的 1,315 个变量可以映射成 GitRune 自己的 `KitTheme`，**不必采用 opencode 的配色**。
+
+这解决了 D2 观感权威与 D1 借代码之间看似矛盾的问题。
+
+### 补 3：参考项目规模
+
+| | 规划时测得 | 2026-12-12 实测 | 变化 |
+|---|---:|---:|---|
+| Rust 总行数 | 442,579 | **691,977** | +56% |
+| 文件数 | 1,547 | **2,330** | +51% |
+| `apps/desktop` | 134,110 | **230,193** | +72% |
+| `shell/view` | 12,649 | **23,962** | +89% |
+| `shell/menus` | 1,582 | **1,971** | +25% |
+| `dialogs` | 2,231 | **2,615** | +17% |
+| `shell/input` | 615 | **1,051** | +71% |
+| `opencode-ui` | 8,130 | **13,849** | +70% |
+| `opencode-code-view` | 6,197 | **9,784** | +58% |
+
+**参考项目仍在高速演进。** 这意味着：vendoring 是拷贝一个快照，而不是跟随上游；需要记录 vendored 的 commit。
+
+### 补 4：参考项目尚未迁到 `CodeEditor`
+
+`opencode-code-view`（现 9,784 行）里**没有** `rune_kit_core` / `CodeEditor` 引用，仍是自研实现。
+
+**所以有两条路**：
+- 用 `rune-kit-core::CodeEditor`（组件库官方，8,128 行，已含行号/折叠/括号）
+- 用 `opencode-code-view`（参考项目自研，9,784 行，功能更针对代码审查场景）
+
+这变成一个必须由架构师定的技术选型，见 A1 修订。
+
+### 补 5：版本策略（已定）
+
+**推荐锁定 `43cf9344baae48b9dc776982f6ff8c32bfb366f1`。**
+
+理由：
+
+1. **这是参考项目当前正在用的 rev**（`opencode-rune/Cargo.toml` 实测），被 69 万行代码验证过。
+2. 它是 2026-12-12 01:01 的提交，**只比最新 `dev` HEAD 落后 20 个提交**，不算旧。
+3. 该 rev 上已实测确认：`rune-kit-core` **270 个导出**、`code_editor` **8,128 行**、`pub mod code_editor` 与 `pub use code_editor::{...}` 均在。
+
+| 方案 | 结果 |
+|---|---|
+| 继续锁 `f93467e`（11-30） | ❌ **拿不到 `CodeEditor`**，编辑器仍需自研，等于重蹈第二轮 |
+| 锁 `43cf9344`（12-12，参考项目在用） | ✅ **推荐** |
+| 追 `dev` HEAD `19a6eb9` | ⚠️ 最新但无人验证，多 20 个提交的新特性不是刚需 |
+
+**执行要求**：`Cargo.toml` 里写死完整 40 位 sha，并在 `docs/v3-plan.md` 记录；升级走独立任务。
+
+---
+
 ## 第二部分 0.1.39 的真实结构（实测）
 
 ### 2.1 前端总量
@@ -205,21 +302,31 @@ Tabs  Tooltip  Tree  icons
 | 自创颜色/尺寸 | `tokens.css` 是唯一权威 |
 | L1 验收前删 Tauri | 不可逆动作排最后 |
 | 插件系统 | 原始需求已排除 |
-| 升级 rune rev | 锁 `f93467e` |
+| 跟随上游每一个提交 | 锁到具体 rev，记录 vendored commit；不追每日更新 |
 
 ---
 
 ## 第四部分 架构决策
 
-### A1 UI 基础设施
+### A1 UI 基础设施（2026-12-12 修订）
 
-| 方案 | 内容 | 成本 | 风险 |
-|---|---|---|---|
-| **A（推荐）** | vendor `opencode-ui` + `opencode-code-view` | 中 | 需剥离 opencode 业务 |
-| B | 只用 rune-kit，自己搭 | 高 | 两轮已证明会散架 |
-| C | 照搬整个 `opencode-rune/apps/desktop` | 极高 | 业务耦合，剥离成本 > 重写 |
+**升级 rune 之后新增了 `rune-kit-core::CodeEditor`（8,128 行，含行号栏/折叠/括号匹配/语法高亮/滚动），这改变了编辑器的选型。**
 
-**推荐 A。** `opencode-ui` 是纯设计系统（palette/themes/tokens/focus/scroller/popover/popup/keymap/widgets/panel_chrome/toast），与 opencode 业务无关；`opencode-code-view` 直接依赖 `rune_kit::{diff,syntax,ScrollBarStyle,line_selection}`，正是编辑器难点。
+| 方案 | 编辑器来源 | 组件来源 | 成本 | 风险 |
+|---|---|---|---|---|
+| **A（推荐）** | `rune-kit-core::CodeEditor` | `rune-kit-core`（270 导出） | 低 | 上游 API 尚新，需探针验证 |
+| B | `opencode-code-view`（9,784 行） | `opencode-ui`（13,849 行） | 中 | 需剥离 opencode 业务 |
+| C | 自研 | `rune-kit-core` | 高 | 两轮已证明会散架 |
+| D | 照搬整个 `opencode-rune/apps/desktop`（23 万行） | — | 极高 | 业务耦合，剥离 > 重写 |
+
+**推荐 A。** 理由：
+
+1. `CodeEditor` 是组件库官方能力，**直接解决第二轮的死结**（`text_input` 撑破视口）。
+2. `rune-kit-core` 有 270 个导出，覆盖面远超第二轮的 159。
+3. `KitTheme::new(|env| Kit {...})` 允许用 `tokens.css` 的配色构造主题，**不必采用 opencode 配色**——观感仍由 0.1.39 决定。
+4. 不必 vendoring 一个 13,849 行的 `opencode-ui`，减少剥离成本。
+
+**退回方案**：若 `CodeEditor` 探针失败（M0-5），退到 B（用 `opencode-code-view`）。
 
 ### A2 观感权威
 
@@ -276,7 +383,9 @@ WindowTitlebar
 | M0-7 设置页探针 | 左树 + 右控件，主题可切 |
 | M0-8 tokens 映射 | `theme.rs` 里有 tokens.css 的核心变量 |
 
-**M0 出口：8 项全绿。任一项失败 → 停下来报告，不许绕过。**
+**M0 出口：10 项全绿。任一项失败 → 停下来报告，不许绕过。**
+
+> T-012（`CodeEditor` 探针）是**最高优先级**：它决定编辑器这条路是否成立。若失败，退到 A1 的方案 B（vendoring `opencode-code-view`）。
 
 ### M1 一条完整工作流（核心验收）
 
@@ -342,7 +451,9 @@ WindowTitlebar
 | T-007 | 编辑器探针（5000 行） | T-006 | 截图 + 尺寸 |
 | T-008 | 原生菜单探针 | T-004 | 截图 |
 | T-009 | 设置页探针 | T-005 | 截图 |
-| T-010 | tokens → theme.rs | — | 颜色映射 |
+| T-010 | tokens → theme.rs（用 `KitTheme::new`） | — | 颜色映射 |
+| **T-011** | **升级 rune 到 `43cf9344`，改用 `rune-kit-core`** | — | `cargo build` 通过 |
+| **T-012** | **`CodeEditor` 探针：5000 行文件滚动** | T-011 | 截图 + 视口高度 = 窗口高度 |
 
 ### M1 任务
 
@@ -434,6 +545,9 @@ open -a GitRune    # 然后鼠标操作
 | R4 | 又回到广度优先 | 高 | 中 | 明确不做清单 + M1 优先 |
 | R5 | vcs 模块 5 万行工作量被低估 | 高 | 中 | M3 才碰，按频率排 |
 | R6 | 引擎接口不足（如 diff 高亮） | 中 | 中 | M1-106 暴露后评估 |
+| **R7** | **升级后的 rune rev 尚未被任何产品验证** | 高 | 中 | 优先跟随参考项目已用的 `43cf9344`，而非最新 `dev` |
+| **R8** | **`rune-kit-core` API 还在变（12-10 才拆分）** | 中 | 高 | 锁死 rev + 记录 vendored commit，不追每日更新 |
+| **R9** | **参考项目 69 万行仍在高速演进，vendoring 会过时** | 中 | 高 | 记录快照 commit；升级走独立任务，不夹在功能开发里 |
 
 ---
 
