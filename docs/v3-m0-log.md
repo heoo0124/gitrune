@@ -67,17 +67,17 @@
 
 ## 3. 任务状态
 
-| ID    | 任务                                                  | 状态                                                      | 证据等级      | 备注                                        |
-| ----- | ----------------------------------------------------- | --------------------------------------------------------- | ------------- | ------------------------------------------- |
-| T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`                                         | T1 + T2       | 见下 §3.1                                   |
-| T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清）                             | T1 + T2       | 见 §3.2；新增风险 R-10                      |
-| T-003 | 原生菜单栏探针                                        | ✅ 完成（T1；真实菜单栏弹出受锁屏阻断，未验证） `253749e` | T1            | 见 §3.4                                     |
-| T-004 | tokens → KitTheme                                     | ✅ 完成 `64d5a00`                                         | T1 + T2       | 见 §3.7；`gitrune_theme()` 契约就绪         |
-| T-005 | 组件盘点 `docs/v3-components.md`                      | 进行中                                                    | —             | 子 Agent `t005-components`（qoder/dfmodel） |
-| T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                         | —（源码核对） | 见 §3.3；纠任务书 5 处                      |
-| T-007 | 设置页探针                                            | 待派                                                      | —             | 依赖 T-004（`gitrune_theme()` 契约）        |
-| T-008 | 三栏布局探针                                          | ✅ 完成 `87bdcba`                                         | T1 + T2       | 见 §3.5                                     |
-| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | ✅ 完成 `4d31433`                                         | T1 + T2       | 见 §3.6                                     |
+| ID    | 任务                                                  | 状态                                                      | 证据等级                | 备注                                                         |
+| ----- | ----------------------------------------------------- | --------------------------------------------------------- | ----------------------- | ------------------------------------------------------------ |
+| T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`                                         | T1 + T2                 | 见下 §3.1                                                    |
+| T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清）                             | T1 + T2                 | 见 §3.2；新增风险 R-10                                       |
+| T-003 | 原生菜单栏探针                                        | ✅ 完成（T1；真实菜单栏弹出受锁屏阻断，未验证） `253749e` | T1                      | 见 §3.4                                                      |
+| T-004 | tokens → KitTheme                                     | ✅ 完成 `64d5a00`                                         | T1 + T2                 | 见 §3.7；`gitrune_theme()` 契约就绪                          |
+| T-005 | 组件盘点 `docs/v3-components.md`                      | ✅ 完成 `2f3f6b2`                                         | 源码计数（294/23 复算） | 见 §3.8                                                      |
+| T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                         | —（源码核对）           | 见 §3.3；纠任务书 5 处                                       |
+| T-007 | 设置页探针                                            | 进行中                                                    | —                       | 子 Agent `t007-settings`（qoder/dfmodel），依赖 T-004 已就绪 |
+| T-008 | 三栏布局探针                                          | ✅ 完成 `87bdcba`                                         | T1 + T2                 | 见 §3.5                                                      |
+| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | ✅ 完成 `4d31433`                                         | T1 + T2                 | 见 §3.6                                                      |
 
 ### 3.1 T-001 验收记录（架构师亲跑，2026-12-17 00:38~00:41）
 
@@ -249,3 +249,24 @@ fixture = `crates/ide-vcs/src/{status,lib,history,write,cli}.rs` 用 `include_st
 **Palette 68 字段里没有 `bg_selected`/`bg_hover` 这样的名字**——选中/悬停色走 `pressed`/`hover` 字段（映射表已写）。
 
 **T-004 出口标准核对**：「核心色板与 tokens.css 一致」✅（50 个核心 token 逐值比对 0 mismatch）→ **通过**。
+
+### 3.8 T-005 验收记录（2026-12-17 01:33）
+
+**子 Agent**：`t005-components`（qoder/dfmodel）——首轮 85 步仍在调研、经架构师催办「停止调研，落盘」后产出。**产出** `docs/v3-components.md`（292 行，中文，表格为主）。架构师核对并提交 `2f3f6b2`。
+
+**架构师复算（不采信转述）**：
+
+- `grep -c 'pub use' ~/.cargo/git/checkouts/rune-c9b805e9ed8a3730/0519b5b/crates/rune-kit-core/src/lib.rs` → **294** ✅（= `pub use` 语句条数口径；展开 `{…}` 花括号后是 668 个叶子名字，文档 §1.1 写清了两者差异）
+- `ls src/ui/*.tsx | grep -v '\.test\.tsx'` → 26 个文件；去掉非组件的 `T.tsx`(i18n 文本)、`lazy.tsx`(懒加载助手)、`tokenSpans.tsx`(语法着色 span 助手) → **23 个组件** ✅（文档 §6 复算命令又过滤了 `^T\.tsx$` 前缀，复核时以「26−3=23」为准）
+- 文档 §3「核心对照表」23 行齐全：**直接可用 5**（Button、Checkbox、Scrollbar、Splitter、Tooltip）/ **需组合 13**（BarButton、Dialog、Feedback、Input、Kbd、List、LogPane、Menu、Popup、Select、SourcePreview、Tabs、Tree）/ **无对应 5**（FloatingToolbar、HighlightedText、InlineTag、Mnemonic、icons）。5+13+5=23。
+- 无 `#hex`/`rgb()` 颜色字面量。
+
+**T-006 的 5 处更正之外，T-005 新发现（后续任务单采用）**：
+
+1. `TabItem`/`TabOrientation`/`TabDragState`/`TabItemStatus`/`SidebarToggle` **只在 `rune_kit::shell::` 下**，根 `rune_kit::` 不导出（根只导出 `TabStrip`/`TabDropOnto` 等 40 个 shell 名）。T-008 实际已按此写（`use rune_kit::shell::{TabStrip, TabItem, …}`），验收通过。
+2. `diff` 是模块不是根导出：`rune_kit::diff::{DiffView, DiffState, DiffMode, FileDiff}`（默认开）；无 `rune_kit::DiffView`。
+3. gitrune 目前只开 `features = ["syntax","code-editor"]`：M1 若用 `AnsiLog`/`LogView` 要加 `ansi-log`；`Markdown` 要 `markdown`；`DiffView`/`Table`/`Tree`/`CodeView` 已覆盖（默认或 code-editor）。
+4. 不存在的名字：`DialogHost`、`Notice`、`VirtualList`、`EmptyState`、根 `TabItem`、`icons` 目录。**最大缺口是 icons**：0.1.39 是 607 个 expui 图标 / 879 SVG；kit 只有 `Glyphs` 16 槽 + `glyphs` 模块 42 个几何小图标。→ M1/M2 要自建 `icons` 模块（`rune::Icon { name, view, body }` + `include_str!`/build.rs），这是「无对应」5 项中工作量最大的一项，**记入 M1 风险 R-11**。
+5. 设置页：参考项目是 flat rail；kit 有 `Sidebar`/`SidebarRow`/`List`/`Switch`/`Select`/`Checkbox`/`Slider`/`TextInput`/`Field`——T-007 用它们。
+
+**T-005 出口标准核对**：`docs/v3-components.md` 存在、294 导出 ↔ 23 组件逐项有对应/缺口、数字可 30 秒复算 → **通过**。
