@@ -76,8 +76,8 @@
 | T-005 | 组件盘点 `docs/v3-components.md`                      | 进行中                                                    | —             | 子 Agent `t005-components`（qoder/dfmodel） |
 | T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                         | —（源码核对） | 见 §3.3；纠任务书 5 处                      |
 | T-007 | 设置页探针                                            | 待派                                                      | —             | 依赖 T-004（`gitrune_theme()` 契约）        |
-| T-008 | 三栏布局探针                                          | 进行中                                                    | —             | 子 Agent `t008-layout`（qoder/dfmodel）     |
-| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | 待派                                                      | —             | 依赖 T-001                                  |
+| T-008 | 三栏布局探针                                          | ✅ 完成 `87bdcba`                                         | T1 + T2       | 见 §3.5                                     |
+| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | ✅ 完成 `4d31433`                                         | T1 + T2       | 见 §3.6                                     |
 
 ### 3.1 T-001 验收记录（架构师亲跑，2026-12-17 00:38~00:41）
 
@@ -174,3 +174,46 @@ fixture = `crates/ide-vcs/src/{status,lib,history,write,cli}.rs` 用 `include_st
 **待补**：解锁后由用户或架构师重跑一次无参数 `t003_menu`（或最终 app），截屏确认菜单栏 8 项可点开。**记为 T-003 唯一遗留项**，不把它写成通过。
 
 **T-003 出口标准核对**：8 个菜单构建 + 回调经 hub 按 id 派发 ✅（T1）；「可点开下拉」的屏幕目视 **未验证（锁屏）** → **完成，带未验证项**。
+
+### 3.5 T-008 验收记录（2026-12-17 01:15）
+
+**子 Agent**：`t008-layout`（qoder/dfmodel）。产出 `apps/desktop/src/bin/t008_layout.rs`（466 行，独立 bin）、`apps/desktop/scripts/t008-layout.sh`（161 行）。
+**用的都是 kit 自己的容器**（v3-reference §4 特别指出参考项目没用它们，所以是照 kit 测试的写法自行组合）：
+
+- 左：`rune_kit::Sidebar::new().label("Files").section(SidebarSection::new("Project").count(7).rows(7 × SidebarRow::new(name).selected(..).on_select(..).build(&k)))`，挂在 `SplitView::sidebar(&s.sidebar, accessor, left)`（`PaneState::new(240.0).range(180.0, 420.0)`）
+- 右上：`SplitPane::vertical(0.72, center, bottom)`（`.on_change(|s, r| s.split_ratio = r)`，`.min_sizes(160.0, 120.0)`）
+- 中/下：两个 `TabStrip::new("center-tabs"|"bottom-tabs", TabOrientation::Horizontal)` + `TabItem::new(..)`：上 `Welcome / README.md / History`，下 `Git / Commit / Log`；`.active(Some(&s.active_*))`、`.drag_state(&s.*_drag, ..)`、`.on_select(|s, id, _| ..)`
+
+**架构师亲跑**（`bash scripts/t008-layout.sh` → `EXIT=0`，`T-008 acceptance: PASS`）：
+
+| 验收项                    | 实测                                                                                                                                                                                                                                               | 等级               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 构建/单测                 | `cargo build --bin t008_layout` OK；`cargo test --bin t008_layout -- --nocapture` → 2 passed                                                                                                                                                       | T1                 |
+| 三栏成形（tree 实测，pt） | `pane-left [0, 0, 240, 800]`；`pane-center [240, 0, 960, 575.28]`；`pane-bottom [240, 576.28, 960, 223.72]`；`layout-root [0,0,1200,800]`；两两重叠面积 0；`split-center-bottom [240,0,960,800]` 满右列；两条 strip 高 28 在各自 pane 内           | **T2**             |
+| 无告警                    | tree `viewport [1200,800]`、`warnings []`；`duplicate_keys()==[]`、`key_warnings()==Some([])`、`overflow_warnings()==[]`                                                                                                                           | T2                 |
+| 语义                      | `sidebar-list role=list label="Files"` 在 `/pane-left/` 下；`section role=group label="Project"`；7 行均 `role=listitem`、仅 `README.md` selected；两 strip `role=tablist`（label `"Open editors"` / `"Bottom panel"`），3 个 `role=tab`           | T2                 |
+| TabStrip 真的能用         | `rt.try_click("t-readme")` → `active_center="readme"`、`center-content` 文本 `"Welcome" → "README.md"`、`t-readme.selected=true` / `t-welcome.selected=false`；`try_click("t-commit")` → `bottom-content "Git" → "Commit"`，中栏保持 `"README.md"` | **T1**（状态变化） |
+| 截图                      | `/tmp/t008-layout.png` 2400×1600（64,441 B）；架构师目视：暗色三块，左「Files/Project」+ 文件行，右上 tab 条 + “Welcome”，右下 Git/Commit/Log + “Git”，有 1pt 分隔线，无溢出                                                                       | **T2**             |
+
+**坑（记入，M1 会再遇到）**：① kit 的 tab 标题用 `El::isolate` 做 bidi 隔离，`text` 字段带 `\u{2068}`/`\u{2069}`，比对要剥掉；② `ElementInfo.path` 是祖先→自身顺序；③ `SplitView` 默认带 48pt titlebar 带 + 8pt inset + 圆角卡片，要做满高布局得 `.titlebar(false).flat_main(true).frame_inset(0.0)`（左侧仍在 `sidebar-pane` slot）；④ `SplitPane` 的 1pt divider 使两段高度和为 800（576.28125 起），断言留 ±1pt 容差。
+
+**T-008 出口标准核对**：「三栏成形」✅（T2 实测 + 截图）→ **通过**。
+
+### 3.6 T-009 验收记录（2026-12-17 01:14）
+
+**子 Agent**：`t009-window`（qoder/dfmodel）。`apps/desktop/src/main.rs` 由 T-001 的 27 行桩完善为 **35 行正式骨架**（`rune::prewarm_gpu()` 第一行；`AppSpec { min_size: Some((900.0, 600.0)), ..AppSpec::new("GitRune", (1200.0, 800.0), App::default, view) }`；暗色 `tok::theme(true)` 背景 + 居中 `"GitRune"`）；新增 `apps/desktop/scripts/t009-window.sh`（248 行）。
+
+**架构师亲跑**（`bash scripts/t009-window.sh` → `EXIT=0`，`T-009 PASS`）：
+
+| 验收项                               | 实测                                                                                                                                                                                                                                                             | 等级           |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| 构建                                 | `cargo build --bin gitrune-desktop` → `Finished dev profile … in 9.12s`，无 warning                                                                                                                                                                              | **T1**         |
+| headless 基线                        | `--snap /tmp/t009-window.png --size 1200x800` → PNG 2400×1600 @2x；`--tree` → `title="GitRune"`、`viewport=[1200.0,800.0]`、`warnings=[]`、1 个 `role=text text="GitRune"`（`#eff0f2ff` on `#121314ff` = `tok::theme(true)`）                                    | T2             |
+| **无参数启动**                       | `./target/debug/gitrune-desktop` 无参后台 → PID 存活 7s+（两次运行 45727 / 46340 均存活）、`/tmp/t009-run.log` 空（无 panic/error）                                                                                                                              | **T1**（进程） |
+| 真实窗口存在                         | CoreGraphics `CGWindowListCopyWindowInfo([.optionOnScreenOnly])`：`owner='gitrune-desktop' pid=<pid> name='GitRune' layer=0`；**但**当次 `CGWindowBounds` 是 `139×114 @(-254,483)`                                                                               | T2（窗口在屏） |
+| 窗口真实尺寸                         | **锁屏兜底**：`SLSGetWindowBounds(windowNumber)` → `rc=0 origin=(240,71) size=1200x800`（WindowServer 口径）；子 Agent 另用纯 AppKit 1200×800 对照窗口复现了同样的 CG 缩略图数值，证明差异来自「锁屏 + Stage Manager 把每个 app 窗口报成缩略图」，不是应用尺寸错 | T2（有条件）   |
+| 窗口截图 `/tmp/t009-window-live.png` | ❌ **未截到**：`screencapture -l <win>` 报 `could not create image from window`（对照窗口同样失败；`CGPreflightScreenCaptureAccess()==true`，是锁屏阻断）                                                                                                        | **未验证**     |
+
+**说明**：`t009-window.sh` 在**解锁**状态下只认 CG bounds ≥ 600×400（不达标即 FAIL）并能截 live PNG；锁屏时走 `CGSSessionScreenIsLocked==1` 才启用的 SLS 兜底并打印两份数字。脚本已确认退出前 kill 进程、`pgrep` 无残留（架构师复查：只有并行任务的 t008 快照进程短暂在跑）。
+
+**T-009 出口标准核对**：「无参数启动出窗口」✅ —— 进程无参启动存活 + WindowServer 报告名为 GitRune 的 1200×800 窗口（T1 进程 + T2 窗口）。解锁后的屏幕截图作为待补项记录。
