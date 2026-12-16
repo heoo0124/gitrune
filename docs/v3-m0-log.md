@@ -67,17 +67,17 @@
 
 ## 3. 任务状态
 
-| ID    | 任务                                                  | 状态                          | 证据等级      | 备注                   |
-| ----- | ----------------------------------------------------- | ----------------------------- | ------------- | ---------------------- |
-| T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`             | T1 + T2       | 见下 §3.1              |
-| T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清） | T1 + T2       | 见 §3.2；新增风险 R-10 |
-| T-003 | 原生菜单栏探针                                        | 待派                          | —             | 依赖 T-001             |
-| T-004 | tokens → KitTheme                                     | 待派                          | —             | 依赖 T-001             |
-| T-005 | 组件盘点 `docs/v3-components.md`                      | 待派                          | —             | 依赖 T-001             |
-| T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`             | —（源码核对） | 见 §3.3；纠任务书 5 处 |
-| T-007 | 设置页探针                                            | 待派                          | —             | 依赖 T-004             |
-| T-008 | 三栏布局探针                                          | 待派                          | —             | 依赖 T-001             |
-| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | 待派                          | —             | 依赖 T-001             |
+| ID    | 任务                                                  | 状态                                                      | 证据等级      | 备注                                        |
+| ----- | ----------------------------------------------------- | --------------------------------------------------------- | ------------- | ------------------------------------------- |
+| T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`                                         | T1 + T2       | 见下 §3.1                                   |
+| T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清）                             | T1 + T2       | 见 §3.2；新增风险 R-10                      |
+| T-003 | 原生菜单栏探针                                        | ✅ 完成（T1；真实菜单栏弹出受锁屏阻断，未验证） `253749e` | T1            | 见 §3.4                                     |
+| T-004 | tokens → KitTheme                                     | 进行中                                                    | —             | 子 Agent `t004-theme`（qoder/dfmodel）      |
+| T-005 | 组件盘点 `docs/v3-components.md`                      | 进行中                                                    | —             | 子 Agent `t005-components`（qoder/dfmodel） |
+| T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                         | —（源码核对） | 见 §3.3；纠任务书 5 处                      |
+| T-007 | 设置页探针                                            | 待派                                                      | —             | 依赖 T-004（`gitrune_theme()` 契约）        |
+| T-008 | 三栏布局探针                                          | 进行中                                                    | —             | 子 Agent `t008-layout`（qoder/dfmodel）     |
+| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | 待派                                                      | —             | 依赖 T-001                                  |
 
 ### 3.1 T-001 验收记录（架构师亲跑，2026-12-17 00:38~00:41）
 
@@ -150,3 +150,27 @@ fixture = `crates/ide-vcs/src/{status,lib,history,write,cli}.rs` 用 `include_st
 3. 参考项目设置页不是树，是 flat 分组 rail（`role("tab")` 行）；T-007 的「左树」用 kit 的 `Sidebar`+`SidebarSection`+`SidebarRow` 或 `Tree`+`TreeModel` 自行搭。
 4. `Cx::theme()` 不存在：实际是 `rune_kit::KitCx` 的 `cx.kit()` 与 `cx.with_kit(&theme, |cx| …)`；不在 `with_kit` 作用域内 `cx.kit()` 只返回 neutral。参考项目用的是自研 `Pal`，**不要照抄**；gitrune 用官方 `KitTheme::new/fixed`。
 5. `AppSpec` 有 11 个字段（多了 `min_size`）。
+
+### 3.4 T-003 验收记录（2026-12-17 01:12）
+
+**子 Agent**：`t003-menu`（qoder/dfmodel）。产出 `apps/desktop/src/bin/t003_menu.rs`（361 行，独立 bin）、`apps/desktop/scripts/t003-menu.sh`（82 行）。
+
+**做了什么**：用 `rune::MenuItem::with_action(...).id(id).menu("…")` 搭 8 个具名顶层菜单 + 20 个 action + 3 个 separator（23 条），启动前 `menu_items().into_iter().fold(rune::App::new(spec), rune::App::menu_item)` 装进 App（同 opencode `menubar::install` 的写法）。窗口显示 `Last action: <id>` 与 `Actions fired: <n>`。快捷键 `"mod+o".parse::<rune::Shortcut>()` 等，部分 `.keys_first()`。未用 `set_menu`（静态菜单不需要）。
+
+**8 个顶层菜单**（= 0.1.39 的 13 个顶层 `app+File+Edit+View+Navigate+Code+Refactor+Build+Run+Git+Tools+Window+Help` 剔除 §7 不做的 Code/Refactor/Build/Run 后的结果；0.1.39 的 `src-tauri/src/menu.rs` 实测顶层就是这 13 个，含 GitRune 应用菜单）：
+`File · Edit · View · Navigate · Git · Tools · Window · Help`
+代表项：File(Open Project… ⌘O / Settings… ⌘, / Close Window ⇧⌘W) Edit(Find… ⌘F / Delete) View(Toggle Sidebar ⌘B / Toggle Bottom Panel ⌘J / Zoom In / Zoom Out) Navigate(Back ⌘[ / Forward ⌘]) Git(Commit… ⌘⏎ / Push… / Pull… / Fetch) Tools(Git Log / Worktrees…) Window(Minimize / Toggle Full Screen ⌃⌘F) Help(About GitRune)。**这是探针的代表项，不是最终菜单清单**（最终清单 M2 定）。
+
+**架构师亲跑**（不采信子 Agent 转述）：
+
+| 验收项                 | 命令                                                                                   | 结果                                                                                                                                                                                                                                                                                                                                   | 等级                             |
+| ---------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| 单测                   | `cargo test --bin t003_menu --locked`（`.. --nocapture`）                              | 4 passed / 0 failed（8 顶层 + 23 条目树；每项回调置 `last_action`+`counter`；快捷键与 keys_first 字段；view 文本）                                                                                                                                                                                                                     | T1（模型/树断言）                |
+| 脚本                   | `bash scripts/t003-menu.sh`                                                            | `EXIT=0`；`T003 HEADLESS DISPATCH OK`：`--script [{"t":0.05,"menu":"Git/Commit"}] --tree …` 后 tree 里 `last-action.text == "Last action: Git/Commit"`、`action-count.text == "Actions fired: 1"`（无脚本时是 `(none)` / `0`；不存在 id 时 rune 报 `unknown menu item: Git/Nope` 且 exit 2）→ **hub 按 id 派发到我们注册的回调是真的** | **T1**（状态变化）+ T2（树文本） |
+| 真实窗口               | 无参数启动 → 进程存活 7s，无 panic；CGWindowList 查到 owner `t003_menu` 窗口 `GitRune` | 窗口在屏                                                                                                                                                                                                                                                                                                                               | T2（窗口存在）                   |
+| **真实原生菜单栏弹出** | 截顶部菜单栏条 / 点开下拉                                                              | ❌ **未验证（环境阻断）**                                                                                                                                                                                                                                                                                                              | —                                |
+
+**为什么「真实菜单栏弹出」没拿到**：**GUI 会话处于锁屏**——`CGSessionCopyCurrentDictionary` → `CGSSessionScreenIsLocked=1`（架构师独立复核同样为 1），`lsappinfo front` = `loginwindow`；`screencapture -x -R 0,0,1680,32` 报 `could not create image from rect`；应用无法成为前台，所以「菜单栏出现 8 项、点击弹出下拉」这一人类路径没做成。子 Agent 没有用 osascript 硬点（System Events 也未授权），没有截整屏，没有伪造。
+**待补**：解锁后由用户或架构师重跑一次无参数 `t003_menu`（或最终 app），截屏确认菜单栏 8 项可点开。**记为 T-003 唯一遗留项**，不把它写成通过。
+
+**T-003 出口标准核对**：8 个菜单构建 + 回调经 hub 按 id 派发 ✅（T1）；「可点开下拉」的屏幕目视 **未验证（锁屏）** → **完成，带未验证项**。
