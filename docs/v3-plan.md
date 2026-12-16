@@ -81,6 +81,82 @@
 
 > 两个上游项目在此期间大幅推进，规划的技术前提需要更新。以下为实测数据。
 
+### 补 0：2026-12-16 再次更新（本节最新）
+
+| | 12-12 时 | **12-16 实测** |
+|---|---|---|
+| rune HEAD | `19a6eb99`（6,085 提交） | **`524fd7a980c6`（7,396 提交）**，+1,311 |
+| opencode-rune HEAD | `510b1be69`（4,684 提交） | **`015fd9139798`（4,945 提交）**，+261 |
+| opencode-rune pin 的 rune | `43cf9344`（12-12） | **`d1bc8097`（12-13）** |
+| opencode-rune pin 落后 rune HEAD | 20 个提交 | **1,022 个提交** |
+
+**`rune-kit-core` 组件数**：270 → 274（`d1bc8097`）→ **294**（HEAD）
+
+**`code_editor` 体量**（含测试）：
+
+| rev | 行数 |
+|---|---:|
+| `f93467e`（11-30，gitrune 锁定） | **不存在** |
+| `43cf9344`（12-12） | 8,128 |
+| `d1bc8097`（12-13） | 9,508 |
+| **`524fd7a98`（12-16，当前 HEAD）** | **25,517**（其中非测试 12,683） |
+
+**六天涨了 3 倍，且仍在快速演进。**
+
+新增的 `CodeEditor` 能力（从源码读到的 builder 方法）：
+`gutter_line_selection` `highlight_active_line` `highlight_matching_brackets` `indent` `tab_width`
+`use_tabs` `indent_with_tab` `handle_enter` `auto_indent` `auto_close_pairs` `line_home_end`
+`spellcheck` `multi_caret_click` `invalid` `read_only` `caret_color` `caret_blink` `caret_style`
+`on_edit` `on_submit` `on_key` `on_change` `on_input_selection` `on_input_press` `on_input_paste` …
+
+**多光标、自动缩进、括号自动配对、行首行尾逻辑——第二轮缺的编辑器能力现在都在。**
+
+### ⚠️ 重要信号：参考项目自己宣布 sunset
+
+opencode-rune 的最新提交（12-16 11:13，`015fd9139`）：
+
+```
+feat(desktop): add final sunset launch modal pointing to OpenCode Dev (#4112)
+```
+
+文案（`crates/opencode-i18n/locales/rune/en.json`）：
+
+> **"OpenCode Dev is now on Rune"**
+> "The blue OpenCode Dev app now runs on Rune with the latest changes. **This orange app will not be updated.**"
+
+`sunset.rs` 文件头注释：
+
+> Final sunset launch modal for the orange `OpenCode (Rune)` build, pointing users to the blue `OpenCode Dev` build now running on Rune.
+
+**这有两种解读，必须澄清**：
+
+| 解读 | 含义 | 对 gitrune 的影响 |
+|---|---|---|
+| **A（字面）** | orange 版 OpenCode (Rune) **这个产品**停更，用户被引导到 blue 版 OpenCode Dev；**blue 版仍在 Rune 上** | 参考项目的**代码**仍可参考（仍是 Rune + rune-kit） |
+| B（悲观） | Rune 路线要被放弃 | 那我们的整个目标失去意义 |
+
+**从字面看是 A 不是 B**——「blue OpenCode Dev 现在跑在 Rune 上」，说明 Rune 是目标平台而不是被抛弃的。sunset 的是 orange 这个**应用**，不是 Rune。
+
+**但要提醒**：参考项目**代码**还会不会继续更新，从这 1 个提交看不出来。12-16 当天除 sunset 外还有 4 个功能提交（session-view、timeline、web、updater），**代码仍在演进**。
+
+### 对本规划的影响
+
+| 项 | 12-12 结论 | 12-16 修正 |
+|---|---|---|
+| 锁定 rune rev | `43cf9344` | **`d1bc8097`**（参考项目最新 pin；组件 274→ 且 code_editor 从 8,128 涨到 9,508） |
+| 或锁最新 HEAD | 不推荐 | **看 T-012 探针结果**：HEAD 的 code_editor 有 25,517 行、294 组件、多光标/自动缩进 |
+| 参考项目规模 | 691,977 行 | **769,311 行**（+11%） |
+| 参考项目状态 | 活跃 | **orange 版已 sunset，但代码当日仍有 5 个提交** |
+
+**版本选择的建议**：
+
+- **A（保守）** 锁 `d1bc8097`：参考项目正式 pin 的，有 69 万→77 万行代码背书，但落后 HEAD 1,022 个提交
+- **B（激进）** 锁 HEAD `524fd7a98`：code_editor 从 9,508 涨到 25,517，功能更全（多光标等），但没有产品验证
+
+**我倾向先跑探针**（T-012）：在 HEAD 上编一次 `CodeEditor`，如果 5000 行文件能滚，就用 HEAD（拿到多光标等能力）；编不过或不稳，退回 `d1bc8097`。
+
+---
+
 ### 补 1：rune 已拆分组件库，并新增代码编辑器
 
 | | gitrune 锁定 `f93467e`（11-30） | 现行 `dev` `19a6eb9`（12-12） |
@@ -132,9 +208,9 @@ impl KitTheme {
 
 | | 规划时测得 | 2026-12-12 实测 | 变化 |
 |---|---:|---:|---|
-| Rust 总行数 | 442,579 | **691,977** | +56% |
-| 文件数 | 1,547 | **2,330** | +51% |
-| `apps/desktop` | 134,110 | **230,193** | +72% |
+| Rust 总行数 | 442,579 | 691,977 | **769,311**（12-16，较 12-12 +11%） |
+| 文件数 | 1,547 | 2,330 | **2,464** |
+| `apps/desktop` | 134,110 | 230,193 | **259,651** |
 | `shell/view` | 12,649 | **23,962** | +89% |
 | `shell/menus` | 1,582 | **1,971** | +25% |
 | `dialogs` | 2,231 | **2,615** | +17% |
@@ -154,23 +230,22 @@ impl KitTheme {
 
 这变成一个必须由架构师定的技术选型，见 A1 修订。
 
-### 补 5：版本策略（已定）
+### 补 5：版本策略（2026-12-16 修订）
 
-**推荐锁定 `43cf9344baae48b9dc776982f6ff8c32bfb366f1`。**
+12-12 时推荐锁 `43cf9344`；12-16 复核后，参考项目已把它升到 `d1bc8097`。
 
-理由：
+| 方案 | rev | 组件数 | code_editor | 结果 |
+|---|---|---:|---:|---|
+| 继续锁旧版 | `f93467e`（11-30） | — | **无** | ❌ 拿不到编辑器，重蹈第二轮 |
+| **参考项目 pin** | **`d1bc8097`（12-13）** | 274 | 9,508 行 | ✅ **保守推荐** |
+| **最新 dev HEAD** | **`524fd7a98`（12-16）** | **294** | **25,517 行** | ⚠️ 功能最全，但无人验证 |
 
-1. **这是参考项目当前正在用的 rev**（`opencode-rune/Cargo.toml` 实测），被 69 万行代码验证过。
-2. 它是 2026-12-12 01:01 的提交，**只比最新 `dev` HEAD 落后 20 个提交**，不算旧。
-3. 该 rev 上已实测确认：`rune-kit-core` **270 个导出**、`code_editor` **8,128 行**、`pub mod code_editor` 与 `pub use code_editor::{...}` 均在。
+**建议：以 T-012 探针为准，先试 HEAD。**
 
-| 方案 | 结果 |
-|---|---|
-| 继续锁 `f93467e`（11-30） | ❌ **拿不到 `CodeEditor`**，编辑器仍需自研，等于重蹈第二轮 |
-| 锁 `43cf9344`（12-12，参考项目在用） | ✅ **推荐** |
-| 追 `dev` HEAD `19a6eb9` | ⚠️ 最新但无人验证，多 20 个提交的新特性不是刚需 |
+- 探针在 HEAD 上编译通过、5000 行文件可滚动 → **锁 HEAD**（拿到多光标、自动缩进、括号自动配对等）
+- 探针失败或不稳 → **退回 `d1bc8097`**（参考项目 77 万行背书）
 
-**执行要求**：`Cargo.toml` 里写死完整 40 位 sha，并在 `docs/v3-plan.md` 记录；升级走独立任务。
+**执行要求**：`Cargo.toml` 写死完整 40 位 sha；升级走独立任务，不夹在功能开发里。
 
 ---
 
@@ -308,9 +383,9 @@ Tabs  Tooltip  Tree  icons
 
 ## 第四部分 架构决策
 
-### A1 UI 基础设施（2026-12-12 修订）
+### A1 UI 基础设施（2026-12-16 修订）
 
-**升级 rune 之后新增了 `rune-kit-core::CodeEditor`（8,128 行，含行号栏/折叠/括号匹配/语法高亮/滚动），这改变了编辑器的选型。**
+**升级 rune 之后新增了 `rune-kit-core::CodeEditor`（12-16：25,517 行含测试 / 非测试 12,683 行，含行号栏/折叠/括号匹配/语法高亮/滚动/多光标），这改变了编辑器的选型。**
 
 | 方案 | 编辑器来源 | 组件来源 | 成本 | 风险 |
 |---|---|---|---|---|
@@ -452,7 +527,7 @@ WindowTitlebar
 | T-008 | 原生菜单探针 | T-004 | 截图 |
 | T-009 | 设置页探针 | T-005 | 截图 |
 | T-010 | tokens → theme.rs（用 `KitTheme::new`） | — | 颜色映射 |
-| **T-011** | **升级 rune 到 `43cf9344`，改用 `rune-kit-core`** | — | `cargo build` 通过 |
+| **T-011** | **升级 rune：先在 HEAD `524fd7a98` 试，编不过退 `d1bc8097`** | — | `cargo build` 通过，rev 记进 Cargo.toml |
 | **T-012** | **`CodeEditor` 探针：5000 行文件滚动** | T-011 | 截图 + 视口高度 = 窗口高度 |
 
 ### M1 任务
@@ -545,7 +620,7 @@ open -a GitRune    # 然后鼠标操作
 | R4 | 又回到广度优先 | 高 | 中 | 明确不做清单 + M1 优先 |
 | R5 | vcs 模块 5 万行工作量被低估 | 高 | 中 | M3 才碰，按频率排 |
 | R6 | 引擎接口不足（如 diff 高亮） | 中 | 中 | M1-106 暴露后评估 |
-| **R7** | **升级后的 rune rev 尚未被任何产品验证** | 高 | 中 | 优先跟随参考项目已用的 `43cf9344`，而非最新 `dev` |
+| **R7** | **最新 dev HEAD 未被任何产品验证** | 高 | 中 | 先探针；失败退参考项目 pin 的 `d1bc8097` |
 | **R8** | **`rune-kit-core` API 还在变（12-10 才拆分）** | 中 | 高 | 锁死 rev + 记录 vendored commit，不追每日更新 |
 | **R9** | **参考项目 69 万行仍在高速演进，vendoring 会过时** | 中 | 高 | 记录快照 commit；升级走独立任务，不夹在功能开发里 |
 
@@ -560,7 +635,7 @@ open -a GitRune    # 然后鼠标操作
 | # | 决策 | 结论 | 依据 |
 |---|---|---|---|
 | **D-已定-1** | 观感权威 | **`main:src/styles/tokens.css`**，1,315 个变量，不许自创 | 你「不要改得面目全非」的直接要求 |
-| **D-已定-2** | rune 版本 | **锁 `43cf9344`**（参考项目在用的） | 该 rev 含 `code_editor`；`f93467e` 没有 |
+| **D-已定-2** | rune 版本 | **`d1bc8097` 或 HEAD `524fd7a98`，由 T-012 探针决定** | 两者都含 `code_editor`；`f93467e` 没有 |
 | **D-已定-3** | 菜单实现 | **原生菜单栏**（`rune::MenuItem`） | 手绘 `Menu` 第二轮实测 40 行溢出、12 项点不到 |
 
 ### 待定 1：D1 编辑器来源
