@@ -97,7 +97,7 @@
 | | 路径 | 规模 |
 |---|---|---|
 | **主参考** | `/Users/heoo0124/projsourcode/dsh_heoo/opencode/packages/desktop` | **2,548 rs / 825,764 行 / 99 MB** |
-| 历史归档 | `opencode-rune`（已归档，可删或留作对照） | 2,464 rs / 769,311 行 / 284 MB |
+| 历史归档 | `opencode-rune`（**已于 12-17 删除**；GitHub 上仍可查） | 2,464 rs / 769,311 行 / 284 MB |
 | rune 框架 | `/Users/heoo0124/projsourcode/dsh_heoo/rune` | HEAD `524fd7a98`（7,396 提交） |
 
 **`opencode` 整个仓库 1.3G，其中 1.0G 是 `.git` 历史，工作区 238M。参考只需要 `packages/desktop`。**
@@ -135,13 +135,13 @@ rune-kit = { package = "rune-kit-core", rev = "0519b5b2..." }
 | `apps/desktop/src/shell/menus` | 2,125 |
 | `apps/desktop/src/shell/input` | 1,081 |
 
-### `opencode-rune` 还能删吗
+### `opencode-rune` 删除记录（已完成）
 
 已逐文件对比（`diff -rq`）：归档仓独有的 46 个文件中，**没有我们要的东西**——
 `.DS_Store`、`sunset.rs`（转正弹窗，不需要）、`updater`（主仓库已改由 `rune-update` 接管）、
 空的 `examples/`、双仓同步脚本（转正后不需要）。
 
-**可以删，但建议先把规划里的路径引用改完再删。**
+**用户已于 2026-12-17 删除本地 `opencode-rune`（腾出 284 MB）。** 需要时仍可从 GitHub 重新克隆（仓库只读存档）。
 
 ---
 
