@@ -1,0 +1,41 @@
+[package]
+name = "gitrune-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# The application. Its own workspace: this shell is pinned to a Rune revision the Tauri
+# application does not use, and the two dependency graphs must not be resolved together.
+[workspace]
+members = []
+
+[workspace.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "0519b5b225613cdadf1c2b1938ebe2370e6fe075", default-features = false }
+rune-kit = { package = "rune-kit-core", git = "https://github.com/anomalyco/rune", rev = "0519b5b225613cdadf1c2b1938ebe2370e6fe075", default-features = false }
+
+[dependencies]
+# Base set copied from the reference product's workspace pin. The macOS GPU backend
+# (`metal-backend`) and the shader compiler are NOT in that base set: the desktop app adds them
+# per target, and without them Rune answers "no Apple GPU backend is enabled" on macOS.
+rune = { workspace = true, features = [
+    "cpu-boot",
+    "desktop-shell",
+    "devtools",
+    "hunspell",
+    "json",
+    "media",
+    "text-edit",
+    "metal-backend",
+    "metal-wgsl-compiler",
+    "png",
+    "svg",
+    "accessibility",
+] }
+# `code-editor` is what puts `CodeEditor` in the tree (rune-kit-core's default only ships
+# `syntax`); `syntax` is the rune-highlights lexer set behind it.
+rune-kit = { workspace = true, features = ["syntax", "code-editor"] }
+
+[[bin]]
+name = "gitrune-desktop"
+path = "src/main.rs"
