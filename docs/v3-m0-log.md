@@ -67,17 +67,17 @@
 
 ## 3. 任务状态
 
-| ID    | 任务                                                  | 状态                                                      | 证据等级                | 备注                                                         |
-| ----- | ----------------------------------------------------- | --------------------------------------------------------- | ----------------------- | ------------------------------------------------------------ |
-| T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`                                         | T1 + T2                 | 见下 §3.1                                                    |
-| T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清）                             | T1 + T2                 | 见 §3.2；新增风险 R-10                                       |
-| T-003 | 原生菜单栏探针                                        | ✅ 完成（T1；真实菜单栏弹出受锁屏阻断，未验证） `253749e` | T1                      | 见 §3.4                                                      |
-| T-004 | tokens → KitTheme                                     | ✅ 完成 `64d5a00`                                         | T1 + T2                 | 见 §3.7；`gitrune_theme()` 契约就绪                          |
-| T-005 | 组件盘点 `docs/v3-components.md`                      | ✅ 完成 `2f3f6b2`                                         | 源码计数（294/23 复算） | 见 §3.8                                                      |
-| T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                         | —（源码核对）           | 见 §3.3；纠任务书 5 处                                       |
-| T-007 | 设置页探针                                            | 进行中                                                    | —                       | 子 Agent `t007-settings`（qoder/dfmodel），依赖 T-004 已就绪 |
-| T-008 | 三栏布局探针                                          | ✅ 完成 `87bdcba`                                         | T1 + T2                 | 见 §3.5                                                      |
-| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | ✅ 完成 `4d31433`                                         | T1 + T2                 | 见 §3.6                                                      |
+| ID    | 任务                                                  | 状态                                                      | 证据等级                | 备注                                |
+| ----- | ----------------------------------------------------- | --------------------------------------------------------- | ----------------------- | ----------------------------------- |
+| T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`                                         | T1 + T2                 | 见下 §3.1                           |
+| T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清）                             | T1 + T2                 | 见 §3.2；新增风险 R-10              |
+| T-003 | 原生菜单栏探针                                        | ✅ 完成（T1；真实菜单栏弹出受锁屏阻断，未验证） `253749e` | T1                      | 见 §3.4                             |
+| T-004 | tokens → KitTheme                                     | ✅ 完成 `64d5a00`                                         | T1 + T2                 | 见 §3.7；`gitrune_theme()` 契约就绪 |
+| T-005 | 组件盘点 `docs/v3-components.md`                      | ✅ 完成 `2f3f6b2`                                         | 源码计数（294/23 复算） | 见 §3.8                             |
+| T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                         | —（源码核对）           | 见 §3.3；纠任务书 5 处              |
+| T-007 | 设置页探针                                            | ✅ 完成 `0f1bccf`                                         | T1 + T2                 | 见 §3.9；最后一个 M0 任务           |
+| T-008 | 三栏布局探针                                          | ✅ 完成 `87bdcba`                                         | T1 + T2                 | 见 §3.5                             |
+| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | ✅ 完成 `4d31433`                                         | T1 + T2                 | 见 §3.6                             |
 
 ### 3.1 T-001 验收记录（架构师亲跑，2026-12-17 00:38~00:41）
 
@@ -270,3 +270,64 @@ fixture = `crates/ide-vcs/src/{status,lib,history,write,cli}.rs` 用 `include_st
 5. 设置页：参考项目是 flat rail；kit 有 `Sidebar`/`SidebarRow`/`List`/`Switch`/`Select`/`Checkbox`/`Slider`/`TextInput`/`Field`——T-007 用它们。
 
 **T-005 出口标准核对**：`docs/v3-components.md` 存在、294 导出 ↔ 23 组件逐项有对应/缺口、数字可 30 秒复算 → **通过**。
+
+### 3.9 T-007 验收记录（2026-12-17 01:41）
+
+**子 Agent**：`t007-settings`（qoder/dfmodel）。产出 `apps/desktop/src/bin/t007_settings.rs`（517 行，独立 bin）、`apps/desktop/scripts/t007-settings.sh`（140 行）。中途架构师再次止血：该 Agent 46 步仍在 grep rune 源码，被要求「停止调研、现在就写」，并**降级授权**右侧只用已确认能编译的 `Button`/`Checkbox`/`Switch`（照抄 t004 的 `controls_row` 写法），`Select`/`Slider`/`TextInput`/`Radio` 不做。写后一次通过。
+
+**做了什么**：
+
+- 主题用 T-004 的契约：`State { theme: KitTheme, dark_theme: bool, … }`，`State::default()` 调一次 `theme::gitrune_theme()`；`view` 用 `cx.with_kit(&s.theme, |cx| { let k = cx.kit(); … })`；`btn-theme-next` 回调里只在切换时把 `s.theme` 替换为 `KitTheme::neutral()` 或 `theme::gitrune_theme()`（绝不每帧新建）。
+- 左导航：`col().w(220.0).h_full().key("settings-nav")` 包 `rune_kit::shell::{Sidebar, SidebarSection, SidebarRow}` —— `SidebarSection::new("Settings")` + 6 行 `SidebarRow::new(name).selected(..).on_select(..).build(&k).key("nav-<id>")`：`Appearance / Editor / Git / Version Control / Terminal / Tools`。
+- 右栏 `col().grow(1.0).key("settings-content")`：按 `s.selected` 显示该分类的 2~4 个控件，共 17 个可交互控件：`Button` ×6（主题切换、字号 +/−、tab 宽度循环、签名提交、shell 切换、重建索引）、`Checkbox` ×5（行号、紧凑、系统强调色、未跟踪文件、合并工具）、`Switch` ×4（auto-fetch、force-push、copy-on-select、reduce-motion）… 都走 `on_press`/`on_toggle` 写 `State`。
+- 整窗 `row().key("t007-root").w_full().h_full().fill(k.c.page)`。
+
+**架构师亲跑**（`bash scripts/t007-settings.sh` → `EXIT=0`，`T007 acceptance: PASS`；`cargo test --bin t007_settings -- --nocapture` → 4 passed；Rust `t007_settings.rs` 中 `#hex`/`rgb(` grep → 0 命中）：
+
+| 验收项              | 实测                                                                                                                                                                                                                                                                                                                       | 等级                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 左树（导航）        | tree：`settings-nav.rect=[0,0,220,720] role=group`；`sidebar-list role=list label="Settings"`；6 行 `['Appearance','Editor','Git','Version Control','Terminal','Tools']`，默认选中 `Appearance`；6 行都可见                                                                                                                | **T2**                                     |
+| 右控件              | `settings-content.rect=[220,0,880,720] role=group`；默认文本 `['Settings','Appearance','Theme','Theme: Islands Dark','Use system accent colour','Reduce motion']`（标题 + 分类 + 2 个控件）                                                                                                                                | **T2**                                     |
+| 点左导航 → 右栏切换 | `rt.try_click("nav-editor")` → `state.selected="editor"`，右栏文本变为 `['Settings','Editor','Font size','-','13 pt','+','Tab size','Tab size: 4','Show line numbers']`                                                                                                                                                    | **T1**（状态）+ T2（树文本）               |
+| 右控件真的生效      | `chk-use-accent → use_accent=false`；`chk-line-numbers → line_numbers=false`；`btn-font-larger → font_size 13→14`；`sw-auto-fetch → auto_fetch=false`；`btn-sign-commits → signed_commits=true`（全部 `rt.try_click` 一次命中）                                                                                            | **T1**                                     |
+| **主题可切**        | 点 `btn-theme-next`：`dark_theme true→false`、`theme.id()` 改变；根底色 `page_before=#191a1cff`（== `theme::tokens().bg_app` == tokens.css `--bg-app`）→ `page_after=#121314ff`（== `Kit::neutral(true).c.page`）；按钮文案 `Theme: Islands Dark` → `Theme: Neutral`；再点一次 → `page_again=#191a1cff`、`dark_theme=true` | **T1（状态）+ T2（渲染树 fill 实测变色）** |
+| 无告警              | tree `title="GitRune"`、`viewport=[1100.0,720.0]`、`warnings=[]`；`duplicate_keys()==[]`、`key_warnings()==Some([])`、`overflow_warnings()==[]`                                                                                                                                                                            | T2                                         |
+| 截图                | `/tmp/t007-settings.png` 2200×1440 @2x（61,987 B）；架构师目视：暗底，左「Settings」下 6 行（Appearance 高亮），右「Settings / Appearance / Theme」+ `Theme: Islands Dark` 按钮 + 复选框 + 开关，无溢出                                                                                                                    | **T2**                                     |
+| tokens.css 对照     | 脚本 python 从 `src/styles/tokens.css` 读 `--bg-app` → `#191a1cff`，与 tree 的 `t007-root.fill` 相等                                                                                                                                                                                                                       | T1                                         |
+
+**坑（记入，M1/M2 会用）**：
+
+1. **kit 的 token 颜色带过渡动画**：切主题后单次 `rt.frame(0.0)` 读到的 `fill` 还是旧值/中间插值（实测 `#191a1cff → #18191bff → #17181aff → … → #121314ff` 约 10+ 帧收敛）。测试里点完要先 `rt.settle_all()` 再 `rt.frame(0.0)`；`--snap` 自带 settle 不受影响。→ **M1 任何「切换后立刻断言颜色」的测试都要先 settle**。
+2. `Button::build(&k)` 根节点 `.text` 是 `None`（文案在子 `label` 元素）——断言按钮文案要读子树文本，不能读按钮自身 `text`。
+3. `SidebarRow::build(&k).key(..)` 仍保留 `role="listitem"` 与 `item_selected`。
+4. `Select`/`Slider`/`TextInput`/`Radio` 在本探针**未接入**（降级），不是说 kit 没有——T-005 文档 §3 列出它们存在；M1/M2 真正要用时再各自探。
+
+**T-007 出口标准核对**：「左树 + 右控件，主题可切」✅ → **通过**。
+
+---
+
+## 4. M0 收口（2026-12-17 01:42）
+
+| ID    | 任务                            | 出口标准                                    | 状态                                                    | 证据         | 提交      |
+| ----- | ------------------------------- | ------------------------------------------- | ------------------------------------------------------- | ------------ | --------- |
+| T-001 | rune `0519b5b2` + rune-kit-core | `cargo build` 通过；40 位 sha 进 Cargo.toml | ✅                                                      | T1 + T2      | `df9cc1f` |
+| T-002 | `CodeEditor` 探针 5000 行       | 视口不被撑破、可滚动、行号/折叠/语法高亮    | ✅（判据按故障模式澄清；R-10）                          | T1 + T2      | `1bfc8ae` |
+| T-003 | 原生菜单栏探针                  | 8 个菜单可点开                              | ✅ 构建/回调 T1；**屏幕弹出：未验证（锁屏）**           | T1 + 部分 T2 | `253749e` |
+| T-004 | tokens → `KitTheme`             | 核心色板与 tokens.css 一致                  | ✅ 50 token 0 mismatch                                  | T1 + T2      | `64d5a00` |
+| T-005 | 组件盘点                        | `docs/v3-components.md`：294 ↔ 23           | ✅                                                      | 源码复算     | `2f3f6b2` |
+| T-006 | 参考项目解剖                    | `docs/v3-reference.md`                      | ✅                                                      | 源码核对     | `68f11c9` |
+| T-007 | 设置页探针                      | 左树 + 右控件，主题可切                     | ✅（Select/Slider/TextInput 未接）                      | T1 + T2      | `0f1bccf` |
+| T-008 | 三栏布局探针                    | 三栏成形                                    | ✅                                                      | T1 + T2      | `87bdcba` |
+| T-009 | 应用骨架 + 窗口                 | 无参数启动出窗口                            | ✅ 进程 + WindowServer 窗口；**窗口截图未验证（锁屏）** | T1 + T2      | `4d31433` |
+
+**M0 出口（任务书 §5.1「9 项全绿才进 M1」）——架构师判定**：
+
+- 9/9 项都有可复跑的脚本与实测输出；除 T-003 的真实菜单栏弹出与 T-009 的真实窗口截图两处**屏幕目视项因 macOS 会话锁屏（`CGSSessionScreenIsLocked=1`，架构师复核两次）无法取证**外，其余全部 T1/T2 通过。
+- 这两项记为**待补（解锁后复跑 `scripts/t003-menu.sh` 的真实窗口段 / `scripts/t009-window.sh`）**，不写成通过。
+- **架构师建议**：技术路线（rune `0519b5b2` + `rune-kit-core` 的 `CodeEditor`/`Sidebar`/`SplitPane`/`TabStrip` + `KitTheme` from tokens.css + 原生 `MenuItem`）已被 9 个探针证明成立，可以进入 M1；前提是用户确认，并知悉两个新增风险：
+  - **R-10** `CodeEditor`（0519b5b2）内部输入面不虚拟化（5,160 行 = 92,880pt 布局盒，实测流畅；大文件 M2 再压测）。
+  - **R-11** 0.1.39 的 icons（607 个 expui 图标 / 879 SVG）在 kit 里无对应，是 M1/M2 最大自建项。
+  - 另有 T-003 的**菜单 8 项代表项**只是探针代表清单，最终菜单条目 M2 按 0.1.39 `src-tauri/src/menu.rs` 的 spec（13 顶层去 Code/Refactor/Build/Run）定。
+
+**9 个可复跑脚本（都在 `apps/desktop/scripts/`，从 `apps/desktop` 目录运行）**：
+`t002-code-editor.sh` `t003-menu.sh` `t004-theme.sh` `t007-settings.sh` `t008-layout.sh` `t009-window.sh`（T-001 为 `cargo build`；T-005/T-006 为文档）。
