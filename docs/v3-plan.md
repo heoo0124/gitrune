@@ -41,7 +41,7 @@
 
 **原因三：忽略了一个同栈的 44 万行参考项目**
 
-`opencode-rune`（本地 `/Users/heoo0124/projsourcode/dsh_heoo/opencode-rune`）：
+**主参考**：`/Users/heoo0124/projsourcode/dsh_heoo/opencode/packages/desktop`（2026-12-17 转正后的主仓库）。以下数字是归档期（`opencode-rune`）测得的，转正后见「第一部分补充2」。
 
 - 同一个 rune rev（`f93467e`）
 - 同一套 rune-kit
@@ -74,6 +74,74 @@
 两轮都把「删除 Tauri 构建链」当判据之一，于是它从结果变成了目标——判据达成，产品没达成。
 
 > **规矩**：不可逆动作排在用户验收之后。
+
+---
+
+## 第一部分补充2 2026-12-17：参考项目已转正迁入 opencode 主仓库
+
+**orange 版试验结束，Rune 桌面进入主产品线。**
+
+### 事实链
+
+| 时间 | 事件 |
+|---|---|
+| 12-16 11:13 | `opencode-rune` 加入 sunset 弹窗：blue `OpenCode Dev` 已跑在 Rune 上，**orange 版不再更新** |
+| 12-16 01:21 UTC | **`anomalyco/opencode-rune` 被归档**（GitHub `isArchived: true`） |
+| 12-16 15:53 UTC | **`anomalyco/opencode` 主仓库持续活跃**（`packages/desktop` 在其下） |
+| 12-17 | 本地拉取 `opencode` 主仓库完成 |
+
+**结论：Rune 没有被放弃，而是转正为主产品 OpenCode Dev 的实现。**
+
+### 新参考基线（本地）
+
+| | 路径 | 规模 |
+|---|---|---|
+| **主参考** | `/Users/heoo0124/projsourcode/dsh_heoo/opencode/packages/desktop` | **2,548 rs / 825,764 行 / 99 MB** |
+| 历史归档 | `opencode-rune`（已归档，可删或留作对照） | 2,464 rs / 769,311 行 / 284 MB |
+| rune 框架 | `/Users/heoo0124/projsourcode/dsh_heoo/rune` | HEAD `524fd7a98`（7,396 提交） |
+
+**`opencode` 整个仓库 1.3G，其中 1.0G 是 `.git` 历史，工作区 238M。参考只需要 `packages/desktop`。**
+
+### 转正后的 rune pin 与能力
+
+主仓库 `packages/desktop/Cargo.toml`：
+
+```toml
+rune = { git = ".../anomalyco/rune", rev = "0519b5b225613cdadf1c2b1938ebe2370e6fe075",
+         default-features = false,
+         features = ["cpu-boot", "desktop-shell", "devtools", "hunspell", "json", "media", "text-edit"] }
+rune-kit = { package = "rune-kit-core", rev = "0519b5b2..." }
+```
+
+| | `d1bc8097`（归档仓） | **`0519b5b2`（转正后）** | rune HEAD `524fd7a98` |
+|---|---:|---:|---:|
+| 日期 | 12-13 | **12-17 02:08** | 12-16 |
+| rune-kit-core 导出 | 274 | **294** | 294 |
+| `code_editor` 行数 | 9,508 | **24,189** | 25,517 |
+| 落后 rune HEAD | 1,022 | **32** | 0 |
+
+**`0519b5b2` 只落后 HEAD 32 个提交，且有 82 万行产品代码背书。这是新的推荐 rev。**
+
+注意：主仓库的 rune 依赖**多了 `rune-core`、`rune-text`**，而且 `rune` 的 features 是 `cpu-boot` / `desktop-shell` / `devtools` / `hunspell` / `json` / `media` / `text-edit`——不是归档仓那套 `accessibility` / `dbus` / `metal-backend` / `svg`。**迁移时要照抄主仓库的 features。**
+
+### 转正后的基础设施规模（`opencode/packages/desktop`）
+
+| 模块 | 行数 |
+|---|---:|
+| `apps/desktop/src/shell/view` | 30,794 |
+| `crates/opencode-ui/src` | 16,410 |
+| `crates/opencode-code-view/src` | 12,184 |
+| `apps/desktop/src/dialogs` | 3,008 |
+| `apps/desktop/src/shell/menus` | 2,125 |
+| `apps/desktop/src/shell/input` | 1,081 |
+
+### `opencode-rune` 还能删吗
+
+已逐文件对比（`diff -rq`）：归档仓独有的 46 个文件中，**没有我们要的东西**——
+`.DS_Store`、`sunset.rs`（转正弹窗，不需要）、`updater`（主仓库已改由 `rune-update` 接管）、
+空的 `examples/`、双仓同步脚本（转正后不需要）。
+
+**可以删，但建议先把规划里的路径引用改完再删。**
 
 ---
 
@@ -230,22 +298,36 @@ impl KitTheme {
 
 这变成一个必须由架构师定的技术选型，见 A1 修订。
 
-### 补 5：版本策略（2026-12-16 修订）
+### 补 5：版本策略（2026-12-17 定稿）
 
-12-12 时推荐锁 `43cf9344`；12-16 复核后，参考项目已把它升到 `d1bc8097`。
+演进过程：`43cf9344`（12-12）→ `d1bc8097`（12-13 归档仓 pin）→ **`0519b5b2`（12-17 主仓库 pin）**
 
 | 方案 | rev | 组件数 | code_editor | 结果 |
 |---|---|---:|---:|---|
-| 继续锁旧版 | `f93467e`（11-30） | — | **无** | ❌ 拿不到编辑器，重蹈第二轮 |
-| **参考项目 pin** | **`d1bc8097`（12-13）** | 274 | 9,508 行 | ✅ **保守推荐** |
-| **最新 dev HEAD** | **`524fd7a98`（12-16）** | **294** | **25,517 行** | ⚠️ 功能最全，但无人验证 |
+| 继续锁旧版 | `f93467e`（11-30） | — | **无** | ❌ 拿不到编辑器 |
+| 归档仓 pin | `d1bc8097`（12-13） | 274 | 9,508 行 | ⚠️ 过期（归档仓已 sunset） |
+| **主仓库 pin** | **`0519b5b2`（12-17 02:08）** | **294** | **24,189 行** | ✅ **推荐** |
+| 最新 dev HEAD | `524fd7a98`（12-16） | 294 | 25,517 行 | ⚠️ 只多 32 个提交，无产品验证 |
 
-**建议：以 T-012 探针为准，先试 HEAD。**
+**定论：锁 `0519b5b225613cdadf1c2b1938ebe2370e6fe075`。**
 
-- 探针在 HEAD 上编译通过、5000 行文件可滚动 → **锁 HEAD**（拿到多光标、自动缩进、括号自动配对等）
-- 探针失败或不稳 → **退回 `d1bc8097`**（参考项目 77 万行背书）
+理由：
+1. 它是**转正后主产品 `anomalyco/opencode` 当前 pin 的 rev**（82 万行代码在用）
+2. 只落后 rune HEAD **32 个提交**（不是 1,022 个）
+3. 该 rev 实测：`rune-kit-core` **294 导出**、`code_editor` **24,189 行**
 
-**执行要求**：`Cargo.toml` 写死完整 40 位 sha；升级走独立任务，不夹在功能开发里。
+**features 要照抄主仓库**（不是归档仓那套）：
+
+```toml
+rune = { git = ".../anomalyco/rune", rev = "0519b5b2...",
+         default-features = false,
+         features = ["cpu-boot", "desktop-shell", "devtools", "hunspell", "json", "media", "text-edit"] }
+rune-core = { ... }
+rune-text = { ..., features = ["text-full"] }
+rune-kit = { package = "rune-kit-core", ... }
+```
+
+**执行要求**：`Cargo.toml` 写死完整 40 位 sha；升级走独立任务。
 
 ---
 
@@ -392,7 +474,7 @@ Tabs  Tooltip  Tree  icons
 | **A（推荐）** | `rune-kit-core::CodeEditor` | `rune-kit-core`（270 导出） | 低 | 上游 API 尚新，需探针验证 |
 | B | `opencode-code-view`（9,784 行） | `opencode-ui`（13,849 行） | 中 | 需剥离 opencode 业务 |
 | C | 自研 | `rune-kit-core` | 高 | 两轮已证明会散架 |
-| D | 照搬整个 `opencode-rune/apps/desktop`（23 万行） | — | 极高 | 业务耦合，剥离 > 重写 |
+| D | 照搬整个 `opencode/packages/desktop`（82 万行） | — | 极高 | 业务耦合，剥离 > 重写 |
 
 **推荐 A。** 理由：
 
@@ -527,7 +609,7 @@ WindowTitlebar
 | T-008 | 原生菜单探针 | T-004 | 截图 |
 | T-009 | 设置页探针 | T-005 | 截图 |
 | T-010 | tokens → theme.rs（用 `KitTheme::new`） | — | 颜色映射 |
-| **T-011** | **升级 rune：先在 HEAD `524fd7a98` 试，编不过退 `d1bc8097`** | — | `cargo build` 通过，rev 记进 Cargo.toml |
+| **T-011** | **升级 rune 到 `0519b5b2`（主仓库 pin，只落后 HEAD 32 个提交），改用 `rune-kit-core`；失败退 HEAD `524fd7a98`** | — | `cargo build` 通过，rev 记进 Cargo.toml |
 | **T-012** | **`CodeEditor` 探针：5000 行文件滚动** | T-011 | 截图 + 视口高度 = 窗口高度 |
 
 ### M1 任务
@@ -620,7 +702,7 @@ open -a GitRune    # 然后鼠标操作
 | R4 | 又回到广度优先 | 高 | 中 | 明确不做清单 + M1 优先 |
 | R5 | vcs 模块 5 万行工作量被低估 | 高 | 中 | M3 才碰，按频率排 |
 | R6 | 引擎接口不足（如 diff 高亮） | 中 | 中 | M1-106 暴露后评估 |
-| **R7** | **最新 dev HEAD 未被任何产品验证** | 高 | 中 | 先探针；失败退参考项目 pin 的 `d1bc8097` |
+| **R7** | **最新 dev HEAD 未被任何产品验证** | 中 | 中 | 用主仓库 pin 的 `0519b5b2`（只落后 32 个提交，有 82 万行背书） |
 | **R8** | **`rune-kit-core` API 还在变（12-10 才拆分）** | 中 | 高 | 锁死 rev + 记录 vendored commit，不追每日更新 |
 | **R9** | **参考项目 69 万行仍在高速演进，vendoring 会过时** | 中 | 高 | 记录快照 commit；升级走独立任务，不夹在功能开发里 |
 
@@ -635,7 +717,7 @@ open -a GitRune    # 然后鼠标操作
 | # | 决策 | 结论 | 依据 |
 |---|---|---|---|
 | **D-已定-1** | 观感权威 | **`main:src/styles/tokens.css`**，1,315 个变量，不许自创 | 你「不要改得面目全非」的直接要求 |
-| **D-已定-2** | rune 版本 | **`d1bc8097` 或 HEAD `524fd7a98`，由 T-012 探针决定** | 两者都含 `code_editor`；`f93467e` 没有 |
+| **D-已定-2** | rune 版本 | **`0519b5b2`（主仓库 pin）**，失败再退 HEAD `524fd7a98` | 294 导出、code_editor 24,189 行；`f93467e` 没有编辑器 |
 | **D-已定-3** | 菜单实现 | **原生菜单栏**（`rune::MenuItem`） | 手绘 `Menu` 第二轮实测 40 行溢出、12 项点不到 |
 
 ### 待定 1：D1 编辑器来源
