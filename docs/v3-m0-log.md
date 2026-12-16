@@ -72,7 +72,7 @@
 | T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`                                         | T1 + T2       | 见下 §3.1                                   |
 | T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清）                             | T1 + T2       | 见 §3.2；新增风险 R-10                      |
 | T-003 | 原生菜单栏探针                                        | ✅ 完成（T1；真实菜单栏弹出受锁屏阻断，未验证） `253749e` | T1            | 见 §3.4                                     |
-| T-004 | tokens → KitTheme                                     | 进行中                                                    | —             | 子 Agent `t004-theme`（qoder/dfmodel）      |
+| T-004 | tokens → KitTheme                                     | ✅ 完成 `64d5a00`                                         | T1 + T2       | 见 §3.7；`gitrune_theme()` 契约就绪         |
 | T-005 | 组件盘点 `docs/v3-components.md`                      | 进行中                                                    | —             | 子 Agent `t005-components`（qoder/dfmodel） |
 | T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                         | —（源码核对） | 见 §3.3；纠任务书 5 处                      |
 | T-007 | 设置页探针                                            | 待派                                                      | —             | 依赖 T-004（`gitrune_theme()` 契约）        |
@@ -217,3 +217,35 @@ fixture = `crates/ide-vcs/src/{status,lib,history,write,cli}.rs` 用 `include_st
 **说明**：`t009-window.sh` 在**解锁**状态下只认 CG bounds ≥ 600×400（不达标即 FAIL）并能截 live PNG；锁屏时走 `CGSSessionScreenIsLocked==1` 才启用的 SLS 兜底并打印两份数字。脚本已确认退出前 kill 进程、`pgrep` 无残留（架构师复查：只有并行任务的 t008 快照进程短暂在跑）。
 
 **T-009 出口标准核对**：「无参数启动出窗口」✅ —— 进程无参启动存活 + WindowServer 报告名为 GitRune 的 1200×800 窗口（T1 进程 + T2 窗口）。解锁后的屏幕截图作为待补项记录。
+
+### 3.7 T-004 验收记录（2026-12-17 01:26）
+
+**子 Agent**：第一次派 `t004-theme`（qoder/dfmodel）在 rune 源码里漫游 43 步耗尽上下文预算、**未写任何文件**；重派 `t004-theme2`，任务单里由架构师把 `Palette` 68 个字段、`KitTheme/KitExt/Kit::with_ext` 签名、tokens.css 首块统计（337 条声明 / 218 直接 hex / 32 var）全部查好贴入，禁止再漫游，一次完成。
+**教训（记入）**：给 flash 级子 Agent 的任务单必须把「会用到的签名 + 数据结构」直接贴全，不能只给「去读某文档」——尤其当需要跨多个大文件找签名时。
+
+**产出**（全部新建）：`apps/desktop/src/lib.rs`（8 行，`pub mod theme`）、`apps/desktop/src/theme.rs`（559 行）、`apps/desktop/src/bin/t004_theme.rs`（358 行）、`apps/desktop/scripts/t004-theme.sh`（114 行）。
+
+**theme.rs 的公开契约（T-007 将调用）**：
+
+- `pub struct GitRuneTokens`（50 个字段，`Clone+Copy+Debug+PartialEq`，`impl KitExt`）
+- `pub fn tokens() -> GitRuneTokens`（从 `include_str!("../../../src/styles/tokens.css")` 的第一个裸 `:root` 块解析，`OnceLock` 缓存）
+- `pub fn tokens_of(k: &Kit) -> GitRuneTokens`（`k.ext::<GitRuneTokens>().into_owned()`）
+- `pub fn build(_env: &KitEnv) -> Kit`（以 `Kit::neutral(true)` 打底，填满 `Palette` 68 字段，`invalid_text: true`，`.with_ext(tokens)`；忽略 `env.dark`、永远 Islands Dark）
+- `pub fn gitrune_theme() -> KitTheme { KitTheme::new(build) }`（每次新 id——调用方存 state 复用）
+- `pub fn stats() -> TokenStats { declarations, colors, skipped }`
+- 顶部有一张 `Palette 字段 ← --css-token` 的完整映射表（page←--bg-app, bg_base←--bg-elev, text_base←--fg, bg_accent←--accent, border_strong←--border-strong, hover←--bg-hover, pressed←--bg-selected, knob←--control-off, knob_on←--accent, text_accent←--link, danger/warning/success/info 的 StateColors…；白/黑保留 neutral 的纯白纯黑）
+
+**架构师亲跑**（`bash scripts/t004-theme.sh` → `EXIT=0`；Rust 3 个文件 `grep -nE '#[0-9a-fA-F]{3,8}|rgb\('` → 0 命中）：
+
+| 验收项                               | 实测                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 等级                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 构建                                 | `cargo build --lib` OK；`cargo build --bin t004_theme` OK                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | T1                                      |
+| 单测                                 | `cargo test --bin t004_theme -- --nocapture` → **7 passed**：`TokenStats { declarations: 337, colors: 246, skipped: 91 }`；核心 token 不透明；`build()` 的 `c.page == t.bg_app`、`c.bg_base==t.bg_elev`、`c.text_base==t.fg`、`c.bg_accent==t.accent`、`c.danger.fg==t.danger`、`c.warning.fg==t.warning`、`c.success.fg==t.success`、`c.border_base==t.border_popup`、`c.border_strong==t.border_strong`、`c.hover==t.bg_hover`、`c.pressed==t.bg_selected`、`c.knob==t.control_off`、`c.knob_on==t.accent`、`c.text_muted==t.fg_muted`、`c.text_accent==t.link`；`tokens_of(&k)==t` 且 `ext_override::<GitRuneTokens>().is_some()`；`!= Kit::neutral(true).c.page`；`gitrune_theme().kit(env)` 同 env 同 `Rc` 缓存 | T1                                      |
+| **与 tokens.css 一致（独立双路径）** | 脚本内 python **独立**解析 `src/styles/tokens.css` 的第一个 `:root` 块里 217 条直接 hex → 与 `--tree /tmp/t004-theme-tree.json` 里 50 个 `swatch-*` 元素的 `fill` 字段逐一比对：`checked=50 mismatch=0`，`T004 TOKENS MATCH 50 swatches`。`title='GitRune'`、`viewport=[1200.0,760.0]`、`warnings=[]`                                                                                                                                                                                                                                                                                                                                                                                                                | **T1（渲染树填充色 == css 原值）** + T2 |
+| 截图                                 | `/tmp/t004-theme.png` 2400×1520 @2x（110,630 B）；架构师目视：暗底、标题「GitRune tokens → KitTheme」、多行色块网格（可辨 bg-app 深灰到底色 accent 蓝、danger 红等）、底部一行 kit 控件（Commit 按钮/复选框/开关）；无溢出                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | **T2**                                  |
+
+**派生（alpha）字段**：`submit_highlight`(.25) `submit_hover`(.85) `contrast_hover`(.12) `contrast_pressed`(.2) `scrim`(.6) `depth_top`(.08) `depth_bottom`(0.0)、四个状态色的 bg(.16)/border(.6)。**全部由 token 色 `.alpha()` 派生**，无自创色。
+**解析跳过**：337 条声明里 91 条非颜色（px/字体/color-mix/阴影/时长）+ 3 条 var 指向非颜色（`matched-brace-weight`、`shadow-stripe-tooltip`、`bg-button-primary-hover`）+ 1 条块内重复声明（`--bg-breakpoint-line` 后值生效）。50 个 `GitRuneTokens` 字段全部命中直接 hex，无 fallback。
+**Palette 68 字段里没有 `bg_selected`/`bg_hover` 这样的名字**——选中/悬停色走 `pressed`/`hover` 字段（映射表已写）。
+
+**T-004 出口标准核对**：「核心色板与 tokens.css 一致」✅（50 个核心 token 逐值比对 0 mismatch）→ **通过**。
