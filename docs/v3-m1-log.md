@@ -315,3 +315,14 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-301]`：`after ⌘W: docs=["src/lib.rs"]`、`after ⌥⌘W: docs=["c.txt"]`、`save_all -> 2` 两文件落盘、`zoom after ⌘0 = 1`、`find_active after ⌘G, ⇧⌘G = Some(0)`、`menu ids ok: Edit/CloseTab ⌘W, File/SaveAll ⇧⌘S, Edit/CloseOtherTabs (no shortcut)`、`[T-201] actions=26`。
 - 回归：t102…t110 + t201 + t202 + t203 + t204 + t205 + t206 + t207 + t208 全部 exit 0。提交见 git log。
 - **未验证**：真实桌面窗口里 ⌘W/⇧⌘S/⌘0/⌘G 的物理按键（headless `--script key` 与 lib 测试 `handle_command_key` 已验证键位匹配）。
+
+## T-302 验收记录（2026-12-17 13:12）M3-2 Blame
+
+**子 Agent**：`t302-blame`（qoder/dfmodel）。**产出**：`engine.rs` +34（`Engine::blame(abs, text, revision)` → `ide_vcs::Repo::blame(abs, text, rev, encoding_rs::UTF_8)`；测试 `blame_attributes_each_line_to_its_commit`）；`app.rs` +163（`CentreView::Blame`；`blame_lines`/`blame_rel`/`blame_error`；`show_blame()`（dirty 时用内存 buffer 做 `current_text`，`push_nav(s)` 后 `s.centre = CentreView::Blame`；无文档 → status "Blame: no file open" 留在编辑器）；`blame_pane`（`blame-pane`/`blame-titlebar`/`blame-title` "Blame — rel"/`blame-list`/`blame-row-<i>` + `-line`/`-id`（7 位短哈希；全 0 提交显示 `--------`）/`-author`/`-summary`）；`center_body` 顶部 Blame 分支；+3 测试）；`menu.rs` +7/−3（`Tools/Blame` 快捷键 `mod+alt+b` keys_first；t201 计数 27）；`scripts/t302-blame.sh`（85 行）。
+**子 Agent 如实报告**：`workbench_runtime` 3 元组解构修正；`blame_pane` 的 `let mut panel` → `let panel`（unused_mut 警告清零）。
+**架构师亲跑**（`bash scripts/t302-blame.sh` → EXIT=0；**90 passed** = 86 + 1 engine + 3 app）：
+
+- 真实二进制 `--script [tap src, tap src/lib.rs, menu Tools/Blame]` → `blame-title 'Blame — src/lib.rs'`、`blame-row-0 id 7 位 / author 'T' / summary 'blame fixture'`、**row count 2**、`warnings []`；tree：`blame-pane [240,92,960,493.36]`、`blame-row-0 [240,120,960,20]`、`blame-row-1 [240,141,960,20]`。
+- 单测 `[T-302]`：`blame lines=[("98c571d","Test","first"),("98c571d","Test","first"),("66f1e32","Test","second")]`；`blame with in-memory edit: ["Test","Test","Test","Not Committed Yet"]`；`after blame: centre=Blame len=2`；`blame row 0: id="21a124f" author="Test" summary="two lines"`；`dirty blame: [("Test","one line"),("Not Committed Yet","")]`；`blame with no file: centre=Editor status="Blame: no file open"`；Back 回 Editor、Forward 回 Blame。
+- 回归：t102…t110 + t201 + t202 + t203 + t204 + t205 + t206 + t207 + t208 全部 exit 0（t301-shortcuts 按任务单从 t302 列表移除避免两层嵌套；t301 已在自身验收跑过）。提交见 git log。
+- **未验证**：真实桌面窗口里 ⌥⌘B 物理按键（headless `--script menu` + lib `fire_menu` 已验证）。
