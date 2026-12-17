@@ -117,3 +117,18 @@ test result: ok. 7 passed; 0 failed
 - 单测打印：`[T-104] top-level treeitems=["docs", "src", "README.md"]`、`[T-104] after expand: ["docs", "src", "src/lib.rs", "src/main.rs", "README.md"]`、`[T-104] opened via tree: rel=src/lib.rs editor-title="src/lib.rs"`。
 - 截图 `/tmp/t104-tree.png` 2400×1600：架构师目视——左侧 Project 侧栏显示带展开箭头/文件图标的 `docs`、`src`、`README.md` 三行；中栏 No file open；底栏 Git/Commit/Log。
 - 回归：t102 / t103 / t107 / t108 均 exit 0。
+
+## T-105 验收记录（2026-12-17 10:15）
+
+**子 Agent**：`t105-changes`（qoder/dfmodel），一次通过（贴代码法）。**产出**：`app.rs` 1632 → 1885 行（+268/−15）；`scripts/t105-changes.sh`（60 行）；`scripts/t103-workbench.sh` 2 行（git tab 不再有 `bottom-content` → required 元组改 `changes-list`、删 `bottom-content == "Changes"` 断言；**经架构师复核，合理最小**）。
+
+**实现**：`App.changes: Vec<ide_vcs::FileStatus>`、`App.selected_change: Option<String>`；`refresh_changes(s)`（`engine.status()`；选中项不再变更则清；失败清空 + status_message）——在 `open_project` Ok 分支 `reload_tree(s)` 之后、切到 `t-git` tab 的 `on_select` 里调用；`change_color(t: &GitRuneTokens, kind)`（Added|Untracked→`vcs_added`，Modified|Renamed→`vcs_modified`，Deleted→`vcs_deleted`，Ignored→`vcs_ignored`，Conflicted→`vcs_conflict`）；`change_letter`（A/M/D/R/U/I/C）；`changes_list(s,k)`：`changes-list`（`col` 满高）内含每变更一行 `change-<i>`（22pt、`on_press(|s| s.selected_change = Some(rel))`、选中 `.fill(k.c.hover)` 否则 `k.c.bg_deep`）+ 字母徽标 `change-<i>-staged` / `change-<i>-unstaged`（`k.ty.mono` + 对应 vcs 色；staged 字母在前）+ 路径 `change-<i>-path`；空 → `changes-empty` "No changes"。`bottom-body`：`git` tab → `changes_list(s,k)`；`commit`/`log` 仍 `bottom-content` 占位。
+**坑**：`Palette` 没有 `bg_selected`（用 `k.c.hover`）；`clicking_recent_opens_workbench` 的 required keys 里 `bottom-content` 改为 `changes-list`。
+
+**架构师亲跑**（`bash scripts/t105-changes.sh` → `EXIT=0`，`T105 acceptance: PASS`；`cargo test --lib` → **35 passed**，+6：列表、颜色、点选、空态、回 git tab 刷新、选中被清）：
+
+- 真实二进制 `--tree`（仓库：`a.txt` 已修改、`new.txt` 未跟踪）：`change-0` 文本 `a.txt`、字母 `M` 颜色 `#70aeffff`（= `--vcs-modified`）、rect `[252,622.36,936,22]`；`change-1` 文本 `new.txt`、字母 `U` 颜色 `#73bd79ff`（= `--vcs-added`）；两行均在 `pane-bottom` 内；`changes-empty` 不存在；`warnings=[]`。
+- `--script` `{"type":"tap","key":"change-1"}` → `change-1.fill` `#191a1cff` → `#2e2f30ff`（选中高亮），`change-0` 不变；单测 `selected_change == Some("new.txt")`。
+- 单测 `[T-105]`：`changes=["a.txt","new.txt"]`、`letters: change-0="M" change-1="U"`、`after returning to git tab: ["a.txt","late.txt","new.txt"]`（切回 git tab 重读 status 见到新文件）。
+- 截图 `/tmp/t105-changes.png` 2400×1600：架构师目视底部 Git tab 列出两行带字母徽标的变更。
+- 回归：t102 / t103 / t104 / t107 / t108 全部 exit 0；真实 recent.json mtime 不变。
