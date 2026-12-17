@@ -134,6 +134,39 @@ pub struct App {
     pub settings_open: bool,
     /// The id of the last native menu action that ran (diagnostic; T-201).
     pub last_menu_action: String,
+    // —— Settings window state (T-203; the T-007 probe page bound to the real app) ——
+    /// Selected settings category id (`appearance`, `editor`, …).
+    pub settings_selected: &'static str,
+    /// Editor font size in points.
+    pub settings_font_size: f32,
+    /// Editor tab size.
+    pub settings_tab_size: usize,
+    /// Whether the editor shows line numbers.
+    pub settings_line_numbers: bool,
+    /// Appearance: use the system accent colour.
+    pub settings_use_accent: bool,
+    /// Appearance: reduce motion.
+    pub settings_reduce_motion: bool,
+    /// Git: auto-fetch remotes.
+    pub settings_auto_fetch: bool,
+    /// Git: compact status bar.
+    pub settings_compact: bool,
+    /// Git: sign commits.
+    pub settings_signed_commits: bool,
+    /// Version Control: list untracked files.
+    pub settings_show_untracked: bool,
+    /// Version Control: confirm force push.
+    pub settings_confirm_force_push: bool,
+    /// Terminal: shell name.
+    pub settings_shell: String,
+    /// Terminal: copy on select.
+    pub settings_copy_on_select: bool,
+    /// Tools: how often the index was rebuilt.
+    pub settings_index_rebuilds: u32,
+    /// Tools: use an external merge tool.
+    pub settings_merge_tool: bool,
+    /// Whether `App::theme` is GitRune's Islands Dark (true) or rune's neutral kit (false).
+    pub settings_dark_theme: bool,
 }
 
 impl App {
@@ -169,6 +202,22 @@ impl App {
             bottom_collapsed: false,
             settings_open: false,
             last_menu_action: String::new(),
+            settings_selected: "appearance",
+            settings_font_size: 13.0,
+            settings_tab_size: 4,
+            settings_line_numbers: true,
+            settings_use_accent: true,
+            settings_reduce_motion: false,
+            settings_auto_fetch: true,
+            settings_compact: false,
+            settings_signed_commits: false,
+            settings_show_untracked: true,
+            settings_confirm_force_push: true,
+            settings_shell: "zsh".to_owned(),
+            settings_copy_on_select: true,
+            settings_index_rebuilds: 0,
+            settings_merge_tool: false,
+            settings_dark_theme: true,
         }
     }
 }

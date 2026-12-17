@@ -48,9 +48,16 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         )
         .keys_first(),
         keyed(
-            act("File/Settings", "Settings…", "File", |s: &mut App, _tx: &mut Tx| {
-                // T-201: records the request; the Settings shared window arrives in T-203.
+            act("File/Settings", "Settings…", "File", |s: &mut App, tx: &mut Tx| {
+                if s.settings_open {
+                    return;
+                }
                 s.settings_open = true;
+                tx.open_shared_window(
+                    rune::SharedWindowSpec::new("settings", "Settings", crate::settings::SETTINGS_SIZE, crate::settings::settings_view)
+                        .min_size((760.0, 520.0))
+                        .on_close(|s: &mut App, _tx| s.settings_open = false),
+                );
             }),
             "mod+,",
         )
