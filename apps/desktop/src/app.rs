@@ -871,6 +871,9 @@ pub fn save_current(s: &mut App) -> bool {
                 doc.dirty = false;
             }
             s.status_message = format!("Saved {rel}");
+            // A save changes the file relative to HEAD/index: refresh the Git tab's change list
+            // so Commit (which requires a non-empty `changes`) sees the just-saved file (T-208).
+            refresh_changes(s);
             true
         }
         Err(error) => {
@@ -2333,6 +2336,27 @@ mod tests {
         println!("[T-108] git diff --name-only: {changed:?} status --porcelain: {porcelain:?}");
         assert!(changed.contains("src/lib.rs"), "git sees the file modified: {changed:?}");
         assert!(porcelain.contains(" M src/lib.rs"), "git status shows src/lib.rs modified: {porcelain:?}");
+        // T-208: the save also refreshed the Git tab's change list, so Commit (which needs a
+        // non-empty `changes`) no longer answers "Nothing to commit" right after a save.
+        let listed: Vec<&str> = rt.state.changes.iter().map(|c| c.rel_path.as_str()).collect();
+        println!("[T-208] changes after save: {listed:?}");
+        assert!(listed.contains(&"src/lib.rs"), "a save refreshes App.changes: {listed:?}");
+    }
+
+    #[test]
+    fn t208_save_then_commit_from_the_commit_tab_commits_the_saved_file() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("t208-save-commit");
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        rt.state.current_mut().unwrap().code.replace_text("// t208 edited\n");
+        assert!(save_current(&mut rt.state), "save ok");
+        assert!(rt.state.changes.iter().any(|c| c.rel_path == "src/lib.rs"), "save refreshed changes");
+        rt.state.commit_message = TextEdit::new("t208 save then commit");
+        commit_all(&mut rt.state);
+        println!("[T-208] after save→commit: status={:?} commit_status={:?}", rt.state.status_message, rt.state.commit_status);
+        let log = git(&repo, &["log", "--format=%s", "-1"]);
+        assert_eq!(log.trim(), "t208 save then commit", "commit created from the just-saved file");
+        assert!(rt.state.status_message.starts_with("Committed "), "status: {:?}", rt.state.status_message);
     }
 
     #[test]
