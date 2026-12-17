@@ -145,6 +145,13 @@ pub struct App {
     pub stashes: Vec<ide_vcs::Stash>,
     /// A stash list read error, shown in place of the list.
     pub stash_error: String,
+    /// IDE-side change lists of the project (`<repo>/.gitrune/changelists.json`; T-304).
+    pub changelists: ide_vcs::ChangelistState,
+    /// Change-list UI error (shown in the Git tab's chip row when non-empty).
+    pub changelist_error: String,
+    /// The change list the Git tab currently shows: a list id, or `"all"` for every change
+    /// (T-304). `changelists.active` stays a real list id — it is where moved changes go.
+    pub active_changelist: String,
     /// UI zoom applied through `Cx::zoom` (View → Zoom In/Out). 1.0 = unzoomed.
     pub zoom: f32,
     /// Whether the bottom panel is collapsed (View → Toggle Bottom Panel; drawn from T-202).
@@ -237,6 +244,9 @@ impl App {
             log_error: String::new(),
             stashes: Vec::new(),
             stash_error: String::new(),
+            changelists: ide_vcs::ChangelistState::initial(),
+            changelist_error: String::new(),
+            active_changelist: ide_vcs::changelists::DEFAULT_ID.to_owned(),
             zoom: 1.0,
             bottom_collapsed: false,
             settings_open: false,
@@ -346,6 +356,9 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.blame_error.clear();
             s.stashes.clear();
             s.stash_error.clear();
+            s.changelists = s.engine.changelists().unwrap_or_else(|_| ide_vcs::ChangelistState::initial());
+            s.active_changelist = s.changelists.active.clone();
+            s.changelist_error.clear();
             // GITRUNE_OPEN_FILE=<repo-relative path>: open one file right after the project
             // (automation / snapshots; once the T-104 tree exists the real click path is the tree).
             let open_rel = std::env::var_os("GITRUNE_OPEN_FILE").filter(|rel| !rel.is_empty());
@@ -448,6 +461,93 @@ pub fn refresh_changes(s: &mut App) {
             s.status_message = format!("Status failed: {error}");
         }
     }
+}
+
+/// Reloads the change lists from `.gitrune/changelists.json` (used after external edits).
+pub fn reload_changelists(s: &mut App) {
+    match s.engine.changelists() {
+        Ok(state) => {
+            s.changelists = state;
+            s.active_changelist = s.changelists.active.clone();
+            s.changelist_error.clear();
+        }
+        Err(error) => s.changelist_error = error,
+    }
+}
+
+fn save_changelists(s: &mut App) {
+    if let Err(error) = s.engine.save_changelists(&s.changelists) {
+        s.changelist_error = format!("Save failed: {error}");
+    }
+}
+
+/// The list a changed file belongs to: its recorded list, else the active one.
+pub fn changelist_of<'a>(s: &'a App, rel: &str) -> &'a str {
+    s.changelists
+        .files
+        .get(rel)
+        .map(String::as_str)
+        .filter(|id| s.changelists.lists.iter().any(|l| l.id == *id))
+        .unwrap_or(s.changelists.active.as_str())
+}
+
+/// Whether the change row at `rel` is shown under the viewed list (or "All").
+pub fn in_active_changelist(s: &App, rel: &str) -> bool {
+    s.active_changelist == "all" || changelist_of(s, rel) == s.active_changelist
+}
+
+/// Switch the viewed change list (`"all"` shows every change). Choosing a real list also makes
+/// it the active one (the target of [`move_selected_to_changelist`]) and persists the choice;
+/// `"all"` is a view filter only and leaves `changelists.active` untouched.
+pub fn select_changelist(s: &mut App, id: &str) {
+    s.active_changelist = id.to_owned();
+    if id == "all" {
+        return;
+    }
+    s.changelists.active = id.to_owned();
+    save_changelists(s);
+}
+
+/// Creates "Changelist N" and makes it active; persists. Changes that were already present
+/// stay in the previously active list: unassigned ones are pinned to it, so the new list
+/// starts empty and changes that appear later belong to the new active list.
+pub fn new_changelist(s: &mut App) {
+    let previous = s.changelists.active.clone();
+    let existing: Vec<String> =
+        s.changes.iter().map(|c| c.rel_path.clone()).filter(|rel| !rel.starts_with(".gitrune")).collect();
+    let mut n = s.changelists.lists.len();
+    loop {
+        n += 1;
+        let id = format!("cl-{n}");
+        if !s.changelists.lists.iter().any(|l| l.id == id) {
+            for rel in existing {
+                s.changelists.files.entry(rel).or_insert_with(|| previous.clone());
+            }
+            s.changelists.lists.push(ide_vcs::Changelist { id: id.clone(), name: format!("Changelist {n}"), comment: String::new() });
+            s.changelists.active = id.clone();
+            s.active_changelist = id;
+            save_changelists(s);
+            s.status_message = format!("New changelist: Changelist {n}");
+            return;
+        }
+    }
+}
+
+/// Moves the selected change row (`selected_change`) into the active change list; persists.
+pub fn move_selected_to_changelist(s: &mut App) {
+    let Some(rel) = s.selected_change.clone() else {
+        s.status_message = "Select a change first".into();
+        return;
+    };
+    if s.changelists.active == "all" {
+        s.status_message = "Pick a changelist first".into();
+        return;
+    }
+    let active = s.changelists.active.clone();
+    s.changelists.files.insert(rel.clone(), active.clone());
+    save_changelists(s);
+    let name = s.changelists.lists.iter().find(|l| l.id == active).map(|l| l.name.clone()).unwrap_or(active);
+    s.status_message = format!("Moved {rel} to {name}");
 }
 
 /// Absolute paths of every changed file (both staged and unstaged), for `Engine::stage`.
@@ -688,12 +788,48 @@ fn change_letter(kind: ide_vcs::ChangeKind) -> &'static str {
 fn changes_list(s: &App, k: &Kit) -> El {
     let t = crate::theme::tokens_of(k);
     let mut list = col().key("changes-list").w_full().h_full().min_h(0.0).gap(2.0);
+    // Change-list chips (T-304): "All", every list, then "New" and "Move here".
+    let mut chips = row().key("changelist-bar").w_full().gap(6.0).items_center().child(
+        Button::new("All")
+            .variant(if s.active_changelist == "all" { ButtonVariant::Submit } else { ButtonVariant::Ghost })
+            .on_press(|s: &mut App| select_changelist(s, "all"))
+            .build(k)
+            .key("cl-chip-all"),
+    );
+    for l in &s.changelists.lists {
+        let id = l.id.clone();
+        let active = s.active_changelist == l.id;
+        chips = chips.child(
+            Button::new(l.name.clone())
+                .variant(if active { ButtonVariant::Submit } else { ButtonVariant::Ghost })
+                .on_press(move |s: &mut App| select_changelist(s, &id))
+                .build(k)
+                .key(format!("cl-chip-{}", l.id)),
+        );
+    }
+    chips = chips
+        .child(Button::new("New").variant(ButtonVariant::Ghost).on_press(|s: &mut App| new_changelist(s)).build(k).key("cl-new"))
+        .child(Button::new("Move here").variant(ButtonVariant::Ghost).on_press(|s: &mut App| move_selected_to_changelist(s)).build(k).key("cl-move"));
+    list = list.child(chips);
+    if !s.changelist_error.is_empty() {
+        list = list.child(text(s.changelist_error.clone()).key("changelist-error").font(k.ty.small).color(k.c.danger.fg));
+    }
     if s.changes.is_empty() {
         return list.child(
             text("No changes").key("changes-empty").font(k.ty.ui).color(k.c.text_muted),
         );
     }
-    for (i, c) in s.changes.iter().enumerate() {
+    let mut shown = 0usize;
+    for c in &s.changes {
+        // IDE-side state directory is never listed as a change (T-304).
+        if c.rel_path.starts_with(".gitrune") {
+            continue;
+        }
+        if !in_active_changelist(s, &c.rel_path) {
+            continue;
+        }
+        let i = shown;
+        shown += 1;
         let stage_kind = c.staged;
         let work_kind = c.unstaged;
         let staged_letter = stage_kind.map(change_letter).unwrap_or("");
@@ -4083,5 +4219,88 @@ mod tests {
         assert!(rt.state.stashes.is_empty(), "the entry was dropped");
         assert_eq!(rt.state.status_message, "Dropped stash@{0}");
         assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "t103\n", "drop does not restore the edit");
+    }
+
+    #[test]
+    fn changelist_chips_filter_the_git_tab_and_persist_across_reopen() {
+        let (_tmp, repo, mut rt) = workbench_runtime("t304-cl");
+        std::fs::write(repo.join("b.txt"), "b\n").unwrap();
+        std::fs::write(repo.join("c.txt"), "c\n").unwrap();
+        refresh_changes(&mut rt.state);
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        println!("[T-304] git tab keys: {:?}", ks.iter().filter(|k| k.starts_with("change-") || k.starts_with("cl-")).collect::<Vec<_>>());
+        for k in ["changes-list", "change-0", "change-1", "cl-chip-all", "cl-chip-default", "cl-new", "cl-move"] {
+            assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
+        }
+        // new changelist → active, persists
+        rt.try_click("cl-new").expect("clicking New");
+        settle(&mut rt);
+        println!("[T-304] after New: lists={:?} active={:?} status={:?}", rt.state.changelists.lists.iter().map(|l| (l.id.clone(), l.name.clone())).collect::<Vec<_>>(), rt.state.changelists.active, rt.state.status_message);
+        assert_eq!(rt.state.changelists.lists.len(), 2, "default + Changelist 2");
+        assert_eq!(rt.state.changelists.active, "cl-2", "the new list is active");
+        assert!(rt.state.status_message.contains("New changelist"), "status: {:?}", rt.state.status_message);
+        // the new list is empty → the rows are filtered out
+        let ks = keys(&live_elements(&rt));
+        assert!(!ks.iter().any(|k| k == "change-0"), "no change rows in an empty list: {ks:?}");
+        // pick a change (select its row under All), then move it to the active list
+        rt.try_click("cl-chip-all").unwrap();
+        settle(&mut rt);
+        rt.try_click("change-0").expect("clicking change-0");
+        settle(&mut rt);
+        let moved = rt.state.selected_change.clone().expect("a change is selected");
+        assert!(fire_menu(&mut rt.state, "Git/MoveToChangelist"));
+        settle(&mut rt);
+        println!("[T-304] moved {moved:?} → active list; files={:?}", rt.state.changelists.files);
+        assert_eq!(rt.state.changelists.files.get(&moved).map(String::as_str), Some("cl-2"));
+        rt.try_click("cl-chip-cl-2").unwrap();
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        let rows: Vec<&String> = ks.iter().filter(|k| k.starts_with("change-") && k.ends_with("-path")).collect();
+        println!("[T-304] cl-2 rows: {rows:?}");
+        assert_eq!(rows.len(), 1, "only the moved file shows under cl-2: {rows:?}");
+        // the file on disk is persisted and reloaded on the next open
+        let file = repo.join(".gitrune").join("changelists.json");
+        assert!(file.is_file(), "changelists.json persisted at {}", file.display());
+        let mut app2 = App::new(std::env::temp_dir().join("gitrune-t304-reload-recents"));
+        open_project(&mut app2, &repo);
+        settle(&mut rt);
+        println!("[T-304] reopened: lists={} active={:?} files={:?}", app2.changelists.lists.len(), app2.changelists.active, app2.changelists.files);
+        assert_eq!(app2.changelists.lists.len(), 2, "reloaded lists");
+        assert_eq!(app2.changelists.active, "cl-2", "reloaded active");
+        assert_eq!(app2.changelists.files.get(&moved).map(String::as_str), Some("cl-2"), "reloaded assignment");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn changelist_move_without_a_selected_change_reports_and_all_shows_everything() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("t304-none");
+        assert!(rt.state.selected_change.is_none());
+        assert!(fire_menu(&mut rt.state, "Git/MoveToChangelist"));
+        settle(&mut rt);
+        println!("[T-304] move without selection: status={:?}", rt.state.status_message);
+        assert_eq!(rt.state.status_message, "Select a change first");
+        // "All" shows everything regardless of the active list
+        assert!(fire_menu(&mut rt.state, "Git/NewChangelist"));
+        settle(&mut rt);
+        assert_eq!(rt.state.active_bottom, "git", "the bottom tab stays on Git");
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "cl-chip-cl-2"));
+        select_changelist(&mut rt.state, "all");
+        settle(&mut rt);
+        assert!(in_active_changelist(&rt.state, "a.txt"), "All shows any file");
+        assert_eq!(changelist_of(&rt.state, "a.txt"), "cl-2", "an unassigned file belongs to the active list");
+    }
+
+    #[test]
+    fn default_list_is_changes_and_reopen_without_a_file_keeps_the_default() {
+        let (_tmp, repo, mut rt) = workbench_runtime("t304-default");
+        assert_eq!(rt.state.changelists.lists.len(), 1);
+        assert_eq!(rt.state.changelists.lists[0].id, "default");
+        assert_eq!(rt.state.changelists.lists[0].name, "Changes");
+        assert_eq!(rt.state.changelists.active, "default");
+        assert!(!repo.join(".gitrune").join("changelists.json").exists(), "no file until something is saved");
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "cl-chip-default"));
+        select_changelist(&mut rt.state, "default");
+        assert!(repo.join(".gitrune").join("changelists.json").is_file(), "selecting persists the state file");
     }
 }

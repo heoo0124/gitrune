@@ -198,6 +198,31 @@ impl Engine {
     pub fn stash_drop(&self, index: u32) -> EngineResult<()> {
         self.project()?.repo.stash_drop(index).map_err(|e| e.to_string())
     }
+
+    // ---- changelists (T-304) ----
+
+    /// `<repo>/.gitrune/changelists.json`: where IDE-side change lists live.
+    fn changelist_file(&self) -> EngineResult<PathBuf> {
+        Ok(self.project()?.root.join(".gitrune").join("changelists.json"))
+    }
+
+    /// Loads the project's change-list state (defaults to one "Changes" list when absent).
+    pub fn changelists(&self) -> EngineResult<ide_vcs::ChangelistState> {
+        Ok(ide_vcs::changelists::load(&self.changelist_file()?))
+    }
+
+    /// Persists the change-list state; also keeps `.gitrune/` out of version control.
+    pub fn save_changelists(&self, state: &ide_vcs::ChangelistState) -> EngineResult<()> {
+        let dir = self.project()?.root.join(".gitrune");
+        let _ = ide_vcs::changelists::ensure_ignored(&dir, &["/shelf/", "/changelists.json"]);
+        ide_vcs::changelists::save(&dir.join("changelists.json"), state).map_err(|e| e.to_string())
+    }
+
+    /// The repository-relative path of a changed file's absolute `path` (for change-list keys).
+    pub fn rel_path(&self, abs: &Path) -> EngineResult<String> {
+        let root = &self.project()?.root;
+        Ok(abs.strip_prefix(root).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|_| abs.to_string_lossy().into_owned()))
+    }
 }
 
 #[cfg(test)]
@@ -611,5 +636,38 @@ mod tests {
         let left = engine.stashes().unwrap();
         println!("[T-303] after drop: {:?}", left.iter().map(|s| (s.index, s.message.clone())).collect::<Vec<_>>());
         assert_eq!(left.len(), 1, "{left:?}");
+    }
+
+    #[test]
+    fn changelists_default_then_save_and_load_roundtrip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        write_file(&repo_dir.join("a.txt"), "a\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "init"]);
+        let mut engine = Engine::new(base_dir.join("recents"));
+        engine.open(&repo_dir).unwrap();
+        let initial = engine.changelists().unwrap();
+        println!("[T-304] initial changelists: lists={:?} active={}", initial.lists.iter().map(|l| (l.id.clone(), l.name.clone())).collect::<Vec<_>>(), initial.active);
+        assert_eq!(initial.lists.len(), 1, "one default list");
+        assert_eq!(initial.active, ide_vcs::changelists::DEFAULT_ID);
+        assert_eq!(initial.lists[0].name, ide_vcs::changelists::DEFAULT_NAME);
+        let mut state = initial.clone();
+        state.lists.push(ide_vcs::Changelist { id: "cl-2".into(), name: "Feature".into(), comment: String::new() });
+        state.files.insert("a.txt".into(), "cl-2".into());
+        state.active = "cl-2".into();
+        engine.save_changelists(&state).unwrap();
+        let file = repo_dir.join(".gitrune").join("changelists.json");
+        assert!(file.is_file(), "changelists.json written at {}", file.display());
+        let loaded = engine.changelists().unwrap();
+        assert_eq!(loaded.lists.len(), 2, "{loaded:?}");
+        assert_eq!(loaded.active, "cl-2");
+        assert_eq!(loaded.files.get("a.txt").map(String::as_str), Some("cl-2"));
+        let ignored = std::fs::read_to_string(repo_dir.join(".gitrune").join(".gitignore")).unwrap_or_default();
+        println!("[T-304] .gitrune/.gitignore: {ignored:?}");
+        assert!(ignored.contains("changelists.json"), "changelists.json is ignored: {ignored:?}");
+        assert_eq!(engine.rel_path(&repo_dir.join("a.txt")).unwrap(), "a.txt");
     }
 }
