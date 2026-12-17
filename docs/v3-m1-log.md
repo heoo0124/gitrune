@@ -268,3 +268,14 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-205]`：`after ⌘F: find_open=true keys_has_find_bar=true`；`query="main" matches=1 active=Some(0) status="1 of 1"`；`after Enter: active=Some(1) sel="foo"`；`status after wrap: "1 of 3"`；`no-match status="No matches"`；切 tab 后 `matches=0`。
 - 回归：t102…t110 + t201 + t202 + t203 + t204 全部 exit 0。提交见 git log。
 - **未验证**：真实 macOS 窗口里 FindBar autofocus（headless 靠显式 `tx.focus("query")` 修好并验证）。
+
+## T-207 验收记录（2026-12-17 12:47）
+
+**子 Agent**：`t207-menu2`（qoder/dfmodel）。**产出**：`engine.rs` +83（`fetch()`/`pull(rebase)`/`push(force_with_lease,set_upstream)`/`worktrees() -> Vec<(PathBuf, Option<String>, bool)>`，`ide_core::CancellationToken::new()`）；`Cargo.toml` +1 行 `ide-core = { path = "../../crates/ide-core" }`（`Cargo.lock` 由 cargo 自动 +1 行）；`app.rs` +288（`nav_back`/`nav_forward` 栈 + `push_nav`/`nav_back`/`nav_forward`/`apply_nav_point`；`git_fetch`/`git_pull`/`git_push`/`list_worktrees`；`open_project` 清空；`push_nav` 在 `open_file` 新文档分支、tab `on_select`、`show_diff` 调用）；`menu.rs` +46/−24（Navigate Back/Forward、Git Push/Pull/Fetch、Tools/Worktrees 接真函数；Edit 加 `Edit/Cut`/`Edit/Copy`/`Edit/Paste` 三个 action 经 `tx.send_key(Key::Command('x'/'c'/'v') + cmd)`，无快捷键；t201 测试更新为 23 actions）；`scripts/t207-menu2.sh`（新）。
+**子 Agent 如实报告的偏差**：① `workbench_runtime` 返回 3 元组不是 4 → 解构修正；② 新导航清 Forward 的测试要打开**未打开过**的 `notes.txt`（重开已开文件走去重早退，不 `push_nav`，符合设计）；③ `fire_menu` 用 `Tx::default()` 时 `tx.open_folder` 请求不会登记到 runtime → 该测试改用 `rt.update(|s, tx| item.invoke(s, tx))` 让 runtime 的 `tx` 触发，`rt.resolve_file_dialog(Some(repo_b))` 返回 `Ok(())` 且 root 变为 `repo-b`。
+**架构师亲跑**（`bash scripts/t207-menu2.sh` → EXIT=0；`cargo test --lib` → **79 passed** = 72 + 2 engine + 5 app）：
+
+- 单测 `[T-207]`：`Edit menu: ["Edit/Find", "", "Edit/Cut", "Edit/Copy", "Edit/Paste", "", "Edit/Delete"]`；`after Git/Push: status="Pushed"`；`after Back: centre=Editor doc=Some("src/lib.rs")`；`after Git/Fetch: status="Fetched all remotes"`；`after Git/Pull: status="Pulled" log_len=2`；`worktrees status="Worktrees: …/repo-t103-t207-wt [main] (main)"`；`fetch+pull brought b.txt: Ok("two\n")`。
+- 真实二进制：`--script [menu File/OpenProject, file-dialog repo2]` → `workbench-root-path ['/tmp/t207.…/repo2']`；`--script [menu Tools/Worktrees]` → `workbench-status "Worktrees: /private/tmp/…/repo1 [main] (main)"`；`--script [menu Git/Push]` → `workbench-status "Pushed"` 且 `git -C remote.git branch --list` = `* main`。
+- 回归：t102…t110 + t201 + t202 + t203 + t204 + t205 全部 exit 0。提交见 git log。
+- **未验证**：`Edit/Cut|Copy|Paste` 的剪贴板实际效果（`tx.send_key` 只排队给焦点控件；headless 菜单 invoke 不落盘）——由 `t201_1` 证明 invoke 不 panic + Edit 菜单含三项且无快捷键；`Navigate/Back|Forward` 在真实窗口的 ⌘[ / ⌘] 快捷键未手工按过（lib 测试用 `fire_menu` 调 action）。
