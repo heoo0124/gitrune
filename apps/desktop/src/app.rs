@@ -883,15 +883,87 @@ pub fn save_current(s: &mut App) -> bool {
     }
 }
 
+/// Saves every dirty document (⌘⇧S). Reports one line: how many were written, or the first error.
+pub fn save_all(s: &mut App) -> usize {
+    let original = s.active_doc;
+    let dirty: Vec<usize> = s
+        .open_docs
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.dirty)
+        .map(|(i, _)| i)
+        .collect();
+    if dirty.is_empty() {
+        s.status_message = "Nothing to save".into();
+        return 0;
+    }
+    let mut saved = 0usize;
+    let mut first_error = None;
+    for index in dirty {
+        s.active_doc = index;
+        if save_current(s) {
+            saved += 1;
+        } else if first_error.is_none() {
+            first_error = Some(s.status_message.clone());
+        }
+    }
+    s.active_doc = original.min(s.open_docs.len().saturating_sub(1));
+    s.status_message = match first_error {
+        Some(error) => error,
+        None => format!("Saved {saved} file(s)"),
+    };
+    saved
+}
+
+/// Closes every editor tab except the active one (⌥⌘W). Unsaved edits in the others are dropped.
+pub fn close_other_docs(s: &mut App) {
+    if s.open_docs.len() <= 1 {
+        return;
+    }
+    let keep = s.open_docs[s.active_doc].rel.clone();
+    let dropped = s.open_docs.len() - 1;
+    s.open_docs.retain(|d| d.rel == keep);
+    s.active_doc = 0;
+    refind(s);
+    s.status_message = format!("Closed {dropped} tab(s)");
+}
+
 /// Command-key handling shared by the window (`AppSpec::on_key`) and the focused `CodeEditor`:
-/// ⌘S saves the open document, anything else is left to the focused control.
+/// ⌘S saves (⇧⌘S saves every dirty document), ⌘F opens Find, ⌘G / ⇧⌘G step through its matches,
+/// ⌘W closes the active tab (⌥⌘W closes the others), ⌘0 resets the UI zoom; anything else is
+/// left to the focused control.
 pub fn handle_command_key(s: &mut App, ev: &rune::KeyEvent) -> bool {
     if ev.is_command('s') {
-        save_current(s);
+        if ev.mods.shift {
+            save_all(s);
+        } else {
+            save_current(s);
+        }
         return true;
     }
     if ev.is_command('f') {
         open_find(s);
+        return true;
+    }
+    // ⌘G / ⇧⌘G: next / previous find match while the find bar is open.
+    if ev.is_command('g') && s.find_open {
+        step_match(s, !ev.mods.shift);
+        return true;
+    }
+    // ⌘W closes the active editor tab (⌥⌘W closes every other tab).
+    if ev.is_command('w') {
+        if ev.mods.alt {
+            close_other_docs(s);
+        } else {
+            let index = s.active_doc;
+            close_doc(s, index);
+        }
+        return true;
+    }
+    // ⌘0 resets the UI zoom to 1.0 (the runtime reports ⌘0 as Key::Command('0'), a plain "0"
+    // coming through as text is matched too).
+    if ev.mods.cmd && (ev.key == rune::Key::Command('0') || ev.key == rune::Key::Text("0".into())) {
+        s.zoom = 1.0;
         return true;
     }
     false
@@ -3547,5 +3619,130 @@ mod tests {
         assert!(gutter_after[1] < gutter.rect[1] - 1.0, "gutter content moved up: {:?} -> {:?}", gutter.rect, gutter_after);
         assert!(rt.overflow_warnings().is_empty(), "overflow after scroll: {:?}", rt.overflow_warnings());
         println!("[T-206] big-file stress: PASS (open/first-frame plus a 20k-line wheel scroll)");
+    }
+
+    #[test]
+    fn cmd_w_closes_the_active_tab_and_alt_cmd_w_closes_the_others() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, repo, src, mut rt) = editor_runtime("t301-close");
+        let main_rs = repo.join("src/main.rs");
+        std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+        open_file(&mut rt.state, &src);
+        open_file(&mut rt.state, &main_rs);
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 2);
+        assert_eq!(rt.state.current().unwrap().rel, "src/main.rs");
+        // ⌘W closes src/main.rs (the active tab) and falls back to src/lib.rs
+        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('w'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }));
+        settle(&mut rt);
+        println!("[T-301] after ⌘W: docs={:?} active={}", rt.state.open_docs.iter().map(|d| d.rel.clone()).collect::<Vec<_>>(), rt.state.active_doc);
+        assert_eq!(rt.state.open_docs.len(), 1, "⌘W closed the active tab");
+        assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs");
+        // add two more tabs, then ⌥⌘W keeps only the active one
+        std::fs::write(repo.join("b.txt"), "b\n").unwrap();
+        std::fs::write(repo.join("c.txt"), "c\n").unwrap();
+        open_file(&mut rt.state, &repo.join("b.txt"));
+        open_file(&mut rt.state, &repo.join("c.txt"));
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 3);
+        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('w'), mods: Mods { cmd: true, logo: true, alt: true, ..Mods::default() } }));
+        settle(&mut rt);
+        println!("[T-301] after ⌥⌘W: docs={:?}", rt.state.open_docs.iter().map(|d| d.rel.clone()).collect::<Vec<_>>());
+        assert_eq!(rt.state.open_docs.len(), 1, "⌥⌘W closed the other tabs");
+        assert_eq!(rt.state.current().unwrap().rel, "c.txt", "the active tab survived");
+        assert!(rt.state.status_message.contains("Closed 2"), "status: {:?}", rt.state.status_message);
+        assert!(live_elements(&rt).iter().any(|e| e.key.as_deref() == Some("t-c.txt")), "the surviving tab is in the tree");
+    }
+
+    #[test]
+    fn cmd_shift_s_saves_every_dirty_tab_and_cmd_0_resets_the_zoom() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, repo, src, mut rt) = editor_runtime("t301-saveall");
+        let main_rs = repo.join("src/main.rs");
+        std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+        open_file(&mut rt.state, &src);
+        open_file(&mut rt.state, &main_rs);
+        settle(&mut rt);
+        // dirty both documents in the model
+        rt.state.open_docs[0].code.replace_text("// edited lib\n");
+        rt.state.open_docs[0].dirty = true;
+        rt.state.open_docs[1].code.replace_text("// edited main\n");
+        rt.state.open_docs[1].dirty = true;
+        let saved = save_all(&mut rt.state);
+        println!("[T-301] save_all -> {saved}; disk lib={:?} main={:?}", std::fs::read_to_string(&src).unwrap(), std::fs::read_to_string(&main_rs).unwrap());
+        assert_eq!(saved, 2, "both dirty documents were written");
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), "// edited lib\n");
+        assert_eq!(std::fs::read_to_string(&main_rs).unwrap(), "// edited main\n");
+        assert!(rt.state.open_docs.iter().all(|d| !d.dirty), "no document is dirty after Save All");
+        // ⌘⇧S through the key handler on a clean set reports Nothing to save
+        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() } }));
+        assert_eq!(rt.state.status_message, "Nothing to save", "status: {:?}", rt.state.status_message);
+        // ⌘0 resets the zoom
+        rt.state.zoom = 1.7;
+        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('0'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }));
+        println!("[T-301] zoom after ⌘0 = {}", rt.state.zoom);
+        assert_eq!(rt.state.zoom, 1.0, "⌘0 resets the zoom");
+        settle(&mut rt);
+        assert!(live_info(&rt, "workbench-root").rect[2] > 1199.0, "the layout is back to 1200 wide");
+    }
+
+    #[test]
+    fn cmd_g_and_shift_cmd_g_step_through_find_matches() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, src, mut rt) = editor_runtime("t301-findg");
+        std::fs::write(&src, "foo one\nfoo two\nfoo three\n").unwrap();
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        open_find(&mut rt.state);
+        rt.state.find_query.replace_text("foo");
+        refind(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(rt.state.find_matches.len(), 3);
+        assert_eq!(rt.state.find_active, Some(0));
+        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }));
+        assert_eq!(rt.state.find_active, Some(1), "⌘G goes to the next match");
+        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() } }));
+        println!("[T-301] find_active after ⌘G, ⇧⌘G = {:?}", rt.state.find_active);
+        assert_eq!(rt.state.find_active, Some(0), "⇧⌘G goes back");
+        // ⌘G without an open find bar is not consumed (the editor keeps the key)
+        close_find(&mut rt.state);
+        assert!(!handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }), "⌘G outside the find bar is not ours");
+    }
+
+    #[test]
+    fn close_tab_and_save_all_exist_in_the_native_menus_with_their_shortcuts() {
+        let items = crate::menu::menu_items();
+        let by = |id: &str| items.iter().find(|i| i.item_id() == id).unwrap_or_else(|| panic!("missing {id}"));
+        let w: rune::Shortcut = "mod+w".parse().unwrap();
+        assert_eq!(by("Edit/CloseTab").key_equivalent_shortcut(), Some(&w), "Edit/Close Tab is ⌘W");
+        let s: rune::Shortcut = "shift+mod+s".parse().unwrap();
+        assert_eq!(by("File/SaveAll").key_equivalent_shortcut(), Some(&s), "File/Save All is ⇧⌘S");
+        assert!(by("Edit/CloseOtherTabs").key_equivalent_shortcut().is_none(), "Close Other Tabs has no shortcut");
+        println!("[T-301] menu ids ok: Edit/CloseTab ⌘W, File/SaveAll ⇧⌘S, Edit/CloseOtherTabs (no shortcut)");
+    }
+
+    #[test]
+    fn script_driven_cmd_w_and_cmd_shift_s_work_through_the_runtime() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, repo, src, mut rt) = editor_runtime("t301-runtime");
+        let main_rs = repo.join("src/main.rs");
+        std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+        rt.on_key = Some(|s, ev, tx| on_key(s, ev, tx));
+        open_file(&mut rt.state, &src);
+        open_file(&mut rt.state, &main_rs);
+        settle(&mut rt);
+        rt.key(KeyEvent { key: Key::Command('w'), mods: Mods { cmd: true, logo: true, ..Mods::default() } });
+        settle(&mut rt);
+        println!("[T-301] runtime ⌘W: docs={:?}", rt.state.open_docs.iter().map(|d| d.rel.clone()).collect::<Vec<_>>());
+        assert_eq!(rt.state.open_docs.len(), 1, "⌘W through the runtime closed a tab");
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "t-src/lib.rs"));
+        assert!(!keys(&live_elements(&rt)).iter().any(|k| k == "t-src/main.rs"));
+        let doc = rt.state.current_mut().unwrap();
+        doc.code.replace_text("// runtime save all\n");
+        doc.dirty = true;
+        rt.key(KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() } });
+        settle(&mut rt);
+        println!("[T-301] runtime ⇧⌘S: disk={:?}", std::fs::read_to_string(&src).unwrap());
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), "// runtime save all\n", "⇧⌘S wrote the active document");
     }
 }

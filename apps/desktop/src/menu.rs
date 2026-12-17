@@ -63,6 +63,9 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         )
         .keys_first(),
         MenuItem::separator().menu("File"),
+        keyed(act("File/SaveAll", "Save All", "File", |s: &mut App, _tx: &mut Tx| {
+            crate::app::save_all(s);
+        }), "shift+mod+s").keys_first(),
         keyed(
             act("File/CloseWindow", "Close Window", "File", |_s: &mut App, tx: &mut Tx| tx.close_window()),
             "mod+shift+w",
@@ -90,6 +93,13 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         MenuItem::separator().menu("Edit"),
         act("Edit/Delete", "Delete", "Edit", |_s: &mut App, tx: &mut Tx| {
             tx.send_key(KeyEvent { key: Key::Delete, mods: Mods::default() });
+        }),
+        keyed(act("Edit/CloseTab", "Close Tab", "Edit", |s: &mut App, _tx: &mut Tx| {
+            let index = s.active_doc;
+            crate::app::close_doc(s, index);
+        }), "mod+w").keys_first(),
+        act("Edit/CloseOtherTabs", "Close Other Tabs", "Edit", |s: &mut App, _tx: &mut Tx| {
+            crate::app::close_other_docs(s);
         }),
         // ---- View ----
         keyed(act("View/ToggleSidebar", "Toggle Sidebar", "View", |s: &mut App, _tx: &mut Tx| s.sidebar.toggle()), "mod+b").keys_first(),
@@ -153,10 +163,10 @@ mod tests {
         }
         let tops_ref: Vec<&str> = tops.iter().map(String::as_str).collect();
         assert_eq!(tops_ref, ["File", "Edit", "View", "Navigate", "Git", "Tools", "Window", "Help"]);
-        assert_eq!(actions.len(), 23, "{actions:?}");
+        assert_eq!(actions.len(), 26, "{actions:?}");
         let ids: Vec<&str> = actions.iter().map(|(id, _)| id.as_str()).collect();
         for want in [
-            "File/OpenProject", "File/Settings", "File/CloseWindow", "Edit/Find", "Edit/Cut", "Edit/Copy", "Edit/Paste", "Edit/Delete",
+            "File/OpenProject", "File/Settings", "File/SaveAll", "File/CloseWindow", "Edit/Find", "Edit/Cut", "Edit/Copy", "Edit/Paste", "Edit/Delete", "Edit/CloseTab", "Edit/CloseOtherTabs",
             "View/ToggleSidebar", "View/ToggleBottomPanel", "View/ZoomIn", "View/ZoomOut",
             "Navigate/Back", "Navigate/Forward", "Git/Commit", "Git/Push", "Git/Pull", "Git/Fetch",
             "Tools/GitLog", "Tools/Worktrees", "Window/Minimize", "Window/ToggleFullScreen", "Help/About",
@@ -181,7 +191,7 @@ mod tests {
             assert_eq!(s.last_menu_action, item.item_id(), "action records its own id");
             fired += 1;
         }
-        assert_eq!(fired, 23);
+        assert_eq!(fired, 26);
         println!("[T-201] fired {fired} actions, last={}", s.last_menu_action);
     }
 
