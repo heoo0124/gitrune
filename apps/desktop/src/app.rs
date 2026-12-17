@@ -37,7 +37,7 @@ use rune::{Cx, El, ScrollSpec, TextEdit, col, el, row, text};
 use rune_kit::shell::{
     PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip,
 };
-use rune_kit::{Button, CodeEditor, Kit, KitCx, KitTheme};
+use rune_kit::{Button, ButtonVariant, CodeEditor, Kit, KitCx, KitTheme, TextInput};
 use rune_kit::{FileNode, Tree, TreeItem, TreeModel};
 use rune_kit::diff::{DiffLook, DiffState, DiffView, parse};
 
@@ -117,6 +117,11 @@ pub struct App {
     pub diff: DiffState,
     /// Whether the last parsed diff had no files (drives the "No changes to show" placeholder).
     pub diff_empty: bool,
+    /// The Commit tab's message model (`TextInput` edits it in place).
+    pub commit_message: TextEdit,
+    /// Result of the last commit action, shown under the message field: `Committed <short id>` or
+    /// the engine's error text.
+    pub commit_status: String,
 }
 
 impl App {
@@ -144,6 +149,8 @@ impl App {
             centre: CentreView::Editor,
             diff: DiffState::default(),
             diff_empty: true,
+            commit_message: TextEdit::default(),
+            commit_status: String::new(),
         }
     }
 }
@@ -198,6 +205,8 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.centre = CentreView::Editor;
             s.diff = DiffState::default();
             s.diff_empty = true;
+            s.commit_message = TextEdit::default();
+            s.commit_status.clear();
             s.route = Route::Workbench;
             reload_tree(s);
             refresh_changes(s);
@@ -305,6 +314,66 @@ pub fn refresh_changes(s: &mut App) {
     }
 }
 
+/// Absolute paths of every changed file (both staged and unstaged), for `Engine::stage`.
+fn changed_abs_paths(s: &App) -> Vec<PathBuf> {
+    s.changes.iter().map(|c| c.path.to_path_buf()).collect()
+}
+
+/// Stages every changed file (the Commit tab's "Stage all").
+pub fn stage_all(s: &mut App) {
+    if s.changes.is_empty() {
+        s.commit_status = "Nothing to stage".into();
+        return;
+    }
+    let paths = changed_abs_paths(s);
+    match s.engine.stage(&paths) {
+        Ok(()) => {
+            refresh_changes(s);
+            s.commit_status = format!("Staged {} file(s)", paths.len());
+        }
+        Err(error) => s.commit_status = format!("Stage failed: {error}"),
+    }
+}
+
+/// Stages whatever is still unstaged and commits the index with the message in the Commit tab.
+/// On success the message clears, the changes list and commit status refresh; on failure the
+/// message is kept so the user can retry.
+pub fn commit_all(s: &mut App) {
+    let message = s.commit_message.text.trim().to_owned();
+    if message.is_empty() {
+        s.commit_status = "Commit message is empty".into();
+        return;
+    }
+    if s.changes.is_empty() {
+        s.commit_status = "Nothing to commit".into();
+        return;
+    }
+    // Stage the not-yet-staged entries so "Commit" means what it says; already-staged files keep
+    // their partial state (`git add -A` on them is a no-op for identical content).
+    let unstaged: Vec<PathBuf> = s
+        .changes
+        .iter()
+        .filter(|c| c.unstaged.is_some())
+        .map(|c| c.path.to_path_buf())
+        .collect();
+    if !unstaged.is_empty() {
+        if let Err(error) = s.engine.stage(&unstaged) {
+            s.commit_status = format!("Stage failed: {error}");
+            return;
+        }
+    }
+    match s.engine.commit(&message) {
+        Ok(id) => {
+            let short: String = id.chars().take(7).collect();
+            s.commit_message = TextEdit::default();
+            refresh_changes(s);
+            s.commit_status = format!("Committed {short}");
+            s.status_message = format!("Committed {short}");
+        }
+        Err(error) => s.commit_status = format!("Commit failed: {error}"),
+    }
+}
+
 /// The colour for a change kind, from GitRune's tokens (`--vcs-*`): added / untracked green-ish,
 /// modified blue, deleted/conflicted grey/red.
 fn change_color(t: &crate::theme::GitRuneTokens, kind: ide_vcs::ChangeKind) -> rune::Color {
@@ -384,6 +453,60 @@ fn changes_list(s: &App, k: &Kit) -> El {
         list = list.child(row_el);
     }
     list
+}
+
+/// The Commit tab: message field, action buttons and the last action's result.
+fn commit_panel(s: &App, k: &Kit) -> El {
+    let mut panel = col()
+        .key("commit-panel")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .gap(8.0)
+        .child(
+            TextInput::new(&s.commit_message)
+                .label("Commit message")
+                .placeholder("Commit message")
+                .on_edit(|s: &mut App| &mut s.commit_message)
+                .on_submit(|s: &mut App, _tx| commit_all(s))
+                .build(k)
+                .key("commit-message"),
+        )
+        .child(
+            row()
+                .key("commit-actions")
+                .w_full()
+                .gap(8.0)
+                .items_center()
+                .child(
+                    Button::new("Commit")
+                        .variant(ButtonVariant::Submit)
+                        .on_press(|s: &mut App| commit_all(s))
+                        .build(k)
+                        .key("btn-commit"),
+                )
+                .child(
+                    Button::new("Stage all")
+                        .on_press(|s: &mut App| stage_all(s))
+                        .build(k)
+                        .key("btn-stage-all"),
+                )
+                .child(
+                    Button::new("Refresh")
+                        .on_press(|s: &mut App| refresh_changes(s))
+                        .build(k)
+                        .key("btn-refresh-changes"),
+                ),
+        );
+    if !s.commit_status.is_empty() {
+        panel = panel.child(
+            text(s.commit_status.clone())
+                .key("commit-status")
+                .font(k.ty.small)
+                .color(k.c.text_muted),
+        );
+    }
+    panel
 }
 
 /// Loads the diff of `rel` into `App::diff` and shows the diff view in the centre pane. A staged
@@ -788,13 +911,13 @@ fn workbench(s: &App, k: &Kit) -> El {
                 .min_h(0.0)
                 .px(12.0)
                 .pt(8.0)
-                .child(if s.active_bottom == "git" {
-                    changes_list(s, k)
-                } else {
-                    text(bottom_placeholder(s))
+                .child(match s.active_bottom.as_str() {
+                    "git" => changes_list(s, k),
+                    "commit" => commit_panel(s, k),
+                    _ => text(bottom_placeholder(s))
                         .key("bottom-content")
                         .font(k.ty.ui)
-                        .color(k.c.text_muted)
+                        .color(k.c.text_muted),
                 }),
         );
 
@@ -1437,20 +1560,30 @@ mod tests {
             assert_eq!(text, title, "t-{id} title text");
         }
 
-        // Click Commit: state updates, content follows, selection moves.
+        // Click Commit: state updates, the T-109 commit panel follows, selection moves.
         rt.try_click("t-commit").expect("clicking t-commit");
         rt.frame(0.0);
         rt.frame(0.0);
-        let commit_text = live_text(&rt, "bottom-content");
+        let commit_keys = keys(&live_elements(&rt));
         let commit_tab = live_info(&rt, "t-commit");
         let git_after = live_info(&rt, "t-git");
         println!(
-            "[T-103] bottom after click t-commit: active_bottom={:?} bottom-content={commit_text:?} \
+            "[T-103] bottom after click t-commit: active_bottom={:?} commit-panel={} \
              t-commit.selected={} t-git.selected={}",
-            rt.state.active_bottom, commit_tab.item_selected, git_after.item_selected
+            rt.state.active_bottom,
+            commit_keys.iter().any(|k| k == "commit-panel"),
+            commit_tab.item_selected,
+            git_after.item_selected
         );
         assert_eq!(rt.state.active_bottom, "commit", "clicking t-commit updates active_bottom");
-        assert_eq!(commit_text, "Commit", "bottom-content follows the active tab");
+        assert!(
+            commit_keys.iter().any(|k| k == "commit-panel"),
+            "commit tab must host the commit panel (T-109): {commit_keys:?}"
+        );
+        assert!(
+            !commit_keys.iter().any(|k| k == "bottom-content"),
+            "commit tab must not use the placeholder (T-109): {commit_keys:?}"
+        );
         assert!(commit_tab.item_selected, "t-commit is now selected");
         assert!(!git_after.item_selected, "t-git lost the selection");
 
@@ -1873,6 +2006,10 @@ mod tests {
         git(&repo, &["init", "-q", "-b", "main"]);
         git(&repo, &["add", "-A"]);
         git(&repo, &["commit", "-q", "-m", "init"]);
+        // `Engine::commit` runs plain `git commit`, which reads the repo's own config (the `git()`
+        // helper's `-c user.name=…` only covers the commands it runs itself).
+        git(&repo, &["config", "user.name", "T"]);
+        git(&repo, &["config", "user.email", "t@e"]);
         std::fs::write(repo.join("a.txt"), "one\ntwo\n").unwrap(); // modified (unstaged)
         std::fs::write(repo.join("new.txt"), "hello\n").unwrap();   // untracked
         let recents = base_dir.join(format!("recents-{tag}"));
@@ -2084,5 +2221,86 @@ mod tests {
         assert_eq!(rt.state.centre, CentreView::Editor);
         let ks = keys(&live_elements(&rt));
         assert!(!ks.iter().any(|k| k == "diff-view"));
+    }
+
+    #[test]
+    fn commit_tab_shows_message_field_and_buttons() {
+        let (_tmp, _repo, mut rt) = changes_runtime("commit-ui");
+        rt.try_click("t-commit").expect("clicking t-commit");
+        rt.frame(0.0); rt.frame(0.0);
+        assert_eq!(rt.state.active_bottom, "commit");
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        println!("[T-109] commit tab keys: {ks:?}");
+        for k in ["commit-panel", "commit-message", "btn-commit", "btn-stage-all", "btn-refresh-changes"] {
+            assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
+        }
+        assert!(!ks.iter().any(|x| x == "bottom-content"), "commit tab must not use the placeholder");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn typing_a_message_and_committing_creates_a_real_commit() {
+        let (_tmp, repo, mut rt) = changes_runtime("commit-real");
+        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        // type into the message field (focus it, then send text)
+        rt.update(|_, tx| tx.focus("commit-message", false));
+        rt.frame(0.0);
+        for c in "T-109 commit".chars() {
+            rt.key(rune::KeyEvent { key: rune::Key::Text(c.to_string()), mods: rune::Mods::default() });
+            rt.frame(0.0);
+        }
+        assert_eq!(rt.state.commit_message.text.trim(), "T-109 commit", "typed message must reach the TextEdit");
+        rt.try_click("btn-commit").expect("clicking Commit");
+        rt.frame(0.0); rt.frame(0.0);
+        println!("[T-109] after commit: status={:?} changes={} commit_status={:?}", rt.state.status_message, rt.state.changes.len(), rt.state.commit_status);
+        assert!(rt.state.commit_status.starts_with("Committed "), "commit_status={:?}", rt.state.commit_status);
+        assert!(rt.state.changes.is_empty(), "working tree must be clean after commit: {:?}", rt.state.changes.iter().map(|c| c.rel_path.clone()).collect::<Vec<_>>());
+        assert_eq!(rt.state.commit_message.text, "", "message clears after a commit");
+        // T1: the commit really exists in the repo
+        let log = std::process::Command::new("git").args(["-C", repo.to_str().unwrap(), "log", "-1", "--format=%s"]).output().unwrap();
+        let subject = String::from_utf8_lossy(&log.stdout).trim().to_owned();
+        println!("[T-109] git log -1 --format=%s => {subject:?}");
+        assert_eq!(subject, "T-109 commit", "the commit must be in the repository's history");
+        let files = std::process::Command::new("git").args(["-C", repo.to_str().unwrap(), "show", "--stat", "--oneline", "HEAD"]).output().unwrap();
+        let shown = String::from_utf8_lossy(&files.stdout).to_owned();
+        println!("[T-109] git show HEAD: {shown}");
+        assert!(shown.contains("a.txt") && shown.contains("new.txt"), "the commit must include both files: {shown}");
+    }
+
+    #[test]
+    fn empty_message_is_rejected() {
+        let (_tmp, repo, mut rt) = changes_runtime("commit-empty");
+        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("btn-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        println!("[T-109] empty message: commit_status={:?}", rt.state.commit_status);
+        assert!(rt.state.commit_status.to_lowercase().contains("empty"), "{:?}", rt.state.commit_status);
+        assert!(!rt.state.changes.is_empty(), "nothing may be committed without a message");
+        let count = std::process::Command::new("git").args(["-C", repo.to_str().unwrap(), "rev-list", "--count", "HEAD"]).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&count.stdout).trim(), "1", "still only the init commit");
+    }
+
+    #[test]
+    fn stage_all_moves_changes_to_the_staged_side() {
+        let (_tmp, _repo, mut rt) = changes_runtime("commit-stage");
+        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("btn-stage-all").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        let summary: Vec<(String, Option<ide_vcs::ChangeKind>, Option<ide_vcs::ChangeKind>)> = rt.state.changes.iter().map(|c| (c.rel_path.clone(), c.staged, c.unstaged)).collect();
+        println!("[T-109] after stage-all: {summary:?} status={:?}", rt.state.commit_status);
+        assert!(summary.iter().all(|(_, staged, unstaged)| staged.is_some() && unstaged.is_none()), "everything must be staged: {summary:?}");
+    }
+
+    #[test]
+    fn committing_with_no_changes_reports_nothing_to_commit() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("commit-clean");
+        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.update(|_, tx| tx.focus("commit-message", false));
+        rt.frame(0.0);
+        rt.key(rune::KeyEvent { key: rune::Key::Text("x".into()), mods: rune::Mods::default() });
+        rt.frame(0.0);
+        rt.try_click("btn-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        println!("[T-109] clean repo: {:?}", rt.state.commit_status);
+        assert!(rt.state.commit_status.to_lowercase().contains("nothing to commit"), "{:?}", rt.state.commit_status);
     }
 }
