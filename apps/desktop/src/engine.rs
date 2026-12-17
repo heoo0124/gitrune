@@ -136,6 +136,39 @@ impl Engine {
     pub fn commit(&self, message: &str) -> EngineResult<String> {
         self.project()?.repo.commit(message, false, false).map_err(|e| e.to_string())
     }
+
+    // ---- remotes / worktrees (T-207) ----
+
+    /// Fetches all remotes (pruning deleted branches). Progress lines are ignored here.
+    pub fn fetch(&self) -> EngineResult<()> {
+        let p = self.project()?;
+        let cancel = ide_core::CancellationToken::new();
+        p.repo.fetch(&cancel, &|_line| {}).map_err(|e| e.to_string())
+    }
+
+    /// Pulls the current branch's upstream (merge, fast-forward when possible).
+    pub fn pull(&self, rebase: bool) -> EngineResult<()> {
+        let p = self.project()?;
+        let cancel = ide_core::CancellationToken::new();
+        p.repo.pull(rebase, &cancel, &|_line| {}).map_err(|e| e.to_string())
+    }
+
+    /// Pushes the current branch to its upstream (recording upstream when `set_upstream`).
+    pub fn push(&self, force_with_lease: bool, set_upstream: bool) -> EngineResult<()> {
+        let p = self.project()?;
+        let cancel = ide_core::CancellationToken::new();
+        p.repo.push(force_with_lease, set_upstream, &cancel, &|_line| {}).map_err(|e| e.to_string())
+    }
+
+    /// Working trees of the open repository, main first: `(path, short branch or None, is_main)`.
+    pub fn worktrees(&self) -> EngineResult<Vec<(std::path::PathBuf, Option<String>, bool)>> {
+        let p = self.project()?;
+        let list = p.repo.worktrees().map_err(|e| e.to_string())?;
+        Ok(list
+            .into_iter()
+            .map(|w| (w.path.into_path_buf(), w.branch, w.main))
+            .collect())
+    }
 }
 
 #[cfg(test)]
@@ -441,5 +474,55 @@ mod tests {
         assert_eq!(st[0].rel_path, "only-b.txt");
         assert_eq!(st[0].unstaged, Some(ChangeKind::Untracked));
         assert_eq!(st[0].path, root_b.join("only-b.txt"));
+    }
+
+    #[test]
+    fn worktrees_lists_the_main_working_tree() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        write_file(&repo_dir.join("a.txt"), "a\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "init"]);
+        let mut engine = Engine::new(base_dir.join("recents"));
+        engine.open(&repo_dir).unwrap();
+        let wt = engine.worktrees().unwrap();
+        assert!(!wt.is_empty(), "at least the main worktree");
+        println!("[T-207] worktrees: {wt:?}");
+        assert!(wt[0].2, "first worktree is the main one: {wt:?}");
+        assert_eq!(canonical(&wt[0].0), canonical(&repo_dir));
+        assert_eq!(wt[0].1.as_deref(), Some("main"));
+    }
+
+    #[test]
+    fn fetch_pull_push_work_against_a_local_bare_remote() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let remote_dir = base_dir.join("remote.git");
+        std::fs::create_dir_all(&remote_dir).unwrap();
+        git(&remote_dir, &["init", "-q", "--bare", "-b", "main"]);
+        let work = base_dir.join("work");
+        init_repo(&work);
+        write_file(&work.join("a.txt"), "one\n");
+        git(&work, &["add", "-A"]);
+        git(&work, &["commit", "-q", "-m", "init"]);
+        git(&work, &["remote", "add", "origin", remote_dir.to_str().unwrap()]);
+        let mut engine = Engine::new(base_dir.join("recents"));
+        engine.open(&work).unwrap();
+        engine.push(false, true).expect("push -u origin main");
+        // a second clone pushes another commit; the first fetches + pulls it
+        let other = base_dir.join("other");
+        git(&base_dir, &["clone", "-q", remote_dir.to_str().unwrap(), other.to_str().unwrap()]);
+        git(&other, &["config", "user.name", "Test"]);
+        git(&other, &["config", "user.email", "test@example.com"]);
+        write_file(&other.join("b.txt"), "two\n");
+        git(&other, &["add", "-A"]);
+        git(&other, &["commit", "-q", "-m", "second"]);
+        git(&other, &["push", "-q", "origin", "main"]);
+        engine.fetch().expect("fetch");
+        engine.pull(false).expect("pull");
+        assert!(work.join("b.txt").is_file(), "pull fast-forwarded b.txt into the working tree");
+        println!("[T-207] fetch+pull brought b.txt: {:?}", std::fs::read_to_string(work.join("b.txt")));
     }
 }

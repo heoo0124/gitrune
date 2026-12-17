@@ -1,6 +1,6 @@
 //! GitRune's native menu bar (H6: `rune::MenuItem`, never drawn): the eight top-level menus
 //! kept after dropping the reference app's Code / Refactor / Build / Run menus (mission §7):
-//! File, Edit, View, Navigate, Git, Tools, Window, Help — twenty actions with stable ids
+//! File, Edit, View, Navigate, Git, Tools, Window, Help — twenty-three actions with stable ids
 //! (`View/ToggleSidebar`, `Git/Commit`, …), each a closure over [`App`] and `&mut Tx`.
 //!
 //! Installed pre-launch in `main.rs`: `App::new(spec).with_state(state)` then
@@ -10,7 +10,7 @@
 
 use rune::{FileDialogOptions, Key, KeyEvent, MenuItem, Mods, Shortcut, Tx};
 
-use crate::app::{App, open_project};
+use crate::app::{App, git_fetch, git_pull, git_push, list_worktrees, nav_back, nav_forward, open_project};
 
 /// Attach a shortcut parsed from a literal like `"mod+o"` (`mod` is ⌘ on macOS).
 fn keyed(item: MenuItem<App>, keys: &str) -> MenuItem<App> {
@@ -29,7 +29,7 @@ fn act(id: &'static str, label: &'static str, menu: &'static str, f: impl Fn(&mu
     item
 }
 
-/// The 8 top-level menus with their 20 actions and 3 separators, in menu-bar order.
+/// The 8 top-level menus with their 23 actions and 4 separators, in menu-bar order.
 pub fn menu_items() -> Vec<MenuItem<App>> {
     vec![
         // ---- File ----
@@ -78,6 +78,16 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         }), "mod+f")
         .keys_first(),
         MenuItem::separator().menu("Edit"),
+        act("Edit/Cut", "Cut", "Edit", |_s: &mut App, tx: &mut Tx| {
+            tx.send_key(KeyEvent { key: Key::Command('x'), mods: Mods { cmd: true, ..Mods::default() } });
+        }),
+        act("Edit/Copy", "Copy", "Edit", |_s: &mut App, tx: &mut Tx| {
+            tx.send_key(KeyEvent { key: Key::Command('c'), mods: Mods { cmd: true, ..Mods::default() } });
+        }),
+        act("Edit/Paste", "Paste", "Edit", |_s: &mut App, tx: &mut Tx| {
+            tx.send_key(KeyEvent { key: Key::Command('v'), mods: Mods { cmd: true, ..Mods::default() } });
+        }),
+        MenuItem::separator().menu("Edit"),
         act("Edit/Delete", "Delete", "Edit", |_s: &mut App, tx: &mut Tx| {
             tx.send_key(KeyEvent { key: Key::Delete, mods: Mods::default() });
         }),
@@ -88,32 +98,20 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         keyed(act("View/ZoomIn", "Zoom In", "View", |s: &mut App, _tx: &mut Tx| s.zoom = (s.zoom + 0.1).min(2.0)), "mod+=").keys_first(),
         keyed(act("View/ZoomOut", "Zoom Out", "View", |s: &mut App, _tx: &mut Tx| s.zoom = (s.zoom - 0.1).max(0.5)), "mod+-").keys_first(),
         // ---- Navigate ----
-        keyed(act("Navigate/Back", "Back", "Navigate", |s: &mut App, _tx: &mut Tx| {
-            s.status_message = "Navigate Back: coming in T-207".into();
-        }), "mod+[").keys_first(),
-        keyed(act("Navigate/Forward", "Forward", "Navigate", |s: &mut App, _tx: &mut Tx| {
-            s.status_message = "Navigate Forward: coming in T-207".into();
-        }), "mod+]").keys_first(),
+        keyed(act("Navigate/Back", "Back", "Navigate", |s: &mut App, _tx: &mut Tx| nav_back(s)), "mod+[").keys_first(),
+        keyed(act("Navigate/Forward", "Forward", "Navigate", |s: &mut App, _tx: &mut Tx| nav_forward(s)), "mod+]").keys_first(),
         // ---- Git ----
         keyed(act("Git/Commit", "Commit…", "Git", |s: &mut App, _tx: &mut Tx| {
             s.active_bottom = "commit".into();
         }), "mod+enter"),
-        act("Git/Push", "Push…", "Git", |s: &mut App, _tx: &mut Tx| {
-            s.status_message = "Git Push: coming in T-207".into();
-        }),
-        act("Git/Pull", "Pull…", "Git", |s: &mut App, _tx: &mut Tx| {
-            s.status_message = "Git Pull: coming in T-207".into();
-        }),
-        act("Git/Fetch", "Fetch", "Git", |s: &mut App, _tx: &mut Tx| {
-            s.status_message = "Git Fetch: coming in T-207".into();
-        }),
+        act("Git/Push", "Push…", "Git", |s: &mut App, _tx: &mut Tx| git_push(s)),
+        act("Git/Pull", "Pull…", "Git", |s: &mut App, _tx: &mut Tx| git_pull(s)),
+        act("Git/Fetch", "Fetch", "Git", |s: &mut App, _tx: &mut Tx| git_fetch(s)),
         // ---- Tools ----
         act("Tools/GitLog", "Git Log", "Tools", |s: &mut App, _tx: &mut Tx| {
             s.active_bottom = "log".into();
         }),
-        act("Tools/Worktrees", "Worktrees…", "Tools", |s: &mut App, _tx: &mut Tx| {
-            s.status_message = "Worktrees: coming in T-207".into();
-        }),
+        act("Tools/Worktrees", "Worktrees…", "Tools", |s: &mut App, _tx: &mut Tx| list_worktrees(s)),
         // ---- Window ----
         act("Window/Minimize", "Minimize", "Window", |_s: &mut App, tx: &mut Tx| tx.minimize()),
         keyed(act("Window/ToggleFullScreen", "Toggle Full Screen", "Window", |_s: &mut App, tx: &mut Tx| tx.toggle_full_screen()), "ctrl+mod+f").keys_first(),
@@ -155,10 +153,10 @@ mod tests {
         }
         let tops_ref: Vec<&str> = tops.iter().map(String::as_str).collect();
         assert_eq!(tops_ref, ["File", "Edit", "View", "Navigate", "Git", "Tools", "Window", "Help"]);
-        assert_eq!(actions.len(), 20, "{actions:?}");
+        assert_eq!(actions.len(), 23, "{actions:?}");
         let ids: Vec<&str> = actions.iter().map(|(id, _)| id.as_str()).collect();
         for want in [
-            "File/OpenProject", "File/Settings", "File/CloseWindow", "Edit/Find", "Edit/Delete",
+            "File/OpenProject", "File/Settings", "File/CloseWindow", "Edit/Find", "Edit/Cut", "Edit/Copy", "Edit/Paste", "Edit/Delete",
             "View/ToggleSidebar", "View/ToggleBottomPanel", "View/ZoomIn", "View/ZoomOut",
             "Navigate/Back", "Navigate/Forward", "Git/Commit", "Git/Push", "Git/Pull", "Git/Fetch",
             "Tools/GitLog", "Tools/Worktrees", "Window/Minimize", "Window/ToggleFullScreen", "Help/About",
@@ -183,7 +181,7 @@ mod tests {
             assert_eq!(s.last_menu_action, item.item_id(), "action records its own id");
             fired += 1;
         }
-        assert_eq!(fired, 20);
+        assert_eq!(fired, 23);
         println!("[T-201] fired {fired} actions, last={}", s.last_menu_action);
     }
 

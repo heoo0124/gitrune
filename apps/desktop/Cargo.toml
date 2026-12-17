@@ -41,6 +41,7 @@ rune-kit = { workspace = true, features = ["syntax", "code-editor"] }
 ide-vcs = { path = "../../crates/ide-vcs" }
 ide-vfs = { path = "../../crates/ide-vfs" }
 ide-workspace = { path = "../../crates/ide-workspace" }
+ide-core = { path = "../../crates/ide-core" }
 dirs = "6"
 encoding_rs = "0.8"
 

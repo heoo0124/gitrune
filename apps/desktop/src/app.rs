@@ -147,6 +147,12 @@ pub struct App {
     pub settings_open: bool,
     /// The id of the last native menu action that ran (diagnostic; T-201).
     pub last_menu_action: String,
+    /// Navigate → Back / Forward history: (centre view, active document rel, selected change).
+    pub nav_back: Vec<(CentreView, Option<String>, Option<String>)>,
+    /// Forward stack, filled by Back and cleared by any new navigation.
+    pub nav_forward: Vec<(CentreView, Option<String>, Option<String>)>,
+    /// Last Tools → Worktrees… listing (one line per worktree) shown in `status_message`.
+    pub worktrees_status: String,
     // —— Settings window state (T-203; the T-007 probe page bound to the real app) ——
     /// Selected settings category id (`appearance`, `editor`, …).
     pub settings_selected: &'static str,
@@ -221,6 +227,9 @@ impl App {
             bottom_collapsed: false,
             settings_open: false,
             last_menu_action: String::new(),
+            nav_back: Vec::new(),
+            nav_forward: Vec::new(),
+            worktrees_status: String::new(),
             settings_selected: "appearance",
             settings_font_size: 13.0,
             settings_tab_size: 4,
@@ -312,6 +321,9 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.route = Route::Workbench;
             reload_tree(s);
             refresh_changes(s);
+            s.nav_back.clear();
+            s.nav_forward.clear();
+            s.worktrees_status.clear();
             // GITRUNE_OPEN_FILE=<repo-relative path>: open one file right after the project
             // (automation / snapshots; once the T-104 tree exists the real click path is the tree).
             let open_rel = std::env::var_os("GITRUNE_OPEN_FILE").filter(|rel| !rel.is_empty());
@@ -673,6 +685,7 @@ pub fn show_diff(s: &mut App, rel: &str) {
             let removed: usize = files.iter().map(|f| f.deletions()).sum();
             s.diff_empty = files.is_empty();
             s.diff = DiffState::new(files);
+            push_nav(s);
             s.selected_change = Some(rel.to_owned());
             s.centre = CentreView::Diff;
             s.status_message = format!("{rel}: +{added} -{removed}");
@@ -681,6 +694,56 @@ pub fn show_diff(s: &mut App, rel: &str) {
             s.status_message = format!("Diff failed for {rel}: {error}");
         }
     }
+}
+
+/// Snapshot of "where the centre is" for Navigate → Back / Forward.
+fn nav_point(s: &App) -> (CentreView, Option<String>, Option<String>) {
+    (s.centre, s.current().map(|d| d.rel.clone()), s.selected_change.clone())
+}
+
+/// Pushes the current location onto the Back stack (called before a navigation changes it).
+pub fn push_nav(s: &mut App) {
+    let point = nav_point(s);
+    if s.nav_back.last() != Some(&point) {
+        s.nav_back.push(point);
+    }
+    s.nav_forward.clear();
+}
+
+/// Navigate → Back: restores the previous centre view / file / diff.
+pub fn nav_back(s: &mut App) {
+    let Some(prev) = s.nav_back.pop() else {
+        s.status_message = "No earlier location".into();
+        return;
+    };
+    let here = nav_point(s);
+    s.nav_forward.push(here);
+    apply_nav_point(s, prev);
+}
+
+/// Navigate → Forward: re-applies a location popped by Back.
+pub fn nav_forward(s: &mut App) {
+    let Some(next) = s.nav_forward.pop() else {
+        s.status_message = "No later location".into();
+        return;
+    };
+    let here = nav_point(s);
+    s.nav_back.push(here);
+    apply_nav_point(s, next);
+}
+
+fn apply_nav_point(s: &mut App, point: (CentreView, Option<String>, Option<String>)) {
+    let (centre, rel, change) = point;
+    s.centre = centre;
+    if let Some(rel) = rel {
+        if let Some(index) = s.open_docs.iter().position(|d| d.rel == rel) {
+            s.active_doc = index;
+        }
+    }
+    if let Some(change) = change {
+        s.selected_change = Some(change);
+    }
+    s.status_message.clear();
 }
 
 /// The diff palette: GitRune's `--diff-inserted*` / `--diff-deleted*` tokens drive the added and
@@ -760,6 +823,7 @@ pub fn open_file(s: &mut App, abs: &Path) {
         s.status_message.clear();
         return;
     }
+    push_nav(s);
     s.open_docs.push(OpenDoc {
         abs: abs.to_path_buf(),
         rel,
@@ -888,6 +952,70 @@ pub fn close_find(s: &mut App) {
     s.find_open = false;
     s.find_matches.clear();
     s.find_active = None;
+}
+
+/// Git → Fetch: fetches all remotes; reports the outcome in the status line.
+pub fn git_fetch(s: &mut App) {
+    match s.engine.fetch() {
+        Ok(()) => {
+            s.status_message = "Fetched all remotes".into();
+            refresh_changes(s);
+        }
+        Err(error) => s.status_message = format!("Fetch failed: {error}"),
+    }
+}
+
+/// Git → Pull: pulls the current branch's upstream (merge); reports the outcome.
+pub fn git_pull(s: &mut App) {
+    match s.engine.pull(false) {
+        Ok(()) => {
+            s.status_message = "Pulled".into();
+            refresh_changes(s);
+            refresh_log(s);
+        }
+        Err(error) => s.status_message = format!("Pull failed: {error}"),
+    }
+}
+
+/// Git → Push: pushes the current branch (setting upstream when it has none).
+pub fn git_push(s: &mut App) {
+    let set_upstream = s.engine.branch_info().map(|b| b.upstream.is_none()).unwrap_or(true);
+    match s.engine.push(false, set_upstream) {
+        Ok(()) => {
+            s.status_message = "Pushed".into();
+            refresh_changes(s);
+            s.branch = s
+                .engine
+                .branch_info()
+                .ok()
+                .map(|b| b.head.unwrap_or_else(|| "detached".into()))
+                .unwrap_or_default();
+        }
+        Err(error) => s.status_message = format!("Push failed: {error}"),
+    }
+}
+
+/// Tools → Worktrees…: lists the repository's worktrees into the status line and clears
+/// `worktrees_status` (no separate window in M2; the text is the feedback).
+pub fn list_worktrees(s: &mut App) {
+    match s.engine.worktrees() {
+        Ok(list) => {
+            let lines: Vec<String> = list
+                .iter()
+                .map(|(path, branch, main)| {
+                    format!(
+                        "{}{}{}",
+                        path.display(),
+                        branch.as_deref().map(|b| format!(" [{b}]")).unwrap_or_default(),
+                        if *main { " (main)" } else { "" }
+                    )
+                })
+                .collect();
+            s.worktrees_status = lines.join(" | ");
+            s.status_message = format!("Worktrees: {}", lines.join(" | "));
+        }
+        Err(error) => s.status_message = format!("Worktrees failed: {error}"),
+    }
 }
 
 /// Moves to the next (`forward`) or previous match (wrapping) and selects it in the editor.
@@ -1148,6 +1276,7 @@ fn workbench(s: &App, k: &Kit) -> El {
                 .drag_state(&s.doc_drag, |s: &mut App| &mut s.doc_drag)
                 .on_select(|s: &mut App, id, _tx| {
                     if let Some(index) = s.open_docs.iter().position(|d| d.rel == id) {
+                        push_nav(s);
                         s.active_doc = index;
                         s.centre = CentreView::Editor;
                         refind(s);
@@ -3141,5 +3270,164 @@ mod tests {
         settle(&mut rt);
         println!("[T-205] after switching to src/lib.rs: matches={:?}", rt.state.find_matches.len());
         assert!(rt.state.find_matches.is_empty(), "src/lib.rs does not contain 'find me'");
+    }
+
+    #[test]
+    fn navigate_back_and_forward_walk_between_files_and_diffs() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("nav");
+        let main_rs = repo.join("src/main.rs");
+        std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+        std::fs::write(repo.join("notes.txt"), "hello\nchanged\n").unwrap();
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        open_file(&mut rt.state, &main_rs);
+        settle(&mut rt);
+        assert_eq!(rt.state.current().unwrap().rel, "src/main.rs");
+        assert!(fire_menu(&mut rt.state, "Navigate/Back"));
+        settle(&mut rt);
+        println!("[T-207] after Back: centre={:?} doc={:?}", rt.state.centre, rt.state.current().map(|d| d.rel.clone()));
+        assert_eq!(rt.state.centre, CentreView::Editor);
+        assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs", "Back returns to the previously active document");
+        assert!(fire_menu(&mut rt.state, "Navigate/Forward"));
+        settle(&mut rt);
+        assert_eq!(rt.state.current().unwrap().rel, "src/main.rs", "Forward returns to src/main.rs");
+        // no more forward: Forward reports and stays
+        assert!(fire_menu(&mut rt.state, "Navigate/Forward"));
+        assert!(rt.state.status_message.contains("No later"), "status: {:?}", rt.state.status_message);
+        // Back to the first doc, then a fresh navigation (a NEW document) clears the forward stack
+        assert!(fire_menu(&mut rt.state, "Navigate/Back"));
+        settle(&mut rt);
+        assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs");
+        open_file(&mut rt.state, &repo.join("notes.txt"));
+        settle(&mut rt);
+        assert!(rt.state.nav_forward.is_empty(), "a new navigation clears Forward");
+        // diff → back returns to the editor
+        refresh_changes(&mut rt.state);
+        show_diff(&mut rt.state, "notes.txt");
+        settle(&mut rt);
+        assert_eq!(rt.state.centre, CentreView::Diff);
+        assert!(fire_menu(&mut rt.state, "Navigate/Back"));
+        settle(&mut rt);
+        assert_eq!(rt.state.centre, CentreView::Editor, "Back from a diff returns to the editor");
+    }
+
+    #[test]
+    fn git_fetch_pull_push_menu_actions_report_real_git_outcomes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let remote_dir = base_dir.join("remote.git");
+        std::fs::create_dir_all(&remote_dir).unwrap();
+        git(&remote_dir, &["init", "-q", "--bare", "-b", "main"]);
+        let repo = base_dir.join("repo-t207");
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        git(&repo, &["remote", "add", "origin", remote_dir.to_str().unwrap()]);
+        let recents = base_dir.join("recents-t207");
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        // Push (no upstream yet → sets it)
+        assert!(fire_menu(&mut rt.state, "Git/Push"));
+        settle(&mut rt);
+        println!("[T-207] after Git/Push: status={:?}", rt.state.status_message);
+        assert_eq!(rt.state.status_message, "Pushed", "push succeeded");
+        let upstream = git(&repo, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
+        assert_eq!(upstream.trim(), "origin/main", "push set the upstream");
+        // a second clone pushes a commit; Fetch then Pull bring it in and refresh the log
+        let other = base_dir.join("other");
+        git(&base_dir, &["clone", "-q", remote_dir.to_str().unwrap(), other.to_str().unwrap()]);
+        git(&other, &["config", "user.name", "Test"]);
+        git(&other, &["config", "user.email", "test@example.com"]);
+        std::fs::write(other.join("b.txt"), "two\n").unwrap();
+        git(&other, &["add", "-A"]);
+        git(&other, &["commit", "-q", "-m", "second"]);
+        git(&other, &["push", "-q", "origin", "main"]);
+        assert!(fire_menu(&mut rt.state, "Git/Fetch"));
+        settle(&mut rt);
+        println!("[T-207] after Git/Fetch: status={:?}", rt.state.status_message);
+        assert_eq!(rt.state.status_message, "Fetched all remotes");
+        assert!(fire_menu(&mut rt.state, "Git/Pull"));
+        settle(&mut rt);
+        println!("[T-207] after Git/Pull: status={:?} log_len={} workbench-status={:?}", rt.state.status_message, rt.state.log.len(), live_text_or_none(&rt, "workbench-status"));
+        assert_eq!(rt.state.status_message, "Pulled");
+        assert!(repo.join("b.txt").is_file(), "pull brought b.txt into the working tree");
+        assert!(rt.state.log.len() >= 2, "pull refreshed the log: {}", rt.state.log.len());
+    }
+
+    #[test]
+    fn worktrees_menu_action_lists_the_main_worktree_in_the_status_line() {
+        let (_tmp, repo, mut rt) = workbench_runtime("t207-wt");
+        assert!(fire_menu(&mut rt.state, "Tools/Worktrees"));
+        settle(&mut rt);
+        let status = live_text_or_none(&rt, "workbench-status").unwrap_or_default();
+        println!("[T-207] worktrees status={:?} | worktrees_status={:?}", status, rt.state.worktrees_status);
+        assert!(status.contains("Worktrees:"), "status: {status:?}");
+        assert!(status.contains("(main)"), "the main worktree is marked: {status:?}");
+        assert!(rt.state.worktrees_status.contains("(main)"));
+        let repo_name = repo.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(status.contains(&repo_name) || status.contains("repo-t103-t207-wt"), "status names the worktree path: {status:?}");
+    }
+
+    #[test]
+    fn edit_cut_copy_paste_actions_are_in_the_edit_menu_without_shortcuts() {
+        let items = crate::menu::menu_items();
+        for id in ["Edit/Cut", "Edit/Copy", "Edit/Paste"] {
+            let it = items.iter().find(|i| i.item_id() == id).unwrap_or_else(|| panic!("missing {id}"));
+            assert!(it.key_equivalent_shortcut().is_none(), "{id} must not claim a shortcut");
+        }
+        let edit_ids: Vec<String> = items
+            .iter()
+            .filter(|i| matches!(i.location(), rune::MenuLocation::Named(m) if m == "Edit"))
+            .map(|i| i.item_id().to_owned())
+            .collect();
+        println!("[T-207] Edit menu: {edit_ids:?}");
+        for want in ["Edit/Find", "Edit/Cut", "Edit/Copy", "Edit/Paste", "Edit/Delete"] {
+            assert!(edit_ids.iter().any(|x| x == want), "Edit menu lacks {want}: {edit_ids:?}");
+        }
+    }
+
+    #[test]
+    fn open_project_dialog_callback_opens_the_chosen_repository() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo_a = base_dir.join("repo-a");
+        let repo_b = base_dir.join("repo-b");
+        for (r, file) in [(&repo_a, "only-a.txt"), (&repo_b, "only-b.txt")] {
+            std::fs::create_dir_all(r).unwrap();
+            git(r, &["init", "-q", "-b", "main"]);
+            std::fs::write(r.join(file), "x\n").unwrap();
+            git(r, &["add", "-A"]);
+            git(r, &["commit", "-q", "-m", "init"]);
+        }
+        let mut app = App::new(base_dir.join("recents-t207-dlg"));
+        open_project(&mut app, &repo_a);
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        rt.update(|s, tx| {
+            let items = crate::menu::menu_items();
+            let item = items.iter().find(|i| i.item_id() == "File/OpenProject").unwrap();
+            assert!(item.invoke(s, tx), "File/OpenProject fires");
+        });
+        rt.frame(0.0);
+        // the menu asked the host for a folder; resolve it with repo_b through the runtime
+        let ok = rt.resolve_file_dialog(Some(repo_b.clone()));
+        println!("[T-207] resolve_file_dialog -> {ok:?}");
+        settle(&mut rt);
+        settle(&mut rt);
+        println!("[T-207] after dialog: root={:?} status={:?}", rt.state.engine.root().map(|p| p.to_path_buf()), rt.state.status_message);
+        assert!(ok.is_ok(), "the runtime accepted the resolved file dialog: {ok:?}");
+        assert_eq!(rt.state.engine.root().map(|p| p.to_path_buf()), Some(std::fs::canonicalize(&repo_b).unwrap()), "the chosen repo is open");
     }
 }
