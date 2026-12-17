@@ -989,13 +989,19 @@ fn workbench(s: &App, k: &Kit) -> El {
                 }),
         );
 
-    // Right column: kit `SplitPane`, centre over bottom.
-    let right = SplitPane::vertical(s.split_ratio, center, bottom)
-        .key("split-center-bottom")
-        .min_sizes(160.0, 120.0)
-        .label("Resize centre and bottom panes")
-        .on_change(|s: &mut App, r| s.split_ratio = r)
-        .build(k);
+    // Right column: kit `SplitPane`, centre over bottom — or the centre alone when the bottom
+    // panel is collapsed (View → Toggle Bottom Panel): `pane-bottom` leaves the tree and the
+    // centre takes the whole column; toggling back restores the same split ratio.
+    let right = if s.bottom_collapsed {
+        center
+    } else {
+        SplitPane::vertical(s.split_ratio, center, bottom)
+            .key("split-center-bottom")
+            .min_sizes(160.0, 120.0)
+            .label("Resize centre and bottom panes")
+            .on_change(|s: &mut App, r| s.split_ratio = r)
+            .build(k)
+    };
 
     // Window body: kit `SplitView` owns the resizable left sidebar next to the right column.
     col()
@@ -1187,6 +1193,24 @@ mod tests {
         rt.settle_all();
         rt.frame(0.0);
         (tmp, repo, rt)
+    }
+
+        /// Fires a native-menu action id on `state` via the same `MenuItem::invoke` the hub uses.
+    fn fire_menu(state: &mut App, id: &str) -> bool {
+        crate::menu::menu_items()
+            .iter()
+            .find(|i| i.item_id() == id)
+            .unwrap_or_else(|| panic!("no menu item {id}"))
+            .invoke(state, &mut rune::Tx::default())
+    }
+
+    /// After a state change made outside a handler (menu invoke on `rt.state`), run a frame and
+    /// settle so the tree reflects it.
+    fn settle(rt: &mut Runtime<App>) {
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
     }
 
     #[test]
@@ -2465,5 +2489,76 @@ mod tests {
         let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
         println!("[T-110] refreshed log={summaries:?}");
         assert_eq!(summaries.first().map(String::as_str), Some("external commit"), "log must reload when the tab is opened: {summaries:?}");
+    }
+
+    #[test]
+    fn view_toggle_bottom_panel_collapses_and_restores() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("t202-bottom");
+        let before = live_elements(&rt);
+        let kb = keys(&before);
+        assert!(kb.iter().any(|k| k == "pane-bottom"), "pane-bottom must exist initially");
+        let center0 = live_info(&rt, "pane-center").rect;
+        let bottom0 = live_info(&rt, "pane-bottom").rect;
+        println!("[T-202] before: pane-center={center0:?} pane-bottom={bottom0:?}");
+        assert!(fire_menu(&mut rt.state, "View/ToggleBottomPanel"), "menu action must fire");
+        assert!(rt.state.bottom_collapsed);
+        settle(&mut rt);
+        let after = live_elements(&rt);
+        let ka = keys(&after);
+        println!("[T-202] after collapse: keys_has_pane_bottom={} pane-center={:?}", ka.iter().any(|k| k == "pane-bottom"), live_info(&rt, "pane-center").rect);
+        assert!(!ka.iter().any(|k| k == "pane-bottom"), "pane-bottom must leave the tree when collapsed: {ka:?}");
+        assert!(!ka.iter().any(|k| k == "split-center-bottom"), "the split container must be gone when collapsed");
+        let center1 = live_info(&rt, "pane-center").rect;
+        assert!(center1[3] > center0[3] + 100.0, "centre must grow into the collapsed bottom: {center0:?} -> {center1:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        // toggle back
+        assert!(fire_menu(&mut rt.state, "View/ToggleBottomPanel"));
+        assert!(!rt.state.bottom_collapsed);
+        settle(&mut rt);
+        let kb2 = keys(&live_elements(&rt));
+        assert!(kb2.iter().any(|k| k == "pane-bottom"), "pane-bottom must return");
+        let center2 = live_info(&rt, "pane-center").rect;
+        assert!((center2[3] - center0[3]).abs() < 1.0, "centre height restored: {center0:?} vs {center2:?}");
+        assert!((live_info(&rt, "pane-bottom").rect[3] - bottom0[3]).abs() < 1.0, "bottom height restored");
+    }
+
+    #[test]
+    fn view_toggle_sidebar_collapses_and_restores() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("t202-side");
+        let c0 = live_info(&rt, "pane-center").rect;
+        assert!(rt.state.sidebar.is_open());
+        assert!(fire_menu(&mut rt.state, "View/ToggleSidebar"));
+        assert!(!rt.state.sidebar.is_open());
+        settle(&mut rt);
+        let els = live_elements(&rt);
+        let left = els.iter().find(|e| e.key.as_deref() == Some("pane-left")).map(|e| (e.rect, e.opacity));
+        let c1 = live_info(&rt, "pane-center").rect;
+        println!("[T-202] sidebar closed: pane-left={left:?} pane-center {c0:?} -> {c1:?}");
+        assert!(c1[0] < 0.5, "centre must start at x=0 once the sidebar is collapsed: {c1:?}");
+        assert!(c1[2] > c0[2] + 100.0, "centre must take the sidebar's width: {c0:?} -> {c1:?}");
+        assert!(left.is_none() || left.unwrap().1 < 0.05, "pane-left must be gone or faded out: {left:?}");
+        assert!(fire_menu(&mut rt.state, "View/ToggleSidebar"));
+        assert!(rt.state.sidebar.is_open());
+        settle(&mut rt);
+        let c2 = live_info(&rt, "pane-center").rect;
+        assert!((c2[0] - c0[0]).abs() < 1.0 && (c2[2] - c0[2]).abs() < 1.0, "sidebar restored: {c0:?} vs {c2:?}");
+    }
+
+    #[test]
+    fn view_zoom_in_out_changes_layout_and_viewport() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("t202-zoom");
+        let root0 = live_info(&rt, "workbench-root").rect;
+        assert!((root0[2] - 1200.0).abs() < 0.5, "unzoomed root width 1200: {root0:?}");
+        assert!(fire_menu(&mut rt.state, "View/ZoomIn"));
+        assert!((rt.state.zoom - 1.1).abs() < 1e-4, "zoom {}", rt.state.zoom);
+        settle(&mut rt);
+        let root1 = live_info(&rt, "workbench-root").rect;
+        println!("[T-202] zoomin: root {root0:?} -> {root1:?}");
+        assert!(root1[2] < root0[2] - 50.0, "zoomed layout must be narrower in view points: {root1:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow at zoom 1.1: {:?}", rt.overflow_warnings());
+        assert!(fire_menu(&mut rt.state, "View/ZoomOut"));
+        settle(&mut rt);
+        let root2 = live_info(&rt, "workbench-root").rect;
+        assert!((root2[2] - 1200.0).abs() < 1.0, "zoom out back to 1.0 restores 1200: {root2:?}");
     }
 }
