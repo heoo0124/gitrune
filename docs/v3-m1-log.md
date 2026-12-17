@@ -46,3 +46,33 @@ test result: ok. 7 passed; 0 failed
 2. `ide_workspace::RecentProjects::touch` 会自动创建目录（空 recents 目录不存在也能写）。
 3. `Repo::root()` 是 lexical absolute（不 resolve symlink）→ 测试里用 `std::fs::canonicalize` 后比较；T-102/T-103 处理路径相等时注意 `/var` vs `/private/var`。
 4. `theme.rs` 的单测实际在 bin `t004_theme` 里（`cargo test --lib` 只跑 engine 7 个）；T-004 的 7 passed 由 `scripts/t004-theme.sh` 覆盖。
+
+## T-102 验收记录（2026-12-17 09:25）
+
+**子 Agent**：`t102-welcome`（qoder/dfmodel）。**产出**：`apps/desktop/src/app.rs`（629 行）、`src/main.rs`（23 行，正式入口：`prewarm_gpu` → `App::new(recents_dir_from_env)` → `--open` → `App::new(spec).with_state(state).run()`）、`src/lib.rs`（+`pub mod app;`）、`scripts/t102-welcome.sh`（176 行）。
+
+**公开项**：`App { engine, route, theme, recents, status_message }`、`App::new(recents_dir)`、`Route::{Welcome, Workbench}`、`recents_dir_from_env()`（`GITRUNE_RECENTS_DIR` 优先，否则 `dirs::data_dir()/dev.gitrune.app`）、`open_arg(&[String]) -> Option<PathBuf>`（`--open <p>` / `--open=<p>`）、`open_project(&mut App, &Path)`、`open_recent(&mut App, usize)`、`view`。
+
+**`--open` 查证结论（子 Agent 查 rune 源码，架构师采信并复核）**：rune 解析进程参数时把**未知 flag 原样留给 app**（`Args::try_parse_split` 的 `None` 分支 `extra.push`），且 `rune::extra_args()` 第一次调用会先解析，故 `main()` 里在 `run()` 之前即可拿到 `--open`。实测 `gitrune-desktop --open <repo> --tree …` 被 rune 接受并退出 0。**未改 rune**。
+
+**架构师亲跑**（`bash scripts/t102-welcome.sh` → `EXIT=0`，`T102 acceptance: PASS`）：
+
+- `cargo test --lib` → **14 passed**（engine 7 + app 7：welcome 列表、点 recent 进工作台、空态、点失效 recent 留欢迎页并出 `welcome-error`、open_arg 解析、open_project 切路由、30 条 recents 无溢出）。
+- welcome tree：`title='GitRune'`、`viewport=[1200,800]`、`warnings=[]`、12 元素；`welcome-root [0,0,1200,800]`、`welcome-title` text `"GitRune"`、`recent-0` role=button label `"repo-beta"`、`recent-1` `"repo-alpha"`（后打开者在前）。
+- workbench tree（`--open repo-alpha`）：含 `workbench-root`/`workbench-root-path`（含 repo 路径）/`workbench-branch`（`Branch: main`）；无 `welcome-root`。
+- 真实 `~/Library/Application Support/dev.gitrune.app/recent.json` mtime 仍为 Dec 14 15:36（脚本只用 `GITRUNE_RECENTS_DIR=$TMP/recents`）。截图 `/tmp/t102-welcome.png` 2400×1600：架构师目视暗底欢迎页（GitRune / Recent projects / 两行按钮 + 灰路径）。
+- 坑：kit `Button` 根节点 `text` 为 None（文案在 `label`/子元素）；欢迎页列表 `col().grow(1.0).min_h(0.0).scroll(ScrollSpec{stick_bottom:false})`，30 条无 overflow。
+
+## T-103 验收记录（2026-12-17 09:33）
+
+**子 Agent**：`t103-workbench`（qoder/dfmodel）。**产出**：`app.rs` 629 → 1072 行；`scripts/t103-workbench.sh`（217 行）。**`App` 新字段**：`sidebar: PaneState`、`bottom_drag: TabDragState`、`split_ratio: f32`(0.72)、`active_bottom: String`("git")、`branch: String`（`open_project` 成功后 `branch_info().head` → `"main"`/`"detached"`）。**替换 `workbench_placeholder` 为真三栏 `workbench(s, k)`**：
+
+- `workbench-root`（col，1200×800）→ `workbench-topbar`（h 36：`workbench-title` "GitRune"、`workbench-branch` "Branch: main"、`workbench-root-path`、可选 `workbench-status`）→ `SplitView`（`titlebar(false).flat_main(true).frame_inset(0.0)`）：`pane-left`=kit `Sidebar`（`SidebarSection::new(root_name).count(1)` + 占位行 `tree-placeholder` "Loading files…"，T-104 换真 Tree）；右列 `SplitPane::vertical(0.72, pane-center, pane-bottom)`：中 `pane-center` 居中 "No file open"（`center-placeholder`，T-107 替换）、下 `pane-bottom` 带 `TabStrip("bottom-tabs")`（Git/Commit/Log，`t-<id>`）与 `bottom-content`（Changes/Commit/Log 占位，T-105/T-109/T-110 替换）。
+
+**架构师亲跑**（`bash scripts/t103-workbench.sh` → `EXIT=0`；并回归 `t102-welcome.sh` → exit 0）：
+
+- `cargo test --lib` → **18 passed**（+4：三栏不重叠、topbar 分支/根路径、底部 tab 原地切换、status 行）。
+- tree：`workbench-root [0,0,1200,800]`、`pane-left [0,36,240,764]`、`pane-center [240,36,960,549.36]`、`pane-bottom [240,586.36,960,213.64]`（贴底 800）、`workbench-topbar [0,0,1200,36]`、`bottom-tabs` 高 28；`warnings=[]`、`key_warnings` 空、`overflow_warnings` 空。
+- 交互（T1）：`try_click("t-commit")` → `active_bottom="commit"`、`bottom-content` 文本 `Changes→Commit`、`t-commit.selected=true`、`t-git.selected=false`；`t-log`→`Log`；`t-git`→回 `Changes`。
+- 截图 `/tmp/t103-workbench.png` 2400×1600：架构师目视顶栏 GitRune / Branch: main / 根路径、左 Project 侧栏（repo-t103 / Loading files…）、中 "No file open"、下 Git/Commit/Log 三 tab + Changes。
+- 坑（记入）：① `Palette` **没有** `bg_elev` 字段——顶栏用 `k.c.bg_base`（映射自 `--bg-elev`）；② `bottom-tabs` 元素 role 是 group，真正 `role=tablist` 是其内 `bottom-tabs-list`；③ 测试里改 `rt.state.x = …` 不触发重渲染，要 `rt.update(|s, _| …)`；④ kit tab 文本带 `\u{2068}…\u{2069}`。
