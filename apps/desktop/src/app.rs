@@ -141,6 +141,10 @@ pub struct App {
     pub log: Vec<ide_vcs::Commit>,
     /// A log read error, shown in place of the list when non-empty.
     pub log_error: String,
+    /// Stash entries of the open repository, newest first (Stash tab; T-303).
+    pub stashes: Vec<ide_vcs::Stash>,
+    /// A stash list read error, shown in place of the list.
+    pub stash_error: String,
     /// UI zoom applied through `Cx::zoom` (View → Zoom In/Out). 1.0 = unzoomed.
     pub zoom: f32,
     /// Whether the bottom panel is collapsed (View → Toggle Bottom Panel; drawn from T-202).
@@ -231,6 +235,8 @@ impl App {
             commit_status: String::new(),
             log: Vec::new(),
             log_error: String::new(),
+            stashes: Vec::new(),
+            stash_error: String::new(),
             zoom: 1.0,
             bottom_collapsed: false,
             settings_open: false,
@@ -338,6 +344,8 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.blame_lines.clear();
             s.blame_rel.clear();
             s.blame_error.clear();
+            s.stashes.clear();
+            s.stash_error.clear();
             // GITRUNE_OPEN_FILE=<repo-relative path>: open one file right after the project
             // (automation / snapshots; once the T-104 tree exists the real click path is the tree).
             let open_rel = std::env::var_os("GITRUNE_OPEN_FILE").filter(|rel| !rel.is_empty());
@@ -517,6 +525,73 @@ pub fn refresh_log(s: &mut App) {
     }
 }
 
+/// Re-reads the stash list into `App::stashes` (Stash tab, Git → Stash List).
+pub fn refresh_stash(s: &mut App) {
+    match s.engine.stashes() {
+        Ok(list) => {
+            s.stashes = list;
+            s.stash_error.clear();
+        }
+        Err(error) => {
+            s.stashes.clear();
+            s.stash_error = error;
+        }
+    }
+}
+
+/// Git → Stash Changes: stashes the working tree (untracked files included) and refreshes.
+pub fn stash_push_action(s: &mut App) {
+    if s.changes.is_empty() {
+        s.status_message = "Nothing to stash".into();
+        return;
+    }
+    match s.engine.stash_push(Some("GitRune stash"), true) {
+        Ok(()) => {
+            let count = s.changes.len();
+            refresh_changes(s);
+            refresh_stash(s);
+            s.status_message = format!("Stashed {count} file(s)");
+        }
+        Err(error) => s.status_message = format!("Stash failed: {error}"),
+    }
+}
+
+/// Git → Stash Pop: applies the newest stash entry and drops it.
+pub fn stash_pop_action(s: &mut App) {
+    match s.engine.stash_apply(0, true) {
+        Ok(()) => {
+            refresh_changes(s);
+            refresh_stash(s);
+            s.status_message = "Popped the newest stash".into();
+        }
+        Err(error) => s.status_message = format!("Stash pop failed: {error}"),
+    }
+}
+
+/// Stash tab › Apply (`pop == false`) or Pop (`pop == true`) for entry `index`.
+pub fn stash_apply_entry(s: &mut App, index: u32, pop: bool) {
+    let verb = if pop { "Popped" } else { "Applied" };
+    match s.engine.stash_apply(index, pop) {
+        Ok(()) => {
+            refresh_changes(s);
+            refresh_stash(s);
+            s.status_message = format!("{verb} stash@{{{index}}}");
+        }
+        Err(error) => s.status_message = format!("Stash apply failed: {error}"),
+    }
+}
+
+/// Stash tab › Drop for entry `index`.
+pub fn stash_drop_entry(s: &mut App, index: u32) {
+    match s.engine.stash_drop(index) {
+        Ok(()) => {
+            refresh_stash(s);
+            s.status_message = format!("Dropped stash@{{{index}}}");
+        }
+        Err(error) => s.status_message = format!("Stash drop failed: {error}"),
+    }
+}
+
 /// The Log tab: one row per commit (`log-row-<i>`), newest first — short id, summary, author.
 /// An empty repository says so (`log-empty`); a read error shows `log-error`.
 fn log_panel(s: &App, k: &Kit) -> El {
@@ -542,6 +617,39 @@ fn log_panel(s: &App, k: &Kit) -> El {
                 .child(text(commit.short_id.clone()).key(format!("log-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted))
                 .child(text(commit.summary.clone()).key(format!("log-row-{i}-summary")).font(k.ty.small).color(k.c.text_base))
                 .child(text(commit.author.clone()).key(format!("log-row-{i}-author")).font(k.ty.small).color(k.c.text_muted)),
+        );
+    }
+    panel
+}
+
+/// The Stash tab (T-303): one row per stash entry with Apply / Pop / Drop buttons, or a
+/// placeholder when there are none.
+fn stash_panel(s: &App, k: &Kit) -> El {
+    if !s.stash_error.is_empty() {
+        return col().key("stash-panel").w_full().h_full().min_h(0.0).child(
+            text(format!("Stash list failed: {}", s.stash_error)).key("stash-error").font(k.ty.ui).color(k.c.danger.fg),
+        );
+    }
+    let mut panel = col().key("stash-panel").w_full().h_full().min_h(0.0).gap(2.0);
+    if s.stashes.is_empty() {
+        return panel.child(text("No stashes").key("stash-empty").font(k.ty.ui).color(k.c.text_muted));
+    }
+    for (i, entry) in s.stashes.iter().enumerate() {
+        let index = entry.index;
+        panel = panel.child(
+            row()
+                .key(format!("stash-row-{i}"))
+                .w_full()
+                .h(24.0)
+                .px(8.0)
+                .gap(8.0)
+                .items_center()
+                .fill(k.c.bg_deep)
+                .child(text(format!("stash@{{{index}}}")).key(format!("stash-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted))
+                .child(text(entry.message.clone()).key(format!("stash-row-{i}-message")).font(k.ty.small).color(k.c.text_base))
+                .child(Button::new("Apply").on_press(move |s: &mut App| stash_apply_entry(s, index, false)).build(k).key(format!("stash-row-{i}-apply")))
+                .child(Button::new("Pop").on_press(move |s: &mut App| stash_apply_entry(s, index, true)).build(k).key(format!("stash-row-{i}-pop")))
+                .child(Button::new("Drop").on_press(move |s: &mut App| stash_drop_entry(s, index)).build(k).key(format!("stash-row-{i}-drop"))),
         );
     }
     panel
@@ -1359,6 +1467,7 @@ fn bottom_placeholder(s: &App) -> &'static str {
         "git" => "Changes",
         "commit" => "Commit",
         "log" => "Log",
+        "stash" => "Stash",
         _ => "",
     }
 }
@@ -1489,6 +1598,7 @@ fn workbench(s: &App, k: &Kit) -> El {
                     TabItem::new("git", "Git"),
                     TabItem::new("commit", "Commit"),
                     TabItem::new("log", "Log"),
+                    TabItem::new("stash", "Stash"),
                 ])
                 .active(Some(s.active_bottom.as_str()))
                 .drag_state(&s.bottom_drag, |s: &mut App| &mut s.bottom_drag)
@@ -1498,6 +1608,8 @@ fn workbench(s: &App, k: &Kit) -> El {
                         refresh_changes(s);
                     } else if id == "log" {
                         refresh_log(s);
+                    } else if id == "stash" {
+                        refresh_stash(s);
                     }
                 })
                 .build(k),
@@ -1514,6 +1626,7 @@ fn workbench(s: &App, k: &Kit) -> El {
                     "git" => changes_list(s, k),
                     "commit" => commit_panel(s, k),
                     "log" => log_panel(s, k),
+                    "stash" => stash_panel(s, k),
                     _ => text(bottom_placeholder(s))
                         .key("bottom-content")
                         .font(k.ty.ui)
@@ -3907,5 +4020,68 @@ mod tests {
         assert_eq!(rt.state.blame_lines.len(), 2, "two lines in the edited buffer");
         assert_eq!(rt.state.blame_lines[0].summary, "one line", "committed line is attributed");
         assert!(!rt.state.blame_lines[1].commit.chars().any(|c| c != '0'), "the buffer-only line has the all-zero commit: {:?}", rt.state.blame_lines[1]);
+    }
+
+    #[test]
+    fn stash_tab_lists_entries_and_apply_pop_drop_work() {
+        let (_tmp, repo, mut rt) = workbench_runtime("t303-stash");
+        std::fs::write(repo.join("a.txt"), "changed\n").unwrap();
+        refresh_changes(&mut rt.state);
+        assert!(!rt.state.changes.is_empty(), "a modified file is listed");
+        assert!(fire_menu(&mut rt.state, "Git/StashChanges"), "Git/StashChanges fires");
+        settle(&mut rt);
+        println!("[T-303] after stash push: status={:?} stashes={:?} changes={}", rt.state.status_message, rt.state.stashes.iter().map(|s| s.message.clone()).collect::<Vec<_>>(), rt.state.changes.len());
+        assert!(rt.state.status_message.starts_with("Stashed "), "status: {:?}", rt.state.status_message);
+        assert_eq!(rt.state.stashes.len(), 1, "one stash entry: {:?}", rt.state.stashes);
+        assert!(rt.state.changes.is_empty(), "the working tree is clean after the stash");
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "t103\n", "the file is back to HEAD");
+        // the stash tab lists it
+        assert!(fire_menu(&mut rt.state, "Git/StashList"));
+        settle(&mut rt);
+        assert_eq!(rt.state.active_bottom, "stash");
+        let ks = keys(&live_elements(&rt));
+        println!("[T-303] stash tab keys: {:?}", ks.iter().filter(|k| k.starts_with("stash")).collect::<Vec<_>>());
+        for k in ["stash-panel", "stash-row-0", "stash-row-0-id", "stash-row-0-message", "stash-row-0-apply", "stash-row-0-pop", "stash-row-0-drop"] {
+            assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
+        }
+        assert!(live_text(&rt, "stash-row-0-id").contains("stash@{0}"), "row id: {:?}", live_text(&rt, "stash-row-0-id"));
+        // Pop from the row applies and removes it
+        rt.try_click("stash-row-0-pop").expect("clicking Pop");
+        settle(&mut rt);
+        println!("[T-303] after Pop: status={:?} stashes={} changes={}", rt.state.status_message, rt.state.stashes.len(), rt.state.changes.len());
+        assert!(rt.state.stashes.is_empty(), "pop dropped the entry");
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "changed\n", "pop restored the edit");
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "stash-empty"), "the empty placeholder is back");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn stash_changes_with_a_clean_tree_reports_nothing_to_stash() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("t303-clean");
+        assert!(rt.state.changes.is_empty(), "fixture starts clean");
+        assert!(fire_menu(&mut rt.state, "Git/StashChanges"));
+        settle(&mut rt);
+        println!("[T-303] clean tree stash: status={:?}", rt.state.status_message);
+        assert_eq!(rt.state.status_message, "Nothing to stash");
+        assert!(rt.state.stashes.is_empty());
+    }
+
+    #[test]
+    fn stash_drop_button_removes_an_entry_without_applying_it() {
+        let (_tmp, repo, mut rt) = workbench_runtime("t303-drop");
+        std::fs::write(repo.join("a.txt"), "dropme\n").unwrap();
+        refresh_changes(&mut rt.state);
+        stash_push_action(&mut rt.state);
+        assert_eq!(rt.state.stashes.len(), 1);
+        refresh_stash(&mut rt.state);
+        settle(&mut rt);
+        rt.state.active_bottom = "stash".into();
+        settle(&mut rt);
+        rt.try_click("stash-row-0-drop").expect("clicking Drop");
+        settle(&mut rt);
+        println!("[T-303] after Drop: status={:?} stashes={}", rt.state.status_message, rt.state.stashes.len());
+        assert!(rt.state.stashes.is_empty(), "the entry was dropped");
+        assert_eq!(rt.state.status_message, "Dropped stash@{0}");
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "t103\n", "drop does not restore the edit");
     }
 }

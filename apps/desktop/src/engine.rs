@@ -176,6 +176,28 @@ impl Engine {
             .map(|w| (w.path.into_path_buf(), w.branch, w.main))
             .collect())
     }
+
+    // ---- stashes (T-303) ----
+
+    /// Stash entries of the open repository, newest first.
+    pub fn stashes(&self) -> EngineResult<Vec<ide_vcs::Stash>> {
+        self.project()?.repo.stashes().map_err(|e| e.to_string())
+    }
+
+    /// Pushes the working tree into a new stash entry (`git stash push`).
+    pub fn stash_push(&self, message: Option<&str>, include_untracked: bool) -> EngineResult<()> {
+        self.project()?.repo.stash_push(message, include_untracked, false).map_err(|e| e.to_string())
+    }
+
+    /// Applies stash `index` (0 = newest); `pop` drops it afterwards.
+    pub fn stash_apply(&self, index: u32, pop: bool) -> EngineResult<()> {
+        self.project()?.repo.stash_apply(index, pop, false).map_err(|e| e.to_string())
+    }
+
+    /// Drops stash `index` without applying it.
+    pub fn stash_drop(&self, index: u32) -> EngineResult<()> {
+        self.project()?.repo.stash_drop(index).map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]
@@ -558,5 +580,36 @@ mod tests {
         let with_edit = engine.blame(&repo_dir.join("a.txt"), Some("one\ntwo\nthree\nfour\n"), None).unwrap();
         println!("[T-302] blame with in-memory edit: {:?}", with_edit.iter().map(|l| l.author.clone()).collect::<Vec<_>>());
         assert_eq!(with_edit.len(), 4, "the in-memory buffer is blamed: {with_edit:?}");
+    }
+
+    #[test]
+    fn stash_push_list_apply_and_drop_roundtrip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        write_file(&repo_dir.join("a.txt"), "one\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "init"]);
+        let mut engine = Engine::new(base_dir.join("recents"));
+        engine.open(&repo_dir).unwrap();
+        assert!(engine.stashes().unwrap().is_empty(), "no stashes yet");
+        write_file(&repo_dir.join("a.txt"), "one\ntwo\n");
+        engine.stash_push(Some("t303 stash"), true).expect("stash push");
+        let entries = engine.stashes().unwrap();
+        println!("[T-303] stashes after push: {:?}", entries.iter().map(|s| (s.index, s.message.clone())).collect::<Vec<_>>());
+        assert_eq!(entries.len(), 1, "{entries:?}");
+        assert!(entries[0].message.contains("t303 stash"), "stash message: {:?}", entries[0].message);
+        assert_eq!(std::fs::read_to_string(repo_dir.join("a.txt")).unwrap(), "one\n", "the working tree is clean after push");
+        engine.stash_apply(0, false).expect("apply");
+        assert_eq!(std::fs::read_to_string(repo_dir.join("a.txt")).unwrap(), "one\ntwo\n", "apply restored the edit");
+        assert_eq!(engine.stashes().unwrap().len(), 1, "apply keeps the entry");
+        // re-stash the restored edit, then drop
+        engine.stash_push(Some("second"), true).expect("stash push again");
+        assert_eq!(engine.stashes().unwrap().len(), 2);
+        engine.stash_drop(0).expect("drop newest");
+        let left = engine.stashes().unwrap();
+        println!("[T-303] after drop: {:?}", left.iter().map(|s| (s.index, s.message.clone())).collect::<Vec<_>>());
+        assert_eq!(left.len(), 1, "{left:?}");
     }
 }
