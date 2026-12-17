@@ -96,6 +96,11 @@ pub struct App {
     /// The project's file tree (left sidebar), loaded lazily: top level on open, a folder's
     /// children on first expand. Node ids are repo-relative paths with `/` separators.
     pub tree: TreeModel<FileNode<()>>,
+    /// The working tree's changes, refreshed from `Engine::status` on open, on Git-tab
+    /// activation and after each stage/commit action.
+    pub changes: Vec<ide_vcs::FileStatus>,
+    /// Which change row is selected (`rel_path`), picked to show its diff (T-106).
+    pub selected_change: Option<String>,
 }
 
 impl App {
@@ -118,6 +123,8 @@ impl App {
             open: None,
             editor_height: 480.0,
             tree: TreeModel::new().key("project-tree"),
+            changes: Vec::new(),
+            selected_change: None,
         }
     }
 }
@@ -171,6 +178,7 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.open = None;
             s.route = Route::Workbench;
             reload_tree(s);
+            refresh_changes(s);
             // GITRUNE_OPEN_FILE=<repo-relative path>: open one file right after the project
             // (automation / snapshots; once the T-104 tree exists the real click path is the tree).
             let open_rel = std::env::var_os("GITRUNE_OPEN_FILE").filter(|rel| !rel.is_empty());
@@ -254,6 +262,105 @@ pub fn load_children(s: &mut App, id: &str) {
             s.tree.insert(Some(id), child_id, node);
         }
     }
+}
+
+/// Re-reads the working tree status into `App::changes`; clears the selection when the selected
+/// path is no longer changed. Errors leave the list empty and report through `status_message`.
+pub fn refresh_changes(s: &mut App) {
+    match s.engine.status() {
+        Ok(list) => {
+            s.changes = list;
+            if let Some(sel) = &s.selected_change {
+                if !s.changes.iter().any(|c| &c.rel_path == sel) {
+                    s.selected_change = None;
+                }
+            }
+        }
+        Err(error) => {
+            s.changes.clear();
+            s.status_message = format!("Status failed: {error}");
+        }
+    }
+}
+
+/// The colour for a change kind, from GitRune's tokens (`--vcs-*`): added / untracked green-ish,
+/// modified blue, deleted/conflicted grey/red.
+fn change_color(t: &crate::theme::GitRuneTokens, kind: ide_vcs::ChangeKind) -> rune::Color {
+    use ide_vcs::ChangeKind::*;
+    match kind {
+        Added | Untracked => t.vcs_added,
+        Modified | Renamed => t.vcs_modified,
+        Deleted => t.vcs_deleted,
+        Ignored => t.vcs_ignored,
+        Conflicted => t.vcs_conflict,
+    }
+}
+
+/// One-letter badge for a change kind, as in `git status --short`.
+fn change_letter(kind: ide_vcs::ChangeKind) -> &'static str {
+    use ide_vcs::ChangeKind::*;
+    match kind {
+        Added => "A",
+        Modified => "M",
+        Deleted => "D",
+        Renamed => "R",
+        Untracked => "U",
+        Ignored => "I",
+        Conflicted => "C",
+    }
+}
+
+/// The changes list for the bottom panel's `git` tab: one pressable row per changed file. A
+/// staged change shows its staged letter first; the working-tree letter follows. Clicking a row
+/// selects it (`selected_change`), which T-106's diff view follows.
+fn changes_list(s: &App, k: &Kit) -> El {
+    let t = crate::theme::tokens_of(k);
+    let mut list = col().key("changes-list").w_full().h_full().min_h(0.0).gap(2.0);
+    if s.changes.is_empty() {
+        return list.child(
+            text("No changes").key("changes-empty").font(k.ty.ui).color(k.c.text_muted),
+        );
+    }
+    for (i, c) in s.changes.iter().enumerate() {
+        let stage_kind = c.staged;
+        let work_kind = c.unstaged;
+        let staged_letter = stage_kind.map(change_letter).unwrap_or("");
+        let work_letter = work_kind.map(change_letter).unwrap_or("");
+        let selected = s.selected_change.as_deref() == Some(c.rel_path.as_str());
+        let rel = c.rel_path.clone();
+        let mut badge = row().gap(2.0).items_center();
+        if !staged_letter.is_empty() {
+            badge = badge.child(
+                text(staged_letter.to_owned())
+                    .key(format!("change-{i}-staged"))
+                    .font(k.ty.mono)
+                    .color(change_color(&t, stage_kind.unwrap())),
+            );
+        }
+        if !work_letter.is_empty() {
+            badge = badge.child(
+                text(work_letter.to_owned())
+                    .key(format!("change-{i}-unstaged"))
+                    .font(k.ty.mono)
+                    .color(change_color(&t, work_kind.unwrap())),
+            );
+        }
+        let row_el = row()
+            .key(format!("change-{i}"))
+            .w_full()
+            .h(22.0)
+            .px(8.0)
+            .gap(10.0)
+            .items_center()
+            .fill(if selected { k.c.hover } else { k.c.bg_deep })
+            .on_press(move |s: &mut App| {
+                s.selected_change = Some(rel.clone());
+            })
+            .child(badge)
+            .child(text(c.rel_path.clone()).key(format!("change-{i}-path")).font(k.ty.small).color(k.c.text_base));
+        list = list.child(row_el);
+    }
+    list
 }
 
 /// Opens `abs` in the centre editor through the engine. Binary files and read errors leave the
@@ -559,7 +666,12 @@ fn workbench(s: &App, k: &Kit) -> El {
                 ])
                 .active(Some(s.active_bottom.as_str()))
                 .drag_state(&s.bottom_drag, |s: &mut App| &mut s.bottom_drag)
-                .on_select(|s: &mut App, id, _| s.active_bottom = id.to_owned())
+                .on_select(|s: &mut App, id, _| {
+                    s.active_bottom = id.to_owned();
+                    if id == "git" {
+                        refresh_changes(s);
+                    }
+                })
                 .build(k),
         )
         .child(
@@ -570,12 +682,14 @@ fn workbench(s: &App, k: &Kit) -> El {
                 .min_h(0.0)
                 .px(12.0)
                 .pt(8.0)
-                .child(
+                .child(if s.active_bottom == "git" {
+                    changes_list(s, k)
+                } else {
                     text(bottom_placeholder(s))
                         .key("bottom-content")
                         .font(k.ty.ui)
-                        .color(k.c.text_muted),
-                ),
+                        .color(k.c.text_muted)
+                }),
         );
 
     // Right column: kit `SplitPane`, centre over bottom.
@@ -881,7 +995,7 @@ mod tests {
             "pane-bottom",
             "bottom-tabs",
             "t-git",
-            "bottom-content",
+            "changes-list",
         ] {
             assert!(live_keys.iter().any(|k| k == key), "missing element keyed {key:?} in {live_keys:?}");
         }
@@ -1194,15 +1308,20 @@ mod tests {
     fn bottom_tabs_switch_in_place() {
         let mut rt = workbench_runtime("tabs").2;
 
-        // Initial: Git tab active, content "Changes".
+        // Initial: Git tab active, showing the changes list (empty placeholder on a clean tree).
         assert_eq!(rt.state.active_bottom, "git", "initial active_bottom");
-        let initial_text = live_text(&rt, "bottom-content");
+        let initial_keys = keys(&live_elements(&rt));
         let initial_tab = live_info(&rt, "t-git");
         println!(
-            "[T-103] bottom before: active_bottom={:?} bottom-content={initial_text:?} t-git.selected={} role={:?}",
-            rt.state.active_bottom, initial_tab.item_selected, initial_tab.role
+            "[T-103] bottom before: active git → changes list (t-git.selected={} role={:?})",
+            initial_tab.item_selected, initial_tab.role
         );
-        assert_eq!(initial_text, "Changes", "bottom-content for the git tab");
+        assert!(
+            initial_keys
+                .iter()
+                .any(|k| k == "changes-list" || k == "changes-empty" || k.starts_with("change-")),
+            "git tab must host the changes list: {initial_keys:?}"
+        );
         assert_eq!(initial_tab.role, "tab", "t-git must be a tab slot");
         assert!(initial_tab.item_selected, "t-git starts selected");
         for (id, title) in [("git", "Git"), ("commit", "Commit"), ("log", "Log")] {
@@ -1246,20 +1365,28 @@ mod tests {
         assert!(log_tab.item_selected, "t-log is now selected");
         assert!(!commit_after.item_selected, "t-commit lost the selection");
 
-        // Back to Git.
+        // Back to Git: the changes list returns instead of bottom-content.
         rt.try_click("t-git").expect("clicking t-git");
         rt.frame(0.0);
         rt.frame(0.0);
-        let git_text = live_text(&rt, "bottom-content");
         let git_back = live_info(&rt, "t-git");
         let log_after = live_info(&rt, "t-log");
+        let git_keys = keys(&live_elements(&rt));
         println!(
-            "[T-103] bottom after click t-git: active_bottom={:?} bottom-content={git_text:?} \
+            "[T-103] bottom after click t-git: active_bottom={:?} changes={:?} \
              t-git.selected={} t-log.selected={}",
-            rt.state.active_bottom, git_back.item_selected, log_after.item_selected
+            rt.state.active_bottom,
+            git_keys
+                .iter()
+                .filter(|k| k.as_str() == "changes-list" || k.as_str() == "changes-empty" || k.starts_with("change-"))
+                .collect::<Vec<_>>(),
+            git_back.item_selected, log_after.item_selected
         );
         assert_eq!(rt.state.active_bottom, "git");
-        assert_eq!(git_text, "Changes");
+        assert!(
+            git_keys.iter().any(|k| k == "changes-list" || k == "changes-empty"),
+            "returning to the git tab must show the changes list: {git_keys:?}"
+        );
         assert!(git_back.item_selected && !log_after.item_selected);
 
         // Re-rendering after tab switches stays clean.
@@ -1628,5 +1755,131 @@ mod tests {
         assert!(rt.state.open.is_none());
         let names: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
         assert_eq!(names, vec!["only.txt".to_string()]);
+    }
+
+    /// A workbench runtime on a repo with one modified tracked file and one untracked file.
+    fn changes_runtime(tag: &str) -> (tempfile::TempDir, PathBuf, Runtime<App>) {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base_dir.join(format!("repo-t105-{tag}"));
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        std::fs::write(repo.join("a.txt"), "one\ntwo\n").unwrap(); // modified (unstaged)
+        std::fs::write(repo.join("new.txt"), "hello\n").unwrap();   // untracked
+        let recents = base_dir.join(format!("recents-{tag}"));
+        let mut engine = Engine::new(recents.clone());
+        engine.open(&repo).unwrap();
+        drop(engine);
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        (tmp, repo, rt)
+    }
+
+    #[test]
+    fn git_tab_lists_working_tree_changes() {
+        let (_tmp, _repo, rt) = changes_runtime("list");
+        let rels: Vec<&str> = rt.state.changes.iter().map(|c| c.rel_path.as_str()).collect();
+        println!("[T-105] changes={rels:?}");
+        assert_eq!(rels.len(), 2, "expected a.txt + new.txt, got {rels:?}");
+        let a = rt.state.changes.iter().find(|c| c.rel_path == "a.txt").unwrap();
+        assert_eq!(a.unstaged, Some(ide_vcs::ChangeKind::Modified));
+        assert_eq!(a.staged, None);
+        let n = rt.state.changes.iter().find(|c| c.rel_path == "new.txt").unwrap();
+        assert_eq!(n.unstaged, Some(ide_vcs::ChangeKind::Untracked));
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        assert!(ks.iter().any(|k| k == "changes-list"), "changes-list missing: {ks:?}");
+        assert!(ks.iter().any(|k| k == "change-0"), "change-0 missing");
+        assert!(ks.iter().any(|k| k == "change-1"), "change-1 missing");
+        assert!(!ks.iter().any(|k| k == "changes-empty"));
+        // rows live in pane-bottom
+        let bottom = live_info(&rt, "pane-bottom").rect;
+        for i in 0..2 {
+            let r = live_info(&rt, &format!("change-{i}")).rect;
+            assert!(r[1] >= bottom[1] - 0.5 && r[1] < bottom[1] + bottom[3], "change-{i} {r:?} outside pane-bottom {bottom:?}");
+        }
+        let all_texts = texts(&els);
+        assert!(all_texts.iter().any(|t| t == "a.txt") && all_texts.iter().any(|t| t == "new.txt"), "{all_texts:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn change_rows_are_coloured_by_kind() {
+        let (_tmp, _repo, rt) = changes_runtime("colors");
+        let els = live_elements(&rt);
+        let k = theme::build(&rune_kit::KitEnv::new(true));
+        let t = crate::theme::tokens_of(&k);
+        let modified_letter = els.iter().find(|e| e.key.as_deref() == Some("change-0-unstaged")).expect("change-0-unstaged missing").text.clone().unwrap();
+        let untracked_letter = els.iter().find(|e| e.key.as_deref() == Some("change-1-unstaged")).expect("change-1-unstaged missing").text.clone().unwrap();
+        println!("[T-105] letters: change-0={modified_letter:?} change-1={untracked_letter:?}");
+        assert_eq!(modified_letter, "M");
+        assert_eq!(untracked_letter, "U");
+        let m = els.iter().find(|e| e.key.as_deref() == Some("change-0-unstaged")).unwrap();
+        let u = els.iter().find(|e| e.key.as_deref() == Some("change-1-unstaged")).unwrap();
+        assert_eq!(m.text_color.unwrap().hex(), t.vcs_modified.hex(), "M badge colour");
+        assert_eq!(u.text_color.unwrap().hex(), t.vcs_added.hex(), "U badge colour (untracked uses vcs_added)");
+        assert_ne!(m.text_color.unwrap().hex(), u.text_color.unwrap().hex(), "different kinds must be different colours");
+    }
+
+    #[test]
+    fn clicking_a_change_row_selects_it() {
+        let (_tmp, _repo, mut rt) = changes_runtime("select");
+        assert!(rt.state.selected_change.is_none());
+        rt.try_click("change-1").expect("clicking change-1");
+        rt.frame(0.0);
+        rt.frame(0.0);
+        println!("[T-105] selected_change={:?} fill={}", rt.state.selected_change, live_info(&rt, "change-1").fill.hex());
+        assert_eq!(rt.state.selected_change.as_deref(), Some("new.txt"), "clicking the second row selects its rel_path");
+        assert!(rt.state.changes.iter().any(|c| c.rel_path == "new.txt"));
+        rt.try_click("change-0").expect("clicking change-0");
+        rt.frame(0.0); rt.frame(0.0);
+        assert_eq!(rt.state.selected_change.as_deref(), Some("a.txt"));
+    }
+
+    #[test]
+    fn clean_repo_shows_no_changes_placeholder() {
+        let (_tmp, _repo, rt) = workbench_runtime("clean");
+        assert!(rt.state.changes.is_empty());
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "changes-empty"), "changes-empty missing: {ks:?}");
+        assert!(!ks.iter().any(|k| k == "change-0"));
+    }
+
+    #[test]
+    fn switching_back_to_git_tab_refreshes_status() {
+        let (_tmp, repo, mut rt) = changes_runtime("refresh");
+        assert_eq!(rt.state.changes.len(), 2);
+        // a third file appears on disk while the Commit tab is active
+        rt.try_click("t-commit").unwrap();
+        rt.frame(0.0); rt.frame(0.0);
+        assert_eq!(rt.state.active_bottom, "commit");
+        std::fs::write(repo.join("late.txt"), "late\n").unwrap();
+        rt.try_click("t-git").unwrap();
+        rt.frame(0.0); rt.frame(0.0);
+        let rels: Vec<String> = rt.state.changes.iter().map(|c| c.rel_path.clone()).collect();
+        println!("[T-105] after returning to git tab: {rels:?}");
+        assert!(rels.iter().any(|r| r == "late.txt"), "t-git click must refresh status: {rels:?}");
+    }
+
+    #[test]
+    fn selected_change_cleared_when_file_no_longer_changed() {
+        let (_tmp, repo, mut rt) = changes_runtime("cleared");
+        rt.try_click("change-0").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        let sel = rt.state.selected_change.clone().expect("selected");
+        // revert that file on disk
+        git(&repo, &["checkout", "--", sel.as_str()]);
+        refresh_changes(&mut rt.state);
+        rt.frame(0.0);
+        assert!(rt.state.selected_change.is_none(), "selection cleared when {sel} is no longer changed");
     }
 }

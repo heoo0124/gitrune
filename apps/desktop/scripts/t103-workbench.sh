@@ -118,7 +118,7 @@ required = (
     "t-git",
     "t-commit",
     "t-log",
-    "bottom-content",
+    "changes-list",
     "workbench-branch",
     "workbench-root-path",
     "workbench-title",
@@ -180,7 +180,7 @@ for tab_id, title in (("git", "Git"), ("commit", "Commit"), ("log", "Log")):
     assert slot["label"] == title, f"t-{tab_id} label={slot['label']!r}"
 assert el("t-git").get("itemSelected") is True, "t-git must start selected"
 assert not el("t-commit").get("itemSelected"), "t-commit must start unselected"
-assert el("bottom-content")["text"] == "Changes", f"bottom-content={el('bottom-content')['text']!r}"
+# (T-105) the git tab now shows the changes list (changes-list / changes-empty) instead of bottom-content.
 
 # Top bar: title "GitRune", branch "Branch: main", root path.
 assert el("workbench-title")["text"] == "GitRune", f"workbench-title={el('workbench-title')['text']!r}"
