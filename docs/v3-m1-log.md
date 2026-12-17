@@ -326,3 +326,15 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-302]`：`blame lines=[("98c571d","Test","first"),("98c571d","Test","first"),("66f1e32","Test","second")]`；`blame with in-memory edit: ["Test","Test","Test","Not Committed Yet"]`；`after blame: centre=Blame len=2`；`blame row 0: id="21a124f" author="Test" summary="two lines"`；`dirty blame: [("Test","one line"),("Not Committed Yet","")]`；`blame with no file: centre=Editor status="Blame: no file open"`；Back 回 Editor、Forward 回 Blame。
 - 回归：t102…t110 + t201 + t202 + t203 + t204 + t205 + t206 + t207 + t208 全部 exit 0（t301-shortcuts 按任务单从 t302 列表移除避免两层嵌套；t301 已在自身验收跑过）。提交见 git log。
 - **未验证**：真实桌面窗口里 ⌥⌘B 物理按键（headless `--script menu` + lib `fire_menu` 已验证）。
+
+## T-303 验收记录（2026-12-17 13:22）M3-3 Stash
+
+**子 Agent**：`t303-stash`（qoder/dfmodel）。**产出**：`engine.rs` +53（`stashes()`/`stash_push(msg, include_untracked)`/`stash_apply(index, pop)`/`stash_drop(index)` + 测试 `stash_push_list_apply_and_drop_roundtrip`）；`app.rs` +176（`stashes`/`stash_error`；`refresh_stash`/`stash_push_action`/`stash_pop_action`/`stash_apply_entry`/`stash_drop_entry`；`stash_panel`（`stash-panel`/`stash-row-<i>` + `-id` `stash@{i}`/`-message`/`-apply`/`-pop`/`-drop` 按钮，空 `stash-empty`）；底部 `TabStrip` 加 `("stash","Stash")` tab，`on_select` 刷新，`bottom-body` match + `bottom_placeholder`；+3 测试）；`menu.rs` +10/−3（separator + `Git/StashChanges`、`Git/StashPop`、`Git/StashList`（`mod+alt+s` keys_first）；t201 计数 **30**）；`scripts/t303-stash.sh`（72 行）。
+**子 Agent 如实报告**：`format!("{verb} stash@{index}")` 的 `{}` 未转义 → 改 `stash@{{{index}}}`（首跑 93 passed 1 failed，改后 94 passed）；**非阻断观察**：app 单测点 Pop/Drop 时 rune 打印 `on_press ... blocked 12/23 ms on the main thread`（git 子进程在 UI 线程同步跑）；真实二进制日志 `blocked` 计数 0。留待后续异步化（M3 后）。
+**架构师亲跑**（`bash scripts/t303-stash.sh` → EXIT=0；**94 passed** = 90 + 1 engine + 3 app）：
+
+- 真实二进制：`--script menu Git/StashChanges` → status `Stashed 1 file(s)`、`a.txt` 回 `one`、`git stash list` 1 条；`Git/StashList` → `stash-panel`/`stash-row-0` + 子 keys，`stash-row-0-id 'stash@{0}'`、`-message 'On main: GitRune stash'`；再跑 `tap stash-row-0-pop` → `a.txt` 回 `one
+  two`、stash list 0 条、`stash-empty` 占位回来；warnings 全 `[]`。
+- 单测 `[T-303]`：`after stash push: status="Stashed 1 file(s)" stashes=["On main: GitRune stash"] changes=0`；`stash tab keys: [...]`；`after Pop: status="Popped stash@{0}" stashes=0 changes=1`；`after Drop: status="Dropped stash@{0}" stashes=0`；`clean tree stash: status="Nothing to stash"`。
+- 回归：t102…t110 + t201 + t202 + t203 + t204 + t205 + t206 + t207 + t208 + t302 全部 exit 0。提交见 git log。
+- **未验证**：真实桌面点 Stash tab 的按钮（headless `--script tap` 已验证 Pop 按钮命中）；stash apply 冲突情形（apply 失败只走 status 报错分支）。
