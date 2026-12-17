@@ -304,3 +304,14 @@ test result: ok. 7 passed; 0 failed
 - **E 大文件**：`GITRUNE_OPEN_FILE=big.rs` → tab `t-big.rs`、`scroll` 480pt、`input` 360,018pt、模型 768,890 字节、warnings `[]`。
   **回归**：t102…t110 + t201 + t202 + t203 + t204 + t205 + t207 + t206 全部 exit 0。
   **M2 出口对照**（docs/v3-plan.md §M2）：菜单栏 8 项可用 ✅（T-201/T-207，23 actions）· 工具窗可切可折叠 ✅（T-202）· 设置窗口可用 ✅（T-203）· 编辑器补齐（行号/查找/多标签）✅（T-107 行号、T-205 查找、T-204 多标签）· 大文件不卡 ✅ 如实记（T-206：20k 行可开可滚不崩；debug 首帧 ~463ms、RSS ~100MB；R-10 不虚拟化，滚动帧耗 p99 ~120ms，3/150 帧超预算，优化留 M3+）。**M2 完成。**
+
+## T-301 验收记录（2026-12-17 13:04）M3-1 快捷键 + 关 tab
+
+**子 Agent**：`t301-shortcuts`（qoder/dfmodel）。**产出**：`app.rs` +199/−2（`handle_command_key` 加 ⌘W 关当前 tab / ⌥⌘W 关其他 tab / ⌘⇧S 全部保存 / ⌘0 缩放复位 / ⌘G·⇧⌘G 查找下·上一个（仅 `find_open` 时消费）；新增 `save_all()`（保存所有 dirty doc 后恢复原 active_doc，返回保存数）与 `close_other_docs()`；+5 测试）；`menu.rs` +16（`Edit/CloseTab` ⌘W keys_first、`Edit/CloseOtherTabs` 无快捷键、`File/SaveAll` ⇧⌘S keys_first；t201 计数 23→**26**）；`scripts/t301-shortcuts.sh`（97 行）。
+**子 Agent 如实报告**：`key_equivalent_shortcut()` 返回 `Option<&Shortcut>` 测试改 `Some(&w)`；`"// runtime save all\n"` 任务书笔误（实际落盘为真换行）。
+**架构师亲跑**（`bash scripts/t301-shortcuts.sh` → EXIT=0；**86 passed** = 81 + 5）：
+
+- 真实二进制：`--script` [tap src, tap src/lib.rs, tap src/main.rs, key w cmd] → `tabs = ['t-src/lib.rs','t-git','t-commit','t-log']`、`editor-title ['src/lib.rs']`（⌘W 关了 active 的 src/main.rs）；`⇧⌘S` → 磁盘 `'pub fn lib() {}\n// saveall'` 且标题无 dirty 点；`View/ZoomIn` + ⌘0 → `viewport [1200,800]`、`workbench-root [0,0,1200,800]`；`Edit/Find` + type `pub` + ⌘G → find status `1 of 1`。
+- 单测 `[T-301]`：`after ⌘W: docs=["src/lib.rs"]`、`after ⌥⌘W: docs=["c.txt"]`、`save_all -> 2` 两文件落盘、`zoom after ⌘0 = 1`、`find_active after ⌘G, ⇧⌘G = Some(0)`、`menu ids ok: Edit/CloseTab ⌘W, File/SaveAll ⇧⌘S, Edit/CloseOtherTabs (no shortcut)`、`[T-201] actions=26`。
+- 回归：t102…t110 + t201 + t202 + t203 + t204 + t205 + t206 + t207 + t208 全部 exit 0。提交见 git log。
+- **未验证**：真实桌面窗口里 ⌘W/⇧⌘S/⌘0/⌘G 的物理按键（headless `--script key` 与 lib 测试 `handle_command_key` 已验证键位匹配）。
