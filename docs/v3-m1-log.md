@@ -279,3 +279,15 @@ test result: ok. 7 passed; 0 failed
 - 真实二进制：`--script [menu File/OpenProject, file-dialog repo2]` → `workbench-root-path ['/tmp/t207.…/repo2']`；`--script [menu Tools/Worktrees]` → `workbench-status "Worktrees: /private/tmp/…/repo1 [main] (main)"`；`--script [menu Git/Push]` → `workbench-status "Pushed"` 且 `git -C remote.git branch --list` = `* main`。
 - 回归：t102…t110 + t201 + t202 + t203 + t204 + t205 全部 exit 0。提交见 git log。
 - **未验证**：`Edit/Cut|Copy|Paste` 的剪贴板实际效果（`tx.send_key` 只排队给焦点控件；headless 菜单 invoke 不落盘）——由 `t201_1` 证明 invoke 不 panic + Edit 菜单含三项且无快捷键；`Navigate/Back|Forward` 在真实窗口的 ⌘[ / ⌘] 快捷键未手工按过（lib 测试用 `fire_menu` 调 action）。
+
+## T-206 验收记录（2026-12-17 12:52）大文件压测 R-10
+
+**子 Agent**：`t206-bigfile`（qoder/dfmodel）。**产出**：`app.rs` tests only +94（`big_source(20_000)` helper + `big_file_20k_lines_opens_with_a_bounded_viewport_and_scrolls`）；`scripts/t206-bigfile.sh`（新）。**产品代码零改动**。
+**实测数据（debug 二进制，架构师亲跑 `bash scripts/t206-bigfile.sh` → EXIT=0）**：
+
+- 2 万行 `src/big.rs` = 768,890 字节。
+- 单测：`open_ms=0.3 frame_ms=119.2 lines=20000 bytes=768890 code-editor=[240,92,960,493.36] scroll=[240,92,960,480] gutter.rect=[250,100,38,360018] input.rect=[308,100,882,360018] gutter.text.len=108899`；`scroll_max=(0,359554)`；`wheel: offset 0 → 600 in 351.7 ms (30 frames); gutter.rect before=[250,100,…] after=[250,-500,…]`。无 overflow/duplicate key。
+- 真实二进制 `GITRUNE_OPEN_FILE=src/big.rs --open repo --tree`：`first frame 462.10 ms`、`max RSS 105,119,744 (100.2 MB)`、`real 3.39 s`（进程自身 user+sys 0.64 s；基线 0.57 s 是热缓存）、tree 1.83 MB / 109 elements / `warnings []`；`scroll [240,92,960,480]`、`input [308,100,882,360018]`、`gutter [250,100,38,360018]`、`input.text.len 768890`、`gutter.text.len 108899`。
+- 真实二进制 `--script` 6×wheel(-600)（t 0.50…1.50）：`frame cpu p99 119.713 ms, over budget 3 of 150 frames`、`animating frames 20 (cpu p50 4.112 p95 118.502 ms)`、`max RSS 112.5–118 MB`、`real 1.00 s`；滚动后 `gutter.y 100 → -3500`、`input.y -3500`、`scroll.rect [240,92,960,480]` 仍 480、`gutter.text.len` 仍 108899、`warnings []`。
+  **R-10 结论（如实记）**：`CodeEditor`（pin 0519b5b2）不虚拟化：内部 input/gutter 是**全内容高布局盒**（2 万行 = 360,018pt，行号 10.9 万字符全量布局），由外层 480pt `scroll` 视口裁剪。20k 行**可打开、可滚动、不崩**：debug 构建首帧 ~463 ms、内存 ~100 MB（滚动时 ~112–118 MB）；**滚轮滚动期间帧耗超 16.67 ms 预算**（p99 ~120 ms，30 帧中 3 帧超预算）。优化方向（M3+ 候选）：只读大文件用 `CodeView` 或分段虚拟化查看器，或在 `CodeEditor` 上做行窗口。**不阻塞 M2 出口**（「不卡」= 不崩不挂起；如实记帧耗数据）。
+  **回归**：t102…t110 + t201 + t202 + t203 + t204 + t205 + t207 全部 exit 0。提交见 git log。
