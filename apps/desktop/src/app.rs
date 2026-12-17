@@ -126,6 +126,14 @@ pub struct App {
     pub log: Vec<ide_vcs::Commit>,
     /// A log read error, shown in place of the list when non-empty.
     pub log_error: String,
+    /// UI zoom applied through `Cx::zoom` (View → Zoom In/Out). 1.0 = unzoomed.
+    pub zoom: f32,
+    /// Whether the bottom panel is collapsed (View → Toggle Bottom Panel; drawn from T-202).
+    pub bottom_collapsed: bool,
+    /// Whether the settings window is requested/open (File → Settings…; window from T-203).
+    pub settings_open: bool,
+    /// The id of the last native menu action that ran (diagnostic; T-201).
+    pub last_menu_action: String,
 }
 
 impl App {
@@ -157,6 +165,10 @@ impl App {
             commit_status: String::new(),
             log: Vec::new(),
             log_error: String::new(),
+            zoom: 1.0,
+            bottom_collapsed: false,
+            settings_open: false,
+            last_menu_action: String::new(),
         }
     }
 }
@@ -755,6 +767,7 @@ fn center_body(s: &App, k: &Kit) -> El {
 /// View entry point: binds GitRune's theme into the kit and dispatches on [`Route`].
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     cx.with_kit(&s.theme, |cx| {
+        cx.zoom(s.zoom);
         let k = cx.kit();
         match s.route {
             Route::Welcome => welcome(s, &k),

@@ -20,5 +20,11 @@ fn main() {
         on_key: Some(app::on_key),
         ..AppSpec::new("GitRune", (1200.0, 800.0), || unreachable!(), app::view)
     };
-    App::new(spec).with_state(state).run();
+    // Native menu first, then the state: `with_state` + `menu_item` are both builder steps on
+    // `App<App>`, so the order between them does not matter; items are folded in like T-003.
+    let mut app = App::new(spec).with_state(state);
+    for item in gitrune_desktop::menu::menu_items() {
+        app = app.menu_item(item);
+    }
+    app.run();
 }

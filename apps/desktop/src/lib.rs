@@ -10,4 +10,5 @@
 
 pub mod app;
 pub mod engine;
+pub mod menu;
 pub mod theme;
