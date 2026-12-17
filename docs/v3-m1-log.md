@@ -4,19 +4,19 @@
 
 ## 任务状态
 
-| ID     | 任务                               | 状态    | 证据                        | 提交      |
-| ------ | ---------------------------------- | ------- | --------------------------- | --------- |
-| T-101  | 引擎门面 `engine.rs`               | ✅ 完成 | T1（7/7 真实 git 仓库单测） | `d56c6f6` |
-| T-102  | 应用骨架 + 欢迎页（M1 第 1、2 步） | 进行中  | —                           | —         |
-| T-103  | 工作台三栏（第 3 步壳）            | 待派    | —                           | —         |
-| T-104  | 项目树（左侧 kit Tree）            | 待派    | —                           | —         |
-| T-105  | 变更列表（底部 Git tab）           | 待派    | —                           | —         |
-| T-106  | Diff 视图（点变更文件）            | 待派    | —                           | —         |
-| T-107  | 编辑器接入 `CodeEditor`            | 待派    | —                           | —         |
-| T-108  | 保存链路 ⌘S → 磁盘                 | 待派    | —                           | —         |
-| T-109  | 提交流程                           | 待派    | —                           | —         |
-| T-110  | 日志视图                           | 待派    | —                           | —         |
-| M1-INT | 8 步一条龙集成验收                 | 待派    | —                           | —         |
+| ID     | 任务                               | 状态    | 证据                        | 提交         |
+| ------ | ---------------------------------- | ------- | --------------------------- | ------------ |
+| T-101  | 引擎门面 `engine.rs`               | ✅ 完成 | T1（7/7 真实 git 仓库单测） | `d56c6f6`    |
+| T-102  | 应用骨架 + 欢迎页（M1 第 1、2 步） | 进行中  | —                           | —            |
+| T-103  | 工作台三栏（第 3 步壳）            | 待派    | —                           | —            |
+| T-104  | 项目树（左侧 kit Tree）            | 待派    | —                           | —            |
+| T-105  | 变更列表（底部 Git tab）           | 待派    | —                           | —            |
+| T-106  | Diff 视图（点变更文件）            | 待派    | —                           | —            |
+| T-107  | 编辑器接入 `CodeEditor`            | 待派    | —                           | —            |
+| T-108  | 保存链路 ⌘S → 磁盘                 | 待派    | —                           | —            |
+| T-109  | 提交流程                           | 待派    | —                           | —            |
+| T-110  | 日志视图                           | 待派    | —                           | —            |
+| M1-INT | 8 步一条龙集成验收                 | 进行中  | —                           | 架构师亲自跑 |
 
 ## T-101 验收记录（2026-12-17 09:20）
 
@@ -165,3 +165,16 @@ test result: ok. 7 passed; 0 failed
 
 **现象**：T-109 复核脚本跑了 12 分钟仍未结束；`pgrep` 显示 `t109 → t106 → t105 → t108 → t107 → …` 层层嵌套调用——每个验收脚本末尾会重跑所有更早脚本，而它们又各自重跑更早的 → **指数级组合爆炸**；且原循环只 `echo exit=$?` 不汇总失败（回归失败也可能打印 PASS）。
 **修复**（提交 `119d1e1`）：所有 M1 脚本的回归块加守卫 `if [ "${GITRUNE_NO_REGRESSIONS:-0}" != "1" ]; then … fi`，嵌套调用一律 `GITRUNE_NO_REGRESSIONS=1 bash scripts/<x>.sh`（只跑一层，不再递归）；循环里 `e=$?; … [ "$e" -eq 0 ] || REGRESS_FAILED=1`，最后 `if REGRESS_FAILED → exit 1`；t103/t107 的显式回归同样守卫并传播失败。`bash -n` 全部通过；完整 `t109-commit.sh`（含 7 个回归）**58 秒**。
+
+## T-110 验收记录（2026-12-17 11:22）
+
+**子 Agent**：`t110-log`（qoder/dfmodel），一次通过（贴代码法）。**产出**：`app.rs` +155/−5（2306 → 2456 行）；`scripts/t110-log.sh`（64 行）。
+**实现**：`App.log: Vec<ide_vcs::Commit>`、`App.log_error: String`；`refresh_log(s)`（`engine.log(50)`）；在 `open_project` Ok、`commit_all` 成功后、以及 `TabStrip.on_select` 切到 `"log"` 时调用；`log_panel(s,k)`：`log-panel`（col）→ 空 `log-empty` "No commits yet" / 错 `log-error` / 每提交一行 `log-row-<i>`（22pt：`log-row-<i>-id` `k.ty.mono` 灰、`log-row-<i>-summary` 正文色、`log-row-<i>-author` 灰）；`bottom-body` 的 match 加 `"log" => log_panel(s,k)`；tests：更新 `bottom_tabs_switch_in_place`（t-log 后断言 log-panel，不再断言 `bottom-content == "Log"`）、新增 4 个（列表新→旧、提交后打开日志见到新提交、空仓库 log-empty、重开 tab 刷新）。
+**坑**：`ide_vcs::Commit.short_id` 是 40 位 id 的前 **8** 位（`log_index.rs:128`），而 `git log --format=%h` 在 3 提交小仓里给 7 位 → 脚本改为用 `git rev-list HEAD` 的 40 位 id 断言前缀关系（`ids[i].startswith(short)` 且 `len >= 7`）；单测用 `starts_with(&head_line[..7])` 通过。
+
+**架构师亲跑**（`bash scripts/t110-log.sh` → `EXIT=0`，66s；`cargo test --lib` → **50 passed**，+4）：
+
+- 真实二进制（3 提交 repo），`--script` `{"type":"tap","key":"t-log"}` → tree `log-panel` 存在、无 `bottom-content`；`log-row-0/1/2`：`ids ['b18e0245','d115ba82','5fd3a3e0']`、`summaries ['third commit','second commit','first commit']`，与独立 `git log --format='%h %s'`（`b18e024 third commit`…）逐行前缀一致（T1）；`warnings=[]`。
+- 单测 `[T-110]`：`after commit, log=["log me", "init"]`（提交后 log 头是新提交，单测独立 `git log -1` 为 `0245722 log me`）；`empty repo: log_len=0 keys_has_log_empty=true`；`refreshed log=["external commit", "init"]`。
+- 截图 `/tmp/t110-log.png` 2400×1600：架构师目视——底部 Log tab 选中，三行 `b18e0245 third commit T` / `d115ba82 second commit T` / `5fd3a3e0 first commit T`；左树 a.txt/b.txt/c.txt。
+- 回归：t102…t109 全部 exit 0。
