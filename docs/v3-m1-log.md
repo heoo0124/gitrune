@@ -373,3 +373,20 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-306]`：`after Tools/PullRequests: active_bottom="pr" status="Pull requests: 2" pr_error="" list=[(2,"Test from Rune","OPEN","make-pr-test"),(1,"Fix crash","MERGED","fix")]`；`pr tab keys: ["pr-panel","pr-row-0",…]`；`missing gh: pr_error="gh CLI not available (…): No such file or directory (os error 2)"`；`failing gh: pr_error="gh pr list failed: not logged in"`；`garbage gh: pr_error="gh output was not JSON: expected value at line 1 column 1"`。
 - 回归：t102…t110 + t201…t208 + t302 + t303 + t304 + t305 全部 exit 0。提交见 git log。
 - **未验证**：真实「gh 未登录」场景（只跑了假 gh 非 0 + 真 gh 无 remote）；真实 GitHub 仓库里有 PR 的端到端截图（本仓库 `gh pr list` 实测能返回 2 个 PR，但 app 内未对本仓库跑）；`refresh_prs` 是同步 `Command::output()`（无超时——真 gh 已实测秒回）。
+
+## T-307 验收记录（2026-12-17 14:06）M3 集成验收 —— **M3 完成**
+
+**执行**：架构师亲写 `scripts/t307-m3-integration.sh`（208 行）并亲跑全量（`bash scripts/t307-m3-integration.sh` → EXIT=0，4m50s；**105 单测 / 6 组全链 / 23 回归**）。先快跑（`GITRUNE_NO_REGRESSIONS=1`）验证全部断言 → 6 组一次通过；再跑含回归的全量。
+**6 组真实二进制全链**：
+
+- **A T-301 快捷键**：tap src → src/lib.rs → src/main.rs → `key w cmd` → 只剩 `t-src/lib.rs`；tap code-editor + type `// m3` + `⇧⌘S` → 磁盘 `src/lib.rs` 含 `// m3`；`View/ZoomIn` + `⌘0` → viewport 回 1200；`warnings []`。
+- **B T-302 Blame**：`Tools/Blame` → `blame-title 'Blame — src/lib.rs'`、`blame-row-0` id `83d462e`（7 位）/ author `T` / summary `init`、`blame-row-1` 在树。
+- **C T-303 Stash**：`Git/StashChanges` → `Git/StashList` → tap `stash-row-0-pop` → `a.txt` 回 `one\ntwo`、`git stash list` 0 条。
+- **D T-304 Changelist**：`cl-new` → `cl-chip-all` → `change-0` → `cl-move` → status **`Moved b.txt to Changelist 2`**；`.gitrune/changelists.json` = lists `[default, cl-2]` active `cl-2` files `{b.txt: cl-2, c.txt: default}`；`cl-chip-cl-2` 在树。
+- **E T-305 冲突**：git CLI 制造 mid-merge → `--open` 树里 `workbench-operation 'merge in progress'` + `change-0`；`--script menu Git/Abort` → status `Aborted the merge`、指示消失、`a.txt` 回 `main`、`MERGE_HEAD` 消失。
+- **F T-306 PR**：假 `gh`（PATH 前置）→ `Tools/PullRequests` → `t-pr` tab、`pr-row-0` `#9` / `M3 integration PR` / `OPEN`。
+  **回归**：t102…t110 + t201…t208 + t301 + t302 + t303 + t304 + t305 + t306 全部 exit 0。
+  **M3 出口对照**（docs/v3-plan.md §M3「按实际使用频率排序的候选：PR、rebase、冲突、shelf、changelist、blame、快捷键」）：
+- 快捷键 ✅（T-301）· Blame ✅（T-302）· Stash（≈shelf）✅（T-303）· Changelist ✅（T-304）· 冲突/merge·rebase Continue·Abort·Skip ✅（T-305）· PR（best effort，gh CLI）✅（T-306）· 集成验收 ✅（T-307）
+- 已知边界/未做：M3 设计里没把独立「rebase 对话框」做成 UI（操作层的 rebase 走 `engine.rebase_onto`，冲突时可 Continue/Abort；但菜单里没有 Rebase 入口——`Git/Rebase` 未加；如实记）；Shelf 文件级 `ide_vcs::shelf`（`/shelf`、patch 导入）未接 UI，只做了 git stash（T-303）；PR 只列不改（无创建/合并）。
+  **M3 完成 → 进入 M4 交付**（docs/v3-plan.md §M4：全新克隆可构建 → 打包 `.app` → 替换安装 → **最后**删 Tauri）。
