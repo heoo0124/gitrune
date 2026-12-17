@@ -240,3 +240,9 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-203]`：`category-title="Appearance" root=[0,0,980,700]`、`theme fill #191a1cff -> #121314ff`、`all 6 categories render clean`。
 - 回归：t102…t110 + t201 + t202 全部 exit 0。提交 `6c93c7e`。
 - **未验证**：真实桌面窗口下按 ⌘, 弹出第二个窗口（headless `--window settings` 证明共享窗口已在 rune 的窗口池里创建并渲染）；关窗按钮调 `on_close` 复位 `settings_open`（代码路径，未在真窗口点）。
+
+## 自动推进机制切换：Schedule 轮询 → DSH Goal（2026-12-17 12:10）
+
+**问题**：用户两次截图显示「钉钉群唤醒」定时任务「已逾期 / 此任务已排队或执行中」。原因：Schedule 的 `target=session` 任务占执行槽直到本会话 Agent 空闲；每分钟一个时点在长轮次（派子 Agent + 亲跑验收）期间堆积、合并，UI 显示逾期。用户：「这个模式应该不太行」。
+**调查**：DSH 有专门的同会话目标机制 **Goal**（`docs/subsystems/goal.zh.md`、tool-catalog `@deepseek-ai/dsh-tool-goal`）：`create_goal(objective, max_goal_rounds)` 创建持久目标并使会话「跨自动延续 Round 持续工作」；每个 Round 是该 goal 的一轮 user/message，轮次自动推进（`update_goal complete/blocked` 可在自动延续 Round 中调用）。正是「一直做到完成」的原生方式，无需轮询。
+**动作**：`schedule_edit pause` 暂停 `schedule-7e87e510…`（钉钉唤醒定时任务，status=paused）；`create_goal(objective=…M2 剩余→M3→M4…, max_goal_rounds=40)` → `goal-1071d1ff-8f42-4d38-b16a-8ccdb0e26337`，phase=active、activation=armed。之后每个自动延续 Round 做：读监听 ndjson 看用户新消息（有则回群）→ 做下一个未完成任务（派 subagent → 亲跑验收 → commit → 追加本日志 → 发群进度）→ 一轮一任务。钉钉监听进程 pid 72482 继续在跑（收消息用）；用户消息的「实时唤醒」不再靠轮询——Goal Round 本身在持续推进，每轮开头都会读监听文件。
