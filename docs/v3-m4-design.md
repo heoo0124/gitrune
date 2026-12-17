@@ -18,3 +18,13 @@
 - 铁律：①不信「应该可以了」②只认 T1（磁盘/git/进程）与 T2③跑偏即停回滚④**删 Tauri 是最后一步**⑤改了必 commit。
 - 颜色/菜单/编辑器锁不变（H1~H10）；`crates/ide-*` 不改。
 - 每个任务完成：commit + 钉钉群进度（`/tmp/gitrune_dt_send.sh`）。
+
+## 用户指令变更（14:07，钉钉群）
+
+> 「等下 现有的GitRune.app应用先别给我删了 新旧都保留」
+
+**覆盖 §M4 的「替换安装 → 最后删 Tauri」**：
+
+- **T-403 改为「并存安装」**：旧 `/Applications/GitRune.app`（Tauri 0.1.39）**原样保留、不替换、不删**；新 rune 版装为 `/Applications/GitRune-Rune.app`（独立 bundle：`CFBundleIdentifier = dev.gitrune.rune`、`CFBundleName = GitRune Rune`、可执行 `gitrune-rune` 或保持 `gitrune`），两个 app 并存。
+- **T-404 取消**：**不删 Tauri**（`src/`、`src-tauri/`、`node_modules/`、`target/` 4.8 GB 全部保留）。构建缓存是否清理由用户决定。
+- T-401（全新克隆 release 构建）、T-402（打 .app）、T-405（交付文档）不变。
