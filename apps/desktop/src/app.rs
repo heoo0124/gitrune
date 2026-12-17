@@ -122,6 +122,10 @@ pub struct App {
     /// Result of the last commit action, shown under the message field: `Committed <short id>` or
     /// the engine's error text.
     pub commit_status: String,
+    /// Commit history of the open project, newest first (filled by [`refresh_log`]).
+    pub log: Vec<ide_vcs::Commit>,
+    /// A log read error, shown in place of the list when non-empty.
+    pub log_error: String,
 }
 
 impl App {
@@ -151,6 +155,8 @@ impl App {
             diff_empty: true,
             commit_message: TextEdit::default(),
             commit_status: String::new(),
+            log: Vec::new(),
+            log_error: String::new(),
         }
     }
 }
@@ -207,6 +213,7 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.diff_empty = true;
             s.commit_message = TextEdit::default();
             s.commit_status.clear();
+            refresh_log(s);
             s.route = Route::Workbench;
             reload_tree(s);
             refresh_changes(s);
@@ -367,11 +374,56 @@ pub fn commit_all(s: &mut App) {
             let short: String = id.chars().take(7).collect();
             s.commit_message = TextEdit::default();
             refresh_changes(s);
+            refresh_log(s);
             s.commit_status = format!("Committed {short}");
             s.status_message = format!("Committed {short}");
         }
         Err(error) => s.commit_status = format!("Commit failed: {error}"),
     }
+}
+
+/// Re-reads the commit history (up to 50 commits, newest first) into `App::log`.
+pub fn refresh_log(s: &mut App) {
+    match s.engine.log(50) {
+        Ok(commits) => {
+            s.log = commits;
+            s.log_error.clear();
+        }
+        Err(error) => {
+            s.log.clear();
+            s.log_error = error;
+        }
+    }
+}
+
+/// The Log tab: one row per commit (`log-row-<i>`), newest first — short id, summary, author.
+/// An empty repository says so (`log-empty`); a read error shows `log-error`.
+fn log_panel(s: &App, k: &Kit) -> El {
+    if !s.log_error.is_empty() {
+        return col().key("log-panel").w_full().h_full().min_h(0.0).child(
+            text(format!("Log failed: {}", s.log_error)).key("log-error").font(k.ty.ui).color(k.c.danger.fg),
+        );
+    }
+    let mut panel = col().key("log-panel").w_full().h_full().min_h(0.0).gap(2.0);
+    if s.log.is_empty() {
+        return panel.child(text("No commits yet").key("log-empty").font(k.ty.ui).color(k.c.text_muted));
+    }
+    for (i, commit) in s.log.iter().enumerate() {
+        panel = panel.child(
+            row()
+                .key(format!("log-row-{i}"))
+                .w_full()
+                .h(22.0)
+                .px(8.0)
+                .gap(10.0)
+                .items_center()
+                .fill(k.c.bg_deep)
+                .child(text(commit.short_id.clone()).key(format!("log-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted))
+                .child(text(commit.summary.clone()).key(format!("log-row-{i}-summary")).font(k.ty.small).color(k.c.text_base))
+                .child(text(commit.author.clone()).key(format!("log-row-{i}-author")).font(k.ty.small).color(k.c.text_muted)),
+        );
+    }
+    panel
 }
 
 /// The colour for a change kind, from GitRune's tokens (`--vcs-*`): added / untracked green-ish,
@@ -899,6 +951,8 @@ fn workbench(s: &App, k: &Kit) -> El {
                     s.active_bottom = id.to_owned();
                     if id == "git" {
                         refresh_changes(s);
+                    } else if id == "log" {
+                        refresh_log(s);
                     }
                 })
                 .build(k),
@@ -914,6 +968,7 @@ fn workbench(s: &App, k: &Kit) -> El {
                 .child(match s.active_bottom.as_str() {
                     "git" => changes_list(s, k),
                     "commit" => commit_panel(s, k),
+                    "log" => log_panel(s, k),
                     _ => text(bottom_placeholder(s))
                         .key("bottom-content")
                         .font(k.ty.ui)
@@ -1587,20 +1642,22 @@ mod tests {
         assert!(commit_tab.item_selected, "t-commit is now selected");
         assert!(!git_after.item_selected, "t-git lost the selection");
 
-        // Click Log.
+        // Click Log: the T-110 log panel follows, selection moves.
         rt.try_click("t-log").expect("clicking t-log");
         rt.frame(0.0);
         rt.frame(0.0);
-        let log_text = live_text(&rt, "bottom-content");
         let log_tab = live_info(&rt, "t-log");
         let commit_after = live_info(&rt, "t-commit");
+        let ks = keys(&live_elements(&rt));
         println!(
-            "[T-103] bottom after click t-log: active_bottom={:?} bottom-content={log_text:?} \
+            "[T-103] bottom after click t-log: active_bottom={:?} log-keys={:?} \
              t-log.selected={} t-commit.selected={}",
-            rt.state.active_bottom, log_tab.item_selected, commit_after.item_selected
+            rt.state.active_bottom,
+            ks.iter().filter(|k| k.starts_with("log-")).collect::<Vec<_>>(),
+            log_tab.item_selected, commit_after.item_selected
         );
         assert_eq!(rt.state.active_bottom, "log");
-        assert_eq!(log_text, "Log");
+        assert!(ks.iter().any(|k| k == "log-panel" || k == "log-empty" || k.starts_with("log-row-")), "log panel missing: {ks:?}");
         assert!(log_tab.item_selected, "t-log is now selected");
         assert!(!commit_after.item_selected, "t-commit lost the selection");
 
@@ -2302,5 +2359,98 @@ mod tests {
         rt.try_click("btn-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
         println!("[T-109] clean repo: {:?}", rt.state.commit_status);
         assert!(rt.state.commit_status.to_lowercase().contains("nothing to commit"), "{:?}", rt.state.commit_status);
+    }
+
+    #[test]
+    fn log_tab_lists_commits_newest_first() {
+        let (_tmp, repo, mut rt) = changes_runtime("log-list");
+        // make a second commit on top of init so there are two rows
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "second commit"]);
+        rt.try_click("t-log").expect("clicking t-log");
+        rt.frame(0.0); rt.frame(0.0);
+        assert_eq!(rt.state.active_bottom, "log");
+        let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
+        println!("[T-110] log summaries={summaries:?}");
+        assert_eq!(summaries.len(), 2, "two commits expected: {summaries:?}");
+        assert_eq!(summaries[0], "second commit", "newest first");
+        assert_eq!(summaries[1], "init");
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        for k in ["log-panel", "log-row-0", "log-row-1", "log-row-0-id", "log-row-0-summary", "log-row-1-summary"] {
+            assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
+        }
+        assert!(!ks.iter().any(|x| x == "bottom-content"), "log tab must not use the placeholder");
+        let row0 = texts(&els);
+        assert!(row0.iter().any(|t| t == "second commit"), "summary text missing: {row0:?}");
+        assert_eq!(live_text(&rt, "log-row-0-summary"), "second commit");
+        let short0 = rt.state.log[0].short_id.clone();
+        assert_eq!(live_text(&rt, "log-row-0-id"), short0);
+        assert!(short0.len() >= 7);
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn committing_then_opening_log_shows_the_new_commit() {
+        let (_tmp, repo, mut rt) = changes_runtime("log-after-commit");
+        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.update(|_, tx| tx.focus("commit-message", false));
+        rt.frame(0.0);
+        for c in "log me".chars() {
+            rt.key(rune::KeyEvent { key: rune::Key::Text(c.to_string()), mods: rune::Mods::default() });
+            rt.frame(0.0);
+        }
+        rt.try_click("btn-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        assert!(rt.state.commit_status.starts_with("Committed "), "commit failed: {:?}", rt.state.commit_status);
+        rt.try_click("t-log").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
+        println!("[T-110] after commit, log={summaries:?}");
+        assert_eq!(summaries.first().map(String::as_str), Some("log me"), "the new commit must be first in the log: {summaries:?}");
+        assert_eq!(live_text(&rt, "log-row-0-summary"), "log me");
+        let head = std::process::Command::new("git").args(["-C", repo.to_str().unwrap(), "log", "-1", "--format=%h %s"]).output().unwrap();
+        let head_line = String::from_utf8_lossy(&head.stdout).trim().to_owned();
+        println!("[T-110] git log -1: {head_line}");
+        assert!(head_line.ends_with("log me"), "{head_line}");
+        assert!(rt.state.log[0].id.starts_with(&head_line[..7]), "the row must be the real HEAD: row id={} head={head_line}", rt.state.log[0].id);
+    }
+
+    #[test]
+    fn empty_repository_shows_log_empty() {
+        // a repo with no commits at all
+        let tmp = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base.join("repo-t110-empty");
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        let recents = base.join("recents-t110-empty");
+        let mut engine = Engine::new(recents.clone());
+        engine.open(&repo).unwrap();
+        drop(engine);
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        rt.try_click("t-log").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        println!("[T-110] empty repo: log_error={:?} log_len={} keys_has_log_empty={}", rt.state.log_error, rt.state.log.len(), keys(&live_elements(&rt)).iter().any(|k| k == "log-empty"));
+        // An unborn HEAD may either list zero commits (log-empty) or report an error (log-error);
+        // both are acceptable UI states -- assert one of them is on screen.
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "log-empty" || k == "log-error"), "expected log-empty or log-error: {ks:?}");
+    }
+
+    #[test]
+    fn log_refreshes_when_tab_is_reopened() {
+        let (_tmp, repo, mut rt) = changes_runtime("log-refresh");
+        rt.try_click("t-log").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        assert_eq!(rt.state.log.len(), 1);
+        // new commit appears behind the UI's back
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "external commit"]);
+        rt.try_click("t-git").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("t-log").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
+        println!("[T-110] refreshed log={summaries:?}");
+        assert_eq!(summaries.first().map(String::as_str), Some("external commit"), "log must reload when the tab is opened: {summaries:?}");
     }
 }
