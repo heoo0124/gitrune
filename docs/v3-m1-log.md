@@ -146,3 +146,22 @@ test result: ok. 7 passed; 0 failed
 - 第二次 `--script` `tap change-1` → `diff-title` `new.txt`，行 `added line 1: brand new`，fill `#294436ff`（未跟踪 = 全 added）。
 - 架构师另拍 post-tap 截图 `/tmp/t106-diff-after-tap.png`（2400×1600）**目视确认**：中栏标题 `a.txt`，diff 区 `1 one` 灰底、`2 two` 暗红底、`2 TWO-EDITED` 暗绿底；左侧树、底部变更列表仍在。
 - 回归：t102 / t103 / t104 / t105 / t107 / t108 全部 exit 0。
+
+## T-109 验收记录（2026-12-17 11:10）
+
+**子 Agent**：`t109-commit`（qoder/dfmodel），一次通过（贴代码法）。**产出**：`app.rs` +229/−11（2088 → ~2308 行）；`scripts/t109-commit.sh`（52 行）。
+**实现**：`App.commit_message: TextEdit`、`App.commit_status: String`（`App::new` 初始化；`open_project` Ok 重置）；`changed_abs_paths(s)`；`stage_all(s)`（`engine.stage(全部 changed)` → `refresh_changes` → `"Staged N file(s)"`；空 → `"Nothing to stage"`）；`commit_all(s)`（trim 空 → `"Commit message is empty"`；`changes` 空 → `"Nothing to commit"`；对 `unstaged.is_some()` 的条目先 `engine.stage`（`git add -A`）→ `engine.commit(&message)` → 成功清空 `commit_message`、`refresh_changes(s)`、`commit_status = "Committed <short7>"`、`status_message` 同；失败保留消息、`"Commit failed: …"`）；`commit_panel(s,k)`：`commit-panel`（col）→ `commit-message`（kit `TextInput::new(&s.commit_message).label(..).placeholder("Commit message").on_edit(..).on_submit(|s,_| commit_all(s))`）、`commit-actions` 行（`Button::new("Commit").variant(ButtonVariant::Submit).on_press(commit_all)` key `btn-commit`；`Stage all` key `btn-stage-all`；`Refresh` key `btn-refresh-changes`）、可选 `commit-status`；`bottom-body` 改 `match s.active_bottom.as_str() { "git" => changes_list, "commit" => commit_panel, _ => bottom-content }`。
+**子 Agent 的两处必要偏差**：① `changes_runtime` helper 里补 `git config user.name/email`（`Engine::commit` 走普通 `git commit` 读仓库 config，`-c` 参数只对 helper 自己的命令生效）；② `bottom_tabs_switch_in_place` 里 commit tab 断言从 `bottom-content == "Commit"` 改为存在 `commit-panel` 且无 `bottom-content`（T-109 替换的正是这个行为；log 仍走 `bottom-content`）。
+
+**架构师亲跑**（`bash scripts/t109-commit.sh` → `EXIT=0`，总耗时 58s；`cargo test --lib` → **46 passed**，+5：commit tab 控件齐全、打字+提交产生真提交、空消息拒绝、stage all、无改动提示 Nothing to commit）：
+
+- 真实二进制 `--script`：`tap t-commit` → `tap commit-message` → `type "T-109 scripted commit"` → `tap btn-commit` → run exit 0；**`git log --oneline`：`<sha> T-109 scripted commit` 在 `init` 之上**；`git show --stat HEAD`：`a.txt | 1 +`、`new.txt | 1 +`；`git status --porcelain` 空（T1）。
+- tree：`commit-panel` rect `[252,622.36,936,177.64]`；`commit-message` role=textbox；`btn-commit`/`btn-stage-all`/`btn-refresh-changes` 存在；`commit-status` text `Committed <sha7>`。
+- 单测 `[T-109]`：`empty message → "Commit message is empty"`；`after stage-all: [("a.txt", Some(Modified), None), ("new.txt", Some(Added), None)]`；`after commit: changes=0 status="Committed 00f6b6e"`；`git log -1 --format=%s => "T-109 commit"`。
+- 截图 `/tmp/t109-commit.png` 2400×1600：架构师目视——底部 Commit tab：输入框、Commit（主按钮色）/ Stage all / Refresh 三按钮、`Committed …` 状态行；顶栏 GitRune / Branch: main / 根路径；左侧树 a.txt、new.txt。
+- 回归：t102…t108 全部 exit 0（修复回归嵌套后）。
+
+## 测试脚手架缺陷与修复（2026-12-17 11:05，架构师亲自改）
+
+**现象**：T-109 复核脚本跑了 12 分钟仍未结束；`pgrep` 显示 `t109 → t106 → t105 → t108 → t107 → …` 层层嵌套调用——每个验收脚本末尾会重跑所有更早脚本，而它们又各自重跑更早的 → **指数级组合爆炸**；且原循环只 `echo exit=$?` 不汇总失败（回归失败也可能打印 PASS）。
+**修复**（提交 `119d1e1`）：所有 M1 脚本的回归块加守卫 `if [ "${GITRUNE_NO_REGRESSIONS:-0}" != "1" ]; then … fi`，嵌套调用一律 `GITRUNE_NO_REGRESSIONS=1 bash scripts/<x>.sh`（只跑一层，不再递归）；循环里 `e=$?; … [ "$e" -eq 0 ] || REGRESS_FAILED=1`，最后 `if REGRESS_FAILED → exit 1`；t103/t107 的显式回归同样守卫并传播失败。`bash -n` 全部通过；完整 `t109-commit.sh`（含 7 个回归）**58 秒**。
