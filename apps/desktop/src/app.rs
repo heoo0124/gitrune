@@ -158,6 +158,12 @@ pub struct App {
     pub conflict_theirs: Option<String>,
     /// Repository-relative path of the conflicted file the conflict pane is showing.
     pub conflict_rel: String,
+    /// Pull requests listed by Tools → Pull Requests… (T-306): `(number, title, state, head)`.
+    pub pr_list: Vec<(u64, String, String, String)>,
+    /// Why the PR list is empty: `gh` missing / not authenticated / error text (empty = ok).
+    pub pr_error: String,
+    /// The `gh` executable used for Tools → Pull Requests… (defaults to "gh" on PATH).
+    pub gh_bin: String,
     /// The change list the Git tab currently shows: a list id, or `"all"` for every change
     /// (T-304). `changelists.active` stays a real list id — it is where moved changes go.
     pub active_changelist: String,
@@ -260,6 +266,9 @@ impl App {
             conflict_ours: None,
             conflict_theirs: None,
             conflict_rel: String::new(),
+            pr_list: Vec::new(),
+            pr_error: String::new(),
+            gh_bin: "gh".to_owned(),
             active_changelist: ide_vcs::changelists::DEFAULT_ID.to_owned(),
             zoom: 1.0,
             bottom_collapsed: false,
@@ -365,6 +374,8 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.conflict_ours = None;
             s.conflict_theirs = None;
             s.conflict_rel.clear();
+            s.pr_list.clear();
+            s.pr_error.clear();
             refresh_log(s);
             s.route = Route::Workbench;
             reload_tree(s);
@@ -751,6 +762,62 @@ pub fn refresh_stash(s: &mut App) {
     }
 }
 
+/// Tools → Pull Requests… (T-306): runs `gh pr list --json number,title,state,headRefName
+/// --limit 20` in the project root and fills `App::pr_list` (best effort: a missing or
+/// unauthenticated `gh` lands in `pr_error` instead of failing the app).
+pub fn refresh_prs(s: &mut App) {
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.pr_error = "No project open".into();
+        s.pr_list.clear();
+        return;
+    };
+    let bin = s.gh_bin.clone();
+    let out = std::process::Command::new(&bin)
+        .args(["pr", "list", "--json", "number,title,state,headRefName", "--limit", "20"])
+        .current_dir(&root)
+        .output();
+    match out {
+        Err(error) => {
+            s.pr_list.clear();
+            s.pr_error = format!("gh CLI not available ({bin}): {error}");
+            s.status_message = s.pr_error.clone();
+        }
+        Ok(out) if !out.status.success() => {
+            s.pr_list.clear();
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let first = stderr.lines().find(|l| !l.trim().is_empty()).unwrap_or("gh pr list failed").trim().to_owned();
+            s.pr_error = format!("gh pr list failed: {first}");
+            s.status_message = s.pr_error.clone();
+        }
+        Ok(out) => {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            match serde_json::from_str::<serde_json::Value>(&stdout) {
+                Ok(value) => {
+                    let mut list = Vec::new();
+                    if let Some(items) = value.as_array() {
+                        for item in items {
+                            let number = item.get("number").and_then(|v| v.as_u64()).unwrap_or(0);
+                            let title = item.get("title").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+                            let state = item.get("state").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+                            let head = item.get("headRefName").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+                            list.push((number, title, state, head));
+                        }
+                    }
+                    let count = list.len();
+                    s.pr_list = list;
+                    s.pr_error.clear();
+                    s.status_message = format!("Pull requests: {count}");
+                }
+                Err(error) => {
+                    s.pr_list.clear();
+                    s.pr_error = format!("gh output was not JSON: {error}");
+                    s.status_message = s.pr_error.clone();
+                }
+            }
+        }
+    }
+}
+
 /// Git → Stash Changes: stashes the working tree (untracked files included) and refreshes.
 pub fn stash_push_action(s: &mut App) {
     if s.changes.is_empty() {
@@ -862,6 +929,39 @@ fn stash_panel(s: &App, k: &Kit) -> El {
                 .child(Button::new("Apply").on_press(move |s: &mut App| stash_apply_entry(s, index, false)).build(k).key(format!("stash-row-{i}-apply")))
                 .child(Button::new("Pop").on_press(move |s: &mut App| stash_apply_entry(s, index, true)).build(k).key(format!("stash-row-{i}-pop")))
                 .child(Button::new("Drop").on_press(move |s: &mut App| stash_drop_entry(s, index)).build(k).key(format!("stash-row-{i}-drop"))),
+        );
+    }
+    panel
+}
+
+/// The Pull Requests tab (T-306): one row per PR from `gh pr list`, or the reason there are none.
+fn pr_panel(s: &App, k: &Kit) -> El {
+    if !s.pr_error.is_empty() {
+        return col()
+            .key("pr-panel")
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .child(text(s.pr_error.clone()).key("pr-error").font(k.ty.ui).color(k.c.text_muted));
+    }
+    let mut panel = col().key("pr-panel").w_full().h_full().min_h(0.0).gap(2.0);
+    if s.pr_list.is_empty() {
+        return panel.child(text("No pull requests").key("pr-empty").font(k.ty.ui).color(k.c.text_muted));
+    }
+    for (i, (number, title, state, head)) in s.pr_list.iter().enumerate() {
+        panel = panel.child(
+            row()
+                .key(format!("pr-row-{i}"))
+                .w_full()
+                .h(22.0)
+                .px(8.0)
+                .gap(10.0)
+                .items_center()
+                .fill(k.c.bg_deep)
+                .child(text(format!("#{number}")).key(format!("pr-row-{i}-number")).font(k.ty.mono).color(k.c.text_muted))
+                .child(text(title.clone()).key(format!("pr-row-{i}-title")).font(k.ty.small).color(k.c.text_base))
+                .child(text(state.clone()).key(format!("pr-row-{i}-state")).font(k.ty.small).color(k.c.text_muted))
+                .child(text(head.clone()).key(format!("pr-row-{i}-head")).font(k.ty.small).color(k.c.text_muted)),
         );
     }
     panel
@@ -1797,6 +1897,7 @@ fn bottom_placeholder(s: &App) -> &'static str {
         "commit" => "Commit",
         "log" => "Log",
         "stash" => "Stash",
+        "pr" => "PR",
         _ => "",
     }
 }
@@ -1936,6 +2037,7 @@ fn workbench(s: &App, k: &Kit) -> El {
                     TabItem::new("commit", "Commit"),
                     TabItem::new("log", "Log"),
                     TabItem::new("stash", "Stash"),
+                    TabItem::new("pr", "PR"),
                 ])
                 .active(Some(s.active_bottom.as_str()))
                 .drag_state(&s.bottom_drag, |s: &mut App| &mut s.bottom_drag)
@@ -1947,6 +2049,8 @@ fn workbench(s: &App, k: &Kit) -> El {
                         refresh_log(s);
                     } else if id == "stash" {
                         refresh_stash(s);
+                    } else if id == "pr" {
+                        refresh_prs(s);
                     }
                 })
                 .build(k),
@@ -1964,6 +2068,7 @@ fn workbench(s: &App, k: &Kit) -> El {
                     "commit" => commit_panel(s, k),
                     "log" => log_panel(s, k),
                     "stash" => stash_panel(s, k),
+                    "pr" => pr_panel(s, k),
                     _ => text(bottom_placeholder(s))
                         .key("bottom-content")
                         .font(k.ty.ui)
@@ -4616,5 +4721,112 @@ mod tests {
         assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "feature\n", "theirs side written");
         assert!(!is_conflicted(&rt.state, "a.txt"), "staged");
         assert!(rt.state.status_message.contains("Accepted theirs"), "status: {:?}", rt.state.status_message);
+    }
+
+    /// Writes an executable fake `gh` shell script that prints `stdout` for `pr list` and exits `code`.
+    fn fake_gh(dir: &Path, stdout: &str, code: i32) -> PathBuf {
+        let path = dir.join("fake-gh");
+        let escaped = stdout.replace('\'', "'\\''");
+        // `gh` reports failures on stderr; a fake that exits non-zero must do the same or the
+        // error text the panel shows would be lost.
+        let script = if code == 0 {
+            format!("#!/bin/sh\necho '{escaped}'\nexit 0\n")
+        } else {
+            format!("#!/bin/sh\necho '{escaped}' >&2\nexit {code}\n")
+        };
+        std::fs::write(&path, script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        path
+    }
+
+    #[test]
+    fn pull_requests_menu_lists_gh_output_in_the_pr_tab() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(tmp.path()).unwrap();
+        let fake = fake_gh(&base, r#"[{"number":2,"title":"Test from Rune","state":"OPEN","headRefName":"make-pr-test"},{"number":1,"title":"Fix crash","state":"MERGED","headRefName":"fix"}]"#, 0);
+        let (_t, _repo, mut rt) = workbench_runtime("t306-pr");
+        rt.state.gh_bin = fake.to_string_lossy().into_owned();
+        assert!(fire_menu(&mut rt.state, "Tools/PullRequests"), "Tools/PullRequests fires");
+        settle(&mut rt);
+        println!("[T-306] after Tools/PullRequests: active_bottom={:?} status={:?} pr_error={:?} list={:?}", rt.state.active_bottom, rt.state.status_message, rt.state.pr_error, rt.state.pr_list);
+        assert_eq!(rt.state.active_bottom, "pr", "the PR tab is selected");
+        assert!(rt.state.pr_error.is_empty(), "no error: {:?}", rt.state.pr_error);
+        assert_eq!(rt.state.pr_list.len(), 2, "{:?}", rt.state.pr_list);
+        assert_eq!(rt.state.pr_list[0].0, 2);
+        assert_eq!(rt.state.pr_list[0].1, "Test from Rune");
+        assert_eq!(rt.state.pr_list[0].2, "OPEN");
+        assert_eq!(rt.state.pr_list[0].3, "make-pr-test");
+        assert_eq!(rt.state.status_message, "Pull requests: 2");
+        let ks = keys(&live_elements(&rt));
+        println!("[T-306] pr tab keys: {:?}", ks.iter().filter(|k| k.starts_with("pr-")).collect::<Vec<_>>());
+        for k in ["pr-panel", "pr-row-0", "pr-row-0-number", "pr-row-0-title", "pr-row-0-state", "pr-row-0-head", "pr-row-1-title"] {
+            assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
+        }
+        assert_eq!(live_text(&rt, "pr-row-0-number"), "#2");
+        assert_eq!(live_text(&rt, "pr-row-0-title"), "Test from Rune");
+        assert_eq!(live_text(&rt, "pr-row-0-state"), "OPEN");
+        assert_eq!(live_text(&rt, "pr-row-1-state"), "MERGED");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn missing_or_failing_gh_is_reported_in_the_pr_panel() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(tmp.path()).unwrap();
+        let (_t, _repo, mut rt) = workbench_runtime("t306-fail");
+        // 1) gh binary missing
+        rt.state.gh_bin = base.join("no-such-gh").to_string_lossy().into_owned();
+        assert!(fire_menu(&mut rt.state, "Tools/PullRequests"));
+        settle(&mut rt);
+        println!("[T-306] missing gh: pr_error={:?} keys_has_error={}", rt.state.pr_error, keys(&live_elements(&rt)).iter().any(|k| k == "pr-error"));
+        assert!(rt.state.pr_error.contains("gh CLI not available"), "pr_error: {:?}", rt.state.pr_error);
+        assert!(rt.state.pr_list.is_empty());
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "pr-panel") && ks.iter().any(|k| k == "pr-error"), "the panel shows the message: {ks:?}");
+        assert_eq!(live_text(&rt, "pr-error"), rt.state.pr_error);
+        // 2) gh exits non-zero (not authenticated)
+        let failing = fake_gh(&base, "not logged in", 1);
+        rt.state.gh_bin = failing.to_string_lossy().into_owned();
+        refresh_prs(&mut rt.state);
+        settle(&mut rt);
+        println!("[T-306] failing gh: pr_error={:?}", rt.state.pr_error);
+        assert!(rt.state.pr_error.contains("gh pr list failed"), "{:?}", rt.state.pr_error);
+        assert!(rt.state.pr_error.contains("not logged in"), "{:?}", rt.state.pr_error);
+        assert!(rt.state.pr_list.is_empty());
+        // 3) gh prints garbage (not JSON)
+        let garbage = fake_gh(&base, "hello world", 0);
+        rt.state.gh_bin = garbage.to_string_lossy().into_owned();
+        refresh_prs(&mut rt.state);
+        settle(&mut rt);
+        println!("[T-306] garbage gh: pr_error={:?}", rt.state.pr_error);
+        assert!(rt.state.pr_error.contains("not JSON"), "{:?}", rt.state.pr_error);
+        // 4) gh prints an empty list
+        let empty = fake_gh(&base, "[]", 0);
+        rt.state.gh_bin = empty.to_string_lossy().into_owned();
+        refresh_prs(&mut rt.state);
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        assert!(rt.state.pr_error.is_empty());
+        assert!(ks.iter().any(|k| k == "pr-empty"), "empty list placeholder: {ks:?}");
+        assert_eq!(rt.state.status_message, "Pull requests: 0");
+    }
+
+    #[test]
+    fn pull_requests_with_no_project_open_reports_and_the_pr_tab_exists_in_the_strip() {
+        let mut s = App::new(std::env::temp_dir().join("gitrune-t306-noproj"));
+        assert!(fire_menu(&mut s, "Tools/PullRequests"));
+        assert_eq!(s.pr_error, "No project open");
+        assert!(s.pr_list.is_empty());
+        // the bottom strip includes the PR tab in a workbench runtime
+        let (_t, _repo, mut rt) = workbench_runtime("t306-strip");
+        rt.state.active_bottom = "pr".into();
+        refresh_prs(&mut rt.state);
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "t-pr"), "the PR tab exists in the strip: {ks:?}");
     }
 }

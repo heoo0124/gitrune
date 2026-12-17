@@ -536,6 +536,7 @@ dependencies = [
  "ide-workspace",
  "rune",
  "rune-kit-core",
+ "serde_json",
  "tempfile",
 ]
 

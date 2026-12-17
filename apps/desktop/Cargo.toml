@@ -44,6 +44,7 @@ ide-workspace = { path = "../../crates/ide-workspace" }
 ide-core = { path = "../../crates/ide-core" }
 dirs = "6"
 encoding_rs = "0.8"
+serde_json = "1"
 
 [[bin]]
 name = "gitrune-desktop"

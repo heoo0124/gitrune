@@ -136,6 +136,10 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         }),
         keyed(act("Tools/Blame", "Blame", "Tools", |s: &mut App, _tx: &mut Tx| crate::app::show_blame(s)), "mod+alt+b").keys_first(),
         act("Tools/Worktrees", "Worktrees…", "Tools", |s: &mut App, _tx: &mut Tx| list_worktrees(s)),
+        act("Tools/PullRequests", "Pull Requests…", "Tools", |s: &mut App, _tx: &mut Tx| {
+            s.active_bottom = "pr".into();
+            crate::app::refresh_prs(s);
+        }),
         // ---- Window ----
         act("Window/Minimize", "Minimize", "Window", |_s: &mut App, tx: &mut Tx| tx.minimize()),
         keyed(act("Window/ToggleFullScreen", "Toggle Full Screen", "Window", |_s: &mut App, tx: &mut Tx| tx.toggle_full_screen()), "ctrl+mod+f").keys_first(),
@@ -177,14 +181,14 @@ mod tests {
         }
         let tops_ref: Vec<&str> = tops.iter().map(String::as_str).collect();
         assert_eq!(tops_ref, ["File", "Edit", "View", "Navigate", "Git", "Tools", "Window", "Help"]);
-        assert_eq!(actions.len(), 35, "{actions:?}");
+        assert_eq!(actions.len(), 36, "{actions:?}");
         let ids: Vec<&str> = actions.iter().map(|(id, _)| id.as_str()).collect();
         for want in [
             "File/OpenProject", "File/Settings", "File/SaveAll", "File/CloseWindow", "Edit/Find", "Edit/Cut", "Edit/Copy", "Edit/Paste", "Edit/Delete", "Edit/CloseTab", "Edit/CloseOtherTabs",
             "View/ToggleSidebar", "View/ToggleBottomPanel", "View/ZoomIn", "View/ZoomOut",
             "Navigate/Back", "Navigate/Forward", "Git/Commit", "Git/Push", "Git/Pull", "Git/Fetch", "Git/StashChanges", "Git/StashPop", "Git/StashList", "Git/NewChangelist", "Git/MoveToChangelist",
             "Git/Continue", "Git/Abort", "Git/Skip",
-            "Tools/GitLog", "Tools/Blame", "Tools/Worktrees", "Window/Minimize", "Window/ToggleFullScreen", "Help/About",
+            "Tools/GitLog", "Tools/Blame", "Tools/Worktrees", "Tools/PullRequests", "Window/Minimize", "Window/ToggleFullScreen", "Help/About",
         ] {
             assert!(ids.contains(&want), "missing {want}: {ids:?}");
         }
@@ -206,7 +210,7 @@ mod tests {
             assert_eq!(s.last_menu_action, item.item_id(), "action records its own id");
             fired += 1;
         }
-        assert_eq!(fired, 35);
+        assert_eq!(fired, 36);
         println!("[T-201] fired {fired} actions, last={}", s.last_menu_action);
     }
 
