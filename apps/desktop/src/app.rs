@@ -99,8 +99,13 @@ pub struct App {
     pub active_bottom: String,
     /// Display name of the open repository's branch: `main`-like, `detached`, or empty.
     pub branch: String,
-    /// The file currently open in the centre editor, if any.
-    pub open: Option<OpenDoc>,
+    /// Documents open in the centre editor, in tab order (T-204). `active_doc` indexes the one
+    /// shown in the `CodeEditor`; each keeps its own `TextEdit`, encoding and dirty flag.
+    pub open_docs: Vec<OpenDoc>,
+    /// Index into `open_docs` of the active tab (0 when `open_docs` is empty).
+    pub active_doc: usize,
+    /// Gesture state behind the editor tab strip.
+    pub doc_drag: TabDragState,
     /// Height in points given to the `CodeEditor`'s outer scroll viewport.
     pub editor_height: f32,
     /// The project's file tree (left sidebar), loaded lazily: top level on open, a folder's
@@ -186,7 +191,9 @@ impl App {
             split_ratio: 0.72,
             active_bottom: "git".into(),
             branch: String::new(),
-            open: None,
+            open_docs: Vec::new(),
+            active_doc: 0,
+            doc_drag: TabDragState::default(),
             editor_height: 480.0,
             tree: TreeModel::new().key("project-tree"),
             changes: Vec::new(),
@@ -219,6 +226,17 @@ impl App {
             settings_merge_tool: false,
             settings_dark_theme: true,
         }
+    }
+
+    /// The document in the active editor tab, if any.
+    pub fn current(&self) -> Option<&OpenDoc> {
+        self.open_docs.get(self.active_doc)
+    }
+
+    /// The document in the active editor tab, mutably.
+    pub fn current_mut(&mut self) -> Option<&mut OpenDoc> {
+        let i = self.active_doc;
+        self.open_docs.get_mut(i)
     }
 }
 
@@ -268,7 +286,8 @@ pub fn open_project(s: &mut App, path: &Path) {
                 .ok()
                 .map(|b| b.head.unwrap_or_else(|| "detached".into()))
                 .unwrap_or_default();
-            s.open = None;
+            s.open_docs.clear();
+            s.active_doc = 0;
             s.centre = CentreView::Editor;
             s.diff = DiffState::default();
             s.diff_empty = true;
@@ -719,7 +738,14 @@ pub fn open_file(s: &mut App, abs: &Path) {
         Some(rel) => rel.to_string_lossy().replace('\\', "/"),
         None => abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
     };
-    s.open = Some(OpenDoc {
+    // Already open in a tab? Just activate it (its in-memory model may hold unsaved edits).
+    if let Some(index) = s.open_docs.iter().position(|d| d.rel == rel) {
+        s.active_doc = index;
+        s.centre = CentreView::Editor;
+        s.status_message.clear();
+        return;
+    }
+    s.open_docs.push(OpenDoc {
         abs: abs.to_path_buf(),
         rel,
         code: TextEdit::new(loaded.text),
@@ -727,15 +753,32 @@ pub fn open_file(s: &mut App, abs: &Path) {
         has_bom: loaded.has_bom,
         dirty: false,
     });
+    s.active_doc = s.open_docs.len() - 1;
     s.centre = CentreView::Editor;
     s.status_message.clear();
+}
+
+/// Closes the editor tab at `index`: the document is dropped (unsaved edits are discarded),
+/// the neighbour tab becomes active, and an empty tab list falls back to the placeholder.
+pub fn close_doc(s: &mut App, index: usize) {
+    if index >= s.open_docs.len() {
+        return;
+    }
+    s.open_docs.remove(index);
+    if s.open_docs.is_empty() {
+        s.active_doc = 0;
+    } else if s.active_doc > index || s.active_doc >= s.open_docs.len() {
+        s.active_doc = s.active_doc.saturating_sub(1).min(s.open_docs.len() - 1);
+    } else if s.active_doc == index {
+        s.active_doc = index.min(s.open_docs.len() - 1);
+    }
 }
 
 /// Saves the open document to disk through the engine (atomic write, its decoded encoding and
 /// BOM). On success clears `dirty` and reports `Saved <rel>` in the status line; on failure keeps
 /// `dirty` and reports the error. Returns true when the document changed on disk.
 pub fn save_current(s: &mut App) -> bool {
-    let Some(doc) = &s.open else {
+    let Some(doc) = s.current() else {
         s.status_message = "Nothing to save".into();
         return false;
     };
@@ -743,7 +786,7 @@ pub fn save_current(s: &mut App) -> bool {
         (doc.abs.clone(), doc.rel.clone(), doc.code.text.clone(), doc.encoding.clone(), doc.has_bom);
     match s.engine.save_text(&abs, &text, &encoding, has_bom) {
         Ok(_mtime) => {
-            if let Some(doc) = &mut s.open {
+            if let Some(doc) = s.current_mut() {
                 doc.dirty = false;
             }
             s.status_message = format!("Saved {rel}");
@@ -775,7 +818,7 @@ pub fn on_key(s: &mut App, ev: &rune::KeyEvent, _tx: &mut rune::Tx) -> bool {
 
 /// Title line above the editor: repo-relative path plus a dirty dot.
 fn editor_title(s: &App) -> String {
-    match &s.open {
+    match s.current() {
         Some(doc) => format!("{}{}", doc.rel, if doc.dirty { " •" } else { "" }),
         None => String::new(),
     }
@@ -786,7 +829,7 @@ fn center_body(s: &App, k: &Kit) -> El {
     if s.centre == CentreView::Diff {
         return diff_pane(s, k);
     }
-    match &s.open {
+    match s.current() {
         Some(doc) => {
             let lang = rune_kit::syntax::lang_for_path(&doc.rel).unwrap_or("auto");
             CodeEditor::new(&doc.code)
@@ -794,9 +837,9 @@ fn center_body(s: &App, k: &Kit) -> El {
                 .language(lang)
                 .line_numbers(true)
                 .height(s.editor_height)
-                .on_edit(|s: &mut App| &mut s.open.as_mut().expect("open doc").code)
+                .on_edit(|s: &mut App| &mut s.current_mut().expect("open doc").code)
                 .on_change(|s: &mut App, _tx| {
-                    if let Some(doc) = &mut s.open {
+                    if let Some(doc) = s.current_mut() {
                         doc.dirty = true;
                     }
                 })
@@ -974,6 +1017,35 @@ fn workbench(s: &App, k: &Kit) -> El {
         .h_full()
         .min_h(0.0)
         .fill(k.c.bg_base)
+        .child(if s.open_docs.is_empty() {
+            col().key("editor-tabs-empty").w_full().h(0.0)
+        } else {
+            let active_rel = s.current().map(|d| d.rel.as_str()).unwrap_or("");
+            TabStrip::new("editor-tabs", TabOrientation::Horizontal)
+                .label("Open files")
+                .tabs(s.open_docs.iter().map(|doc| {
+                    let title = format!(
+                        "{}{}",
+                        doc.rel.rsplit('/').next().unwrap_or(doc.rel.as_str()),
+                        if doc.dirty { " •" } else { "" }
+                    );
+                    TabItem::new(doc.rel.clone(), title)
+                }))
+                .active(Some(active_rel))
+                .drag_state(&s.doc_drag, |s: &mut App| &mut s.doc_drag)
+                .on_select(|s: &mut App, id, _tx| {
+                    if let Some(index) = s.open_docs.iter().position(|d| d.rel == id) {
+                        s.active_doc = index;
+                        s.centre = CentreView::Editor;
+                    }
+                })
+                .on_close(|s: &mut App, id, _tx| {
+                    if let Some(index) = s.open_docs.iter().position(|d| d.rel == id) {
+                        close_doc(s, index);
+                    }
+                })
+                .build(k)
+        })
         .child(
             row()
                 .key("editor-titlebar")
@@ -1848,7 +1920,7 @@ mod tests {
         rt.frame(0.0);
         rt.settle_all();
         rt.frame(0.0);
-        let doc = rt.state.open.as_ref().expect("doc open");
+        let doc = rt.state.current().expect("doc open");
         assert_eq!(doc.rel, "src/lib.rs");
         assert_eq!(doc.code.text, disk);
         assert_eq!(doc.encoding, "utf-8");
@@ -1866,7 +1938,7 @@ mod tests {
         assert!(editor[3] <= center[3] + 0.5, "editor {editor:?} must fit pane-center {center:?}");
         assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
         assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
-        assert!(rt.state.open.as_ref().unwrap().dirty == false);
+        assert!(rt.state.current().unwrap().dirty == false);
     }
 
     #[test]
@@ -1906,7 +1978,7 @@ mod tests {
         let (_tmp, _repo, src, mut rt) = editor_runtime("type");
         open_file(&mut rt.state, &src);
         rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
-        let before = rt.state.open.as_ref().unwrap().code.text.len();
+        let before = rt.state.current().unwrap().code.text.len();
         let r = live_info(&rt, "input").rect;
         let (x, y) = (r[0] + 8.0, r[1] + 8.0);
         rt.pointer_down(x, y);
@@ -1914,8 +1986,8 @@ mod tests {
         rt.frame(0.0);
         rt.key(KeyEvent { key: Key::Text("x".into()), mods: Mods::default() });
         rt.frame(0.0);
-        let after = rt.state.open.as_ref().unwrap().code.text.len();
-        let dirty = rt.state.open.as_ref().unwrap().dirty;
+        let after = rt.state.current().unwrap().code.text.len();
+        let dirty = rt.state.current().unwrap().dirty;
         let title = live_text(&rt, "editor-title");
         println!("[T-107] typing: len {before} -> {after} dirty={dirty} title={title:?}");
         assert_eq!(after, before + 1, "typed char must reach the TextEdit model");
@@ -1927,13 +1999,13 @@ mod tests {
     fn binary_and_missing_files_report_errors() {
         let (_tmp, repo, _src, mut rt) = editor_runtime("errors");
         open_file(&mut rt.state, Path::new("/nonexistent/nope-t107.txt"));
-        assert!(rt.state.open.is_none(), "missing file must not open");
+        assert!(rt.state.current().is_none(), "missing file must not open");
         assert!(!rt.state.status_message.is_empty(), "missing file must report an error");
         let bin = repo.join("bin.dat");
         std::fs::write(&bin, [0u8, 1, 2, 3, 0, 0, 255]).unwrap();
         open_file(&mut rt.state, &bin);
-        println!("[T-107] binary: open={} status={:?}", rt.state.open.is_some(), rt.state.status_message);
-        assert!(rt.state.open.is_none(), "binary file must not open");
+        println!("[T-107] binary: open={} status={:?}", rt.state.current().is_some(), rt.state.status_message);
+        assert!(rt.state.current().is_none(), "binary file must not open");
         assert!(rt.state.status_message.to_lowercase().contains("binary"), "status {:?}", rt.state.status_message);
     }
 
@@ -1958,8 +2030,8 @@ mod tests {
             rt.key(KeyEvent { key: Key::Text("X".into()), mods: Mods::default() });
             rt.frame(0.0);
         }
-        let typed = rt.state.open.as_ref().unwrap().code.text.clone();
-        let dirty_after_typing = rt.state.open.as_ref().unwrap().dirty;
+        let typed = rt.state.current().unwrap().code.text.clone();
+        let dirty_after_typing = rt.state.current().unwrap().dirty;
         let title_dirty = live_text(&rt, "editor-title");
         println!("[T-108] after typing: model_len={} disk_len={} dirty={dirty_after_typing} title={title_dirty:?}", typed.len(), before.len());
         assert_ne!(typed, before, "typing must change the model");
@@ -1973,14 +2045,14 @@ mod tests {
         rt.frame(0.0);
 
         let after = std::fs::read_to_string(&src).unwrap();
-        let dirty = rt.state.open.as_ref().unwrap().dirty;
+        let dirty = rt.state.current().unwrap().dirty;
         let status = rt.state.status_message.clone();
         let title = live_text(&rt, "editor-title");
         println!("[T-108] before={before:?} after={after:?} dirty={dirty} status={status:?} title={title:?}");
         assert_ne!(after, before, "⌘S must change the file on disk");
         assert!(after.len() > before.len(), "disk must grow by the typed chars: {after:?}");
         assert_eq!(after.matches('X').count(), 3, "disk must hold the three typed X: {after:?}");
-        assert_eq!(after, rt.state.open.as_ref().unwrap().code.text, "disk == model after save");
+        assert_eq!(after, rt.state.current().unwrap().code.text, "disk == model after save");
         assert!(!dirty, "dirty cleared after save");
         assert!(status.starts_with("Saved "), "status {status:?}");
         assert!(title.contains("src/lib.rs"), "title {title:?}");
@@ -2003,13 +2075,13 @@ mod tests {
         // Real key routing with no document open and no focused editor.
         rt.key(cmd_s.clone());
         rt.frame(0.0);
-        println!("[T-108] nosave after rt.key: open_none={} status={:?}", rt.state.open.is_none(), rt.state.status_message);
-        assert!(rt.state.open.is_none(), "no document was opened");
+        println!("[T-108] nosave after rt.key: open_none={} status={:?}", rt.state.current().is_none(), rt.state.status_message);
+        assert!(rt.state.current().is_none(), "no document was opened");
         // Direct command-key path (the exact function `on_key` delegates to): must be harmless and
         // report "Nothing to save" regardless of whether the window routed the bare key.
         rt.state.status_message.clear();
         assert!(handle_command_key(&mut rt.state, &cmd_s), "⌘S must be consumed");
-        assert!(rt.state.open.is_none(), "no document appears out of nowhere");
+        assert!(rt.state.current().is_none(), "no document appears out of nowhere");
         assert_eq!(rt.state.status_message, "Nothing to save");
         let other = KeyEvent { key: Key::Text("x".into()), mods: Mods::default() };
         assert!(!handle_command_key(&mut rt.state, &other), "plain keys must be left to the focused control");
@@ -2111,7 +2183,7 @@ mod tests {
         let row = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src/lib.rs").expect("src/lib.rs row").1;
         click_center(&mut rt, row);
         rt.settle_all(); rt.frame(0.0);
-        let doc = rt.state.open.as_ref().expect("clicking src/lib.rs must open it");
+        let doc = rt.state.current().expect("clicking src/lib.rs must open it");
         assert_eq!(doc.rel, "src/lib.rs");
         assert_eq!(doc.code.text, std::fs::read_to_string(repo.join("src/lib.rs")).unwrap());
         let keys = keys(&live_elements(&rt));
@@ -2134,7 +2206,7 @@ mod tests {
         rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
         let model = &rt.state.tree;
         assert!(model.contains("only.txt") && !model.contains("src") && !model.contains("README.md"), "tree must be replaced: len={}", model.len());
-        assert!(rt.state.open.is_none());
+        assert!(rt.state.current().is_none());
         let names: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
         assert_eq!(names, vec!["only.txt".to_string()]);
     }
@@ -2609,5 +2681,119 @@ mod tests {
         settle(&mut rt);
         let root2 = live_info(&rt, "workbench-root").rect;
         assert!((root2[2] - 1200.0).abs() < 1.0, "zoom out back to 1.0 restores 1200: {root2:?}");
+    }
+
+    #[test]
+    fn opening_two_files_makes_two_tabs_and_clicking_switches_the_editor() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("tabs");
+        let main_rs = repo.join("src/main.rs");
+        // editor_runtime only writes src/lib.rs + notes.txt; add src/main.rs on disk
+        std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        open_file(&mut rt.state, &main_rs);
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 2, "two tabs");
+        assert_eq!(rt.state.active_doc, 1, "newly opened doc is active");
+        assert_eq!(rt.state.current().unwrap().rel, "src/main.rs");
+        let ks = keys(&live_elements(&rt));
+        println!("[T-204] keys after opening 2 files: {ks:?}");
+        assert!(ks.iter().any(|k| k == "editor-tabs"), "editor-tabs missing");
+        assert!(ks.iter().any(|k| k == "t-src/lib.rs"), "tab t-src/lib.rs missing");
+        assert!(ks.iter().any(|k| k == "t-src/main.rs"), "tab t-src/main.rs missing");
+        // the CodeEditor is bound to the active doc
+        assert!(live_text(&rt, "editor-title").contains("src/main.rs"));
+        let ta = live_elements(&rt).into_iter().find(|e| e.key.as_deref() == Some("input")).expect("input");
+        assert!(ta.text.as_deref().unwrap_or("").contains("fn main"), "editor shows the active doc: {:?}", ta.text);
+        // click the first tab: the editor switches to src/lib.rs
+        rt.try_click("t-src/lib.rs").expect("clicking t-src/lib.rs");
+        settle(&mut rt);
+        assert_eq!(rt.state.active_doc, 0);
+        assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs");
+        assert!(live_text(&rt, "editor-title").contains("src/lib.rs"));
+        let ta = live_elements(&rt).into_iter().find(|e| e.key.as_deref() == Some("input")).expect("input");
+        assert!(ta.text.as_deref().unwrap_or("").contains("fn main() {"), "editor switched back to src/lib.rs: {:?}", ta.text);
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn each_tab_keeps_its_own_text_and_dirty_flag_and_cmd_s_saves_the_active_one() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, repo, src, mut rt) = editor_runtime("tabs-dirty");
+        let main_rs = repo.join("src/main.rs");
+        std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+        rt.on_key = Some(|s, ev, tx| on_key(s, ev, tx));
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        // type into tab 0 (src/lib.rs)
+        let r = live_info(&rt, "input").rect;
+        rt.pointer_down(r[0] + 8.0, r[1] + 8.0);
+        rt.pointer_up(r[0] + 8.0, r[1] + 8.0);
+        rt.frame(0.0);
+        rt.key(KeyEvent { key: Key::Text("X".into()), mods: Mods::default() });
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        assert!(rt.state.open_docs[0].dirty, "tab 0 dirty after typing");
+        assert!(rt.state.open_docs[0].code.text.contains('X'));
+        // open a second file: it is clean, and the first tab's edits survive in its own model
+        open_file(&mut rt.state, &main_rs);
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 2);
+        assert!(!rt.state.open_docs[1].dirty, "new tab starts clean");
+        let disk_main = std::fs::read_to_string(&main_rs).unwrap();
+        assert_eq!(rt.state.open_docs[1].code.text, disk_main);
+        assert!(rt.state.open_docs[0].code.text.contains('X'), "tab 0 keeps its edit while inactive");
+        // ⌘S with the second tab active saves only src/main.rs (unchanged → disk same)
+        rt.key(KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, ..Mods::default() } });
+        rt.frame(0.0);
+        assert_eq!(std::fs::read_to_string(&main_rs).unwrap(), disk_main);
+        // switch back to tab 0 and ⌘S → the X lands on disk in src/lib.rs
+        rt.try_click("t-src/lib.rs").unwrap();
+        settle(&mut rt);
+        rt.key(KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, ..Mods::default() } });
+        rt.frame(0.0);
+        let disk_lib = std::fs::read_to_string(&src).unwrap();
+        println!("[T-204] disk src/lib.rs after ⌘S on tab 0: {:?}", &disk_lib[..disk_lib.len().min(40)]);
+        assert!(disk_lib.contains('X'), "⌘S on the active tab wrote src/lib.rs: {disk_lib:?}");
+        assert!(!rt.state.open_docs[0].dirty, "tab 0 clean after save");
+        assert_eq!(std::fs::read_to_string(&main_rs).unwrap(), disk_main, "other tab's file untouched");
+    }
+
+    #[test]
+    fn closing_a_tab_picks_a_neighbour_and_closing_all_shows_the_placeholder() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("tabs-close");
+        let main_rs = repo.join("src/main.rs");
+        std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+        open_file(&mut rt.state, &src);
+        open_file(&mut rt.state, &main_rs);
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 2);
+        assert_eq!(rt.state.active_doc, 1);
+        close_doc(&mut rt.state, 1);
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 1);
+        assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs", "neighbour becomes active");
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "t-src/lib.rs"));
+        assert!(!keys(&live_elements(&rt)).iter().any(|k| k == "t-src/main.rs"));
+        close_doc(&mut rt.state, 0);
+        settle(&mut rt);
+        assert!(rt.state.open_docs.is_empty());
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "center-placeholder"), "placeholder returns: {ks:?}");
+        assert!(!ks.iter().any(|k| k == "editor-tabs"), "tab strip gone: {ks:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn reopening_an_already_open_file_activates_its_tab_instead_of_duplicating() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("tabs-dup");
+        open_file(&mut rt.state, &src);
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 1, "same file must not open twice");
+        assert_eq!(rt.state.active_doc, 0);
+        assert!(live_text(&rt, "editor-title").contains("src/lib.rs"));
     }
 }
