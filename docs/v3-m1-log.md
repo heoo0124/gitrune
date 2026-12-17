@@ -90,3 +90,15 @@ test result: ok. 7 passed; 0 failed
 - `typing_reaches_the_model_and_marks_dirty`：点 `input` → `Key::Text("x")` → 模型长度 +1、`dirty=true`、title 含 `•`（T1 状态）。
 - 截图 `/tmp/t107-editor.png` 2400×1600：架构师目视——顶栏 GitRune/Branch/根路径、左 Project 侧栏（占位行）、**中栏 `src/lib.rs` 标题 + CodeEditor（行号 gutter、Rust 关键字紫色/字符串绿色着色、活动行高亮）**、下 Git/Commit/Log + Changes。
 - 坑：`open_file` 后要 `rt.settle_all(); rt.frame(0.0)` 才完成挂载/着色（只 `frame(0.0)` 两次不够）；`GITRUNE_OPEN_FILE` 是 `OsString` → `PathBuf::from(rel)` 再 `root.join`。
+
+## T-108 验收记录（2026-12-17 09:58）
+
+**子 Agent**：`t108-save`（qoder/dfmodel），一次通过。**产出**：`app.rs` 1311 → 1432 行；`main.rs` +1 行（`on_key: Some(app::on_key)`）；`scripts/t108-save.sh`（41 行）。
+**新增 API**：`save_current(&mut App) -> bool`（clone 出 abs/rel/text/encoding/has_bom → `engine.save_text` → 成功清 `dirty`、`status_message = "Saved <rel>"`；失败保留 dirty、`"Save failed: …"`；无文档 → `"Nothing to save"`）；`handle_command_key(&mut App, &KeyEvent) -> bool`（`ev.is_command('s')` → `save_current`，返回 true 消费）；`on_key(s, ev, tx)` 委托它。**两条路径都接**：`CodeEditor::on_key(on_key)`（在 builtin 按键处理之前）+ `AppSpec::on_key: Some(app::on_key)`（窗口兜底）。
+
+**架构师亲跑**（`bash scripts/t108-save.sh` → `EXIT=0`，`T108 acceptance: PASS`；`cargo test --lib` → **25 passed**，+2）：
+
+- 单测 `cmd_s_saves_the_model_to_disk`（真实 Runtime 键路由：聚焦 `input` → 打 3 个 `X` → `model_len 54 / disk_len 51 / dirty=true / title "src/lib.rs •"` → `rt.key(Key::Command('s'))` → `after == model`（`fXXXn main()…`）、`dirty=false`、`status="Saved src/lib.rs"`、title 无 `•`；独立 `git diff --name-only` → `src/lib.rs`、`git status --porcelain` → ` M src/lib.rs`）；`cmd_s_without_document_is_harmless`（无文档 ⌘S → `"Nothing to save"`，不 panic）。
+- **真实二进制 + `--script`（T1，人类路径同一路由）**：`GITRUNE_OPEN_FILE=src/lib.rs gitrune-desktop --open $REPO --script '[{"t":0.30,"type":"tap","key":"code-editor"},{"t":0.50,"type":"type","text":"// saved via Cmd-S\n","every":0.02},{"t":1.20,"type":"key","name":"s","cmd":true}]' --tree /tmp/t108-after-save.json` → run exit 0；**磁盘 `$REPO/src/lib.rs` 实际多出 `// saved via Cmd-S`**；`git -C $REPO status --porcelain` → ` M src/lib.rs`；tree `editor-title` = `src/lib.rs`（保存后无 `•`）、`warnings=[]`。rune README 的 `{"type":"key","name":"s","cmd":true}` 原生可用，**未加 logo/focus_key 变通**。
+- 回归：t102 / t103 / t107 脚本均 exit 0。
+- 未验证：无法从外部区分 ⌘S 是 `CodeEditor::on_key` 还是 `App::on_key` 先消费（两层调同一 `handle_command_key`，行为一致）。
