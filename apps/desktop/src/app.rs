@@ -35,9 +35,10 @@ use std::path::{Path, PathBuf};
 
 use rune::{Cx, El, ScrollSpec, TextEdit, col, el, row, text};
 use rune_kit::shell::{
-    PaneState, Sidebar, SidebarRow, SidebarSection, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip,
+    PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip,
 };
 use rune_kit::{Button, CodeEditor, Kit, KitCx, KitTheme};
+use rune_kit::{FileNode, Tree, TreeItem, TreeModel};
 
 use crate::engine::Engine;
 use crate::theme;
@@ -92,6 +93,9 @@ pub struct App {
     pub open: Option<OpenDoc>,
     /// Height in points given to the `CodeEditor`'s outer scroll viewport.
     pub editor_height: f32,
+    /// The project's file tree (left sidebar), loaded lazily: top level on open, a folder's
+    /// children on first expand. Node ids are repo-relative paths with `/` separators.
+    pub tree: TreeModel<FileNode<()>>,
 }
 
 impl App {
@@ -113,6 +117,7 @@ impl App {
             branch: String::new(),
             open: None,
             editor_height: 480.0,
+            tree: TreeModel::new().key("project-tree"),
         }
     }
 }
@@ -164,6 +169,8 @@ pub fn open_project(s: &mut App, path: &Path) {
                 .map(|b| b.head.unwrap_or_else(|| "detached".into()))
                 .unwrap_or_default();
             s.open = None;
+            s.route = Route::Workbench;
+            reload_tree(s);
             // GITRUNE_OPEN_FILE=<repo-relative path>: open one file right after the project
             // (automation / snapshots; once the T-104 tree exists the real click path is the tree).
             let open_rel = std::env::var_os("GITRUNE_OPEN_FILE").filter(|rel| !rel.is_empty());
@@ -174,7 +181,6 @@ pub fn open_project(s: &mut App, path: &Path) {
                     open_file(s, &root.join(rel_path));
                 }
             }
-            s.route = Route::Workbench;
         }
         Err(error) => {
             s.status_message = error;
@@ -188,6 +194,65 @@ pub fn open_recent(s: &mut App, index: usize) {
     if let Some(recent) = s.recents.get(index) {
         let path = recent.path.to_path_buf();
         open_project(s, &path);
+    }
+}
+
+/// One tree node for a directory entry (name as label, repo-relative `id` as node id).
+fn tree_node(name: &str, id: &str, dir: bool) -> FileNode<()> {
+    FileNode { name: name.to_owned(), path: id.to_owned(), dir, data: if dir { None } else { Some(()) } }
+}
+
+/// The entries to show under `dir` (absolute): `engine.read_dir` minus `.git`. Returns
+/// `(name, repo-relative id, is_dir)`; `prefix` is the parent's repo-relative id ("" at the root).
+fn list_entries(s: &App, dir: &Path, prefix: &str) -> Vec<(String, String, bool)> {
+    match s.engine.read_dir(dir) {
+        Ok(entries) => entries
+            .into_iter()
+            .filter(|e| e.name != ".git")
+            .map(|e| {
+                let id = if prefix.is_empty() { e.name.clone() } else { format!("{prefix}/{}", e.name) };
+                (e.name, id, matches!(e.kind, ide_vfs::EntryKind::Dir))
+            })
+            .collect(),
+        Err(error) => {
+            eprintln!("read_dir {}: {error}", dir.display());
+            Vec::new()
+        }
+    }
+}
+
+/// Reloads the project tree's top level from disk (called after `open_project` succeeds).
+pub fn reload_tree(s: &mut App) {
+    s.tree.clear();
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        return;
+    };
+    for (name, id, dir) in list_entries(s, &root, "") {
+        let node = tree_node(&name, &id, dir);
+        if dir {
+            s.tree.insert_branch(None, id, node);
+        } else {
+            s.tree.insert(None, id, node);
+        }
+    }
+}
+
+/// Loads `id`'s children on first expand (lazy): reads `<root>/<id>` and inserts them under it.
+pub fn load_children(s: &mut App, id: &str) {
+    if s.tree.has_children(id) {
+        return;
+    }
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        return;
+    };
+    let dir = root.join(id);
+    for (name, child_id, is_dir) in list_entries(s, &dir, id) {
+        let node = tree_node(&name, &child_id, is_dir);
+        if is_dir {
+            s.tree.insert_branch(Some(id), child_id, node);
+        } else {
+            s.tree.insert(Some(id), child_id, node);
+        }
     }
 }
 
@@ -396,16 +461,31 @@ fn bottom_placeholder(s: &App) -> &'static str {
     }
 }
 
+/// The project file tree: branches expand lazily through [`load_children`]; opening a leaf
+/// hands its absolute path to [`open_file`].
+fn project_tree(s: &App, k: &Kit) -> El {
+    Tree::new(|s: &App| &s.tree, |s: &mut App| &mut s.tree, FileNode::label)
+        .name("Project files")
+        .row(TreeItem::file)
+        .open_on_click(true)
+        .on_toggle(|s: &mut App, id, open, _tx| {
+            if open {
+                load_children(s, id);
+            }
+        })
+        .on_open(|s: &mut App, id, _tx| {
+            if let Some(root) = s.engine.root().map(|p| p.to_path_buf()) {
+                let abs = root.join(id);
+                open_file(s, &abs);
+            }
+        })
+        .build(s, k)
+}
+
 /// The workbench: a top bar (title, branch, root path, optional status), then a kit
 /// `SplitView` with the left `Sidebar` beside a `SplitPane` holding the centre area over the
 /// bottom `TabStrip` panel.
 fn workbench(s: &App, k: &Kit) -> El {
-    let root_name = s
-        .engine
-        .root()
-        .and_then(|p| p.file_name())
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Project".into());
     let root_path = s.engine.root().map(|p| p.display().to_string()).unwrap_or_default();
 
     let mut topbar = row()
@@ -429,14 +509,10 @@ fn workbench(s: &App, k: &Kit) -> El {
         );
     }
 
-    // Left: kit `Sidebar` with the Project section; T-104 swaps the placeholder row for `Tree`.
+    // Left: kit `Sidebar` whose body is the kit `Tree` over the project's files (lazy folders).
     let left = Sidebar::new()
         .label("Project")
-        .section(
-            SidebarSection::new(root_name)
-                .count(1)
-                .rows([SidebarRow::new("Loading files…").selected(false).build(k).key("tree-placeholder")]),
-        )
+        .body(project_tree(s, k))
         .build(k)
         .fill(k.c.bg_deep)
         .key("pane-left");
@@ -1428,5 +1504,129 @@ mod tests {
         assert_eq!(rt.state.status_message, "Nothing to save");
         let other = KeyEvent { key: Key::Text("x".into()), mods: Mods::default() };
         assert!(!handle_command_key(&mut rt.state, &other), "plain keys must be left to the focused control");
+    }
+
+    /// A workbench runtime on a repo with nested folders: src/{lib.rs,main.rs}, docs/notes.md,
+    /// README.md. Returns (tempdir, repo, Runtime).
+    fn tree_runtime(tag: &str) -> (tempfile::TempDir, PathBuf, Runtime<App>) {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base_dir.join(format!("repo-t104-{tag}"));
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::create_dir_all(repo.join("docs")).unwrap();
+        std::fs::write(repo.join("src/lib.rs"), "pub fn lib() {}\n").unwrap();
+        std::fs::write(repo.join("src/main.rs"), "fn main() {}\n").unwrap();
+        std::fs::write(repo.join("docs/notes.md"), "# notes\n").unwrap();
+        std::fs::write(repo.join("README.md"), "# readme\n").unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let recents = base_dir.join(format!("recents-{tag}"));
+        let mut engine = Engine::new(recents.clone());
+        engine.open(&repo).unwrap();
+        drop(engine);
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        (tmp, repo, rt)
+    }
+
+    fn live_treeitems(rt: &Runtime<App>) -> Vec<(String, [f32; 4])> {
+        let mut out: Vec<(String, [f32; 4])> = live_elements(rt)
+            .into_iter()
+            .filter(|e| e.role == "treeitem")
+            .filter_map(|e| e.key.map(|k| (k, e.rect)))
+            .collect();
+        out.sort_by(|a, b| a.1[1].partial_cmp(&b.1[1]).unwrap());
+        out
+    }
+
+    fn click_center(rt: &mut Runtime<App>, rect: [f32; 4]) {
+        let (x, y) = (rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(0.0);
+        rt.frame(0.0);
+    }
+
+    #[test]
+    fn project_tree_shows_top_level_from_disk() {
+        let (_tmp, _repo, rt) = tree_runtime("top");
+        let model = &rt.state.tree;
+        assert!(model.contains("src") && model.is_branch("src"), "src branch missing");
+        assert!(model.contains("docs") && model.is_branch("docs"), "docs branch missing");
+        assert!(model.contains("README.md") && !model.is_branch("README.md"), "README leaf missing");
+        assert!(!model.contains(".git"), ".git must be skipped");
+        assert!(!model.contains("src/lib.rs"), "children are lazy: not loaded before expand");
+        let items = live_treeitems(&rt);
+        let names: Vec<&str> = items.iter().map(|(k, _)| k.as_str()).collect();
+        println!("[T-104] top-level treeitems={names:?}");
+        assert!(names.contains(&"src") && names.contains(&"docs") && names.contains(&"README.md"), "{names:?}");
+        assert!(!names.contains(&"src/lib.rs"), "not visible before expanding: {names:?}");
+        // rows are inside pane-left
+        let left = live_info(&rt, "pane-left").rect;
+        for (k, r) in &items { assert!(r[0] >= left[0] - 0.5 && r[0] < left[0] + left[2], "row {k} {r:?} outside pane-left {left:?}"); }
+        assert!(rt.overflow_warnings().is_empty() && rt.key_warnings().is_some_and(<[String]>::is_empty));
+    }
+
+    #[test]
+    fn expanding_a_folder_loads_children_lazily() {
+        let (_tmp, _repo, mut rt) = tree_runtime("expand");
+        let src = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src").expect("src row").1;
+        click_center(&mut rt, src);
+        rt.settle_all(); rt.frame(0.0);
+        let names: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
+        println!("[T-104] after expand: {names:?}");
+        assert!(rt.state.tree.children(Some("src")).any(|c| c == "src/lib.rs"), "model children missing");
+        assert!(names.iter().any(|n| n == "src/lib.rs") && names.iter().any(|n| n == "src/main.rs"), "children not visible: {names:?}");
+        // collapse again: children stay in the model, hidden from view
+        let src2 = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src").unwrap().1;
+        click_center(&mut rt, src2);
+        rt.settle_all(); rt.frame(0.0);
+        let names2: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
+        assert!(!names2.iter().any(|n| n == "src/lib.rs"), "collapsed must hide children: {names2:?}");
+        assert!(rt.state.tree.children(Some("src")).any(|c| c == "src/lib.rs"), "children stay loaded");
+    }
+
+    #[test]
+    fn clicking_a_tree_file_opens_it_in_the_editor() {
+        let (_tmp, repo, mut rt) = tree_runtime("open");
+        let src = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src").expect("src row").1;
+        click_center(&mut rt, src);
+        rt.settle_all(); rt.frame(0.0);
+        let row = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src/lib.rs").expect("src/lib.rs row").1;
+        click_center(&mut rt, row);
+        rt.settle_all(); rt.frame(0.0);
+        let doc = rt.state.open.as_ref().expect("clicking src/lib.rs must open it");
+        assert_eq!(doc.rel, "src/lib.rs");
+        assert_eq!(doc.code.text, std::fs::read_to_string(repo.join("src/lib.rs")).unwrap());
+        let keys = keys(&live_elements(&rt));
+        assert!(keys.iter().any(|k| k == "code-editor"), "code-editor missing: {keys:?}");
+        assert!(live_text(&rt, "editor-title").contains("src/lib.rs"));
+        println!("[T-104] opened via tree: rel={} editor-title={:?}", doc.rel, live_text(&rt, "editor-title"));
+    }
+
+    #[test]
+    fn opening_another_project_reloads_the_tree() {
+        let (_tmp, _repo, mut rt) = tree_runtime("reload");
+        // second repo with only one file
+        let tmp2 = tempfile::tempdir().unwrap();
+        let base2 = std::fs::canonicalize(tmp2.path()).unwrap();
+        let other = base2.join("repo-t104-other");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("only.txt"), "x\n").unwrap();
+        git(&other, &["init", "-q", "-b", "main"]);
+        open_project(&mut rt.state, &other);
+        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        let model = &rt.state.tree;
+        assert!(model.contains("only.txt") && !model.contains("src") && !model.contains("README.md"), "tree must be replaced: len={}", model.len());
+        assert!(rt.state.open.is_none());
+        let names: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
+        assert_eq!(names, vec!["only.txt".to_string()]);
     }
 }
