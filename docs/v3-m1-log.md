@@ -338,3 +338,15 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-303]`：`after stash push: status="Stashed 1 file(s)" stashes=["On main: GitRune stash"] changes=0`；`stash tab keys: [...]`；`after Pop: status="Popped stash@{0}" stashes=0 changes=1`；`after Drop: status="Dropped stash@{0}" stashes=0`；`clean tree stash: status="Nothing to stash"`。
 - 回归：t102…t110 + t201 + t202 + t203 + t204 + t205 + t206 + t207 + t208 + t302 全部 exit 0。提交见 git log。
 - **未验证**：真实桌面点 Stash tab 的按钮（headless `--script tap` 已验证 Pop 按钮命中）；stash apply 冲突情形（apply 失败只走 status 报错分支）。
+
+## T-304 验收记录（2026-12-17 13:34）M3-4 Changelist
+
+**子 Agent**：`t304-changelist`（qoder/dfmodel）。**产出**：`engine.rs` +58（`changelists()`/`save_changelists()`（`ensure_ignored(.gitrune, &["/shelf/","/changelists.json"])`）/`rel_path()` + 1 测试）；`app.rs` +221（`changelists: ChangelistState`、`active_changelist: String`、`changelist_error`；`reload_changelists`/`save_changelists`/`changelist_of`/`in_active_changelist`/`select_changelist`/`new_changelist`/`move_selected_to_changelist`；`changes_list` 顶部 `changelist-bar`：`cl-chip-all`、`cl-chip-<id>`（Submit=活动）、`cl-new`、`cl-move`；行按活动视图过滤 + 跳过 `.gitrune` 前缀；`open_project` 加载状态；+3 测试）；`menu.rs` +8/−4（`Git/NewChangelist`、`Git/MoveToChangelist`；t201 计数 **32**）；`scripts/t304-changelist.sh`（70 行）。
+**子 Agent 对设计的三处修正（架构师复核认可）**：① `"all"` 不写进 `changelists.active`（会被 `normalized()` 改回 default 并可能把文件移入 "all"）→ 新增 `App.active_changelist`（值=列表 id 或 `"all"`），`select_changelist("all")` 只改视图不持久化；② `new_changelist` 先把当前未归属改动 `or_insert` 到旧 active → 新列表空（否则旧文件都会掉进新列表），列表数 1+1=2；③ `.gitrune/` 会被 git 看成 untracked → `changes_list` 过滤 `.gitrune` 前缀（注释注明），`s.changes` 本身不改。
+**架构师亲跑**（`bash scripts/t304-changelist.sh` → EXIT=0；**98 passed** = 94 + 1 engine + 3 app）：
+
+- 真实二进制 `--open repo`（b.txt、c.txt untracked）：`base: changelist bar present; change rows ['change-0','change-1']`。
+- `--script [tap cl-new, tap cl-chip-all, tap change-0, tap cl-move]` → status **`Moved b.txt to Changelist 2`**；`<repo>/.gitrune/changelists.json` 存在：`lists = [('default','Changes'), ('cl-2','Changelist 2')]`、`active = cl-2`、`files = {'b.txt': 'cl-2', 'c.txt': 'default'}`；`cl-chip-cl-2` 在树里；warnings 全 `[]`。
+- 单测 `[T-304]`：`git tab keys: ["cl-chip-all","cl-chip-default","cl-new","cl-move","change-0",…]`；`after New: lists=[("default","Changes"),("cl-2","Changelist 2")] active="cl-2"`；`moved "b.txt" → files={"b.txt":"cl-2","c.txt":"default"}`；`cl-2 rows: ["change-0-path"]`；`reopened: lists=2 active="cl-2"`；`move without selection: status="Select a change first"`；`.gitrune/.gitignore: "# Per-user IDE state\n/shelf/\n/changelists.json\n"`。
+- 回归：t102…t110 + t201…t208 + t302 + t303 全部 exit 0。提交见 git log。
+- **未验证/已知边界**：空列表下若 `s.changes` 非空（只含 `.gitrune`）显示空 `changes-list` 而非 `changes-empty`；无删除列表功能；未做真实桌面截图。
