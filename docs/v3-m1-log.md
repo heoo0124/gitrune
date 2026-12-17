@@ -219,3 +219,13 @@ test result: ok. 7 passed; 0 failed
 - `Git/Commit` → `commit-panel` 出现（`changes-list` 消失）；`Tools/GitLog` → `log-panel` 出现
 - 9 个回归（t102…t110）全部 exit 0。
   提交 `a0552f7`。**未验证**：真实窗口里用鼠标点原生菜单栏（`--script` 走的是同一 hub 派发）；`File/OpenProject` 的原生文件夹对话框路径（headless 未覆盖）。
+
+## T-202 验收记录（2026-12-17 12:00）
+
+**子 Agent**：`t202-panes`（qoder/dfmodel），一次通过。**产出**：`app.rs` 2469 → 2564 行（+102/−7）；`scripts/t202-panes.sh`（67 行）。
+**实现**：`workbench` 里 `let right = if s.bottom_collapsed { center } else { SplitPane::vertical(s.split_ratio, center, bottom).key("split-center-bottom")…build(k) };`——折叠时 `pane-bottom` 与 `split-center-bottom` 离开元素树，`pane-center` 占满右列；再切回恢复同一 split ratio。tests 新增 `fire_menu`（`crate::menu::menu_items()` 找 id → `invoke(&mut state, &mut Tx::default())`）、`settle`（frame×2 + settle_all + frame）helper 和 3 个测试。
+**架构师亲跑**（`bash scripts/t202-panes.sh` → EXIT=0，94s；`cargo test --lib` → **59 passed**，+3）：
+
+- 单测 `[T-202]`：`before: pane-center=[240,36,960,549.36] pane-bottom=[240,586.36,960,213.64]` → 折叠后 `keys_has_pane_bottom=false pane-center=[240,36,960,764]`；sidebar 关闭：`pane-left opacity 0.0`、`pane-center [240,36,960,549.36] → [0,36,1200,549.36]`；ZoomIn `root [0,0,1200,800] → [0,0,1090.909,727.27]`。
+- 真实二进制 `--script {"menu":…}`：`View/ToggleBottomPanel` → `pane-bottom` 不在树、`pane-center [240,36,960,764]`、`warnings=[]`；`View/ToggleSidebar` → `pane-center [0,36,1200,549.36]`、`pane-left opacity 0.0`；`View/ZoomIn` → viewport `[1090.909,727.273]`、`workbench-root [0,0,1090.91,727.27]`。
+- 回归：t102…t110 + t201 全部 exit 0。提交 `T-202 commit`。
