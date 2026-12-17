@@ -55,6 +55,11 @@ print('fills after tap: change-0', f0, 'change-1', f1)
 assert f1 != f0, f'selected row must be highlighted: {f0} vs {f1}'
 print('T105 click-selects-row: PASS')
 PY
-echo "--- regressions"
-for s in t102-welcome t103-workbench t104-tree t107-editor t108-save; do bash scripts/$s.sh > "$TMP/$s.log" 2>&1; echo "$s exit=$?"; done
+if [ "${GITRUNE_NO_REGRESSIONS:-0}" != "1" ]; then
+    echo "--- regressions"
+    for s in t102-welcome t103-workbench t104-tree t107-editor t108-save; do
+        GITRUNE_NO_REGRESSIONS=1 bash scripts/$s.sh > "$TMP/$s.log" 2>&1; e=$?; echo "$s exit=$e"; [ "$e" -eq 0 ] || REGRESS_FAILED=1
+    done
+    if [ "${REGRESS_FAILED:-0}" = "1" ]; then echo "regression failed"; exit 1; fi
+fi
 echo "T105 acceptance: PASS"

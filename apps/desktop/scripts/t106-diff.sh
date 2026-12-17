@@ -67,6 +67,11 @@ print('untracked diff labels:', labels)
 assert any(l.startswith('added line 1') for l in labels), labels
 print('T106 untracked diff: PASS')
 PY
-echo "--- regressions"
-for s in t102-welcome t103-workbench t104-tree t105-changes t107-editor t108-save; do bash scripts/$s.sh > "$TMP/$s.log" 2>&1; echo "$s exit=$?"; done
+if [ "${GITRUNE_NO_REGRESSIONS:-0}" != "1" ]; then
+    echo "--- regressions"
+    for s in t102-welcome t103-workbench t104-tree t105-changes t107-editor t108-save; do
+        GITRUNE_NO_REGRESSIONS=1 bash scripts/$s.sh > "$TMP/$s.log" 2>&1; e=$?; echo "$s exit=$e"; [ "$e" -eq 0 ] || REGRESS_FAILED=1
+    done
+    if [ "${REGRESS_FAILED:-0}" = "1" ]; then echo "regression failed"; exit 1; fi
+fi
 echo "T106 acceptance: PASS"

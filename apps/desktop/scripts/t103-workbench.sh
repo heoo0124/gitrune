@@ -201,16 +201,21 @@ assert (pw, ph) == (int(W) * 2, int(H) * 2), f"snapshot size {pw}x{ph} != {int(W
 print("T103 acceptance: PASS")
 PY
 
-echo
-echo "==> regression: T-102 welcome acceptance"
-bash scripts/t102-welcome.sh > "$TMP/t102.log" 2>&1
-T102_EXIT=$?
-echo "t102 exit=$T102_EXIT"
-if [ "$T102_EXIT" -ne 0 ]; then
-    tail -30 "$TMP/t102.log"
-    fail "T-102 welcome regression failed (exit $T102_EXIT)"
+# Regressions run one level deep: when this script is itself invoked as a regression by another
+# acceptance script, GITRUNE_NO_REGRESSIONS=1 is set and the block below is skipped (otherwise
+# every script would re-run every other script and the runs would cascade exponentially).
+if [ "${GITRUNE_NO_REGRESSIONS:-0}" != "1" ]; then
+    echo
+    echo "==> regression: T-102 welcome acceptance"
+    GITRUNE_NO_REGRESSIONS=1 bash scripts/t102-welcome.sh > "$TMP/t102.log" 2>&1
+    T102_EXIT=$?
+    echo "t102 exit=$T102_EXIT"
+    if [ "$T102_EXIT" -ne 0 ]; then
+        tail -30 "$TMP/t102.log"
+        fail "T-102 welcome regression failed (exit $T102_EXIT)"
+    fi
+    tail -3 "$TMP/t102.log"
 fi
-tail -3 "$TMP/t102.log"
 
 echo
 echo "T103 acceptance: PASS"

@@ -37,5 +37,10 @@ print('tree keys:', keys[:20]); print('editor-title:', repr(title))
 assert 'warnings' in d and d['warnings'] == [], d.get('warnings')
 print('T108 acceptance: PASS')
 PY
-echo "--- regressions"
-for s in t102-welcome t103-workbench t107-editor; do bash scripts/$s.sh > "$TMP/$s.log" 2>&1; echo "$s exit=$?"; tail -2 "$TMP/$s.log"; done
+if [ "${GITRUNE_NO_REGRESSIONS:-0}" != "1" ]; then
+    echo "--- regressions"
+    for s in t102-welcome t103-workbench t107-editor; do
+        GITRUNE_NO_REGRESSIONS=1 bash scripts/$s.sh > "$TMP/$s.log" 2>&1; e=$?; echo "$s exit=$e"; [ "$e" -eq 0 ] || REGRESS_FAILED=1
+    done
+    if [ "${REGRESS_FAILED:-0}" = "1" ]; then echo "regression failed"; exit 1; fi
+fi

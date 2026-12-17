@@ -51,6 +51,11 @@ assert 'src/lib.rs' in title, f'editor did not open src/lib.rs: title={title!r}'
 assert any(e.get('key') == 'code-editor' for e in els), 'code-editor missing'
 print('T104 tree-click-opens-editor: PASS')
 PY
-echo "--- regressions"
-for s in t102-welcome t103-workbench t107-editor t108-save; do bash scripts/$s.sh > "$TMP/$s.log" 2>&1; echo "$s exit=$?"; tail -1 "$TMP/$s.log"; done
+if [ "${GITRUNE_NO_REGRESSIONS:-0}" != "1" ]; then
+    echo "--- regressions"
+    for s in t102-welcome t103-workbench t107-editor t108-save; do
+        GITRUNE_NO_REGRESSIONS=1 bash scripts/$s.sh > "$TMP/$s.log" 2>&1; e=$?; echo "$s exit=$e"; [ "$e" -eq 0 ] || REGRESS_FAILED=1
+    done
+    if [ "${REGRESS_FAILED:-0}" = "1" ]; then echo "regression failed"; exit 1; fi
+fi
 echo "T104 acceptance: PASS"

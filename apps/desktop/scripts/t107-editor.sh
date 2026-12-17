@@ -37,7 +37,11 @@ print(f"code-editor.rect={ed} pane-center.rect={pc} input.rect={inp}")
 assert ed[3] <= pc[3] + 0.5, (ed, pc)
 print('T107 acceptance: PASS')
 PY
-echo "--- regression t102/t103"
-bash scripts/t102-welcome.sh > "$TMP/t102.log" 2>&1; echo "t102 exit=$?"
-bash scripts/t103-workbench.sh > "$TMP/t103.log" 2>&1; echo "t103 exit=$?"
-tail -4 "$TMP/t102.log"; tail -4 "$TMP/t103.log"
+if [ "${GITRUNE_NO_REGRESSIONS:-0}" != "1" ]; then
+    echo "--- regression t102/t103"
+    GITRUNE_NO_REGRESSIONS=1 bash scripts/t102-welcome.sh > "$TMP/t102.log" 2>&1; E102=$?
+    GITRUNE_NO_REGRESSIONS=1 bash scripts/t103-workbench.sh > "$TMP/t103.log" 2>&1; E103=$?
+    echo "t102 exit=$E102 t103 exit=$E103"
+    tail -4 "$TMP/t102.log"; tail -4 "$TMP/t103.log"
+    [ "$E102" -eq 0 ] && [ "$E103" -eq 0 ] || { echo "regression failed"; exit 1; }
+fi
