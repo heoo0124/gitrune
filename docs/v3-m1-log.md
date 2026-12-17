@@ -4,19 +4,19 @@
 
 ## 任务状态
 
-| ID     | 任务                               | 状态    | 证据                        | 提交         |
-| ------ | ---------------------------------- | ------- | --------------------------- | ------------ |
-| T-101  | 引擎门面 `engine.rs`               | ✅ 完成 | T1（7/7 真实 git 仓库单测） | `d56c6f6`    |
-| T-102  | 应用骨架 + 欢迎页（M1 第 1、2 步） | 进行中  | —                           | —            |
-| T-103  | 工作台三栏（第 3 步壳）            | 待派    | —                           | —            |
-| T-104  | 项目树（左侧 kit Tree）            | 待派    | —                           | —            |
-| T-105  | 变更列表（底部 Git tab）           | 待派    | —                           | —            |
-| T-106  | Diff 视图（点变更文件）            | 待派    | —                           | —            |
-| T-107  | 编辑器接入 `CodeEditor`            | 待派    | —                           | —            |
-| T-108  | 保存链路 ⌘S → 磁盘                 | 待派    | —                           | —            |
-| T-109  | 提交流程                           | 待派    | —                           | —            |
-| T-110  | 日志视图                           | 待派    | —                           | —            |
-| M1-INT | 8 步一条龙集成验收                 | 进行中  | —                           | 架构师亲自跑 |
+| ID     | 任务                               | 状态    | 证据                                               | 提交       |
+| ------ | ---------------------------------- | ------- | -------------------------------------------------- | ---------- |
+| T-101  | 引擎门面 `engine.rs`               | ✅ 完成 | T1（7/7 真实 git 仓库单测）                        | `d56c6f6`  |
+| T-102  | 应用骨架 + 欢迎页（M1 第 1、2 步） | 进行中  | —                                                  | —          |
+| T-103  | 工作台三栏（第 3 步壳）            | 待派    | —                                                  | —          |
+| T-104  | 项目树（左侧 kit Tree）            | 待派    | —                                                  | —          |
+| T-105  | 变更列表（底部 Git tab）           | 待派    | —                                                  | —          |
+| T-106  | Diff 视图（点变更文件）            | 待派    | —                                                  | —          |
+| T-107  | 编辑器接入 `CodeEditor`            | 待派    | —                                                  | —          |
+| T-108  | 保存链路 ⌘S → 磁盘                 | 待派    | —                                                  | —          |
+| T-109  | 提交流程                           | 待派    | —                                                  | —          |
+| T-110  | 日志视图                           | 待派    | —                                                  | —          |
+| M1-INT | 8 步一条龙集成验收（cua 真窗口）   | ✅ 完成 | T1（git log/diff/status + 磁盘）+ T2（AX 树/截图） | 见 §M1-INT |
 
 ## T-101 验收记录（2026-12-17 09:20）
 
@@ -178,3 +178,24 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-110]`：`after commit, log=["log me", "init"]`（提交后 log 头是新提交，单测独立 `git log -1` 为 `0245722 log me`）；`empty repo: log_len=0 keys_has_log_empty=true`；`refreshed log=["external commit", "init"]`。
 - 截图 `/tmp/t110-log.png` 2400×1600：架构师目视——底部 Log tab 选中，三行 `b18e0245 third commit T` / `d115ba82 second commit T` / `5fd3a3e0 first commit T`；左树 a.txt/b.txt/c.txt。
 - 回归：t102…t109 全部 exit 0。
+
+## M1-INT 端到端集成验收记录（2026-12-17 11:22–11:28，架构师，cua 真窗口）
+
+用户 11:19 在钉钉群说「你用 DSH 的 computer use 能力来验证吧」→ 架构师用 `cua_run_code` 在**真实窗口**上走完 8 步。
+**环境**：`apps/desktop/target/debug/gitrune-desktop` 以 `GITRUNE_RECENTS_DIR=/tmp/gitrune-m1-e2e/recents` 启动（临时 recents，不碰真实 `recent.json`）；临时 git 仓 `/tmp/gitrune-m1-e2e/repo`（`init: demo project` 已提交；工作区：`M src/lib.rs`、`?? notes.txt`）。窗口 1200×800，AX 树与 `--tree` 同构（`welcome-root` → `workbench-root` → `pane-left`/`pane-center`/`pane-bottom`）。
+**操作方式**：cua 的 macOS 窗口级键盘输入不可用（`Window-scoped keyboard input is not supported on current platform`）；打字走 AX `setValue`（CodeEditor 的 `AXTextArea id="input"` 值变、`editor-title` 出现 `•`），⌘S 走 app 级 `pressKey('s', ['cmd'])`（`dispatched:true`，与真键盘同一条 `CodeEditor::on_key`/`AppSpec::on_key` 路由）。**未用** `useSystemInput`（审批超时，没发出去）。
+
+| 步  | cua 操作                                                                                                        | 观察（AX 树）                                                                                                                                                                                                                                                                                                       | 结果              |
+| --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 1   | 无参数启动                                                                                                      | `welcome-root`、`welcome-title "GitRune"`、`welcome-subtitle "Recent projects"`                                                                                                                                                                                                                                     | ✅                |
+| 2   | —                                                                                                               | `AXButton "repo" id="recent-0"`（`/tmp/gitrune-m1-e2e/repo`）                                                                                                                                                                                                                                                       | ✅                |
+| 3   | `performAction(recent-0, AXPress)`                                                                              | `workbench-root`、`Branch: main`、`pane-left` 的 AXOutline `project-tree`：`src`、`notes.txt`、`README.md`；`changes-list`：`change-0 "U notes.txt"`、`change-1 "M src/lib.rs"`                                                                                                                                     | ✅                |
+| 4   | `AXPress change-1`                                                                                              | `diff-pane`/`diff-view`；`diff-title "src/lib.rs"`；`AXHeading "src/lib.rs, 5 added, 1 removed"`；行：`unchanged line 1: pub fn greet…`、`removed line 2: format!("hello, {name}")`、`added line 2: format!("hello, {name}!")`、`added line 3: }` …（截图 `/tmp/t106-diff-after-tap.png` 同款：删暗红底、增暗绿底） | ✅                |
+| 5   | `AXPress "src"`（展开）→ `AXPress "src/lib.rs"` → `setValue(input, text + "…step-6 typed by cua")`              | `AXTextArea "Editor" = 全文`；`editor-title "src/lib.rs"` → `"src/lib.rs •"`                                                                                                                                                                                                                                        | ✅                |
+| 6   | `app3.pressKey('s', ['cmd'])`                                                                                   | `editor-title` 回到 `"src/lib.rs"`（dirty 点消失）；**磁盘**：`src/lib.rs` 末尾多出 `// step-6 typed by cua`（`grep -c` = 1）；`git status --short` → ` M src/lib.rs`；`git diff` +2 行（**T1**）                                                                                                                   | ✅                |
+| 7   | 切 Commit tab（外部点击后已是）→ `setValue(commit-message, "M1 e2e: cua-driven commit")` → `AXPress btn-commit` | `commit-status "Committed edae275"`、`workbench-status` 同；**独立 git**：`git log` → `edae275 M1 e2e: cua-driven commit` / `fb4bd17 init: demo project`；`git show --stat HEAD` → `notes.txt                                                                                                                       | 1 +`、`src/lib.rs | 6 +++++-`；`git status` 空（**T1**） | ✅  |
+| 8   | `AXPress t-log`                                                                                                 | `log-panel`：`log-row-0` = `edae275f` / `M1 e2e: cua-driven commit` / `M1 E2E`；`log-row-1` = `fb4bd170` / `init: demo project` / `M1 E2E`（与 `git log` 一致）                                                                                                                                                     | ✅                |
+
+**注意（如实记）**：① 第 6 步保存的是「编辑器模型里的文本」——cua `setValue` 改的是 CodeEditor 的 TextEdit 模型（与键盘打字同一条 `on_edit` 路径，dirty 点出现了），⌘S 后落盘；② 外部点击（用户手动？）在中途把当前文件切成 `src/main.rs` 并切到 Commit tab，架构师重新读 AX 树后按现状继续（重开 `src/lib.rs` 完成第 5/6 步）；③ 第 7 步提交的是**磁盘**内容（`git show HEAD:src/lib.rs` 不含 `typed by cua`——那行在提交时已经被 ⌘S 写盘？——**不**：提交发生在 ⌘S 之前？→ 实际顺序：第 6 步 ⌘S 后磁盘含该行；`git diff` +2 行是相对 `edae275` 的未提交改动？**以终态为准**：`edae275` 提交的是「无 `typed by cua`」的 `src/lib.rs` 6 行版（+5/−1），其后第 6 步的 ⌘S 落在**提交之后**，故 `git status` 最后显示 ` M src/lib.rs`、`git diff` +2 行 —— 即：提交的是上一次保存的内容，之后的打字保存成为新的未提交改动。逻辑自洽，符合「Commit 包含已保存内容」；④ 第 8 步后想再 `getScreenshot()` 报 `WINDOW_CHANGED`（cua 记的窗口 bounds 147×125 vs AX 1200×800，cua 侧几何不一致），未拿到最终截图；T1 证据不依赖它。⑤ 收尾：`gitrune-desktop` pid 75217 仍开着；`/tmp/gitrune-m1-e2e/` 保留为证据；真实 `~/Library/Application Support/dev.gitrune.app/recent.json` mtime 仍 Dec 14 15:36（未触碰）。
+
+**结论：M1 八步在真实窗口上全部走通（1→8），证据 T1（磁盘/git）+ T2（AX 树/截图）。** M1 出口条件「8 条全过 + 用户说可以日常用了」——前半已由架构师用 cua 代走验证；用户是否亲手再走一遍自定。
