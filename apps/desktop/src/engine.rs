@@ -1,0 +1,445 @@
+//! Synchronous engine facade for the desktop shell.
+//!
+//! This is the only module that uses the engine crates (`ide_vcs`, `ide_vfs`,
+//! `ide_workspace`). It is plain blocking Rust with no UI types and no `rune` dependency:
+//! every fallible method returns [`EngineResult`], carrying the engine's error as a
+//! plain message (`IdeError::to_string()`). [`Engine`] holds at most one open project
+//! (a git repository) and records it in the recent-projects file on every successful
+//! [`Engine::open`].
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// Result of an engine call; the error is the engine's message rendered as a `String`.
+pub type EngineResult<T> = Result<T, String>;
+
+/// The open project: its repository root and the shared repository handle.
+struct Project {
+    root: PathBuf,
+    repo: Arc<ide_vcs::Repo>,
+}
+
+/// The synchronous engine facade: one optional open project plus the directory holding
+/// `recent.json`.
+pub struct Engine {
+    project: Option<Project>,
+    recents_dir: PathBuf,
+}
+
+impl Engine {
+    /// Creates an engine whose recent-projects file lives in `recents_dir`. Does not touch disk.
+    pub fn new(recents_dir: PathBuf) -> Self {
+        Self { project: None, recents_dir }
+    }
+
+    /// Directory holding `recent.json`.
+    pub fn recents_dir(&self) -> &Path {
+        &self.recents_dir
+    }
+
+    // ---- welcome screen ----
+
+    /// Recently opened projects, newest first. Re-read from disk on every call; a missing
+    /// file yields an empty list.
+    pub fn recent_projects(&self) -> Vec<ide_workspace::RecentProject> {
+        ide_workspace::RecentProjects::load(&self.recents_dir).list()
+    }
+
+    // ---- open ----
+
+    /// Opens the git repository containing `path` (a file resolves to its parent directory).
+    /// Fails when `path` is not inside a git repository. A failing recent-projects write is
+    /// ignored. Replaces any previously open project.
+    pub fn open(&mut self, path: &Path) -> EngineResult<()> {
+        let Some(repo) = ide_vcs::Repo::discover(path).map_err(|e| e.to_string())? else {
+            return Err(format!("不是 git 仓库：{}", path.display()));
+        };
+        let root = repo.root().to_path_buf();
+        let branch = repo.head().ok().and_then(|(b, _)| b);
+        self.project = Some(Project { root: root.clone(), repo: Arc::new(repo) });
+        let _ = ide_workspace::RecentProjects::load(&self.recents_dir).touch(&root, branch);
+        Ok(())
+    }
+
+    /// Whether a project is currently open.
+    pub fn is_open(&self) -> bool {
+        self.project.is_some()
+    }
+
+    /// Root directory of the open project, if any.
+    pub fn root(&self) -> Option<&Path> {
+        self.project.as_ref().map(|p| p.root.as_path())
+    }
+
+    fn project(&self) -> EngineResult<&Project> {
+        self.project.as_ref().ok_or_else(|| "没有打开的项目".to_string())
+    }
+
+    // ---- read ----
+
+    /// Current branch, HEAD commit and upstream tracking of the open project.
+    pub fn branch_info(&self) -> EngineResult<ide_vcs::BranchInfo> {
+        self.project()?.repo.branch_info().map_err(|e| e.to_string())
+    }
+
+    /// Working-tree and index changes: `rel_path` is repository-relative, `path` absolute.
+    pub fn status(&self) -> EngineResult<Vec<ide_vcs::FileStatus>> {
+        self.project()?.repo.status().map_err(|e| e.to_string())
+    }
+
+    /// Unified diff of `rel_path` (repository-relative): index↔worktree when `staged` is
+    /// false, HEAD↔index when true.
+    pub fn diff_unified(&self, rel_path: &str, staged: bool) -> EngineResult<String> {
+        let p = self.project()?;
+        p.repo.diff_text(&p.root.join(rel_path), staged, encoding_rs::UTF_8).map_err(|e| e.to_string())
+    }
+
+    /// Commit history of the open project, newest first, up to `limit` commits.
+    pub fn log(&self, limit: u32) -> EngineResult<Vec<ide_vcs::Commit>> {
+        let p = self.project()?;
+        let mut q = ide_vcs::LogQuery::default();
+        q.limit = limit;
+        p.repo.log(&q).map_err(|e| e.to_string())
+    }
+
+    /// Lists one directory level (`abs_dir`, absolute), directories first.
+    pub fn read_dir(&self, abs_dir: &Path) -> EngineResult<Vec<ide_vfs::FileEntry>> {
+        self.project()?;
+        ide_vfs::read_dir(abs_dir, &[]).map_err(|e| e.to_string())
+    }
+
+    /// Loads a text file with encoding/BOM/binary detection.
+    pub fn load_text(&self, abs: &Path) -> EngineResult<ide_vfs::LoadedText> {
+        self.project()?;
+        ide_vfs::load_text(abs).map_err(|e| e.to_string())
+    }
+
+    // ---- write ----
+
+    /// Atomically writes `text` to `abs` in `encoding` (e.g. `"utf-8"`). Returns the new mtime.
+    pub fn save_text(&self, abs: &Path, text: &str, encoding: &str, has_bom: bool) -> EngineResult<f64> {
+        self.project()?;
+        ide_vfs::save_text(abs, text, encoding, has_bom).map_err(|e| e.to_string())
+    }
+
+    /// Stages the given absolute paths.
+    pub fn stage(&self, abs_paths: &[PathBuf]) -> EngineResult<()> {
+        self.project()?.repo.stage(abs_paths).map_err(|e| e.to_string())
+    }
+
+    /// Unstages the given absolute paths.
+    pub fn unstage(&self, abs_paths: &[PathBuf]) -> EngineResult<()> {
+        self.project()?.repo.unstage(abs_paths).map_err(|e| e.to_string())
+    }
+
+    /// Commits the index and returns the new HEAD commit id. An empty message is rejected.
+    pub fn commit(&self, message: &str) -> EngineResult<String> {
+        self.project()?.repo.commit(message, false, false).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ide_vcs::ChangeKind;
+    use ide_vfs::EntryKind;
+
+    /// Runs `git` in `dir` with an explicit identity; panics with stderr on failure.
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+            .args(args)
+            .output()
+            .expect("git should spawn");
+        assert!(
+            out.status.success(),
+            "git {:?} failed ({})\nstdout: {}\nstderr: {}",
+            args,
+            out.status,
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
+    /// Creates a fresh repository on `main` with a repository-local identity, so the
+    /// engine's own `git commit` never depends on the machine's global git config.
+    fn init_repo(dir: &Path) {
+        std::fs::create_dir_all(dir).unwrap();
+        git(dir, &["init", "-q", "-b", "main"]);
+        git(dir, &["config", "user.name", "Test"]);
+        git(dir, &["config", "user.email", "test@example.com"]);
+        git(dir, &["config", "commit.gpgsign", "false"]);
+    }
+
+    fn write_file(path: &Path, text: &str) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        std::fs::write(path, text).unwrap();
+    }
+
+    fn canonical(path: &Path) -> PathBuf {
+        std::fs::canonicalize(path).unwrap()
+    }
+
+    /// Canonical base for a tempdir. On macOS `tempfile::tempdir()` hands out paths under
+    /// `/var/...`, a symlink to `/private/var/...`. `ide_vcs::Repo` roots are absolute and
+    /// lexically cleaned but symlinks are NOT resolved, so tests build their directories on
+    /// the canonical base to make the engine root and `std::fs::canonicalize` agree.
+    fn base(tmp: &tempfile::TempDir) -> PathBuf {
+        canonical(tmp.path())
+    }
+
+    #[test]
+    fn recents_empty_then_open_and_touch() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let recents = base_dir.join("recents");
+        let plain = base_dir.join("not-a-repo");
+        let repo_dir = base_dir.join("repo");
+        std::fs::create_dir_all(&plain).unwrap();
+        init_repo(&repo_dir);
+
+        let mut engine = Engine::new(recents.clone());
+        assert_eq!(engine.recents_dir(), recents.as_path());
+        assert!(engine.recent_projects().is_empty());
+        assert!(!engine.is_open());
+        assert_eq!(engine.root(), None);
+
+        assert!(engine.open(&plain).is_err());
+        assert!(!engine.is_open());
+        assert!(engine.recent_projects().is_empty());
+
+        // The recents directory does not exist yet: open creates it through the touch write.
+        assert!(!recents.exists());
+        engine.open(&repo_dir).unwrap();
+        assert!(engine.is_open());
+        let root = canonical(&repo_dir);
+        assert_eq!(engine.root(), Some(root.as_path()));
+
+        let recents_list = engine.recent_projects();
+        assert_eq!(recents_list.len(), 1);
+        assert_eq!(recents_list[0].path, root);
+        assert_eq!(recents_list[0].name, "repo");
+    }
+
+    #[test]
+    fn status_stage_commit_log_roundtrip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let recents = base_dir.join("recents");
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        let root = canonical(&repo_dir);
+
+        let mut engine = Engine::new(recents);
+        engine.open(&repo_dir).unwrap();
+        assert_eq!(engine.root(), Some(root.as_path()));
+
+        let abs = root.join("a.txt");
+        write_file(&abs, "one\n");
+
+        let st = engine.status().unwrap();
+        assert_eq!(st.len(), 1);
+        assert_eq!(st[0].rel_path, "a.txt");
+        assert_eq!(st[0].unstaged, Some(ChangeKind::Untracked));
+        assert_eq!(st[0].staged, None);
+        assert_eq!(st[0].path, abs);
+
+        engine.stage(std::slice::from_ref(&abs)).unwrap();
+        let st = engine.status().unwrap();
+        assert_eq!(st.len(), 1);
+        assert_eq!(st[0].rel_path, "a.txt");
+        assert_eq!(st[0].staged, Some(ChangeKind::Added));
+        assert_eq!(st[0].unstaged, None);
+
+        let id = engine.commit("first commit").unwrap();
+        assert_eq!(id.len(), 40);
+        assert!(id.chars().all(|c| c.is_ascii_hexdigit()));
+
+        let log = engine.log(10).unwrap();
+        assert_eq!(log.len(), 1);
+        assert_eq!(log[0].summary, "first commit");
+        assert_eq!(log[0].id, id);
+
+        assert!(engine.status().unwrap().is_empty());
+
+        let info = engine.branch_info().unwrap();
+        assert_eq!(info.head_commit, Some(id.clone()));
+        assert_eq!(info.head, Some("main".to_string()));
+
+        // Independent evidence: the real git CLI sees the same commit.
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["log", "-1", "--format=%s"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8(out.stdout).unwrap().trim(), "first commit");
+    }
+
+    #[test]
+    fn modified_diff_save_text() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let recents = base_dir.join("recents");
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        let root = canonical(&repo_dir);
+
+        let mut engine = Engine::new(recents);
+        engine.open(&repo_dir).unwrap();
+
+        let abs = root.join("a.txt");
+        write_file(&abs, "one\n");
+        engine.stage(std::slice::from_ref(&abs)).unwrap();
+        engine.commit("initial").unwrap();
+
+        write_file(&abs, "one\ntwo\n");
+        let st = engine.status().unwrap();
+        assert_eq!(st.len(), 1);
+        assert_eq!(st[0].rel_path, "a.txt");
+        assert_eq!(st[0].unstaged, Some(ChangeKind::Modified));
+        assert_eq!(st[0].staged, None);
+
+        let diff = engine.diff_unified("a.txt", false).unwrap();
+        assert!(diff.contains("a.txt"), "diff: {diff}");
+        assert!(diff.contains("+two"), "diff: {diff}");
+        assert!(diff.lines().any(|l| l.starts_with("--- ")), "diff: {diff}");
+        assert!(diff.lines().any(|l| l.starts_with("+++ ")), "diff: {diff}");
+
+        let loaded = engine.load_text(&abs).unwrap();
+        assert_eq!(loaded.text, "one\ntwo\n");
+        assert!(!loaded.binary);
+
+        let mtime = engine.save_text(&abs, "one\nthree\n", "utf-8", false).unwrap();
+        assert!(mtime > 0.0);
+        assert_eq!(std::fs::read_to_string(&abs).unwrap(), "one\nthree\n");
+
+        let diff = engine.diff_unified("a.txt", false).unwrap();
+        assert!(diff.contains("+three"), "diff: {diff}");
+        assert!(!diff.contains("+two"), "diff: {diff}");
+    }
+
+    #[test]
+    fn unstage_works() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let recents = base_dir.join("recents");
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        let root = canonical(&repo_dir);
+
+        let mut engine = Engine::new(recents);
+        engine.open(&repo_dir).unwrap();
+
+        let abs = root.join("a.txt");
+        write_file(&abs, "one\n");
+        engine.stage(std::slice::from_ref(&abs)).unwrap();
+        let staged = engine.status().unwrap();
+        assert_eq!(staged.len(), 1);
+        assert_eq!(staged[0].staged, Some(ChangeKind::Added));
+
+        engine.unstage(std::slice::from_ref(&abs)).unwrap();
+        let st = engine.status().unwrap();
+        assert_eq!(st.len(), 1);
+        assert_eq!(st[0].rel_path, "a.txt");
+        assert_eq!(st[0].staged, None);
+        assert_eq!(st[0].unstaged, Some(ChangeKind::Untracked));
+    }
+
+    #[test]
+    fn read_dir_lists_entries_dirs_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let recents = base_dir.join("recents");
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        let root = canonical(&repo_dir);
+
+        let mut engine = Engine::new(recents);
+        engine.open(&repo_dir).unwrap();
+
+        write_file(&root.join("sub").join("x.txt"), "x\n");
+        write_file(&root.join("z.txt"), "z\n");
+
+        let entries = engine.read_dir(&root).unwrap();
+        let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+        assert!(names.contains(&"sub"), "names: {names:?}");
+        assert!(names.contains(&"z.txt"), "names: {names:?}");
+
+        // Observed behaviour: ide_vfs::read_dir does not filter out `.git`; it is listed
+        // (hidden, kind Dir) and sorts before `sub`, so `sub` is the first non-hidden entry.
+        assert_eq!(names, vec![".git", "sub", "z.txt"], "names: {names:?}");
+        assert_eq!(entries[0].name, ".git");
+        assert_eq!(entries[0].kind, EntryKind::Dir);
+        assert!(entries[0].hidden);
+
+        // Directories first, then files.
+        let first_file = entries.iter().position(|e| e.kind == EntryKind::File).unwrap();
+        assert!(entries[..first_file].iter().all(|e| e.kind == EntryKind::Dir));
+        assert!(entries[first_file..].iter().all(|e| e.kind == EntryKind::File));
+        let files: Vec<&str> = entries[first_file..].iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(files, vec!["z.txt"]);
+    }
+
+    #[test]
+    fn engine_and_repo_are_send_sync() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<Engine>();
+        assert_send_sync::<Arc<ide_vcs::Repo>>();
+
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let recents = base_dir.join("recents");
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        let mut engine = Engine::new(recents);
+        engine.open(&repo_dir).unwrap();
+
+        let handle = std::thread::spawn({
+            let e = Arc::new(std::sync::Mutex::new(engine));
+            move || {
+                let g = e.lock().unwrap();
+                g.status().map(|v| v.len())
+            }
+        });
+        let count = handle.join().unwrap().unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn open_replaces_previous_project() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let recents = base_dir.join("recents");
+        let repo_a = base_dir.join("repo-a");
+        let repo_b = base_dir.join("repo-b");
+        init_repo(&repo_a);
+        init_repo(&repo_b);
+        write_file(&repo_a.join("only-a.txt"), "a\n");
+        write_file(&repo_b.join("only-b.txt"), "b\n");
+
+        let root_a = canonical(&repo_a);
+        let root_b = canonical(&repo_b);
+        let mut engine = Engine::new(recents);
+
+        engine.open(&repo_a).unwrap();
+        assert_eq!(engine.root(), Some(root_a.as_path()));
+        let st = engine.status().unwrap();
+        assert_eq!(st.len(), 1);
+        assert_eq!(st[0].rel_path, "only-a.txt");
+
+        engine.open(&repo_b).unwrap();
+        assert_eq!(engine.root(), Some(root_b.as_path()));
+        let st = engine.status().unwrap();
+        assert_eq!(st.len(), 1);
+        assert_eq!(st[0].rel_path, "only-b.txt");
+        assert_eq!(st[0].unstaged, Some(ChangeKind::Untracked));
+        assert_eq!(st[0].path, root_b.join("only-b.txt"));
+    }
+}

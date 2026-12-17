@@ -36,6 +36,17 @@ rune = { workspace = true, features = [
 # `syntax`); `syntax` is the rune-highlights lexer set behind it.
 rune-kit = { workspace = true, features = ["syntax", "code-editor"] }
 
+# Engine crates (read-only path dependencies; their workspace-inherited fields resolve against
+# the repository root workspace they belong to). H8: never modified from here.
+ide-vcs = { path = "../../crates/ide-vcs" }
+ide-vfs = { path = "../../crates/ide-vfs" }
+ide-workspace = { path = "../../crates/ide-workspace" }
+dirs = "6"
+encoding_rs = "0.8"
+
 [[bin]]
 name = "gitrune-desktop"
 path = "src/main.rs"
+
+[dev-dependencies]
+tempfile = "3"
