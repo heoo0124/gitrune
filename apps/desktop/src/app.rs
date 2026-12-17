@@ -220,6 +220,48 @@ pub fn open_file(s: &mut App, abs: &Path) {
     s.status_message.clear();
 }
 
+/// Saves the open document to disk through the engine (atomic write, its decoded encoding and
+/// BOM). On success clears `dirty` and reports `Saved <rel>` in the status line; on failure keeps
+/// `dirty` and reports the error. Returns true when the document changed on disk.
+pub fn save_current(s: &mut App) -> bool {
+    let Some(doc) = &s.open else {
+        s.status_message = "Nothing to save".into();
+        return false;
+    };
+    let (abs, rel, text, encoding, has_bom) =
+        (doc.abs.clone(), doc.rel.clone(), doc.code.text.clone(), doc.encoding.clone(), doc.has_bom);
+    match s.engine.save_text(&abs, &text, &encoding, has_bom) {
+        Ok(_mtime) => {
+            if let Some(doc) = &mut s.open {
+                doc.dirty = false;
+            }
+            s.status_message = format!("Saved {rel}");
+            true
+        }
+        Err(error) => {
+            s.status_message = format!("Save failed: {error}");
+            false
+        }
+    }
+}
+
+/// Command-key handling shared by the window (`AppSpec::on_key`) and the focused `CodeEditor`:
+/// ⌘S saves the open document, anything else is left to the focused control.
+pub fn handle_command_key(s: &mut App, ev: &rune::KeyEvent) -> bool {
+    if ev.is_command('s') {
+        save_current(s);
+        return true;
+    }
+    false
+}
+
+/// Window-level key handler (`AppSpec::on_key`): ⌘S saves the open document; everything else is
+/// left to the focused control. Runs when no control consumed the key; the `CodeEditor` also
+/// forwards it through `CodeEditor::on_key` so a focused editor never swallows ⌘S.
+pub fn on_key(s: &mut App, ev: &rune::KeyEvent, _tx: &mut rune::Tx) -> bool {
+    handle_command_key(s, ev)
+}
+
 /// Title line above the editor: repo-relative path plus a dirty dot.
 fn editor_title(s: &App) -> String {
     match &s.open {
@@ -244,6 +286,7 @@ fn center_body(s: &App, k: &Kit) -> El {
                         doc.dirty = true;
                     }
                 })
+                .on_key(on_key)
                 .build(k)
                 .key("code-editor")
         }
@@ -1307,5 +1350,83 @@ mod tests {
         println!("[T-107] binary: open={} status={:?}", rt.state.open.is_some(), rt.state.status_message);
         assert!(rt.state.open.is_none(), "binary file must not open");
         assert!(rt.state.status_message.to_lowercase().contains("binary"), "status {:?}", rt.state.status_message);
+    }
+
+    #[test]
+    fn cmd_s_saves_the_model_to_disk() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, repo, src, mut rt) = editor_runtime("save");
+        rt.on_key = Some(|s, ev, tx| on_key(s, ev, tx));
+        open_file(&mut rt.state, &src);
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        let before = std::fs::read_to_string(&src).unwrap();
+
+        // Focus the editor input, then type into the model.
+        let r = live_info(&rt, "input").rect;
+        rt.pointer_down(r[0] + 8.0, r[1] + 8.0);
+        rt.pointer_up(r[0] + 8.0, r[1] + 8.0);
+        rt.frame(0.0);
+        for _ in 0..3 {
+            rt.key(KeyEvent { key: Key::Text("X".into()), mods: Mods::default() });
+            rt.frame(0.0);
+        }
+        let typed = rt.state.open.as_ref().unwrap().code.text.clone();
+        let dirty_after_typing = rt.state.open.as_ref().unwrap().dirty;
+        let title_dirty = live_text(&rt, "editor-title");
+        println!("[T-108] after typing: model_len={} disk_len={} dirty={dirty_after_typing} title={title_dirty:?}", typed.len(), before.len());
+        assert_ne!(typed, before, "typing must change the model");
+        assert_eq!(typed.matches('X').count(), 3, "three typed X must reach the model: {typed:?}");
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), before, "disk must stay untouched until save");
+        assert!(dirty_after_typing, "typing must mark the document dirty");
+        assert!(title_dirty.contains('•'), "dirty dot must show in editor-title: {title_dirty:?}");
+
+        // ⌘S through the real Runtime key routing.
+        rt.key(KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, ..Mods::default() } });
+        rt.frame(0.0);
+
+        let after = std::fs::read_to_string(&src).unwrap();
+        let dirty = rt.state.open.as_ref().unwrap().dirty;
+        let status = rt.state.status_message.clone();
+        let title = live_text(&rt, "editor-title");
+        println!("[T-108] before={before:?} after={after:?} dirty={dirty} status={status:?} title={title:?}");
+        assert_ne!(after, before, "⌘S must change the file on disk");
+        assert!(after.len() > before.len(), "disk must grow by the typed chars: {after:?}");
+        assert_eq!(after.matches('X').count(), 3, "disk must hold the three typed X: {after:?}");
+        assert_eq!(after, rt.state.open.as_ref().unwrap().code.text, "disk == model after save");
+        assert!(!dirty, "dirty cleared after save");
+        assert!(status.starts_with("Saved "), "status {status:?}");
+        assert!(title.contains("src/lib.rs"), "title {title:?}");
+        assert!(!title.contains('•'), "dirty dot must be gone: {title:?}");
+
+        // Independent check through git itself.
+        let changed = git(&repo, &["diff", "--name-only"]);
+        let porcelain = git(&repo, &["status", "--porcelain"]);
+        println!("[T-108] git diff --name-only: {changed:?} status --porcelain: {porcelain:?}");
+        assert!(changed.contains("src/lib.rs"), "git sees the file modified: {changed:?}");
+        assert!(porcelain.contains(" M src/lib.rs"), "git status shows src/lib.rs modified: {porcelain:?}");
+    }
+
+    #[test]
+    fn cmd_s_without_document_is_harmless() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, _src, mut rt) = editor_runtime("nosave");
+        rt.on_key = Some(|s, ev, tx| on_key(s, ev, tx));
+        let cmd_s = KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, ..Mods::default() } };
+        // Real key routing with no document open and no focused editor.
+        rt.key(cmd_s.clone());
+        rt.frame(0.0);
+        println!("[T-108] nosave after rt.key: open_none={} status={:?}", rt.state.open.is_none(), rt.state.status_message);
+        assert!(rt.state.open.is_none(), "no document was opened");
+        // Direct command-key path (the exact function `on_key` delegates to): must be harmless and
+        // report "Nothing to save" regardless of whether the window routed the bare key.
+        rt.state.status_message.clear();
+        assert!(handle_command_key(&mut rt.state, &cmd_s), "⌘S must be consumed");
+        assert!(rt.state.open.is_none(), "no document appears out of nowhere");
+        assert_eq!(rt.state.status_message, "Nothing to save");
+        let other = KeyEvent { key: Key::Text("x".into()), mods: Mods::default() };
+        assert!(!handle_command_key(&mut rt.state, &other), "plain keys must be left to the focused control");
     }
 }

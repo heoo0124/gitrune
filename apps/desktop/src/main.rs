@@ -17,6 +17,7 @@ fn main() {
     }
     let spec = AppSpec {
         min_size: Some((900.0, 600.0)),
+        on_key: Some(app::on_key),
         ..AppSpec::new("GitRune", (1200.0, 800.0), || unreachable!(), app::view)
     };
     App::new(spec).with_state(state).run();
