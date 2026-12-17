@@ -256,3 +256,15 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-204]`：`keys after opening 2 files` 含 `editor-tabs`,`t-src/lib.rs`,`t-src/main.rs`；`disk src/lib.rs after ⌘S on tab 0: "fXn main() …"`（⌘S 存的是当前 tab）。
 - 回归：t102…t110 + t201 + t202 + t203 全部 exit 0。提交见 git log。
 - **未验证**：真实桌面点 tab 关闭按钮（close 走 on_close → close_doc，单测直接调 close_doc 验证过逻辑；headless 里 close 按钮 hover-only opacity）。
+
+## T-205 验收记录（2026-12-17 12:31）
+
+**子 Agent**：`t205-find`（qoder/dfmodel）。**产出**：`app.rs` +349/−3；`menu.rs` +7/−3（`Edit/Find` → `crate::app::open_find(s)` + `tx.focus("query", false)`）；`scripts/t205-find.sh`（69 行）。
+**实现**：`App` 加 `find_open/find_query: TextEdit/find_matches: Vec<Range<usize>>/find_active`；`refind(s)`（`rune_kit::search::Fold::for_language("en").find(text, query)`，选中第一个匹配）、`open_find`、`close_find`、`step_match(s, forward)`（环绕）；`center_body` 拆成 `find_bar`（kit `FindBar::new(&s.find_query).label("Find").placeholder("Find").appearance(Inline).on_edit(...).on_change(refind).on_step(step_match).on_close(close_find).matches(active,total).autofocus().build(k).key("find-bar")`）+ `editor_body`（查找条显示时 `CodeEditor` 高 `editor_height-36` = 444）；`handle_command_key` 加 ⌘F → `open_find` + `tx.focus("query", false)`；`open_file`/`close_doc`/tab `on_select` 后 `refind(s)`。
+**坑（子 Agent 如实报告）**：① `FindBar::autofocus()` 在 headless 不生效 → `on_key` 的 ⌘F 分支与 `Edit/Find` 菜单里显式 `tx.focus("query", false)`；② `status`/`close` 键与编辑器 tab 的 pill 子元素（`pill/status`、`pill/close`）**重名** → 测试 helper 与脚本断言限定 path 含 `/find-bar/`，关查找按钮用 `find-bar` 下 `close` 的中点点击；③ 切 tab 要重新 `refind`；④ 高度 36 是实测最小值（`code-editor [240,124,960,461.36]`、`pane-center [240,36,960,549.36]`，无溢出）。
+**架构师亲跑**（`bash scripts/t205-find.sh` → EXIT=0；`cargo test --lib` → **72 passed** = 67 + 4 指定 + 1 个 focus 测试）：
+
+- 真实二进制 `--script`（tap src → tap src/lib.rs → menu `Edit/Find` → `type "main"`）：`find-bar rect [240,92,960,32]`、`find-bar/status label "1 of 1"`、query input text `main` focused True、`code-editor [240,124,960,461.36]`、`editor-title src/lib.rs`、`warnings []`。
+- 单测 `[T-205]`：`after ⌘F: find_open=true keys_has_find_bar=true`；`query="main" matches=1 active=Some(0) status="1 of 1"`；`after Enter: active=Some(1) sel="foo"`；`status after wrap: "1 of 3"`；`no-match status="No matches"`；切 tab 后 `matches=0`。
+- 回归：t102…t110 + t201 + t202 + t203 + t204 全部 exit 0。提交见 git log。
+- **未验证**：真实 macOS 窗口里 FindBar autofocus（headless 靠显式 `tx.focus("query")` 修好并验证）。
