@@ -76,3 +76,17 @@ test result: ok. 7 passed; 0 failed
 - 交互（T1）：`try_click("t-commit")` → `active_bottom="commit"`、`bottom-content` 文本 `Changes→Commit`、`t-commit.selected=true`、`t-git.selected=false`；`t-log`→`Log`；`t-git`→回 `Changes`。
 - 截图 `/tmp/t103-workbench.png` 2400×1600：架构师目视顶栏 GitRune / Branch: main / 根路径、左 Project 侧栏（repo-t103 / Loading files…）、中 "No file open"、下 Git/Commit/Log 三 tab + Changes。
 - 坑（记入）：① `Palette` **没有** `bg_elev` 字段——顶栏用 `k.c.bg_base`（映射自 `--bg-elev`）；② `bottom-tabs` 元素 role 是 group，真正 `role=tablist` 是其内 `bottom-tabs-list`；③ 测试里改 `rt.state.x = …` 不触发重渲染，要 `rt.update(|s, _| …)`；④ kit tab 文本带 `\u{2068}…\u{2069}`。
+
+## T-107 验收记录（2026-12-17 09:48）
+
+**派单波折（记入教训）**：第一次派 `t107-editor`（qoder/dfmodel）**68 步只读不写**（一直在 grep/sed rune 源码，`git status` 始终无改动），架构师 `interrupt_agent` 中断（零改动），**重派 `t107-editor2` 并把完整代码贴进任务单**（指示：照贴、编译、跑，不调研）→ 一次通过。**结论：对 flash 级子 Agent，任务单必须直接给可粘贴的代码块**（T-004 第二次、T-107 第二次均如此成功）。
+
+**产出**：`app.rs` 1072 → 1311 行；`scripts/t107-editor.sh`（43 行）。`OpenDoc { abs, rel, code: TextEdit, encoding, has_bom, dirty }`；`App.open: Option<OpenDoc>`、`App.editor_height: f32`(480.0)；`open_file(&mut App, &Path)`（`engine.load_text`；二进制/读失败只写 `status_message`，不动当前文档；`rel` 由 `root` strip 前缀得，`\`→`/`）；`editor_title(s)`（`rel` + dirty 时 `" •"`）；`center_body(s, k)`（有文档 → `CodeEditor::new(&doc.code).label("Editor").language(lang_for_path(&doc.rel).unwrap_or("auto")).line_numbers(true).height(s.editor_height).on_edit(..).on_change(|s,_| doc.dirty=true).build(k).key("code-editor")`；无 → `center-placeholder`）；`pane-center` 改为 `editor-titlebar`(h 28, `editor-title`) + `editor-host`(grow) 内含 `center_body`；`open_project` 成功后 `s.open=None`，并读 `GITRUNE_OPEN_FILE`（仓库相对路径，自动化/截图用；真点击路径是 T-104 的树）。
+
+**架构师亲跑**（`bash scripts/t107-editor.sh` → `EXIT=0`，`T107 acceptance: PASS`，t102/t103 回归均 exit 0；`cargo test --lib` → **23 passed**，+5：打开显示、可见高受限、关键字着色、打字入模型并标 dirty、二进制/缺失报错）：
+
+- tree：`code-editor.rect=[240,64,960,521.36]`、`pane-center=[240,36,960,549.36]`、`input.rect=[285,72,905,464]`（`visible` 高 464 ≤ 521.36）、`gutter-numbers` 5 行（`1\n2\n3\n4\n5`）、`editor-title` = `"src/lib.rs"`（打字后 `"src/lib.rs •"`）；`warnings=[]`。
+- `editor_paints_syntax_keywords`：`glyph_instances=200 keyword_coloured=5`（用 `theme::build(&KitEnv::new(true))` 的 `SyntaxTheme::from_kit` 的 Keyword 色，T1）。
+- `typing_reaches_the_model_and_marks_dirty`：点 `input` → `Key::Text("x")` → 模型长度 +1、`dirty=true`、title 含 `•`（T1 状态）。
+- 截图 `/tmp/t107-editor.png` 2400×1600：架构师目视——顶栏 GitRune/Branch/根路径、左 Project 侧栏（占位行）、**中栏 `src/lib.rs` 标题 + CodeEditor（行号 gutter、Rust 关键字紫色/字符串绿色着色、活动行高亮）**、下 Git/Commit/Log + Changes。
+- 坑：`open_file` 后要 `rt.settle_all(); rt.frame(0.0)` 才完成挂载/着色（只 `frame(0.0)` 两次不够）；`GITRUNE_OPEN_FILE` 是 `OsString` → `PathBuf::from(rel)` 再 `root.join`。
