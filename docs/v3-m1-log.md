@@ -102,3 +102,18 @@ test result: ok. 7 passed; 0 failed
 - **真实二进制 + `--script`（T1，人类路径同一路由）**：`GITRUNE_OPEN_FILE=src/lib.rs gitrune-desktop --open $REPO --script '[{"t":0.30,"type":"tap","key":"code-editor"},{"t":0.50,"type":"type","text":"// saved via Cmd-S\n","every":0.02},{"t":1.20,"type":"key","name":"s","cmd":true}]' --tree /tmp/t108-after-save.json` → run exit 0；**磁盘 `$REPO/src/lib.rs` 实际多出 `// saved via Cmd-S`**；`git -C $REPO status --porcelain` → ` M src/lib.rs`；tree `editor-title` = `src/lib.rs`（保存后无 `•`）、`warnings=[]`。rune README 的 `{"type":"key","name":"s","cmd":true}` 原生可用，**未加 logo/focus_key 变通**。
 - 回归：t102 / t103 / t107 脚本均 exit 0。
 - 未验证：无法从外部区分 ⌘S 是 `CodeEditor::on_key` 还是 `App::on_key` 先消费（两层调同一 `handle_command_key`，行为一致）。
+
+## T-104 验收记录（2026-12-17 10:05）
+
+**子 Agent**：`t104-tree`（qoder/dfmodel），一次通过（贴代码法）。**产出**：`app.rs` 1432 → 1632 行（+214/−14）；`scripts/t104-tree.sh`（78 行）。
+
+**实现**：`App.tree: TreeModel<FileNode<()>>`（`TreeModel::new().key("project-tree")`）；`tree_node(name,id,dir)`；`list_entries(s, dir, prefix)` = `engine.read_dir(dir)` **跳过 `.git`** → `(name, repo相对 id, is_dir)`；`reload_tree(s)`（`open_project` 的 Ok 分支在 `route = Workbench` 之后调用；`tree.clear()` 后插顶层，目录 `insert_branch`、文件 `insert`）；`load_children(s, id)`（`has_children` 已真则返回，否则读 `<root>/<id>` 插子节点——懒加载）；`project_tree(s,k)` = `Tree::new(|s| &s.tree, |s| &mut s.tree, FileNode::label).name("Project files").row(TreeItem::file).open_on_click(true).on_toggle(|s,id,open,_| if open { load_children(s,id) }).on_open(|s,id,_| open_file(s, &root.join(id))).build(s,k)`；左侧 `Sidebar::new().label("Project").body(project_tree(s, k)).build(k).fill(k.c.bg_deep).key("pane-left")`（`SidebarRow`/`SidebarSection` 不再用已从 import 移除；`root_name` 删）。
+**坑**：`TreeModel::children(&self, id: Option<&str>)`——参数是 `Option<&str>`（根是 `None`），不是裸 `&str`。
+
+**架构师亲跑**（`bash scripts/t104-tree.sh` → `EXIT=0`；`cargo test --lib` → **29 passed**，+4：顶层来自磁盘、展开懒加载/收起保留、点树文件进编辑器、换项目重载树）：
+
+- 初始 treeitems（真实二进制 `--tree`）：`['docs', 'src', 'README.md']`（目录在前、按名排序；无 `.git`；`src/lib.rs` 不在——懒加载成立）。
+- **`--script` tap 命中（T1/T2）**：`[{"t":0.30,"type":"tap","key":"src"},{"t":0.60,"type":"tap","key":"src/lib.rs"}]` → `script run exit=0`；点击后 treeitems `['docs','src','src/lib.rs','src/main.rs','README.md']`；`editor-title` = `'src/lib.rs'`；`code-editor` 存在。
+- 单测打印：`[T-104] top-level treeitems=["docs", "src", "README.md"]`、`[T-104] after expand: ["docs", "src", "src/lib.rs", "src/main.rs", "README.md"]`、`[T-104] opened via tree: rel=src/lib.rs editor-title="src/lib.rs"`。
+- 截图 `/tmp/t104-tree.png` 2400×1600：架构师目视——左侧 Project 侧栏显示带展开箭头/文件图标的 `docs`、`src`、`README.md` 三行；中栏 No file open；底栏 Git/Commit/Log。
+- 回归：t102 / t103 / t107 / t108 均 exit 0。
