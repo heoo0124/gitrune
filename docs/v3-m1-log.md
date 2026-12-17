@@ -246,3 +246,13 @@ test result: ok. 7 passed; 0 failed
 **问题**：用户两次截图显示「钉钉群唤醒」定时任务「已逾期 / 此任务已排队或执行中」。原因：Schedule 的 `target=session` 任务占执行槽直到本会话 Agent 空闲；每分钟一个时点在长轮次（派子 Agent + 亲跑验收）期间堆积、合并，UI 显示逾期。用户：「这个模式应该不太行」。
 **调查**：DSH 有专门的同会话目标机制 **Goal**（`docs/subsystems/goal.zh.md`、tool-catalog `@deepseek-ai/dsh-tool-goal`）：`create_goal(objective, max_goal_rounds)` 创建持久目标并使会话「跨自动延续 Round 持续工作」；每个 Round 是该 goal 的一轮 user/message，轮次自动推进（`update_goal complete/blocked` 可在自动延续 Round 中调用）。正是「一直做到完成」的原生方式，无需轮询。
 **动作**：`schedule_edit pause` 暂停 `schedule-7e87e510…`（钉钉唤醒定时任务，status=paused）；`create_goal(objective=…M2 剩余→M3→M4…, max_goal_rounds=40)` → `goal-1071d1ff-8f42-4d38-b16a-8ccdb0e26337`，phase=active、activation=armed。之后每个自动延续 Round 做：读监听 ndjson 看用户新消息（有则回群）→ 做下一个未完成任务（派 subagent → 亲跑验收 → commit → 追加本日志 → 发群进度）→ 一轮一任务。钉钉监听进程 pid 72482 继续在跑（收消息用）；用户消息的「实时唤醒」不再靠轮询——Goal Round 本身在持续推进，每轮开头都会读监听文件。
+
+## T-204 验收记录（2026-12-17 12:17）
+
+**子 Agent**：`t204-tabs`（qoder/dfmodel），一次通过。**产出**：`app.rs` +214/−28（`open: Option<OpenDoc>` → `open_docs: Vec<OpenDoc>` + `active_doc: usize` + `doc_drag: TabDragState`；`App::current()/current_mut()`；`open_file` 去重激活 / push 新 doc；新增 `close_doc(index)`；`save_current`/`editor_title`/`center_body` 改走 `current()`；`pane-center` 加 kit `TabStrip("editor-tabs")`（`t-<rel>`，`.tabs(open_docs.iter().map(…title 文件名 + • dirty))`、`.active(Some(active_rel))`、`.drag_state(&s.doc_drag,…)`、`.on_select` 切 active、`.on_close` → `close_doc`），空列表渲染 `editor-tabs-empty` 0 高占位）；tests 17 处 `rt.state.open` 改 `current()`/`current_mut()` + 4 新测试（开两个文件两个 tab 点 tab 切换编辑器内容、每个 tab 各自模型/dirty 且 ⌘S 只存当前 tab、关 tab 选邻居、全关回占位、重开同文件不重复；`editor_height` 480 未改、无溢出）。
+**架构师亲跑**（`bash scripts/t204-tabs.sh` → EXIT=0；`cargo test --lib` → **67 passed**，+4）：
+
+- 真实二进制 `--script [tap src, tap src/lib.rs, tap src/main.rs]`：`editor-title 'src/main.rs'`；`t-src/lib.rs` `itemSelected` None / `t-src/main.rs` True；`editor-tabs`、`t-src/lib.rs`、`t-src/main.rs` 在树里；`warnings=[]`。
+- 单测 `[T-204]`：`keys after opening 2 files` 含 `editor-tabs`,`t-src/lib.rs`,`t-src/main.rs`；`disk src/lib.rs after ⌘S on tab 0: "fXn main() …"`（⌘S 存的是当前 tab）。
+- 回归：t102…t110 + t201 + t202 + t203 全部 exit 0。提交见 git log。
+- **未验证**：真实桌面点 tab 关闭按钮（close 走 on_close → close_doc，单测直接调 close_doc 验证过逻辑；headless 里 close 按钮 hover-only opacity）。
