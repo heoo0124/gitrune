@@ -3430,4 +3430,98 @@ mod tests {
         assert!(ok.is_ok(), "the runtime accepted the resolved file dialog: {ok:?}");
         assert_eq!(rt.state.engine.root().map(|p| p.to_path_buf()), Some(std::fs::canonicalize(&repo_b).unwrap()), "the chosen repo is open");
     }
+
+    /// 20,000-line source fixture for the T-206 big-file stress test.
+    fn big_source(lines: usize) -> String {
+        let mut text = String::with_capacity(lines * 40);
+        for i in 0..lines {
+            text.push_str(&format!("pub fn line_{i:05}() -> usize {{ {i} }}\n"));
+        }
+        text
+    }
+
+    #[test]
+    fn big_file_20k_lines_opens_with_a_bounded_viewport_and_scrolls() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base_dir.join("repo-t206");
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        let big = repo.join("src/big.rs");
+        let source = big_source(20_000);
+        std::fs::write(&big, &source).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let recents = base_dir.join("recents-t206");
+        let mut engine = Engine::new(recents.clone());
+        engine.open(&repo).unwrap();
+        drop(engine);
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+
+        // open the 20,000-line file and time the first frame that lays it out
+        let t0 = std::time::Instant::now();
+        open_file(&mut rt.state, &big);
+        rt.frame(0.0);
+        let open_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        let t1 = std::time::Instant::now();
+        rt.frame(0.0);
+        let frame_ms = t1.elapsed().as_secs_f64() * 1000.0;
+
+        let doc = rt.state.current().expect("big doc open");
+        assert_eq!(doc.rel, "src/big.rs");
+        assert_eq!(doc.code.text.len(), source.len(), "the full 768 KB file is in the editor model");
+        let editor = live_info(&rt, "code-editor").rect;
+        let scroll = live_info(&rt, "scroll").rect;
+        let gutter = live_info(&rt, "gutter-numbers");
+        let input = live_info(&rt, "input").rect;
+        let line_count = doc.code.text.lines().count();
+        println!(
+            "[T-206] open_ms={open_ms:.1} frame_ms={frame_ms:.1} lines={line_count} bytes={} code-editor={editor:?} scroll={scroll:?} gutter.rect={:?} input.rect={input:?} gutter.text.len={}",
+            doc.code.text.len(),
+            gutter.rect,
+            gutter.text.as_deref().map_or(0, str::len)
+        );
+        assert_eq!(line_count, 20_000, "20k logical lines in the model");
+        assert!(scroll[3] <= 480.0 + 0.5, "the scroll viewport stays bounded (R-10: content box is full-height, the viewport clips it): {scroll:?}");
+        assert!(input[3] > 300_000.0, "the inner input is a full-content-height layout box (R-10, not virtualized): {input:?}");
+        assert!(gutter.rect[3] > 300_000.0, "the gutter lays out every line number: {:?}", gutter.rect);
+        let gutter_text = gutter.text.clone().unwrap_or_default();
+        assert!(gutter_text.starts_with("1\n2\n3\n"), "gutter numbers start at 1: {:?}", &gutter_text[..gutter_text.len().min(20)]);
+        let max = rt.scroll_max_f64("scroll").expect("scroll viewport reports a max offset");
+        println!("[T-206] scroll_max={max:?} scroll_offset(before)={:?}", rt.scroll_offset_f64("scroll"));
+        assert!(max.1 > 300_000.0, "the scroll range covers the whole 20k-line document: {max:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        assert!(rt.duplicate_keys().is_empty(), "duplicate keys: {:?}", rt.duplicate_keys());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+        assert!(open_ms < 15_000.0, "opening a 20k-line file must not hang (debug build): {open_ms:.1} ms");
+        assert!(frame_ms < 5_000.0, "a plain frame with the 20k-line editor must complete: {frame_ms:.1} ms");
+
+        // wheel over the editor scrolls it (the gutter and input move up inside the clipped viewport)
+        let before = rt.scroll_offset_f64("scroll").map_or(0.0, |(_, y)| y);
+        let cx = scroll[0] + scroll[2] * 0.5;
+        let cy = scroll[1] + scroll[3] * 0.5;
+        let t2 = std::time::Instant::now();
+        rt.wheel(cx, cy, -600.0);
+        for _ in 0..30 {
+            rt.frame(1.0 / 60.0);
+        }
+        let scroll_ms = t2.elapsed().as_secs_f64() * 1000.0;
+        let after = rt.scroll_offset_f64("scroll").map_or(0.0, |(_, y)| y);
+        let gutter_after = live_info(&rt, "gutter-numbers").rect;
+        println!("[T-206] wheel: offset {before:.1} -> {after:.1} in {scroll_ms:.1} ms (30 frames); gutter.rect before={:?} after={gutter_after:?}", gutter.rect);
+        assert!(after > before + 1.0, "wheel over the 20k-line editor moves the scroll offset: {before} -> {after}");
+        assert!(gutter_after[1] < gutter.rect[1] - 1.0, "gutter content moved up: {:?} -> {:?}", gutter.rect, gutter_after);
+        assert!(rt.overflow_warnings().is_empty(), "overflow after scroll: {:?}", rt.overflow_warnings());
+        println!("[T-206] big-file stress: PASS (open/first-frame plus a 20k-line wheel scroll)");
+    }
 }
