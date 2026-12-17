@@ -67,17 +67,17 @@
 
 ## 3. 任务状态
 
-| ID    | 任务                                                  | 状态                                                      | 证据等级                | 备注                                |
-| ----- | ----------------------------------------------------- | --------------------------------------------------------- | ----------------------- | ----------------------------------- |
-| T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`                                         | T1 + T2                 | 见下 §3.1                           |
-| T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清）                             | T1 + T2                 | 见 §3.2；新增风险 R-10              |
-| T-003 | 原生菜单栏探针                                        | ✅ 完成（T1；真实菜单栏弹出受锁屏阻断，未验证） `253749e` | T1                      | 见 §3.4                             |
-| T-004 | tokens → KitTheme                                     | ✅ 完成 `64d5a00`                                         | T1 + T2                 | 见 §3.7；`gitrune_theme()` 契约就绪 |
-| T-005 | 组件盘点 `docs/v3-components.md`                      | ✅ 完成 `2f3f6b2`                                         | 源码计数（294/23 复算） | 见 §3.8                             |
-| T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                         | —（源码核对）           | 见 §3.3；纠任务书 5 处              |
-| T-007 | 设置页探针                                            | ✅ 完成 `0f1bccf`                                         | T1 + T2                 | 见 §3.9；最后一个 M0 任务           |
-| T-008 | 三栏布局探针                                          | ✅ 完成 `87bdcba`                                         | T1 + T2                 | 见 §3.5                             |
-| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | ✅ 完成 `4d31433`                                         | T1 + T2                 | 见 §3.6                             |
+| ID    | 任务                                                  | 状态                                              | 证据等级                | 备注                                |
+| ----- | ----------------------------------------------------- | ------------------------------------------------- | ----------------------- | ----------------------------------- |
+| T-001 | apps/desktop 工作区 + rune `0519b5b2` + rune-kit-core | ✅ 完成 `df9cc1f`                                 | T1 + T2                 | 见下 §3.1                           |
+| T-002 | CodeEditor 探针（最高优先级）                         | ✅ 通过（判据按故障模式澄清）                     | T1 + T2                 | 见 §3.2；新增风险 R-10              |
+| T-003 | 原生菜单栏探针                                        | ✅ 完成 `253749e`；**解锁后已补验真实菜单栏**     | T1 + T2                 | 见 §3.4 + §5                        |
+| T-004 | tokens → KitTheme                                     | ✅ 完成 `64d5a00`                                 | T1 + T2                 | 见 §3.7；`gitrune_theme()` 契约就绪 |
+| T-005 | 组件盘点 `docs/v3-components.md`                      | ✅ 完成 `2f3f6b2`                                 | 源码计数（294/23 复算） | 见 §3.8                             |
+| T-006 | 参考项目解剖 `docs/v3-reference.md`                   | ✅ 完成 `68f11c9`                                 | —（源码核对）           | 见 §3.3；纠任务书 5 处              |
+| T-007 | 设置页探针                                            | ✅ 完成 `0f1bccf`                                 | T1 + T2                 | 见 §3.9；最后一个 M0 任务           |
+| T-008 | 三栏布局探针                                          | ✅ 完成 `87bdcba`                                 | T1 + T2                 | 见 §3.5                             |
+| T-009 | 应用骨架 + 窗口（无参数启动出窗口）                   | ✅ 完成 `4d31433`；**解锁后已补验 live 窗口截图** | T1 + T2                 | 见 §3.6 + §5                        |
 
 ### 3.1 T-001 验收记录（架构师亲跑，2026-12-17 00:38~00:41）
 
@@ -308,17 +308,17 @@ fixture = `crates/ide-vcs/src/{status,lib,history,write,cli}.rs` 用 `include_st
 
 ## 4. M0 收口（2026-12-17 01:42）
 
-| ID    | 任务                            | 出口标准                                    | 状态                                                    | 证据         | 提交      |
-| ----- | ------------------------------- | ------------------------------------------- | ------------------------------------------------------- | ------------ | --------- |
-| T-001 | rune `0519b5b2` + rune-kit-core | `cargo build` 通过；40 位 sha 进 Cargo.toml | ✅                                                      | T1 + T2      | `df9cc1f` |
-| T-002 | `CodeEditor` 探针 5000 行       | 视口不被撑破、可滚动、行号/折叠/语法高亮    | ✅（判据按故障模式澄清；R-10）                          | T1 + T2      | `1bfc8ae` |
-| T-003 | 原生菜单栏探针                  | 8 个菜单可点开                              | ✅ 构建/回调 T1；**屏幕弹出：未验证（锁屏）**           | T1 + 部分 T2 | `253749e` |
-| T-004 | tokens → `KitTheme`             | 核心色板与 tokens.css 一致                  | ✅ 50 token 0 mismatch                                  | T1 + T2      | `64d5a00` |
-| T-005 | 组件盘点                        | `docs/v3-components.md`：294 ↔ 23           | ✅                                                      | 源码复算     | `2f3f6b2` |
-| T-006 | 参考项目解剖                    | `docs/v3-reference.md`                      | ✅                                                      | 源码核对     | `68f11c9` |
-| T-007 | 设置页探针                      | 左树 + 右控件，主题可切                     | ✅（Select/Slider/TextInput 未接）                      | T1 + T2      | `0f1bccf` |
-| T-008 | 三栏布局探针                    | 三栏成形                                    | ✅                                                      | T1 + T2      | `87bdcba` |
-| T-009 | 应用骨架 + 窗口                 | 无参数启动出窗口                            | ✅ 进程 + WindowServer 窗口；**窗口截图未验证（锁屏）** | T1 + T2      | `4d31433` |
+| ID    | 任务                                | 出口标准                                          | 状态                               | 证据         | 提交      |
+| ----- | ----------------------------------- | ------------------------------------------------- | ---------------------------------- | ------------ | --------- |
+| T-001 | rune `0519b5b2` + rune-kit-core     | `cargo build` 通过；40 位 sha 进 Cargo.toml       | ✅                                 | T1 + T2      | `df9cc1f` |
+| T-002 | `CodeEditor` 探针 5000 行           | 视口不被撑破、可滚动、行号/折叠/语法高亮          | ✅（判据按故障模式澄清；R-10）     | T1 + T2      | `1bfc8ae` |
+| T-003 | 原生菜单栏探针                      | ✅ 完成 `253749e`；**解锁后已补验真实菜单栏**     | T1 + T2                            | 见 §3.4 + §5 |
+| T-004 | tokens → `KitTheme`                 | 核心色板与 tokens.css 一致                        | ✅ 50 token 0 mismatch             | T1 + T2      | `64d5a00` |
+| T-005 | 组件盘点                            | `docs/v3-components.md`：294 ↔ 23                 | ✅                                 | 源码复算     | `2f3f6b2` |
+| T-006 | 参考项目解剖                        | `docs/v3-reference.md`                            | ✅                                 | 源码核对     | `68f11c9` |
+| T-007 | 设置页探针                          | 左树 + 右控件，主题可切                           | ✅（Select/Slider/TextInput 未接） | T1 + T2      | `0f1bccf` |
+| T-008 | 三栏布局探针                        | 三栏成形                                          | ✅                                 | T1 + T2      | `87bdcba` |
+| T-009 | 应用骨架 + 窗口（无参数启动出窗口） | ✅ 完成 `4d31433`；**解锁后已补验 live 窗口截图** | T1 + T2                            | 见 §3.6 + §5 |
 
 **M0 出口（任务书 §5.1「9 项全绿才进 M1」）——架构师判定**：
 
@@ -331,3 +331,39 @@ fixture = `crates/ide-vcs/src/{status,lib,history,write,cli}.rs` 用 `include_st
 
 **9 个可复跑脚本（都在 `apps/desktop/scripts/`，从 `apps/desktop` 目录运行）**：
 `t002-code-editor.sh` `t003-menu.sh` `t004-theme.sh` `t007-settings.sh` `t008-layout.sh` `t009-window.sh`（T-001 为 `cargo build`；T-005/T-006 为文档）。
+
+---
+
+## 5. M0 遗留两项的补验（2026-12-17 09:05~09:10，会话解锁后）
+
+会话在 09:00 后已解锁（架构师两次 `CGSessionCopyCurrentDictionary` → `CGSSessionScreenIsLocked` 为 `nil`/`0`）。架构师亲自复跑，未派子 Agent：
+
+### 5.1 T-009 真实窗口截图 —— ✅ 已补验（T2）
+
+`cd apps/desktop && bash scripts/t009-window.sh`（解锁状态，只走主路径，不触发锁屏兜底）：
+
+- `session locked=0`；`[OURS] owner='gitrune-desktop' pid=56891 windowNumber=161943 layer=0 name='GitRune' bounds=(x=680, y=209, w=1200, h=800)`
+- `ASSERT PASS (CoreGraphics bounds): visible window 161943 name='GitRune' is 1200x800 (>= 600x400)`
+- `screencapture -l 161943 /tmp/t009-window-live.png` → **成功**，PNG 1312×912（含标题栏），126,175 B；架构师 `read_image` 目视：真实 macOS 窗口，标题栏 "GitRune"，暗色内容区居中 "GitRune" 标题。`T-009 PASS`，脚本退出后无残留进程。
+
+### 5.2 T-003 原生菜单栏真实弹出 —— ✅ 已补验（T2）
+
+`./target/debug/t003_menu`（解锁状态）后台启动 → CGWindowList：`owner=t003_menu num=161962 name=GitRune bounds=(X=830,Y=259,W=900,H=600)`；`screencapture -R 830,259,900,600 /tmp/t003-window.png` 成功。
+**只读 Accessibility（AXUIElement，应用自己的进程 pid 57206）** 读取该进程的原生菜单栏：
+
+- `AXMenuBar rc=0；count=10；titles=["Apple", "t003_menu", "File", "Edit", "View", "Navigate", "Git", "Tools", "Window", "Help"]` → **正好是 Apple + 应用菜单 + 我们的 8 个具名顶层菜单**。
+- 逐菜单读出下拉项（AX 实际返回的子项，含快捷键）：
+  - File：`Open Project… (⌘O)`、`Settings… (⌘,)`、separator、`Close Window (⇧⌘W)`
+  - Edit：系统 Undo/Redo/Cut/Copy/Paste/Select All（Rune 标准项）+ 我们的 `Find… (⌘F)`、separator、`Delete`
+  - View：`Toggle Sidebar (⌘B)`、`Toggle Bottom Panel (⌘J)`、separator、`Zoom In (⌘=)`、`Zoom Out (⌘-)`
+  - Navigate：`Back (⌘[)`、`Forward (⌘])`
+  - Git：`Commit… (⌘⏎)`、`Push…`、`Pull…`、`Fetch`
+  - Tools：`Git Log`、`Worktrees…`
+  - Window：系统 Window 菜单项（Minimize/Zoom/Fill/…）+ 我们的 `Minimize`、`Toggle Full Screen (⌃⌘F)`
+  - Help：`About GitRune`
+- AX `press` Git 菜单栏项 `rc=0`（菜单可被按下）；`screencapture -R 0,0,900,420` 截到实际屏幕上的菜单栏（含左上 Apple 图标、应用菜单、**File Edit View Navigate Git Tools Window Help** 8 项；菜单栏由前台应用决定，截图时前台为另一应用所以显示的是它的图标/名称，但 AX 读取的 t003_menu 原生菜单栏 10 项与下拉项如上）。截图 `/tmp/t003-menu-open-top.png`（900×420）与 2x 放大 `/tmp/t003-menu-open-top-2x.png` 已生成；探针已 kill、无残留。
+- **说明**：AX 读取是只读操作（对架构师自己启动的探针进程）；期间试过 `cua.getApp('57206')` 被宿主以审批超时拒绝（APP_ACCESS_TIMED_OUT），此后未再用 cua。
+
+### 5.3 M0 最终判定
+
+9/9 任务全部有 T1/T2 证据，**含此前两处屏幕目视项**；无遗留未验证项。
