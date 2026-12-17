@@ -223,6 +223,54 @@ impl Engine {
         let root = &self.project()?.root;
         Ok(abs.strip_prefix(root).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|_| abs.to_string_lossy().into_owned()))
     }
+
+    // ---- operations / conflicts (T-305) ----
+
+    /// The git operation in progress (`merge`, `rebase`, …) or None when the repository is clean.
+    pub fn operation(&self) -> EngineResult<Option<String>> {
+        self.project()?.repo.operation().map_err(|e| e.to_string())
+    }
+
+    /// Merges `branch` into HEAD. On conflicts the error is returned and the repository is
+    /// left mid-merge (operation() == Some("merge")).
+    pub fn merge_branch(&self, branch: &str) -> EngineResult<()> {
+        self.project()?.repo.merge(branch).map_err(|e| e.to_string())
+    }
+
+    /// Rebases the current branch onto `onto`. On conflicts the error is returned and the
+    /// repository is left mid-rebase.
+    pub fn rebase_onto(&self, onto: &str) -> EngineResult<()> {
+        self.project()?.repo.rebase(onto).map_err(|e| e.to_string())
+    }
+
+    /// Concludes the operation in progress (merge --continue / rebase --continue / …).
+    pub fn continue_operation(&self) -> EngineResult<()> {
+        let cancel = ide_core::CancellationToken::new();
+        self.project()?.repo.continue_operation(&cancel, &|_line| {}).map_err(|e| e.to_string())
+    }
+
+    /// Aborts the operation in progress (merge --abort / rebase --abort / …).
+    pub fn abort_operation(&self) -> EngineResult<()> {
+        let cancel = ide_core::CancellationToken::new();
+        self.project()?.repo.abort_operation(&cancel, &|_line| {}).map_err(|e| e.to_string())
+    }
+
+    /// Skips the current commit of a rebase/cherry-pick/revert (not valid for a merge).
+    pub fn skip_operation(&self) -> EngineResult<()> {
+        let cancel = ide_core::CancellationToken::new();
+        self.project()?.repo.skip_operation(&cancel, &|_line| {}).map_err(|e| e.to_string())
+    }
+
+    /// The conflict versions of `abs` (base, ours, theirs) as git's stages: `(Option<String>, Option<String>, Option<String>)`.
+    pub fn conflict_versions(&self, abs: &Path) -> EngineResult<(Option<String>, Option<String>, Option<String>)> {
+        self.project()?.repo.conflict_versions(abs, encoding_rs::UTF_8).map_err(|e| e.to_string())
+    }
+
+    /// The user-side merge versions of `abs`: `MergeVersions { base, ours, theirs, sides, merged }`
+    /// (`ours` is the user's side — sides are swapped during a rebase by ide-vcs).
+    pub fn merge_versions(&self, abs: &Path) -> EngineResult<ide_vcs::MergeVersions> {
+        self.project()?.repo.merge_versions(abs, encoding_rs::UTF_8).map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]
@@ -669,5 +717,66 @@ mod tests {
         println!("[T-304] .gitrune/.gitignore: {ignored:?}");
         assert!(ignored.contains("changelists.json"), "changelists.json is ignored: {ignored:?}");
         assert_eq!(engine.rel_path(&repo_dir.join("a.txt")).unwrap(), "a.txt");
+    }
+
+    /// Runs git and returns (success, stdout, stderr) without panicking.
+    fn git_try(dir: &Path, args: &[&str]) -> (bool, String, String) {
+        let out = std::process::Command::new("git")
+            .arg("-C").arg(dir)
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .expect("git should spawn");
+        (out.status.success(), String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned())
+    }
+
+    #[test]
+    fn merge_conflict_reports_operation_and_conflict_versions_then_continue_finishes_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        write_file(&repo_dir.join("a.txt"), "base\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "base"]);
+        // branch `feature` changes a.txt one way; main changes it another
+        git(&repo_dir, &["checkout", "-q", "-b", "feature"]);
+        write_file(&repo_dir.join("a.txt"), "feature\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "feature edit"]);
+        git(&repo_dir, &["checkout", "-q", "main"]);
+        write_file(&repo_dir.join("a.txt"), "main\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "main edit"]);
+        let mut engine = Engine::new(base_dir.join("recents"));
+        engine.open(&repo_dir).unwrap();
+        assert_eq!(engine.operation().unwrap(), None, "clean repository");
+        let result = engine.merge_branch("feature");
+        println!("[T-305] merge result={:?} operation={:?}", result.as_ref().map(|_| "Ok"), engine.operation());
+        assert!(result.is_err(), "a conflicting merge fails");
+        assert_eq!(engine.operation().unwrap().as_deref(), Some("merge"), "mid-merge operation");
+        let status = engine.status().unwrap();
+        let conflict = status.iter().find(|c| c.rel_path == "a.txt").expect("a.txt listed");
+        println!("[T-305] a.txt status: staged={:?} unstaged={:?}", conflict.staged, conflict.unstaged);
+        assert_eq!(conflict.unstaged, Some(ide_vcs::ChangeKind::Conflicted), "a.txt is conflicted");
+        let versions = engine.conflict_versions(&repo_dir.join("a.txt")).unwrap();
+        println!("[T-305] conflict_versions: base={:?} ours={:?} theirs={:?}", versions.0, versions.1, versions.2);
+        assert_eq!(versions.0.as_deref(), Some("base\n"), "base stage 1");
+        assert_eq!(versions.1.as_deref(), Some("main\n"), "ours stage 2");
+        assert_eq!(versions.2.as_deref(), Some("feature\n"), "theirs stage 3");
+        let mv = engine.merge_versions(&repo_dir.join("a.txt")).unwrap();
+        println!("[T-305] merge_versions sides: operation={:?} reversed={} branch={:?} commit={:?} other={:?}", mv.sides.operation, mv.sides.reversed, mv.sides.branch, mv.sides.commit, mv.sides.other_branch);
+        assert_eq!(mv.sides.operation.as_deref(), Some("merge"));
+        assert_eq!(mv.ours.as_deref(), Some("main\n"), "user side = ours");
+        // resolve: write ours and stage, then continue the merge
+        write_file(&repo_dir.join("a.txt"), "main\n");
+        git(&repo_dir, &["add", "a.txt"]);
+        engine.continue_operation().expect("merge --continue after staging the resolution");
+        assert_eq!(engine.operation().unwrap(), None, "the merge concluded");
+        let (ok, log, _) = git_try(&repo_dir, &["log", "--format=%s", "-1"]);
+        println!("[T-305] after continue: ok={ok} head={log:?}");
+        assert!(ok, "git log works after the merge commit");
+        assert!(log.contains("Merge"), "a merge commit is HEAD: {log:?}");
+        assert!(!engine.status().unwrap().iter().any(|c| c.rel_path == "a.txt"), "a.txt is clean after the merge commit");
     }
 }

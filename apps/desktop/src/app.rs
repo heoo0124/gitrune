@@ -149,6 +149,15 @@ pub struct App {
     pub changelists: ide_vcs::ChangelistState,
     /// Change-list UI error (shown in the Git tab's chip row when non-empty).
     pub changelist_error: String,
+    /// The git operation in progress (`merge`, `rebase`, …), refreshed from the engine; empty
+    /// when the repository is clean (T-305).
+    pub operation: String,
+    /// Conflict versions shown in the conflict pane: `(base, ours, theirs)` of `conflict_rel`.
+    pub conflict_base: Option<String>,
+    pub conflict_ours: Option<String>,
+    pub conflict_theirs: Option<String>,
+    /// Repository-relative path of the conflicted file the conflict pane is showing.
+    pub conflict_rel: String,
     /// The change list the Git tab currently shows: a list id, or `"all"` for every change
     /// (T-304). `changelists.active` stays a real list id — it is where moved changes go.
     pub active_changelist: String,
@@ -246,6 +255,11 @@ impl App {
             stash_error: String::new(),
             changelists: ide_vcs::ChangelistState::initial(),
             changelist_error: String::new(),
+            operation: String::new(),
+            conflict_base: None,
+            conflict_ours: None,
+            conflict_theirs: None,
+            conflict_rel: String::new(),
             active_changelist: ide_vcs::changelists::DEFAULT_ID.to_owned(),
             zoom: 1.0,
             bottom_collapsed: false,
@@ -344,6 +358,13 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.diff_empty = true;
             s.commit_message = TextEdit::default();
             s.commit_status.clear();
+            // Cleared before `refresh_changes`, which re-reads `operation` from the engine (a
+            // repository opened mid-merge must show the operation in the topbar; T-305).
+            s.operation.clear();
+            s.conflict_base = None;
+            s.conflict_ours = None;
+            s.conflict_theirs = None;
+            s.conflict_rel.clear();
             refresh_log(s);
             s.route = Route::Workbench;
             reload_tree(s);
@@ -450,6 +471,7 @@ pub fn refresh_changes(s: &mut App) {
     match s.engine.status() {
         Ok(list) => {
             s.changes = list;
+            s.operation = s.engine.operation().ok().flatten().unwrap_or_default();
             if let Some(sel) = &s.selected_change {
                 if !s.changes.iter().any(|c| &c.rel_path == sel) {
                     s.selected_change = None;
@@ -460,6 +482,96 @@ pub fn refresh_changes(s: &mut App) {
             s.changes.clear();
             s.status_message = format!("Status failed: {error}");
         }
+    }
+}
+
+/// Whether the change row `rel` is a conflicted file (`unstaged == Conflicted`).
+pub fn is_conflicted(s: &App, rel: &str) -> bool {
+    s.changes
+        .iter()
+        .any(|c| c.rel_path == rel && c.unstaged == Some(ide_vcs::ChangeKind::Conflicted))
+}
+
+/// Git → Continue: concludes the operation in progress (merge/rebase/cherry-pick/revert).
+pub fn continue_operation_action(s: &mut App) {
+    if s.operation.is_empty() {
+        s.status_message = "No operation in progress".into();
+        return;
+    }
+    match s.engine.continue_operation() {
+        Ok(()) => {
+            s.status_message = format!("Concluded the {}", s.operation);
+            s.operation.clear();
+            refresh_changes(s);
+            refresh_log(s);
+        }
+        Err(error) => s.status_message = format!("Continue failed: {error}"),
+    }
+}
+
+/// Git → Abort: aborts the operation in progress.
+pub fn abort_operation_action(s: &mut App) {
+    if s.operation.is_empty() {
+        s.status_message = "No operation in progress".into();
+        return;
+    }
+    match s.engine.abort_operation() {
+        Ok(()) => {
+            s.status_message = format!("Aborted the {}", s.operation);
+            s.operation.clear();
+            refresh_changes(s);
+            refresh_log(s);
+        }
+        Err(error) => s.status_message = format!("Abort failed: {error}"),
+    }
+}
+
+/// Git → Skip: skips the current commit of a rebase/cherry-pick/revert.
+pub fn skip_operation_action(s: &mut App) {
+    if s.operation.is_empty() {
+        s.status_message = "No operation in progress".into();
+        return;
+    }
+    match s.engine.skip_operation() {
+        Ok(()) => {
+            s.status_message = format!("Skipped in the {}", s.operation);
+            refresh_changes(s);
+            refresh_log(s);
+        }
+        Err(error) => s.status_message = format!("Skip failed: {error}"),
+    }
+}
+
+/// Accepts one side of a conflicted file: writes `text` (ours or theirs) to the file on disk,
+/// stages it, and refreshes the list; the conflict pane closes when the file is no longer conflicted.
+pub fn resolve_conflict(s: &mut App, take_ours: bool) {
+    let rel = s.conflict_rel.clone();
+    if rel.is_empty() {
+        s.status_message = "No conflict selected".into();
+        return;
+    }
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.status_message = "No project open".into();
+        return;
+    };
+    let text = if take_ours { s.conflict_ours.clone() } else { s.conflict_theirs.clone() };
+    let Some(text) = text else {
+        s.status_message = format!("{} side is missing for {rel}", if take_ours { "Ours" } else { "Theirs" });
+        return;
+    };
+    let abs = root.join(&rel);
+    let side = if take_ours { "ours" } else { "theirs" };
+    match s.engine.save_text(&abs, &text, "utf-8", false) {
+        Ok(_) => match s.engine.stage(&[abs.clone()]) {
+            Ok(()) => {
+                s.status_message = format!("Accepted {side} for {rel} (staged)");
+                refresh_changes(s);
+                s.centre = CentreView::Editor;
+                s.conflict_rel.clear();
+            }
+            Err(error) => s.status_message = format!("Stage failed: {error}"),
+        },
+        Err(error) => s.status_message = format!("Write failed: {error}"),
     }
 }
 
@@ -930,6 +1042,10 @@ fn commit_panel(s: &App, k: &Kit) -> El {
 /// change with no working-tree change diffs HEAD..index (`staged = true`); otherwise it diffs
 /// the index against the working tree (untracked files come out as all-added).
 pub fn show_diff(s: &mut App, rel: &str) {
+    if is_conflicted(s, rel) {
+        show_conflict(s, rel);
+        return;
+    }
     let staged = s
         .changes
         .iter()
@@ -950,6 +1066,29 @@ pub fn show_diff(s: &mut App, rel: &str) {
         }
         Err(error) => {
             s.status_message = format!("Diff failed for {rel}: {error}");
+        }
+    }
+}
+
+/// Shows the conflict pane for a conflicted file: reads its three versions (base/ours/theirs,
+/// with ours = the user's side as ide-vcs's `merge_versions` swaps them for a rebase).
+pub fn show_conflict(s: &mut App, rel: &str) {
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        return;
+    };
+    match s.engine.merge_versions(&root.join(rel)) {
+        Ok(v) => {
+            s.conflict_rel = rel.to_owned();
+            s.conflict_base = v.base.clone();
+            s.conflict_ours = v.ours.clone();
+            s.conflict_theirs = v.theirs.clone();
+            push_nav(s);
+            s.selected_change = Some(rel.to_owned());
+            s.centre = CentreView::Diff;
+            s.status_message = format!("Conflict in {rel}: accept ours or theirs");
+        }
+        Err(error) => {
+            s.status_message = format!("Conflict read failed for {rel}: {error}");
         }
     }
 }
@@ -1048,6 +1187,9 @@ fn diff_look(k: &Kit) -> DiffLook {
 /// The centre pane when [`CentreView::Diff`] is active: a title line and the kit `DiffView`.
 fn diff_pane(s: &App, k: &Kit) -> El {
     let title = s.selected_change.clone().unwrap_or_default();
+    if is_conflicted(s, &title) {
+        return conflict_pane(s, k);
+    }
     col()
         .key("diff-pane")
         .w_full()
@@ -1083,6 +1225,57 @@ fn diff_pane(s: &App, k: &Kit) -> El {
                         .look(diff_look(k))
                         .build(s, k)
                 }),
+        )
+}
+
+/// The conflict resolution pane (T-305): base / ours / theirs texts with Accept Ours / Accept
+/// Theirs buttons that write the chosen side to disk and stage it.
+fn conflict_pane(s: &App, k: &Kit) -> El {
+    let side = |key: &str, label: &str, source: Option<&String>, k: &Kit| {
+        col()
+            .key(key)
+            .grow(1.0)
+            .shrink()
+            .min_w(0.0)
+            .h_full()
+            .min_h(0.0)
+            .gap(4.0)
+            .child(text(label.to_owned()).key(format!("{key}-title")).font(k.ty.small).color(k.c.text_muted))
+            .child(
+                text(source.cloned().unwrap_or_else(|| "(missing)".to_owned()))
+                    .key(format!("{key}-text"))
+                    .font(k.ty.mono)
+                    .color(k.c.text_base),
+            )
+    };
+    col()
+        .key("conflict-pane")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .fill(k.c.bg_base)
+        .child(
+            row()
+                .key("conflict-titlebar")
+                .w_full()
+                .h(28.0)
+                .items_center()
+                .gap(10.0)
+                .px(10.0)
+                .fill(k.c.bg_deep)
+                .child(text(format!("Conflict — {}", s.conflict_rel)).key("conflict-title").font(k.ty.small).color(k.c.text_muted))
+                .child(Button::new("Accept Ours").variant(ButtonVariant::Submit).on_press(|s: &mut App| resolve_conflict(s, true)).build(k).key("btn-accept-ours"))
+                .child(Button::new("Accept Theirs").on_press(|s: &mut App| resolve_conflict(s, false)).build(k).key("btn-accept-theirs")),
+        )
+        .child(
+            row()
+                .key("conflict-columns")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .gap(8.0)
+                .child(side("conflict-ours", "Ours", s.conflict_ours.as_ref(), k))
+                .child(side("conflict-theirs", "Theirs", s.conflict_theirs.as_ref(), k)),
         )
 }
 
@@ -1647,6 +1840,14 @@ fn workbench(s: &App, k: &Kit) -> El {
         .child(text("GitRune").key("workbench-title").font(k.ty.ui_medium).color(k.c.text_base))
         .child(text(branch_label(s)).key("workbench-branch").font(k.ty.small).color(k.c.text_muted))
         .child(text(root_path).key("workbench-root-path").font(k.ty.small).color(k.c.text_muted));
+    if !s.operation.is_empty() {
+        topbar = topbar.child(
+            text(format!("{} in progress", s.operation))
+                .key("workbench-operation")
+                .font(k.ty.small)
+                .color(k.c.warning.fg),
+        );
+    }
     if !s.status_message.is_empty() {
         topbar = topbar.child(
             text(s.status_message.clone())
@@ -4302,5 +4503,118 @@ mod tests {
         assert!(keys(&live_elements(&rt)).iter().any(|k| k == "cl-chip-default"));
         select_changelist(&mut rt.state, "default");
         assert!(repo.join(".gitrune").join("changelists.json").is_file(), "selecting persists the state file");
+    }
+
+    #[test]
+    fn conflicting_merge_shows_the_operation_and_the_conflict_pane_and_accept_ours_resolves_it() {
+        let (_tmp, repo, mut rt) = workbench_runtime("t305-conflict");
+        // build a conflicting branch: feature edits a.txt, main edits a.txt differently
+        git(&repo, &["checkout", "-q", "-b", "feature"]);
+        std::fs::write(repo.join("a.txt"), "feature\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "feature edit"]);
+        git(&repo, &["checkout", "-q", "main"]);
+        std::fs::write(repo.join("a.txt"), "main\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "main edit"]);
+        // merge feature into main through the engine (conflicts)
+        let merged = rt.state.engine.merge_branch("feature");
+        println!("[T-305] merge_branch -> {:?}", merged.as_ref().map(|_| "Ok"));
+        assert!(merged.is_err(), "the merge conflicts");
+        refresh_changes(&mut rt.state);
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        println!("[T-305] after conflicting merge: operation={:?} keys_has_operation={} changes={:?}", rt.state.operation, ks.iter().any(|k| k == "workbench-operation"), rt.state.changes.iter().map(|c| (c.rel_path.clone(), c.unstaged)).collect::<Vec<_>>());
+        assert_eq!(rt.state.operation, "merge");
+        assert!(ks.iter().any(|k| k == "workbench-operation"), "the topbar shows the operation: {ks:?}");
+        let op_text = live_text(&rt, "workbench-operation");
+        assert!(op_text.contains("merge"), "operation text: {op_text:?}");
+        assert!(is_conflicted(&rt.state, "a.txt"), "a.txt is conflicted: {:?}", rt.state.changes);
+        // selecting the conflicted change opens the conflict pane
+        rt.try_click("change-0").expect("clicking the conflicted change row");
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        println!("[T-305] conflict pane keys: {:?}", ks.iter().filter(|k| k.starts_with("conflict") || k.starts_with("btn-accept")).collect::<Vec<_>>());
+        for k in ["conflict-pane", "conflict-titlebar", "conflict-title", "conflict-columns", "conflict-ours", "conflict-ours-text", "conflict-theirs", "conflict-theirs-text", "btn-accept-ours", "btn-accept-theirs"] {
+            assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
+        }
+        println!("[T-305] conflict texts: ours={:?} theirs={:?}", live_text_or_none(&rt, "conflict-ours-text"), live_text_or_none(&rt, "conflict-theirs-text"));
+        assert!(live_text_or_none(&rt, "conflict-ours-text").unwrap_or_default().contains("main"), "ours text is main's version");
+        assert!(live_text_or_none(&rt, "conflict-theirs-text").unwrap_or_default().contains("feature"), "theirs text is feature's version");
+        // Accept Ours: writes main's text and stages it
+        rt.try_click("btn-accept-ours").expect("clicking Accept Ours");
+        settle(&mut rt);
+        println!("[T-305] after Accept Ours: status={:?} disk={:?} conflicted={}", rt.state.status_message, std::fs::read_to_string(repo.join("a.txt")).unwrap(), is_conflicted(&rt.state, "a.txt"));
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "main\n", "the ours side was written");
+        assert!(!is_conflicted(&rt.state, "a.txt"), "a.txt is staged and no longer conflicted");
+        assert!(rt.state.status_message.contains("Accepted ours"), "status: {:?}", rt.state.status_message);
+        // Continue concludes the merge
+        assert!(fire_menu(&mut rt.state, "Git/Continue"));
+        settle(&mut rt);
+        println!("[T-305] after Git/Continue: status={:?} operation={:?}", rt.state.status_message, rt.state.operation);
+        assert!(rt.state.operation.is_empty(), "the merge concluded: {:?} / {:?}", rt.state.operation, rt.state.status_message);
+        let log = git(&repo, &["log", "--format=%s", "-1"]);
+        assert!(log.contains("Merge"), "a merge commit is HEAD: {log:?}");
+        assert!(!keys(&live_elements(&rt)).iter().any(|k| k == "workbench-operation"), "the operation indicator is gone");
+    }
+
+    #[test]
+    fn abort_operation_restores_the_branch_and_menus_report_without_an_operation() {
+        let (_tmp, repo, mut rt) = workbench_runtime("t305-abort");
+        // no operation in progress: each menu item reports and changes nothing
+        for (id, want) in [("Git/Continue", "No operation in progress"), ("Git/Abort", "No operation in progress"), ("Git/Skip", "No operation in progress")] {
+            assert!(fire_menu(&mut rt.state, id));
+            settle(&mut rt);
+            assert_eq!(rt.state.status_message, want, "{id} status");
+        }
+        // make a conflict then Abort
+        git(&repo, &["checkout", "-q", "-b", "feature"]);
+        std::fs::write(repo.join("a.txt"), "feature\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "feature edit"]);
+        git(&repo, &["checkout", "-q", "main"]);
+        std::fs::write(repo.join("a.txt"), "main\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "main edit"]);
+        assert!(rt.state.engine.merge_branch("feature").is_err(), "conflicts");
+        refresh_changes(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(rt.state.operation, "merge");
+        assert!(fire_menu(&mut rt.state, "Git/Abort"));
+        settle(&mut rt);
+        println!("[T-305] after Git/Abort: status={:?} operation={:?} head={:?}", rt.state.status_message, rt.state.operation, git(&repo, &["log", "--format=%s", "-1"]));
+        assert!(rt.state.operation.is_empty(), "abort cleared the operation");
+        assert!(rt.state.status_message.contains("Aborted"), "status: {:?}", rt.state.status_message);
+        assert_eq!(git(&repo, &["log", "--format=%s", "-1"]).trim(), "main edit", "HEAD is back on main's commit");
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "main\n", "the working tree is clean again");
+        assert!(rt.state.changes.is_empty(), "no conflicted changes left: {:?}", rt.state.changes.iter().map(|c| c.rel_path.clone()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn conflict_pane_can_accept_theirs_too() {
+        let (_tmp, repo, mut rt) = workbench_runtime("t305-theirs");
+        git(&repo, &["checkout", "-q", "-b", "feature"]);
+        std::fs::write(repo.join("a.txt"), "feature\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "feature edit"]);
+        git(&repo, &["checkout", "-q", "main"]);
+        std::fs::write(repo.join("a.txt"), "main\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "main edit"]);
+        assert!(rt.state.engine.merge_branch("feature").is_err());
+        refresh_changes(&mut rt.state);
+        assert!(fire_menu(&mut rt.state, "Git/Continue"), "Git/Continue fires");
+        settle(&mut rt);
+        assert!(rt.state.status_message.contains("resolve all conflicts") || rt.state.status_message.contains("Continue failed"), "continuing with unresolved conflicts reports: {:?}", rt.state.status_message);
+        show_conflict(&mut rt.state, "a.txt");
+        settle(&mut rt);
+        assert_eq!(rt.state.centre, CentreView::Diff);
+        assert!(is_conflicted(&rt.state, "a.txt"));
+        resolve_conflict(&mut rt.state, false);
+        settle(&mut rt);
+        println!("[T-305] after Accept Theirs: disk={:?} status={:?} conflicted={}", std::fs::read_to_string(repo.join("a.txt")).unwrap(), rt.state.status_message, is_conflicted(&rt.state, "a.txt"));
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "feature\n", "theirs side written");
+        assert!(!is_conflicted(&rt.state, "a.txt"), "staged");
+        assert!(rt.state.status_message.contains("Accepted theirs"), "status: {:?}", rt.state.status_message);
     }
 }
