@@ -68,9 +68,13 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             "mod+shift+w",
         ),
         // ---- Edit ----
-        keyed(act("Edit/Find", "Find…", "Edit", |s: &mut App, _tx: &mut Tx| {
-            // T-201: recorded; the find bar arrives in T-205.
-            s.status_message = "Find: coming in T-205".into();
+        keyed(act("Edit/Find", "Find…", "Edit", |s: &mut App, tx: &mut Tx| {
+            crate::app::open_find(s);
+            // The kit's `FindBar::autofocus` alone does not move focus off the editor in the
+            // headless runtime; focus the find query explicitly so typing lands in it (T-205).
+            if s.find_open && s.current().is_some() {
+                tx.focus("query", false);
+            }
         }), "mod+f")
         .keys_first(),
         MenuItem::separator().menu("Edit"),

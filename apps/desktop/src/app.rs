@@ -37,7 +37,7 @@ use rune::{Cx, El, ScrollSpec, TextEdit, col, el, row, text};
 use rune_kit::shell::{
     PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip,
 };
-use rune_kit::{Button, ButtonVariant, CodeEditor, Kit, KitCx, KitTheme, TextInput};
+use rune_kit::{Button, ButtonVariant, CodeEditor, FindBar, Kit, KitCx, KitTheme, TextInput};
 use rune_kit::{FileNode, Tree, TreeItem, TreeModel};
 use rune_kit::diff::{DiffLook, DiffState, DiffView, parse};
 
@@ -106,6 +106,14 @@ pub struct App {
     pub active_doc: usize,
     /// Gesture state behind the editor tab strip.
     pub doc_drag: TabDragState,
+    /// Whether the in-editor find bar is showing (⌘F / Edit → Find; T-205).
+    pub find_open: bool,
+    /// The find bar's query buffer (`FindBar` edits it in place).
+    pub find_query: TextEdit,
+    /// Byte ranges of `find_query` in the active document (`search::Fold`), recomputed on edit.
+    pub find_matches: Vec<std::ops::Range<usize>>,
+    /// Index into `find_matches` of the highlighted match (None when there are no matches).
+    pub find_active: Option<usize>,
     /// Height in points given to the `CodeEditor`'s outer scroll viewport.
     pub editor_height: f32,
     /// The project's file tree (left sidebar), loaded lazily: top level on open, a folder's
@@ -194,6 +202,10 @@ impl App {
             open_docs: Vec::new(),
             active_doc: 0,
             doc_drag: TabDragState::default(),
+            find_open: false,
+            find_query: TextEdit::default(),
+            find_matches: Vec::new(),
+            find_active: None,
             editor_height: 480.0,
             tree: TreeModel::new().key("project-tree"),
             changes: Vec::new(),
@@ -288,6 +300,9 @@ pub fn open_project(s: &mut App, path: &Path) {
                 .unwrap_or_default();
             s.open_docs.clear();
             s.active_doc = 0;
+            s.find_open = false;
+            s.find_matches.clear();
+            s.find_active = None;
             s.centre = CentreView::Editor;
             s.diff = DiffState::default();
             s.diff_empty = true;
@@ -755,6 +770,7 @@ pub fn open_file(s: &mut App, abs: &Path) {
     });
     s.active_doc = s.open_docs.len() - 1;
     s.centre = CentreView::Editor;
+    refind(s);
     s.status_message.clear();
 }
 
@@ -772,6 +788,7 @@ pub fn close_doc(s: &mut App, index: usize) {
     } else if s.active_doc == index {
         s.active_doc = index.min(s.open_docs.len() - 1);
     }
+    refind(s);
 }
 
 /// Saves the open document to disk through the engine (atomic write, its decoded encoding and
@@ -806,13 +823,26 @@ pub fn handle_command_key(s: &mut App, ev: &rune::KeyEvent) -> bool {
         save_current(s);
         return true;
     }
+    if ev.is_command('f') {
+        open_find(s);
+        return true;
+    }
     false
 }
 
 /// Window-level key handler (`AppSpec::on_key`): ⌘S saves the open document; everything else is
 /// left to the focused control. Runs when no control consumed the key; the `CodeEditor` also
 /// forwards it through `CodeEditor::on_key` so a focused editor never swallows ⌘S.
-pub fn on_key(s: &mut App, ev: &rune::KeyEvent, _tx: &mut rune::Tx) -> bool {
+pub fn on_key(s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
+    if ev.is_command('f') {
+        open_find(s);
+        // Headless `FindBar::autofocus` does not take focus away from a focused `CodeEditor`;
+        // ask the runtime to focus the query input so typing after ⌘F lands in the find bar.
+        if s.find_open && s.current().is_some() {
+            tx.focus("query", false);
+        }
+        return true;
+    }
     handle_command_key(s, ev)
 }
 
@@ -824,11 +854,94 @@ fn editor_title(s: &App) -> String {
     }
 }
 
+/// Recomputes `find_matches` for the active document from `find_query` (case-folded, the kit's
+/// `search::Fold`), keeping the active index inside range.
+pub fn refind(s: &mut App) {
+    let query = s.find_query.text.clone();
+    let text = match s.current() {
+        Some(doc) => doc.code.text.clone(),
+        None => String::new(),
+    };
+    s.find_matches = if s.find_open && !query.is_empty() {
+        rune_kit::search::Fold::for_language("en").find(&text, &query)
+    } else {
+        Vec::new()
+    };
+    s.find_active = if s.find_matches.is_empty() { None } else { Some(0) };
+    let first = s.find_matches.first().cloned();
+    if let (Some(doc), Some(range)) = (s.current_mut(), first) {
+        doc.code.set_selection(range.start, range.end);
+    }
+}
+
+/// Opens the find bar for the active document (⌘F / Edit → Find) and selects the first match.
+pub fn open_find(s: &mut App) {
+    if s.centre == CentreView::Diff {
+        return;
+    }
+    s.find_open = true;
+    refind(s);
+}
+
+/// Closes the find bar and clears its matches (Escape / Close button).
+pub fn close_find(s: &mut App) {
+    s.find_open = false;
+    s.find_matches.clear();
+    s.find_active = None;
+}
+
+/// Moves to the next (`forward`) or previous match (wrapping) and selects it in the editor.
+pub fn step_match(s: &mut App, forward: bool) {
+    if s.find_matches.is_empty() {
+        return;
+    }
+    let n = s.find_matches.len();
+    let cur = s.find_active.unwrap_or(0);
+    let next = if forward { (cur + 1) % n } else { (cur + n - 1) % n };
+    s.find_active = Some(next);
+    let range = s.find_matches[next].clone();
+    if let Some(doc) = s.current_mut() {
+        doc.code.set_selection(range.start, range.end);
+    }
+}
+
 /// The centre pane's body: the `CodeEditor` when a document is open, else the placeholder.
 fn center_body(s: &App, k: &Kit) -> El {
     if s.centre == CentreView::Diff {
         return diff_pane(s, k);
     }
+    if s.find_open && s.current().is_some() {
+        return col()
+            .key("editor-with-find")
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .child(find_bar(s, k))
+            .child(el().key("editor-find-host").w_full().grow(1.0).min_h(0.0).child(editor_body(s, k)));
+    }
+    editor_body(s, k)
+}
+
+/// The kit `FindBar` bound to `App::find_query` / `find_matches` / `find_active` (T-205).
+fn find_bar(s: &App, k: &Kit) -> El {
+    let total = s.find_matches.len();
+    let active = s.find_active;
+    FindBar::new(&s.find_query)
+        .label("Find")
+        .placeholder("Find")
+        .appearance(rune_kit::FindBarAppearance::Inline)
+        .on_edit(|s: &mut App| &mut s.find_query)
+        .on_change(|s: &mut App, _tx| refind(s))
+        .on_step(|s: &mut App, forward, _tx| step_match(s, forward))
+        .on_close(|s: &mut App, _tx| close_find(s))
+        .matches(active, total)
+        .autofocus()
+        .build(k)
+        .key("find-bar")
+}
+
+/// The editor itself (the `CodeEditor` for the active doc, or the "No file open" placeholder).
+fn editor_body(s: &App, k: &Kit) -> El {
     match s.current() {
         Some(doc) => {
             let lang = rune_kit::syntax::lang_for_path(&doc.rel).unwrap_or("auto");
@@ -836,7 +949,7 @@ fn center_body(s: &App, k: &Kit) -> El {
                 .label("Editor")
                 .language(lang)
                 .line_numbers(true)
-                .height(s.editor_height)
+                .height(if s.find_open { (s.editor_height - 36.0).max(120.0) } else { s.editor_height })
                 .on_edit(|s: &mut App| &mut s.current_mut().expect("open doc").code)
                 .on_change(|s: &mut App, _tx| {
                     if let Some(doc) = s.current_mut() {
@@ -1037,6 +1150,7 @@ fn workbench(s: &App, k: &Kit) -> El {
                     if let Some(index) = s.open_docs.iter().position(|d| d.rel == id) {
                         s.active_doc = index;
                         s.centre = CentreView::Editor;
+                        refind(s);
                     }
                 })
                 .on_close(|s: &mut App, id, _tx| {
@@ -1256,6 +1370,32 @@ mod tests {
         live_info(rt, key)
             .text
             .unwrap_or_else(|| panic!("element {key:?} has no text"))
+    }
+
+    /// The label or text carried by the live element keyed `key` (or by its subtree), if any.
+    ///
+    /// FindBar's own `status` and `close` keys live under `<…>/find-bar/` and collide with the
+    /// editor tab pill's `status` / `close` keys, so an element under `find-bar` wins for a key
+    /// this helper is asked about; an element with a non-empty own label/text wins over one
+    /// that carries its text in a keyed child (the status readout's `label` child).
+    fn live_text_or_none(rt: &Runtime<App>, key: &str) -> Option<String> {
+        let els = live_elements(rt);
+        let mut hits: Vec<&ElementInfo> = els.iter().filter(|e| e.key.as_deref() == Some(key)).collect();
+        hits.sort_by_key(|e| !e.path.contains("/find-bar/"));
+        for e in &hits {
+            if let Some(v) = [&e.label, &e.text, &e.accessible_name].into_iter().flatten().find(|s| !s.is_empty()) {
+                return Some(v.clone());
+            }
+        }
+        for e in &hits {
+            let prefix = format!("{}/", e.path);
+            if let Some(v) =
+                els.iter().filter(|c| c.path.starts_with(&prefix)).flat_map(|c| [&c.text, &c.label]).flatten().find(|s| !s.is_empty())
+            {
+                return Some(v.clone());
+            }
+        }
+        None
     }
 
     /// The tab slot keyed `t-{id}` and the plain title text drawn inside it for tab `id`.
@@ -2795,5 +2935,211 @@ mod tests {
         assert_eq!(rt.state.open_docs.len(), 1, "same file must not open twice");
         assert_eq!(rt.state.active_doc, 0);
         assert!(live_text(&rt, "editor-title").contains("src/lib.rs"));
+    }
+
+    #[test]
+    fn ctrl_f_opens_the_find_bar_and_counts_matches_in_the_active_document() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, src, mut rt) = editor_runtime("find-open");
+        rt.on_key = Some(|s, ev, tx| on_key(s, ev, tx));
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        assert!(!rt.state.find_open);
+        assert!(!keys(&live_elements(&rt)).iter().any(|k| k == "find-bar"));
+        rt.key(KeyEvent { key: Key::Command('f'), mods: Mods { cmd: true, logo: true, ..Mods::default() } });
+        settle(&mut rt);
+        println!(
+            "[T-205] after ⌘F: find_open={} keys_has_find_bar={} status={:?}",
+            rt.state.find_open,
+            keys(&live_elements(&rt)).iter().any(|k| k == "find-bar"),
+            live_text_or_none(&rt, "status")
+        );
+        assert!(rt.state.find_open, "⌘F opens the find bar");
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        assert!(ks.iter().any(|k| k == "find-bar"), "find-bar missing: {ks:?}");
+        for k in ["query", "prev", "next", "close", "status"] {
+            assert!(ks.iter().any(|x| x == k), "FindBar part {k} missing: {ks:?}");
+        }
+        // type the query "main" (src/lib.rs fixture has exactly one)
+        rt.update(|_, tx| tx.focus("query", false));
+        rt.frame(0.0);
+        for c in "main".chars() {
+            rt.key(KeyEvent { key: Key::Text(c.to_string()), mods: Mods::default() });
+            rt.frame(0.0);
+        }
+        settle(&mut rt);
+        println!(
+            "[T-205] query={:?} matches={:?} active={:?} status={:?}",
+            rt.state.find_query.text,
+            rt.state.find_matches.len(),
+            rt.state.find_active,
+            live_text_or_none(&rt, "status")
+        );
+        assert_eq!(rt.state.find_query.text, "main", "typed query reaches find_query");
+        assert_eq!(rt.state.find_matches.len(), 1, "one match of 'main' in src/lib.rs");
+        let sel = rt.state.current().unwrap().code.selected().to_owned();
+        assert_eq!(sel, "main", "the first match is selected in the editor");
+        let status = live_text_or_none(&rt, "status").unwrap_or_default();
+        assert!(status.contains("1 of 1"), "status readout shows the match count: {status:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow with find bar: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn ctrl_f_moves_focus_off_the_editor_into_the_find_query() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, src, mut rt) = editor_runtime("find-focus");
+        rt.on_key = Some(|s, ev, tx| on_key(s, ev, tx));
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        // Put the caret in the editor first (as after any click in the code area).
+        let r = live_info(&rt, "code-editor").rect;
+        rt.pointer_down(r[0] + 60.0, r[1] + 30.0);
+        rt.pointer_up(r[0] + 60.0, r[1] + 30.0);
+        settle(&mut rt);
+        let editor_input_focused = || {
+            rt.elements().into_iter().any(|e| e.key.as_deref() == Some("input") && e.focused && !e.path.contains("find-bar"))
+        };
+        println!("[T-205] before ⌘F: editor input focused={}", editor_input_focused());
+        rt.key(KeyEvent { key: Key::Command('f'), mods: Mods { cmd: true, logo: true, ..Mods::default() } });
+        settle(&mut rt);
+        assert!(rt.state.find_open, "⌘F opens the find bar");
+        let focused_keys: Vec<(String, bool)> = rt
+            .elements()
+            .into_iter()
+            .filter(|e| e.focused)
+            .map(|e| (e.path.rsplit("pane-center").next().unwrap_or(&e.path).to_string(), e.path.contains("find-bar")))
+            .collect();
+        println!("[T-205] after ⌘F focused={focused_keys:?}");
+        let query_focused = rt.elements().into_iter().any(|e| e.key.as_deref() == Some("input") && e.focused && e.path.contains("find-bar"));
+        println!("[T-205] after ⌘F: find-bar input focused={query_focused}");
+        assert!(query_focused, "⌘F must move focus from the editor into the find query (headless autofocus alone leaves it on the editor)");
+        // Typing right after ⌘F must land in the find query, not in the document.
+        for c in "main".chars() {
+            rt.key(KeyEvent { key: Key::Text(c.to_string()), mods: Mods::default() });
+            rt.frame(0.0);
+        }
+        settle(&mut rt);
+        println!(
+            "[T-205] typed without tapping: find_query={:?} doc_edited={} matches={}",
+            rt.state.find_query.text,
+            rt.state.current().unwrap().code.text.contains("mainmain"),
+            rt.state.find_matches.len()
+        );
+        assert_eq!(rt.state.find_query.text, "main", "typing after ⌘F lands in the find query");
+        assert!(!rt.state.current().unwrap().dirty, "⌘F + typing must not edit the document");
+        assert_eq!(rt.state.find_matches.len(), 1);
+    }
+
+    #[test]
+    fn enter_and_shift_enter_step_through_matches_and_wrap() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, src, mut rt) = editor_runtime("find-step");
+        // fixture with three occurrences of "foo"
+        std::fs::write(&src, "foo one\nfoo two\nfoo three\n").unwrap();
+        rt.on_key = Some(|s, ev, tx| on_key(s, ev, tx));
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        rt.key(KeyEvent { key: Key::Command('f'), mods: Mods { cmd: true, logo: true, ..Mods::default() } });
+        settle(&mut rt);
+        rt.update(|_, tx| tx.focus("query", false));
+        rt.frame(0.0);
+        for c in "foo".chars() {
+            rt.key(KeyEvent { key: Key::Text(c.to_string()), mods: Mods::default() });
+            rt.frame(0.0);
+        }
+        settle(&mut rt);
+        assert_eq!(rt.state.find_matches.len(), 3, "three foo matches");
+        assert_eq!(rt.state.find_active, Some(0));
+        assert_eq!(rt.state.current().unwrap().code.selected(), "foo");
+        // Enter (on the query input) → next match
+        rt.key(KeyEvent { key: Key::Enter, mods: Mods::default() });
+        rt.frame(0.0);
+        println!("[T-205] after Enter: active={:?} sel={:?}", rt.state.find_active, rt.state.current().unwrap().code.selected());
+        assert_eq!(rt.state.find_active, Some(1), "Enter steps to the next match");
+        let range1 = rt.state.find_matches[1].clone();
+        assert_eq!(
+            (rt.state.current().unwrap().code.anchor, rt.state.current().unwrap().code.focus),
+            (range1.start, range1.end)
+        );
+        // Shift+Enter → back to the first
+        rt.key(KeyEvent { key: Key::Enter, mods: Mods { shift: true, ..Mods::default() } });
+        rt.frame(0.0);
+        assert_eq!(rt.state.find_active, Some(0), "Shift+Enter steps back");
+        // step_match wraps directly
+        step_match(&mut rt.state, false);
+        assert_eq!(rt.state.find_active, Some(2), "previous from the first wraps to the last");
+        step_match(&mut rt.state, true);
+        assert_eq!(rt.state.find_active, Some(0), "next from the last wraps to the first");
+        // status readout follows
+        settle(&mut rt);
+        let status = live_text_or_none(&rt, "status").unwrap_or_default();
+        println!("[T-205] status after wrap: {status:?}");
+        assert!(status.contains("1 of 3"), "status shows active+1 of total: {status:?}");
+    }
+
+    #[test]
+    fn no_matches_shows_no_matches_and_close_clears_the_bar() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("find-none");
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        open_find(&mut rt.state);
+        rt.state.find_query.replace_text("zzzznotthere");
+        refind(&mut rt.state);
+        settle(&mut rt);
+        assert!(rt.state.find_matches.is_empty());
+        assert_eq!(rt.state.find_active, None);
+        let status = live_text_or_none(&rt, "status").unwrap_or_default();
+        println!("[T-205] no-match status={status:?}");
+        assert!(status.to_lowercase().contains("no matches"), "status: {status:?}");
+        // Close via the kit hook → bar gone, matches cleared
+        // NOTE: the editor tab pill also has a keyed `close` (its × button) earlier in tree
+        // order, so `rt.try_click("close")` would hit the tab's close button; click the find
+        // bar's own close (inside `find-bar`) instead.
+        let close_rect = {
+            let els = rt.elements();
+            let bar = els.iter().find(|e| e.key.as_deref() == Some("find-bar") && !e.exiting).expect("find-bar live");
+            let prefix = format!("{}/", bar.path);
+            els.iter().find(|e| e.key.as_deref() == Some("close") && e.path.starts_with(&prefix) && !e.exiting).expect("find-bar close").rect
+        };
+        rt.pointer_down(close_rect[0] + close_rect[2] / 2.0, close_rect[1] + close_rect[3] / 2.0);
+        rt.pointer_up(close_rect[0] + close_rect[2] / 2.0, close_rect[1] + close_rect[3] / 2.0);
+        settle(&mut rt);
+        assert!(!rt.state.find_open, "Close hides the find bar");
+        assert!(rt.state.find_matches.is_empty());
+        let ks = keys(&live_elements(&rt));
+        assert!(!ks.iter().any(|k| k == "find-bar"), "find-bar gone: {ks:?}");
+        assert!(ks.iter().any(|k| k == "code-editor"), "the editor is back: {ks:?}");
+    }
+
+    #[test]
+    fn edit_find_menu_action_opens_the_find_bar_and_finding_follows_the_active_tab() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("find-tabs");
+        let main_rs = repo.join("src/main.rs");
+        std::fs::write(&main_rs, "fn main() {\n    println!(\"find me\");\n}\n").unwrap();
+        open_file(&mut rt.state, &src);
+        open_file(&mut rt.state, &main_rs);
+        settle(&mut rt);
+        settle(&mut rt);
+        assert!(fire_menu(&mut rt.state, "Edit/Find"), "Edit/Find action fires");
+        assert!(rt.state.find_open, "Edit → Find opens the find bar");
+        rt.update(|s, _| {
+            s.find_query.replace_text("find me");
+            refind(s);
+        });
+        settle(&mut rt);
+        println!(
+            "[T-205] active tab doc={:?} matches={:?}",
+            rt.state.current().map(|d| d.rel.clone()),
+            rt.state.find_matches.len()
+        );
+        assert_eq!(rt.state.find_matches.len(), 1, "one match in the active tab (src/main.rs)");
+        assert_eq!(rt.state.current().unwrap().code.selected(), "find me");
+        // switching tabs clears the stale match list (refind on switch)
+        rt.try_click("t-src/lib.rs").unwrap();
+        settle(&mut rt);
+        println!("[T-205] after switching to src/lib.rs: matches={:?}", rt.state.find_matches.len());
+        assert!(rt.state.find_matches.is_empty(), "src/lib.rs does not contain 'find me'");
     }
 }
