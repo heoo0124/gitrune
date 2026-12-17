@@ -10,9 +10,9 @@
 //!   buttons keyed `recent-<i>`; clicking one calls [`open_recent`] → [`open_project`].
 //!   With no recents it shows the empty placeholder (`welcome-empty`), and a failed open
 //!   leaves the route unchanged while showing `welcome-error`.
-//! * [`Route::Workbench`] is entered when [`open_project`] succeeds. For now it is a
-//!   placeholder that shows the open repository root and branch; it only proves the route
-//!   switch until the real three-pane workbench replaces it.
+//! * [`Route::Workbench`] is entered when [`open_project`] succeeds. It is the three-pane
+//!   workbench shell: a kit `Sidebar` on the left, a centre placeholder over a bottom
+//!   `TabStrip` panel on the right, and a top bar with the branch, root path and status.
 //!
 //! # Configuration directory
 //!
@@ -34,6 +34,9 @@
 use std::path::{Path, PathBuf};
 
 use rune::{Cx, El, ScrollSpec, col, row, text};
+use rune_kit::shell::{
+    PaneState, Sidebar, SidebarRow, SidebarSection, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip,
+};
 use rune_kit::{Button, Kit, KitCx, KitTheme};
 
 use crate::engine::Engine;
@@ -44,7 +47,7 @@ use crate::theme;
 pub enum Route {
     /// The welcome page: recent projects, or the empty placeholder.
     Welcome,
-    /// The workbench. A placeholder until the three-pane layout lands; shows the open root.
+    /// The workbench: left sidebar, centre editor area and bottom tab panel.
     Workbench,
 }
 
@@ -60,6 +63,16 @@ pub struct App {
     pub recents: Vec<ide_workspace::RecentProject>,
     /// Welcome-page error / status text. Empty when there is nothing to report.
     pub status_message: String,
+    /// Left sidebar width and open state, bound through `SplitView`.
+    pub sidebar: PaneState,
+    /// Gesture state behind the bottom panel's `TabStrip`.
+    pub bottom_drag: TabDragState,
+    /// Centre/bottom split ratio (the centre pane's share), bound through `SplitPane::on_change`.
+    pub split_ratio: f32,
+    /// Id of the active bottom-panel tab (`git`, `commit` or `log`).
+    pub active_bottom: String,
+    /// Display name of the open repository's branch: `main`-like, `detached`, or empty.
+    pub branch: String,
 }
 
 impl App {
@@ -74,6 +87,11 @@ impl App {
             theme: theme::gitrune_theme(),
             recents,
             status_message: String::new(),
+            sidebar: PaneState::new(240.0).range(180.0, 420.0),
+            bottom_drag: TabDragState::default(),
+            split_ratio: 0.72,
+            active_bottom: "git".into(),
+            branch: String::new(),
         }
     }
 }
@@ -109,14 +127,21 @@ pub fn open_arg(args: &[String]) -> Option<PathBuf> {
     None
 }
 
-/// Opens a project through the engine. On success the recents list is refreshed, the
-/// status message cleared and the route switched to [`Route::Workbench`]. On failure the
-/// current route stays as it was and `status_message` carries the engine's error text.
+/// Opens a project through the engine. On success the recents list is refreshed, the status
+/// message cleared, the branch label refreshed from `branch_info` and the route switched to
+/// [`Route::Workbench`]. On failure the current route stays as it was, the previous project
+/// and its branch label are kept, and `status_message` carries the engine's error text.
 pub fn open_project(s: &mut App, path: &Path) {
     match s.engine.open(path) {
         Ok(()) => {
             s.recents = s.engine.recent_projects();
             s.status_message.clear();
+            s.branch = s
+                .engine
+                .branch_info()
+                .ok()
+                .map(|b| b.head.unwrap_or_else(|| "detached".into()))
+                .unwrap_or_default();
             s.route = Route::Workbench;
         }
         Err(error) => {
@@ -140,7 +165,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         let k = cx.kit();
         match s.route {
             Route::Welcome => welcome(s, &k),
-            Route::Workbench => workbench_placeholder(s, &k),
+            Route::Workbench => workbench(s, &k),
         }
     })
 }
@@ -212,39 +237,147 @@ fn welcome(s: &App, k: &Kit) -> El {
     page
 }
 
-/// Workbench placeholder (replaced by the real three-pane workbench later): shows the title,
-/// the open repository root and its branch when a project is open.
-fn workbench_placeholder(s: &App, k: &Kit) -> El {
-    let mut page = col()
-        .key("workbench-root")
-        .w_full()
-        .h_full()
-        .fill(k.c.page)
-        .padding(16.0)
-        .gap(6.0)
-        .child(text("Workbench").key("workbench-title").font(k.ty.ui_medium).color(k.c.text_base));
+/// Top-bar branch label: `Branch: <name>`, or empty when no branch is known.
+fn branch_label(s: &App) -> String {
+    if s.branch.is_empty() {
+        String::new()
+    } else {
+        format!("Branch: {}", s.branch)
+    }
+}
 
-    if let Some(root) = s.engine.root() {
-        page = page.child(
-            text(root.display().to_string())
-                .key("workbench-root-path")
-                .font(k.ty.ui)
-                .color(k.c.text_muted),
-        );
-        let branch = s
-            .engine
-            .branch_info()
-            .map(|info| info.head.unwrap_or_else(|| "detached".to_owned()))
-            .unwrap_or_default();
-        page = page.child(
-            text(format!("Branch: {branch}"))
-                .key("workbench-branch")
-                .font(k.ty.ui)
+/// Text of the bottom panel's content area for the active tab.
+fn bottom_placeholder(s: &App) -> &'static str {
+    match s.active_bottom.as_str() {
+        "git" => "Changes",
+        "commit" => "Commit",
+        "log" => "Log",
+        _ => "",
+    }
+}
+
+/// The workbench: a top bar (title, branch, root path, optional status), then a kit
+/// `SplitView` with the left `Sidebar` beside a `SplitPane` holding the centre area over the
+/// bottom `TabStrip` panel.
+fn workbench(s: &App, k: &Kit) -> El {
+    let root_name = s
+        .engine
+        .root()
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Project".into());
+    let root_path = s.engine.root().map(|p| p.display().to_string()).unwrap_or_default();
+
+    let mut topbar = row()
+        .key("workbench-topbar")
+        .w_full()
+        .h(36.0)
+        .items_center()
+        .gap(12.0)
+        .px(12.0)
+        // Kit palette has no `bg_elev`; `bg_base` is the kit slot for `--bg-elev` (theme.rs).
+        .fill(k.c.bg_base)
+        .child(text("GitRune").key("workbench-title").font(k.ty.ui_medium).color(k.c.text_base))
+        .child(text(branch_label(s)).key("workbench-branch").font(k.ty.small).color(k.c.text_muted))
+        .child(text(root_path).key("workbench-root-path").font(k.ty.small).color(k.c.text_muted));
+    if !s.status_message.is_empty() {
+        topbar = topbar.child(
+            text(s.status_message.clone())
+                .key("workbench-status")
+                .font(k.ty.small)
                 .color(k.c.text_muted),
         );
     }
 
-    page
+    // Left: kit `Sidebar` with the Project section; T-104 swaps the placeholder row for `Tree`.
+    let left = Sidebar::new()
+        .label("Project")
+        .section(
+            SidebarSection::new(root_name)
+                .count(1)
+                .rows([SidebarRow::new("Loading files…").selected(false).build(k).key("tree-placeholder")]),
+        )
+        .build(k)
+        .fill(k.c.bg_deep)
+        .key("pane-left");
+
+    // Centre: empty-editor placeholder; T-107 swaps in the CodeEditor area.
+    let center = col()
+        .key("pane-center")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .fill(k.c.bg_base)
+        .center()
+        .child(text("No file open").key("center-placeholder").font(k.ty.ui).color(k.c.text_muted));
+
+    // Bottom: kit `TabStrip` over a keyed content area that follows the active tab.
+    let bottom = col()
+        .key("pane-bottom")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .fill(k.c.bg_deep)
+        .child(
+            TabStrip::new("bottom-tabs", TabOrientation::Horizontal)
+                .label("Bottom panel")
+                .tabs([
+                    TabItem::new("git", "Git"),
+                    TabItem::new("commit", "Commit"),
+                    TabItem::new("log", "Log"),
+                ])
+                .active(Some(s.active_bottom.as_str()))
+                .drag_state(&s.bottom_drag, |s: &mut App| &mut s.bottom_drag)
+                .on_select(|s: &mut App, id, _| s.active_bottom = id.to_owned())
+                .build(k),
+        )
+        .child(
+            col()
+                .key("bottom-body")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .px(12.0)
+                .pt(8.0)
+                .child(
+                    text(bottom_placeholder(s))
+                        .key("bottom-content")
+                        .font(k.ty.ui)
+                        .color(k.c.text_muted),
+                ),
+        );
+
+    // Right column: kit `SplitPane`, centre over bottom.
+    let right = SplitPane::vertical(s.split_ratio, center, bottom)
+        .key("split-center-bottom")
+        .min_sizes(160.0, 120.0)
+        .label("Resize centre and bottom panes")
+        .on_change(|s: &mut App, r| s.split_ratio = r)
+        .build(k);
+
+    // Window body: kit `SplitView` owns the resizable left sidebar next to the right column.
+    col()
+        .key("workbench-root")
+        .w_full()
+        .h_full()
+        .fill(k.c.page)
+        .child(topbar)
+        .child(
+            col()
+                .key("workbench-body")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(
+                    SplitView::new(right)
+                        .key("layout-split")
+                        .sidebar(&s.sidebar, |s: &mut App| &mut s.sidebar, left)
+                        .titlebar(false)
+                        .flat_main(true)
+                        .frame_inset(0.0)
+                        .build(k),
+                ),
+        )
 }
 
 #[cfg(test)]
@@ -339,6 +472,81 @@ mod tests {
         out
     }
 
+    /// The live element keyed `key`; panics with the live keys when absent.
+    fn live_info(rt: &Runtime<App>, key: &str) -> ElementInfo {
+        let elements = live_elements(rt);
+        let live_keys = keys(&elements);
+        elements
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing element keyed {key:?}; live keys: {live_keys:?}"))
+    }
+
+    /// The `text` field of the live element keyed `key`.
+    fn live_text(rt: &Runtime<App>, key: &str) -> String {
+        live_info(rt, key)
+            .text
+            .unwrap_or_else(|| panic!("element {key:?} has no text"))
+    }
+
+    /// The tab slot keyed `t-{id}` and the plain title text drawn inside it for tab `id`.
+    ///
+    /// The kit's tab heading isolates its label for bidi (`El::isolate`), so the rendered text is
+    /// wrapped in U+2068 (FSI) .. U+2069 (PDI); those two direction marks are stripped here (as in
+    /// t008).
+    fn tab_title(rt: &Runtime<App>, id: &str) -> (ElementInfo, String) {
+        let slot = live_info(rt, &format!("t-{id}"));
+        let needle = format!("/t-{id}/");
+        let title = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.path.contains(&needle) && e.key.as_deref() == Some("label") && e.text.is_some())
+            .unwrap_or_else(|| panic!("no title text under tab t-{id}"));
+        let raw = title.text.unwrap();
+        let plain: String = raw.chars().filter(|c| !matches!(c, '\u{2068}' | '\u{2069}')).collect();
+        (slot, plain)
+    }
+
+    /// Positive area where two rects overlap (0 when they are disjoint or only touch).
+    fn overlap(a: [f32; 4], b: [f32; 4]) -> f32 {
+        let w = (a[0] + a[2]).min(b[0] + b[2]) - a[0].max(b[0]);
+        let h = (a[1] + a[3]).min(b[1] + b[3]) - a[1].max(b[1]);
+        w.max(0.0) * h.max(0.0)
+    }
+
+    /// A workbench [`Runtime`] on a throwaway committed repo (`main`). The engine opens the repo
+    /// once so the recents directory is populated, then [`open_project`] drives the app into
+    /// [`Route::Workbench`]. Returns the tempdir (keeps the repo alive), the repo path and the
+    /// runtime after the settle sequence (`frame ×2`, `settle_all`, `frame`).
+    fn workbench_runtime(tag: &str) -> (tempfile::TempDir, PathBuf, Runtime<App>) {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base_dir.join(format!("repo-t103-{tag}"));
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("a.txt"), "t103\n").unwrap();
+        git(&repo, &["add", "a.txt"]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+
+        let recents = base_dir.join(format!("recents-{tag}"));
+        let mut engine = Engine::new(recents.clone());
+        engine.open(&repo).unwrap();
+        drop(engine);
+
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        assert_eq!(app.route, Route::Workbench, "open_project must enter the workbench route");
+        assert_eq!(app.branch, "main", "the throwaway repo is on main");
+
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        (tmp, repo, rt)
+    }
+
     #[test]
     fn welcome_lists_recent_projects() {
         let (_tmp, app) = app_with_recents("welcome");
@@ -411,33 +619,66 @@ mod tests {
             std::fs::canonicalize(&target).unwrap()
         );
         assert!(rt.state.status_message.is_empty(), "status_message cleared on success");
+        assert_eq!(rt.state.branch, "main", "opening a repo on main must fill state.branch");
 
         let elements = live_elements(&rt);
         let live_keys = keys(&elements);
-        let live_texts = texts(&elements);
         println!(
             "[T-102] after click route={:?} root={} keys={live_keys:?}",
             rt.state.route,
             target.display()
         );
 
-        assert!(live_keys.iter().any(|k| k == "workbench-root"), "missing workbench-root in {live_keys:?}");
-        assert!(live_keys.iter().any(|k| k == "workbench-title"));
-        assert!(live_keys.iter().any(|k| k == "workbench-root-path"));
+        let root = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some("workbench-root"))
+            .unwrap_or_else(|| panic!("missing workbench-root in {live_keys:?}"));
+        assert!(
+            (root.rect[0] - 0.0).abs() < 0.5
+                && (root.rect[1] - 0.0).abs() < 0.5
+                && (root.rect[2] - 1200.0).abs() < 0.5
+                && (root.rect[3] - 800.0).abs() < 0.5,
+            "workbench-root must fill [0,0,1200,800]: {:?}",
+            root.rect
+        );
+        for key in [
+            "workbench-title",
+            "workbench-root-path",
+            "workbench-branch",
+            "pane-left",
+            "pane-center",
+            "pane-bottom",
+            "bottom-tabs",
+            "t-git",
+            "bottom-content",
+        ] {
+            assert!(live_keys.iter().any(|k| k == key), "missing element keyed {key:?} in {live_keys:?}");
+        }
         assert!(
             !live_keys.iter().any(|k| k == "welcome-root"),
             "welcome-root must be gone after the switch: {live_keys:?}"
         );
-        assert!(live_texts.iter().any(|t| t == "Workbench"), "workbench title missing: {live_texts:?}");
+        let title = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some("workbench-title"))
+            .and_then(|e| e.text.clone());
+        assert_eq!(title.as_deref(), Some("GitRune"), "workbench-title text");
         let under = texts_under(&elements, "workbench-root");
         assert!(
             under.iter().any(|t| t.contains(&target.display().to_string())),
             "workbench-root subtree must show the opened root {}: {under:?}",
             target.display()
         );
+        let root_path = texts_under(&elements, "workbench-root-path");
         assert!(
-            under.iter().any(|t| t.contains("Branch:")),
-            "workbench-root subtree must show the branch: {under:?}"
+            root_path.iter().any(|t| t.contains(&target.display().to_string())),
+            "workbench-root-path must show the opened root {}: {root_path:?}",
+            target.display()
+        );
+        let branch = texts_under(&elements, "workbench-branch");
+        assert!(
+            branch.iter().any(|t| t.contains("Branch:")),
+            "workbench-branch must show the branch: {branch:?}"
         );
 
         assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
@@ -625,5 +866,207 @@ mod tests {
         assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
         assert!(rt.duplicate_keys().is_empty(), "duplicate keys: {:?}", rt.duplicate_keys());
         assert!(rt.overflow_warnings().is_empty(), "overflow warnings: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn workbench_has_three_non_overlapping_panes() {
+        let (_tmp, _repo, rt) = workbench_runtime("layout");
+        let elements = live_elements(&rt);
+        let live_keys = keys(&elements);
+        let root = live_info(&rt, "workbench-root").rect;
+        let left = live_info(&rt, "pane-left").rect;
+        let center = live_info(&rt, "pane-center").rect;
+        let bottom = live_info(&rt, "pane-bottom").rect;
+        println!(
+            "[T-103] layout workbench-root={root:?} pane-left={left:?} pane-center={center:?} pane-bottom={bottom:?}"
+        );
+
+        // The workbench root fills the 1200x800 window.
+        assert!((root[0] - 0.0).abs() < 0.5, "workbench-root.x must be 0: {root:?}");
+        assert!((root[1] - 0.0).abs() < 0.5, "workbench-root.y must be 0: {root:?}");
+        assert!((root[2] - 1200.0).abs() < 0.5, "workbench-root.w must be 1200: {root:?}");
+        assert!((root[3] - 800.0).abs() < 0.5, "workbench-root.h must be 800: {root:?}");
+
+        // Left: kit Sidebar, flush to the leading edge, 180..=420 wide, full body height (about
+        // 764pt: the 36pt top bar sits above it).
+        assert!(left[0].abs() < 0.5, "pane-left must start at x=0: {left:?}");
+        assert!(
+            (180.0..=420.0).contains(&left[2]),
+            "pane-left width must be in 180..=420: {left:?}"
+        );
+        assert!(left[3] >= 700.0, "pane-left must span the workbench body height (~764): {left:?}");
+
+        // Right column: centre over bottom, starting at/after the sidebar's trailing edge.
+        assert!(
+            center[0] >= left[0] + left[2] - 1.0,
+            "pane-center must start at/after the sidebar edge: left={left:?} center={center:?}"
+        );
+        assert!(center[2] > 500.0, "pane-center must be wider than 500: {center:?}");
+        assert!(center[3] > 300.0, "pane-center must be taller than 300: {center:?}");
+        assert!((bottom[0] - center[0]).abs() <= 1.0, "centre and bottom must share x: center={center:?} bottom={bottom:?}");
+        assert!(bottom[2] > 500.0, "pane-bottom must be wider than 500: {bottom:?}");
+        assert!(bottom[3] > 100.0, "pane-bottom must be taller than 100: {bottom:?}");
+        assert!(
+            bottom[1] >= center[1] + center[3] - 1.0,
+            "pane-bottom must start at/below centre's bottom: center={center:?} bottom={bottom:?}"
+        );
+        assert!(
+            (bottom[1] + bottom[3] <= 800.5) && (bottom[1] + bottom[3] >= 799.5),
+            "pane-bottom must reach the window bottom (~800): {bottom:?}"
+        );
+
+        // Pairwise disjoint: no pane overlaps another by any positive area.
+        for (a, an, b, bn) in [
+            (left, "pane-left", center, "pane-center"),
+            (left, "pane-left", bottom, "pane-bottom"),
+            (center, "pane-center", bottom, "pane-bottom"),
+        ] {
+            let area = overlap(a, b);
+            assert!(area < 0.01, "{an} and {bn} overlap by {area}pt²: {a:?} vs {b:?}");
+        }
+
+        // Visible in the same tree: the kit TabStrip mounted in the bottom pane.
+        assert!(live_keys.iter().any(|k| k == "bottom-tabs"), "missing bottom-tabs in {live_keys:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow warnings: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+        assert!(rt.duplicate_keys().is_empty(), "duplicate keys: {:?}", rt.duplicate_keys());
+    }
+
+    #[test]
+    fn workbench_topbar_shows_branch_and_root() {
+        let (_tmp, repo, rt) = workbench_runtime("topbar");
+        let elements = live_elements(&rt);
+        let root_text = repo.display().to_string();
+
+        let title = live_info(&rt, "workbench-title").text.clone();
+        let branch = texts_under(&elements, "workbench-branch");
+        let root = texts_under(&elements, "workbench-root-path");
+        println!(
+            "[T-103] topbar title={title:?} branch={branch:?} root={root:?} state.branch={:?}",
+            rt.state.branch
+        );
+
+        assert_eq!(rt.state.branch, "main", "state.branch must be the repo's current branch");
+        assert_eq!(title.as_deref(), Some("GitRune"), "workbench-title text");
+        assert_eq!(live_text(&rt, "workbench-title"), "GitRune");
+        assert!(
+            branch.iter().any(|t| t.contains("Branch: main")),
+            "workbench-branch must show 'Branch: main': {branch:?}"
+        );
+        assert!(
+            root.iter().any(|t| t.contains(&root_text)),
+            "workbench-root-path must show {root_text:?}: {root:?}"
+        );
+    }
+
+    #[test]
+    fn bottom_tabs_switch_in_place() {
+        let mut rt = workbench_runtime("tabs").2;
+
+        // Initial: Git tab active, content "Changes".
+        assert_eq!(rt.state.active_bottom, "git", "initial active_bottom");
+        let initial_text = live_text(&rt, "bottom-content");
+        let initial_tab = live_info(&rt, "t-git");
+        println!(
+            "[T-103] bottom before: active_bottom={:?} bottom-content={initial_text:?} t-git.selected={} role={:?}",
+            rt.state.active_bottom, initial_tab.item_selected, initial_tab.role
+        );
+        assert_eq!(initial_text, "Changes", "bottom-content for the git tab");
+        assert_eq!(initial_tab.role, "tab", "t-git must be a tab slot");
+        assert!(initial_tab.item_selected, "t-git starts selected");
+        for (id, title) in [("git", "Git"), ("commit", "Commit"), ("log", "Log")] {
+            let (slot, text) = tab_title(&rt, id);
+            assert_eq!(slot.role, "tab", "t-{id} must be a tab");
+            assert_eq!(slot.label.as_deref(), Some(title), "t-{id} accessible label");
+            assert_eq!(text, title, "t-{id} title text");
+        }
+
+        // Click Commit: state updates, content follows, selection moves.
+        rt.try_click("t-commit").expect("clicking t-commit");
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let commit_text = live_text(&rt, "bottom-content");
+        let commit_tab = live_info(&rt, "t-commit");
+        let git_after = live_info(&rt, "t-git");
+        println!(
+            "[T-103] bottom after click t-commit: active_bottom={:?} bottom-content={commit_text:?} \
+             t-commit.selected={} t-git.selected={}",
+            rt.state.active_bottom, commit_tab.item_selected, git_after.item_selected
+        );
+        assert_eq!(rt.state.active_bottom, "commit", "clicking t-commit updates active_bottom");
+        assert_eq!(commit_text, "Commit", "bottom-content follows the active tab");
+        assert!(commit_tab.item_selected, "t-commit is now selected");
+        assert!(!git_after.item_selected, "t-git lost the selection");
+
+        // Click Log.
+        rt.try_click("t-log").expect("clicking t-log");
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let log_text = live_text(&rt, "bottom-content");
+        let log_tab = live_info(&rt, "t-log");
+        let commit_after = live_info(&rt, "t-commit");
+        println!(
+            "[T-103] bottom after click t-log: active_bottom={:?} bottom-content={log_text:?} \
+             t-log.selected={} t-commit.selected={}",
+            rt.state.active_bottom, log_tab.item_selected, commit_after.item_selected
+        );
+        assert_eq!(rt.state.active_bottom, "log");
+        assert_eq!(log_text, "Log");
+        assert!(log_tab.item_selected, "t-log is now selected");
+        assert!(!commit_after.item_selected, "t-commit lost the selection");
+
+        // Back to Git.
+        rt.try_click("t-git").expect("clicking t-git");
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let git_text = live_text(&rt, "bottom-content");
+        let git_back = live_info(&rt, "t-git");
+        let log_after = live_info(&rt, "t-log");
+        println!(
+            "[T-103] bottom after click t-git: active_bottom={:?} bottom-content={git_text:?} \
+             t-git.selected={} t-log.selected={}",
+            rt.state.active_bottom, git_back.item_selected, log_after.item_selected
+        );
+        assert_eq!(rt.state.active_bottom, "git");
+        assert_eq!(git_text, "Changes");
+        assert!(git_back.item_selected && !log_after.item_selected);
+
+        // Re-rendering after tab switches stays clean.
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings after clicks: {:?}", rt.key_warnings());
+        assert!(rt.duplicate_keys().is_empty(), "duplicate keys after clicks: {:?}", rt.duplicate_keys());
+        assert!(rt.overflow_warnings().is_empty(), "overflow warnings after clicks: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn topbar_shows_status_message_when_present() {
+        let mut rt = workbench_runtime("status").2;
+        let keys_before = keys(&live_elements(&rt));
+        assert!(!keys_before.iter().any(|k| k == "workbench-status"), "no status element when status_message is empty: {keys_before:?}");
+
+        rt.update(|s, _| s.status_message = "boom".into());
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let elements = live_elements(&rt);
+        let status = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some("workbench-status"))
+            .unwrap_or_else(|| panic!("missing workbench-status; live keys: {:?}", keys(&elements)));
+        println!("[T-103] status shown: {:?}", status.text);
+        assert_eq!(status.text.as_deref(), Some("boom"));
+        assert!(
+            texts_under(&elements, "workbench-status").iter().any(|t| t == "boom"),
+            "workbench-status subtree must carry 'boom'"
+        );
+
+        rt.update(|s, _| s.status_message.clear());
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let keys_after = keys(&live_elements(&rt));
+        assert!(
+            !keys_after.iter().any(|k| k == "workbench-status"),
+            "workbench-status must disappear when status_message is cleared: {keys_after:?}"
+        );
+        assert!(rt.overflow_warnings().is_empty(), "overflow warnings: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
     }
 }
