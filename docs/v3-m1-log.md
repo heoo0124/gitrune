@@ -229,3 +229,14 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-202]`：`before: pane-center=[240,36,960,549.36] pane-bottom=[240,586.36,960,213.64]` → 折叠后 `keys_has_pane_bottom=false pane-center=[240,36,960,764]`；sidebar 关闭：`pane-left opacity 0.0`、`pane-center [240,36,960,549.36] → [0,36,1200,549.36]`；ZoomIn `root [0,0,1200,800] → [0,0,1090.909,727.27]`。
 - 真实二进制 `--script {"menu":…}`：`View/ToggleBottomPanel` → `pane-bottom` 不在树、`pane-center [240,36,960,764]`、`warnings=[]`；`View/ToggleSidebar` → `pane-center [0,36,1200,549.36]`、`pane-left opacity 0.0`；`View/ZoomIn` → viewport `[1090.909,727.273]`、`workbench-root [0,0,1090.91,727.27]`。
 - 回归：t102…t110 + t201 全部 exit 0。提交 `T-202 commit`。
+
+## T-203 验收记录（2026-12-17 12:05）
+
+**子 Agent**：`t203-settings`（qoder/dfmodel），一次通过。**产出**：`settings.rs`（新 353 行，含 4 测试）；`app.rs` +49（16 个 `settings_*` 字段+初始化）；`lib.rs` +1（`pub mod settings;`）；`menu.rs` +11/−2（`File/Settings` 改为 `tx.open_shared_window(SharedWindowSpec::new("settings","Settings",SETTINGS_SIZE(980×700), settings_view).min_size((760,520)).on_close(|s,_| s.settings_open=false))`，带 `settings_open` 防重入）；`scripts/t203-settings.sh`（41 行）。
+**实现**：`settings.rs` = T-007 探针的 6 分类页面（`nav-appearance/editor/git/version-control/terminal/tools`，控件 `btn-theme-next`、`chk-use-accent`、`sw-reduce-motion`、`btn-font-smaller/larger`、`btn-tab-size`、`chk-line-numbers`、`sw-auto-fetch`、`chk-compact`、`btn-sign-commits`、`chk-untracked`、`sw-force-push`、`btn-shell`、`sw-copy-on-select`、`btn-reindex`、`chk-merge-tool`）绑到 `App.settings_*`；`toggle_theme` 在 `gitrune_theme()` ↔ `KitTheme::neutral()` 间切换 `App.theme`（两窗口共享 App → 主窗口下一帧跟着变）；根 `settings-root`。
+**架构师亲跑**（`bash scripts/t203-settings.sh` → EXIT=0；`cargo test --lib` → **63 passed**，+4：6 分类渲染+root 980×700、点 nav-editor 出现控件且改状态 font 13→14→13 tab 4→8、主题按钮 `settings-root` fill `#191a1cff → #121314ff → 回`、6 分类全无 overflow/key warning）：
+
+- 真实二进制 `--script [{"t":0.30,"menu":"File/Settings"}] --window settings --tree` → **真抓到设置窗口树**（rune headless 的 `--window KEY` 选窗口）：keys 含 `settings-root`、`settings-nav`、`nav-appearance…nav-tools`、`btn-theme-next`、`settings-title`、`warnings=[]`；`settings-window capture: PASS`。
+- 单测 `[T-203]`：`category-title="Appearance" root=[0,0,980,700]`、`theme fill #191a1cff -> #121314ff`、`all 6 categories render clean`。
+- 回归：t102…t110 + t201 + t202 全部 exit 0。提交 `6c93c7e`。
+- **未验证**：真实桌面窗口下按 ⌘, 弹出第二个窗口（headless `--window settings` 证明共享窗口已在 rune 的窗口池里创建并渲染）；关窗按钮调 `on_close` 复位 `settings_open`（代码路径，未在真窗口点）。
