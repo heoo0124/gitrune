@@ -132,3 +132,17 @@ test result: ok. 7 passed; 0 failed
 - 单测 `[T-105]`：`changes=["a.txt","new.txt"]`、`letters: change-0="M" change-1="U"`、`after returning to git tab: ["a.txt","late.txt","new.txt"]`（切回 git tab 重读 status 见到新文件）。
 - 截图 `/tmp/t105-changes.png` 2400×1600：架构师目视底部 Git tab 列出两行带字母徽标的变更。
 - 回归：t102 / t103 / t104 / t107 / t108 全部 exit 0；真实 recent.json mtime 不变。
+
+## T-106 验收记录（2026-12-17 10:26）
+
+**子 Agent**：`t106-diff`（qoder/dfmodel），一次通过（贴代码法）。**产出**：`app.rs` 1885 → 2088 行（+204/−1）；`scripts/t106-diff.sh`。**意外**：子 Agent 排查 linker 警告时误 `touch` 了不存在的 `apps/desktop/src/bin/gitrune-desktop.rs`，随即删除；架构师复核 `src/bin/` 只剩 5 个 M0 探针、`git status` 只含两个应改文件（无残留）。
+
+**实现**：`pub enum CentreView { Editor, Diff }`；`App.centre`、`App.diff: DiffState`、`App.diff_empty: bool`；`show_diff(s, rel)`：从 `s.changes` 找该文件，`staged = staged.is_some() && unstaged.is_none()` 决定 diff 范围 → `engine.diff_unified(rel, staged)` → `rune_kit::diff::parse(&patch)` → `DiffState::new(files)` → `selected_change=Some(rel)`、`centre=Diff`、`status_message = "<rel>: +A -D"`；`diff_look(k)` = `DiffLook::from_kit(k).added(t.diff_inserted, t.diff_inserted_stripe, t.diff_inserted_stripe).added_bar(t.gutter_added).removed(t.diff_deleted, t.diff_deleted_stripe, t.diff_deleted_stripe).removed_bar(t.gutter_deleted)`；`diff_pane(s,k)`：`diff-pane`（`diff-titlebar`/`diff-title` + `diff-host`）→ `DiffView::new(|s| &s.diff, |s| &mut s.diff).key("diff-view").look(diff_look(k)).build(s,k)`（空 diff → `diff-empty` "No changes to show"）；`center_body` 开头 `if s.centre == CentreView::Diff { return diff_pane(s, k); }`；`changes_list` 行 `on_press` → `show_diff`；`open_file`/`open_project` 重置 `centre = Editor`。
+**坑**：未用 `DiffState::files()`，改用 `diff_empty: bool` 字段；`changes_runtime` fixture 的 `a.txt` 只增不删（单测标签 `added line 2: two`），脚本 fixture 才一删一增。
+
+**架构师亲跑**（`bash scripts/t106-diff.sh` → `EXIT=0`，`T106 acceptance: PASS`；`cargo test --lib` → **41 passed**，+6：点变更显示 diff、颜色来自 diff tokens、未跟踪文件全 added、打开文件回到编辑器、staged diff 走 HEAD..index、无选中不显示 diff）：
+
+- 真实二进制（repo：`a.txt` `one\ntwo`→`one\nTWO-EDITED`；`new.txt` 未跟踪），`--script` `{"type":"tap","key":"change-0"}` → tree 含 `diff-pane`/`diff-view`/`diff-title`（text `a.txt`），**无 `code-editor`**；listitem 行：`unchanged line 1: one` fill `#212326ff`、`removed line 2: two` fill `#484a4aff`（= `--diff-deleted`）、`added line 2: TWO-EDITED` fill `#294436ff`（= `--diff-inserted`）；`bar` fill `#868a91ff`（= `--gutter-deleted`）/`#549159ff`（= `--gutter-added`）。
+- 第二次 `--script` `tap change-1` → `diff-title` `new.txt`，行 `added line 1: brand new`，fill `#294436ff`（未跟踪 = 全 added）。
+- 架构师另拍 post-tap 截图 `/tmp/t106-diff-after-tap.png`（2400×1600）**目视确认**：中栏标题 `a.txt`，diff 区 `1 one` 灰底、`2 two` 暗红底、`2 TWO-EDITED` 暗绿底；左侧树、底部变更列表仍在。
+- 回归：t102 / t103 / t104 / t105 / t107 / t108 全部 exit 0。
