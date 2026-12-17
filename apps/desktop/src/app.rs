@@ -33,11 +33,11 @@
 
 use std::path::{Path, PathBuf};
 
-use rune::{Cx, El, ScrollSpec, col, row, text};
+use rune::{Cx, El, ScrollSpec, TextEdit, col, el, row, text};
 use rune_kit::shell::{
     PaneState, Sidebar, SidebarRow, SidebarSection, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip,
 };
-use rune_kit::{Button, Kit, KitCx, KitTheme};
+use rune_kit::{Button, CodeEditor, Kit, KitCx, KitTheme};
 
 use crate::engine::Engine;
 use crate::theme;
@@ -49,6 +49,21 @@ pub enum Route {
     Welcome,
     /// The workbench: left sidebar, centre editor area and bottom tab panel.
     Workbench,
+}
+
+/// One file open in the centre editor.
+pub struct OpenDoc {
+    /// Absolute path on disk.
+    pub abs: PathBuf,
+    /// Repository-relative path with `/` separators (display + git).
+    pub rel: String,
+    /// The editing model bound to the `CodeEditor`.
+    pub code: TextEdit,
+    /// Encoding the file was decoded with (`utf-8`, `gbk`, …); T-108 saves with it.
+    pub encoding: String,
+    pub has_bom: bool,
+    /// Whether the model differs from what is on disk (set by `CodeEditor::on_change`, cleared by a save).
+    pub dirty: bool,
 }
 
 /// The whole application state.
@@ -73,6 +88,10 @@ pub struct App {
     pub active_bottom: String,
     /// Display name of the open repository's branch: `main`-like, `detached`, or empty.
     pub branch: String,
+    /// The file currently open in the centre editor, if any.
+    pub open: Option<OpenDoc>,
+    /// Height in points given to the `CodeEditor`'s outer scroll viewport.
+    pub editor_height: f32,
 }
 
 impl App {
@@ -92,6 +111,8 @@ impl App {
             split_ratio: 0.72,
             active_bottom: "git".into(),
             branch: String::new(),
+            open: None,
+            editor_height: 480.0,
         }
     }
 }
@@ -142,6 +163,17 @@ pub fn open_project(s: &mut App, path: &Path) {
                 .ok()
                 .map(|b| b.head.unwrap_or_else(|| "detached".into()))
                 .unwrap_or_default();
+            s.open = None;
+            // GITRUNE_OPEN_FILE=<repo-relative path>: open one file right after the project
+            // (automation / snapshots; once the T-104 tree exists the real click path is the tree).
+            let open_rel = std::env::var_os("GITRUNE_OPEN_FILE").filter(|rel| !rel.is_empty());
+            if let Some(rel) = open_rel {
+                let root = s.engine.root().map(|p| p.to_path_buf());
+                if let Some(root) = root {
+                    let rel_path = PathBuf::from(rel);
+                    open_file(s, &root.join(rel_path));
+                }
+            }
             s.route = Route::Workbench;
         }
         Err(error) => {
@@ -156,6 +188,71 @@ pub fn open_recent(s: &mut App, index: usize) {
     if let Some(recent) = s.recents.get(index) {
         let path = recent.path.to_path_buf();
         open_project(s, &path);
+    }
+}
+
+/// Opens `abs` in the centre editor through the engine. Binary files and read errors leave the
+/// current document untouched and report through `status_message`.
+pub fn open_file(s: &mut App, abs: &Path) {
+    let loaded = match s.engine.load_text(abs) {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            s.status_message = format!("Cannot open {}: {error}", abs.display());
+            return;
+        }
+    };
+    if loaded.binary {
+        s.status_message = format!("Cannot open {}: binary file", abs.display());
+        return;
+    }
+    let rel = match s.engine.root().and_then(|root| abs.strip_prefix(root).ok()) {
+        Some(rel) => rel.to_string_lossy().replace('\\', "/"),
+        None => abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+    };
+    s.open = Some(OpenDoc {
+        abs: abs.to_path_buf(),
+        rel,
+        code: TextEdit::new(loaded.text),
+        encoding: loaded.encoding,
+        has_bom: loaded.has_bom,
+        dirty: false,
+    });
+    s.status_message.clear();
+}
+
+/// Title line above the editor: repo-relative path plus a dirty dot.
+fn editor_title(s: &App) -> String {
+    match &s.open {
+        Some(doc) => format!("{}{}", doc.rel, if doc.dirty { " •" } else { "" }),
+        None => String::new(),
+    }
+}
+
+/// The centre pane's body: the `CodeEditor` when a document is open, else the placeholder.
+fn center_body(s: &App, k: &Kit) -> El {
+    match &s.open {
+        Some(doc) => {
+            let lang = rune_kit::syntax::lang_for_path(&doc.rel).unwrap_or("auto");
+            CodeEditor::new(&doc.code)
+                .label("Editor")
+                .language(lang)
+                .line_numbers(true)
+                .height(s.editor_height)
+                .on_edit(|s: &mut App| &mut s.open.as_mut().expect("open doc").code)
+                .on_change(|s: &mut App, _tx| {
+                    if let Some(doc) = &mut s.open {
+                        doc.dirty = true;
+                    }
+                })
+                .build(k)
+                .key("code-editor")
+        }
+        None => col()
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .center()
+            .child(text("No file open").key("center-placeholder").font(k.ty.ui).color(k.c.text_muted)),
     }
 }
 
@@ -301,15 +398,30 @@ fn workbench(s: &App, k: &Kit) -> El {
         .fill(k.c.bg_deep)
         .key("pane-left");
 
-    // Centre: empty-editor placeholder; T-107 swaps in the CodeEditor area.
+    // Centre: titlebar plus the editor body (CodeEditor when a document is open).
     let center = col()
         .key("pane-center")
         .w_full()
         .h_full()
         .min_h(0.0)
         .fill(k.c.bg_base)
-        .center()
-        .child(text("No file open").key("center-placeholder").font(k.ty.ui).color(k.c.text_muted));
+        .child(
+            row()
+                .key("editor-titlebar")
+                .w_full()
+                .h(28.0)
+                .items_center()
+                .px(10.0)
+                .fill(k.c.bg_deep)
+                .child(text(editor_title(s)).key("editor-title").font(k.ty.small).color(k.c.text_muted)),
+        )
+        .child(
+            el().key("editor-host")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(center_body(s, k)),
+        );
 
     // Bottom: kit `TabStrip` over a keyed content area that follows the active tab.
     let bottom = col()
@@ -1068,5 +1180,132 @@ mod tests {
         );
         assert!(rt.overflow_warnings().is_empty(), "overflow warnings: {:?}", rt.overflow_warnings());
         assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    /// A workbench runtime on a repo containing `src/lib.rs` (Rust) and `notes.txt`; returns
+    /// (tempdir, repo, src path).
+    #[allow(clippy::type_complexity)]
+    fn editor_runtime(tag: &str) -> (tempfile::TempDir, PathBuf, PathBuf, Runtime<App>) {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base_dir.join(format!("repo-t107-{tag}"));
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::write(repo.join("src/lib.rs"), "fn main() {\n    let x = 42;\n    println!(\"{x}\");\n}\n").unwrap();
+        std::fs::write(repo.join("notes.txt"), "hello\n").unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let recents = base_dir.join(format!("recents-{tag}"));
+        let mut engine = Engine::new(recents.clone());
+        engine.open(&repo).unwrap();
+        drop(engine);
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        let src = repo.join("src/lib.rs");
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        (tmp, repo, src, rt)
+    }
+
+    #[test]
+    fn opening_a_file_shows_it_in_the_editor() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("open");
+        let disk = std::fs::read_to_string(&src).unwrap();
+        open_file(&mut rt.state, &src);
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        let doc = rt.state.open.as_ref().expect("doc open");
+        assert_eq!(doc.rel, "src/lib.rs");
+        assert_eq!(doc.code.text, disk);
+        assert_eq!(doc.encoding, "utf-8");
+        assert!(!doc.dirty);
+        let keys = keys(&live_elements(&rt));
+        assert!(keys.iter().any(|k| k == "code-editor"), "code-editor missing: {keys:?}");
+        assert!(keys.iter().any(|k| k == "input"), "input missing");
+        assert!(keys.iter().any(|k| k == "gutter-numbers"), "gutter missing");
+        assert!(!keys.iter().any(|k| k == "center-placeholder"), "placeholder must be gone");
+        let title = live_text(&rt, "editor-title");
+        assert!(title.contains("src/lib.rs"), "title {title:?}");
+        let editor = live_info(&rt, "code-editor").rect;
+        let center = live_info(&rt, "pane-center").rect;
+        println!("[T-107] opened rel=src/lib.rs editor.rect={editor:?} pane-center.rect={center:?} title={title:?}");
+        assert!(editor[3] <= center[3] + 0.5, "editor {editor:?} must fit pane-center {center:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+        assert!(rt.state.open.as_ref().unwrap().dirty == false);
+    }
+
+    #[test]
+    fn editor_input_visible_height_is_bounded() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("bounded");
+        open_file(&mut rt.state, &src);
+        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        let editor = live_info(&rt, "code-editor").rect;
+        let input = live_info(&rt, "input");
+        println!("[T-107] bounded: editor={editor:?} input.rect={:?} input.visible={:?}", input.rect, input.visible);
+        assert!(input.visible[3] > 0.0 && input.visible[3] <= editor[3] + 0.5, "input visible {:?} editor {editor:?}", input.visible);
+        assert!(rt.overflow_warnings().is_empty());
+    }
+
+    #[test]
+    fn editor_paints_syntax_keywords() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("syntax");
+        open_file(&mut rt.state, &src);
+        rt.set_srgb_blend(false);
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        let k = crate::theme::build(&rune_kit::KitEnv::new(true));
+        let kw = rune_kit::syntax::SyntaxTheme::from_kit(&k).color(rune_kit::syntax::Syntax::Keyword);
+        let glyphs = rt.instances.iter().filter(|i| i.params[1] == rune::render::KIND_GLYPH).count();
+        let keywords = rt.instances.iter().filter(|i| i.params[1] == rune::render::KIND_GLYPH
+            && (i.fill[0] - kw.r).abs() < 0.02 && (i.fill[1] - kw.g).abs() < 0.02 && (i.fill[2] - kw.b).abs() < 0.02).count();
+        println!("[T-107] syntax: glyph_instances={glyphs} keyword_coloured={keywords}");
+        assert!(glyphs > 0);
+        assert!(keywords > 0, "Rust keyword glyphs must be coloured with {kw:?}; glyphs={glyphs}");
+    }
+
+    #[test]
+    fn typing_reaches_the_model_and_marks_dirty() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, src, mut rt) = editor_runtime("type");
+        open_file(&mut rt.state, &src);
+        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        let before = rt.state.open.as_ref().unwrap().code.text.len();
+        let r = live_info(&rt, "input").rect;
+        let (x, y) = (r[0] + 8.0, r[1] + 8.0);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(0.0);
+        rt.key(KeyEvent { key: Key::Text("x".into()), mods: Mods::default() });
+        rt.frame(0.0);
+        let after = rt.state.open.as_ref().unwrap().code.text.len();
+        let dirty = rt.state.open.as_ref().unwrap().dirty;
+        let title = live_text(&rt, "editor-title");
+        println!("[T-107] typing: len {before} -> {after} dirty={dirty} title={title:?}");
+        assert_eq!(after, before + 1, "typed char must reach the TextEdit model");
+        assert!(dirty, "on_change must mark the document dirty");
+        assert!(title.contains('•'), "dirty dot must show in editor-title: {title:?}");
+    }
+
+    #[test]
+    fn binary_and_missing_files_report_errors() {
+        let (_tmp, repo, _src, mut rt) = editor_runtime("errors");
+        open_file(&mut rt.state, Path::new("/nonexistent/nope-t107.txt"));
+        assert!(rt.state.open.is_none(), "missing file must not open");
+        assert!(!rt.state.status_message.is_empty(), "missing file must report an error");
+        let bin = repo.join("bin.dat");
+        std::fs::write(&bin, [0u8, 1, 2, 3, 0, 0, 255]).unwrap();
+        open_file(&mut rt.state, &bin);
+        println!("[T-107] binary: open={} status={:?}", rt.state.open.is_some(), rt.state.status_message);
+        assert!(rt.state.open.is_none(), "binary file must not open");
+        assert!(rt.state.status_message.to_lowercase().contains("binary"), "status {:?}", rt.state.status_message);
     }
 }
