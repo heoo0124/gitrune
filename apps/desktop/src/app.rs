@@ -39,6 +39,7 @@ use rune_kit::shell::{
 };
 use rune_kit::{Button, CodeEditor, Kit, KitCx, KitTheme};
 use rune_kit::{FileNode, Tree, TreeItem, TreeModel};
+use rune_kit::diff::{DiffLook, DiffState, DiffView, parse};
 
 use crate::engine::Engine;
 use crate::theme;
@@ -65,6 +66,15 @@ pub struct OpenDoc {
     pub has_bom: bool,
     /// Whether the model differs from what is on disk (set by `CodeEditor::on_change`, cleared by a save).
     pub dirty: bool,
+}
+
+/// What the centre pane shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CentreView {
+    /// The `CodeEditor` when a document is open (or the "No file open" placeholder).
+    Editor,
+    /// The `DiffView` for `selected_change`.
+    Diff,
 }
 
 /// The whole application state.
@@ -101,6 +111,12 @@ pub struct App {
     pub changes: Vec<ide_vcs::FileStatus>,
     /// Which change row is selected (`rel_path`), picked to show its diff (T-106).
     pub selected_change: Option<String>,
+    /// Whether the centre pane shows the editor or the selected change's diff.
+    pub centre: CentreView,
+    /// The parsed diff rendered by `DiffView` (filled by [`show_diff`]).
+    pub diff: DiffState,
+    /// Whether the last parsed diff had no files (drives the "No changes to show" placeholder).
+    pub diff_empty: bool,
 }
 
 impl App {
@@ -125,6 +141,9 @@ impl App {
             tree: TreeModel::new().key("project-tree"),
             changes: Vec::new(),
             selected_change: None,
+            centre: CentreView::Editor,
+            diff: DiffState::default(),
+            diff_empty: true,
         }
     }
 }
@@ -176,6 +195,9 @@ pub fn open_project(s: &mut App, path: &Path) {
                 .map(|b| b.head.unwrap_or_else(|| "detached".into()))
                 .unwrap_or_default();
             s.open = None;
+            s.centre = CentreView::Editor;
+            s.diff = DiffState::default();
+            s.diff_empty = true;
             s.route = Route::Workbench;
             reload_tree(s);
             refresh_changes(s);
@@ -354,13 +376,93 @@ fn changes_list(s: &App, k: &Kit) -> El {
             .items_center()
             .fill(if selected { k.c.hover } else { k.c.bg_deep })
             .on_press(move |s: &mut App| {
-                s.selected_change = Some(rel.clone());
+                let rel = rel.clone();
+                show_diff(s, &rel);
             })
             .child(badge)
             .child(text(c.rel_path.clone()).key(format!("change-{i}-path")).font(k.ty.small).color(k.c.text_base));
         list = list.child(row_el);
     }
     list
+}
+
+/// Loads the diff of `rel` into `App::diff` and shows the diff view in the centre pane. A staged
+/// change with no working-tree change diffs HEAD..index (`staged = true`); otherwise it diffs
+/// the index against the working tree (untracked files come out as all-added).
+pub fn show_diff(s: &mut App, rel: &str) {
+    let staged = s
+        .changes
+        .iter()
+        .find(|c| c.rel_path == rel)
+        .map(|c| c.staged.is_some() && c.unstaged.is_none())
+        .unwrap_or(false);
+    match s.engine.diff_unified(rel, staged) {
+        Ok(patch) => {
+            let files = parse(&patch);
+            let added: usize = files.iter().map(|f| f.additions()).sum();
+            let removed: usize = files.iter().map(|f| f.deletions()).sum();
+            s.diff_empty = files.is_empty();
+            s.diff = DiffState::new(files);
+            s.selected_change = Some(rel.to_owned());
+            s.centre = CentreView::Diff;
+            s.status_message = format!("{rel}: +{added} -{removed}");
+        }
+        Err(error) => {
+            s.status_message = format!("Diff failed for {rel}: {error}");
+        }
+    }
+}
+
+/// The diff palette: GitRune's `--diff-inserted*` / `--diff-deleted*` tokens drive the added and
+/// removed tints so the view matches 0.1.39's colours (H5: colours come from tokens.css only).
+fn diff_look(k: &Kit) -> DiffLook {
+    let t = crate::theme::tokens_of(k);
+    DiffLook::from_kit(k)
+        .added(t.diff_inserted, t.diff_inserted_stripe, t.diff_inserted_stripe)
+        .added_bar(t.gutter_added)
+        .removed(t.diff_deleted, t.diff_deleted_stripe, t.diff_deleted_stripe)
+        .removed_bar(t.gutter_deleted)
+}
+
+/// The centre pane when [`CentreView::Diff`] is active: a title line and the kit `DiffView`.
+fn diff_pane(s: &App, k: &Kit) -> El {
+    let title = s.selected_change.clone().unwrap_or_default();
+    col()
+        .key("diff-pane")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .fill(k.c.bg_base)
+        .child(
+            row()
+                .key("diff-titlebar")
+                .w_full()
+                .h(28.0)
+                .items_center()
+                .px(10.0)
+                .fill(k.c.bg_deep)
+                .child(text(title).key("diff-title").font(k.ty.small).color(k.c.text_muted)),
+        )
+        .child(
+            el()
+                .key("diff-host")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(if s.diff_empty {
+                    col()
+                        .w_full()
+                        .h_full()
+                        .min_h(0.0)
+                        .center()
+                        .child(text("No changes to show").key("diff-empty").font(k.ty.ui).color(k.c.text_muted))
+                } else {
+                    DiffView::new(|s: &App| &s.diff, |s: &mut App| &mut s.diff)
+                        .key("diff-view")
+                        .look(diff_look(k))
+                        .build(s, k)
+                }),
+        )
 }
 
 /// Opens `abs` in the centre editor through the engine. Binary files and read errors leave the
@@ -389,6 +491,7 @@ pub fn open_file(s: &mut App, abs: &Path) {
         has_bom: loaded.has_bom,
         dirty: false,
     });
+    s.centre = CentreView::Editor;
     s.status_message.clear();
 }
 
@@ -444,6 +547,9 @@ fn editor_title(s: &App) -> String {
 
 /// The centre pane's body: the `CodeEditor` when a document is open, else the placeholder.
 fn center_body(s: &App, k: &Kit) -> El {
+    if s.centre == CentreView::Diff {
+        return diff_pane(s, k);
+    }
     match &s.open {
         Some(doc) => {
             let lang = rune_kit::syntax::lang_for_path(&doc.rel).unwrap_or("auto");
@@ -1881,5 +1987,102 @@ mod tests {
         refresh_changes(&mut rt.state);
         rt.frame(0.0);
         assert!(rt.state.selected_change.is_none(), "selection cleared when {sel} is no longer changed");
+    }
+
+    #[test]
+    fn clicking_a_change_shows_its_diff() {
+        let (_tmp, _repo, mut rt) = changes_runtime("diff");
+        rt.try_click("change-0").expect("clicking the modified-file row");
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        assert_eq!(rt.state.centre, CentreView::Diff, "clicking a change switches the centre pane to the diff");
+        assert_eq!(rt.state.selected_change.as_deref(), Some("a.txt"));
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        println!("[T-106] keys after click change-0: {ks:?}");
+        assert!(ks.iter().any(|k| k == "diff-view"), "diff-view missing: {ks:?}");
+        assert!(ks.iter().any(|k| k == "diff-title"), "diff-title missing");
+        assert_eq!(live_text(&rt, "diff-title"), "a.txt");
+        assert!(!ks.iter().any(|k| k == "code-editor"), "editor must be replaced by the diff");
+        let labels: Vec<String> = els.iter().filter(|e| e.role == "listitem").filter_map(|e| e.label.clone()).collect();
+        println!("[T-106] diff row labels: {labels:?}");
+        assert!(labels.iter().any(|l| l.starts_with("added line")), "no added-line row: {labels:?}");
+        assert!(labels.iter().any(|l| l.starts_with("unchanged line")), "no context row: {labels:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn diff_colours_come_from_the_diff_tokens() {
+        let (_tmp, _repo, mut rt) = changes_runtime("diff-colors");
+        rt.try_click("change-0").unwrap(); rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        let k = theme::build(&rune_kit::KitEnv::new(true));
+        let t = crate::theme::tokens_of(&k);
+        let els = live_elements(&rt);
+        // The 3pt bar inside each diff row carries look.add.bar / look.del.bar.
+        let bars: Vec<&ElementInfo> = els.iter().filter(|e| e.key.as_deref() == Some("bar")).collect();
+        let fills: Vec<String> = bars.iter().map(|b| b.fill.hex()).collect();
+        println!("[T-106] bar fills={fills:?} gutter_added={} gutter_deleted={}", t.gutter_added.hex(), t.gutter_deleted.hex());
+        assert!(fills.iter().any(|f| *f == t.gutter_added.hex()), "no added bar with --gutter-added: {fills:?}");
+        // the modified file has no removed line here, so only the added bar must appear
+        // (if the fixture ever gains a removed line, this assertion simply finds its colour too)
+        let added_rows: Vec<&ElementInfo> = els.iter().filter(|e| e.role == "listitem" && e.label.as_deref().is_some_and(|l| l.starts_with("added line"))).collect();
+        let ctx_rows: Vec<&ElementInfo> = els.iter().filter(|e| e.role == "listitem" && e.label.as_deref().is_some_and(|l| l.starts_with("unchanged line"))).collect();
+        assert!(!added_rows.is_empty() && !ctx_rows.is_empty());
+        let added_fill = added_rows[0].fill.hex();
+        let ctx_fill = ctx_rows[0].fill.hex();
+        println!("[T-106] added row fill={added_fill} context row fill={ctx_fill}");
+        assert_ne!(added_fill, ctx_fill, "added rows must be tinted differently from context rows");
+    }
+
+    #[test]
+    fn untracked_file_diff_is_all_added() {
+        let (_tmp, _repo, mut rt) = changes_runtime("diff-untracked");
+        rt.try_click("change-1").unwrap(); rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        assert_eq!(rt.state.centre, CentreView::Diff);
+        assert_eq!(rt.state.selected_change.as_deref(), Some("new.txt"));
+        let labels: Vec<String> = live_elements(&rt).iter().filter(|e| e.role == "listitem").filter_map(|e| e.label.clone()).collect();
+        println!("[T-106] untracked diff labels: {labels:?}");
+        assert!(labels.iter().any(|l| l.starts_with("added line 1")), "untracked file must show its line as added: {labels:?}");
+    }
+
+    #[test]
+    fn opening_a_file_switches_back_to_the_editor() {
+        let (_tmp, repo, mut rt) = changes_runtime("diff-back");
+        rt.try_click("change-0").unwrap(); rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        assert_eq!(rt.state.centre, CentreView::Diff);
+        open_file(&mut rt.state, &repo.join("a.txt"));
+        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        assert_eq!(rt.state.centre, CentreView::Editor, "opening a file returns to the editor");
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "code-editor"), "code-editor missing: {ks:?}");
+        assert!(!ks.iter().any(|k| k == "diff-view"), "diff must be gone: {ks:?}");
+    }
+
+    #[test]
+    fn diff_of_a_staged_change_diffs_head_against_index() {
+        let (_tmp, repo, mut rt) = changes_runtime("diff-staged");
+        // stage the modified file: now staged=Modified and unstaged=None (clean index..worktree)
+        git(&repo, &["add", "a.txt"]);
+        refresh_changes(&mut rt.state);
+        rt.frame(0.0);
+        let a = rt.state.changes.iter().find(|c| c.rel_path == "a.txt").expect("a.txt still changed (staged)");
+        assert_eq!(a.staged, Some(ide_vcs::ChangeKind::Modified), "a.txt must be staged-modified");
+        assert_eq!(a.unstaged, None);
+        show_diff(&mut rt.state, "a.txt");
+        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        let labels: Vec<String> = live_elements(&rt).iter().filter(|e| e.role == "listitem").filter_map(|e| e.label.clone()).collect();
+        println!("[T-106] staged diff labels: {labels:?}");
+        assert!(labels.iter().any(|l| l.starts_with("added line")), "staged diff must show the added line: {labels:?}");
+    }
+
+    #[test]
+    fn diff_without_selection_is_not_shown() {
+        let (_tmp, _repo, rt) = changes_runtime("diff-none");
+        assert_eq!(rt.state.centre, CentreView::Editor);
+        let ks = keys(&live_elements(&rt));
+        assert!(!ks.iter().any(|k| k == "diff-view"));
     }
 }
