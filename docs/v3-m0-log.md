@@ -367,3 +367,14 @@ fixture = `crates/ide-vcs/src/{status,lib,history,write,cli}.rs` 用 `include_st
 ### 5.3 M0 最终判定
 
 9/9 任务全部有 T1/T2 证据，**含此前两处屏幕目视项**；无遗留未验证项。
+
+---
+
+## 6. M1 启动记录（2026-12-17 08:52 起）
+
+用户 08:52 回复「好的进入M1」。架构师：
+
+1. 复核 M0 两个屏幕遗留项（会话已解锁）→ 已补验，见 §5。M0 无未验证项。
+2. 探针证明引擎可复用：`ide-vcs`/`ide-vfs`/`ide-workspace` 作为 `apps/desktop` 的 path 依赖可编译（`cargo build -p ide-vcs` 25.8s、`-p ide-vfs` 4.3s、`-p ide-workspace` 14.3s；探针改动已回滚）。
+3. 写 `docs/v3-m1-design.md`（M1 设计契约：engine.rs 签名、app.rs 状态、8 步 ↔ 任务 ↔ 元素 key、任务顺序），提交 `36e8c1d`。
+4. 派 **T-101**（`t101-engine`，qoder/dfmodel）：`apps/desktop/src/engine.rs` 同步引擎门面 + 7 个 T1 单测。进行中。
