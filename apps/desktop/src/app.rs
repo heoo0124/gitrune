@@ -75,6 +75,8 @@ pub enum CentreView {
     Editor,
     /// The `DiffView` for `selected_change`.
     Diff,
+    /// The per-line blame list for the active document (Tools → Blame; T-302).
+    Blame,
 }
 
 /// The whole application state.
@@ -153,6 +155,12 @@ pub struct App {
     pub nav_forward: Vec<(CentreView, Option<String>, Option<String>)>,
     /// Last Tools → Worktrees… listing (one line per worktree) shown in `status_message`.
     pub worktrees_status: String,
+    /// Per-line blame of the file shown by Tools → Blame (T-302).
+    pub blame_lines: Vec<ide_vcs::BlameLine>,
+    /// Repository-relative path the blame belongs to (empty when none).
+    pub blame_rel: String,
+    /// Blame read error, shown in place of the list.
+    pub blame_error: String,
     // —— Settings window state (T-203; the T-007 probe page bound to the real app) ——
     /// Selected settings category id (`appearance`, `editor`, …).
     pub settings_selected: &'static str,
@@ -230,6 +238,9 @@ impl App {
             nav_back: Vec::new(),
             nav_forward: Vec::new(),
             worktrees_status: String::new(),
+            blame_lines: Vec::new(),
+            blame_rel: String::new(),
+            blame_error: String::new(),
             settings_selected: "appearance",
             settings_font_size: 13.0,
             settings_tab_size: 4,
@@ -324,6 +335,9 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.nav_back.clear();
             s.nav_forward.clear();
             s.worktrees_status.clear();
+            s.blame_lines.clear();
+            s.blame_rel.clear();
+            s.blame_error.clear();
             // GITRUNE_OPEN_FILE=<repo-relative path>: open one file right after the project
             // (automation / snapshots; once the T-104 tree exists the real click path is the tree).
             let open_rel = std::env::var_os("GITRUNE_OPEN_FILE").filter(|rel| !rel.is_empty());
@@ -696,6 +710,36 @@ pub fn show_diff(s: &mut App, rel: &str) {
     }
 }
 
+/// Tools → Blame: reads the active document's per-line blame into `App::blame_*` and shows it
+/// in the centre pane (`CentreView::Blame`). Uses the edited buffer when it has unsaved edits.
+pub fn show_blame(s: &mut App) {
+    let Some(doc) = s.current() else {
+        s.status_message = "Blame: no file open".into();
+        return;
+    };
+    let abs = doc.abs.clone();
+    let rel = doc.rel.clone();
+    let text = if doc.dirty { Some(doc.code.text.clone()) } else { None };
+    match s.engine.blame(&abs, text.as_deref(), None) {
+        Ok(lines) => {
+            s.blame_rel = rel.clone();
+            s.status_message = format!("Blame {rel}: {} lines", lines.len());
+            s.blame_lines = lines;
+            s.blame_error.clear();
+            push_nav(s);
+            s.centre = CentreView::Blame;
+        }
+        Err(error) => {
+            s.blame_error = error.clone();
+            s.blame_lines.clear();
+            s.blame_rel = rel.clone();
+            s.status_message = format!("Blame failed for {rel}: {error}");
+            push_nav(s);
+            s.centre = CentreView::Blame;
+        }
+    }
+}
+
 /// Snapshot of "where the centre is" for Navigate → Back / Forward.
 fn nav_point(s: &App) -> (CentreView, Option<String>, Option<String>) {
     (s.centre, s.current().map(|d| d.rel.clone()), s.selected_change.clone())
@@ -796,6 +840,52 @@ fn diff_pane(s: &App, k: &Kit) -> El {
                         .build(s, k)
                 }),
         )
+}
+
+/// The centre pane when [`CentreView::Blame`] is active (T-302): one row per line --
+/// short commit id, author, commit summary, line number.
+fn blame_pane(s: &App, k: &Kit) -> El {
+    let panel = col()
+        .key("blame-pane")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .fill(k.c.bg_base)
+        .child(
+            row()
+                .key("blame-titlebar")
+                .w_full()
+                .h(28.0)
+                .items_center()
+                .px(10.0)
+                .fill(k.c.bg_deep)
+                .child(text(format!("Blame — {}", s.blame_rel)).key("blame-title").font(k.ty.small).color(k.c.text_muted)),
+        );
+    if !s.blame_error.is_empty() {
+        return panel.child(
+            text(format!("Blame failed: {}", s.blame_error)).key("blame-error").font(k.ty.ui).color(k.c.danger.fg),
+        );
+    }
+    let mut list = col().key("blame-list").w_full().grow(1.0).min_h(0.0).gap(1.0);
+    for (i, line) in s.blame_lines.iter().enumerate() {
+        let short: String = line.commit.chars().take(7).collect();
+        let uncommitted = line.commit.chars().all(|c| c == '0');
+        list = list.child(
+            row()
+                .key(format!("blame-row-{i}"))
+                .w_full()
+                .h(20.0)
+                .px(8.0)
+                .gap(8.0)
+                .items_center()
+                .fill(if i % 2 == 0 { k.c.bg_deep } else { k.c.bg_base })
+                .child(text(format!("{i:>4}")).key(format!("blame-row-{i}-line")).font(k.ty.mono).color(k.c.text_faint))
+                .child(text(if uncommitted { "--------".to_owned() } else { short }).key(format!("blame-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted))
+                .child(text(line.author.clone()).key(format!("blame-row-{i}-author")).font(k.ty.small).color(k.c.text_base))
+                .child(text(line.summary.clone()).key(format!("blame-row-{i}-summary")).font(k.ty.small).color(k.c.text_muted)),
+        );
+    }
+    panel.child(list)
 }
 
 /// Opens `abs` in the centre editor through the engine. Binary files and read errors leave the
@@ -1110,6 +1200,9 @@ pub fn step_match(s: &mut App, forward: bool) {
 
 /// The centre pane's body: the `CodeEditor` when a document is open, else the placeholder.
 fn center_body(s: &App, k: &Kit) -> El {
+    if s.centre == CentreView::Blame {
+        return blame_pane(s, k);
+    }
     if s.centre == CentreView::Diff {
         return diff_pane(s, k);
     }
@@ -3744,5 +3837,75 @@ mod tests {
         settle(&mut rt);
         println!("[T-301] runtime ⇧⌘S: disk={:?}", std::fs::read_to_string(&src).unwrap());
         assert_eq!(std::fs::read_to_string(&src).unwrap(), "// runtime save all\n", "⇧⌘S wrote the active document");
+    }
+
+    #[test]
+    fn tools_blame_shows_one_row_per_line_and_back_returns_to_the_editor() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("t302-blame");
+        std::fs::write(&src, "fn one() {}\nfn two() {}\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "two lines"]);
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        assert_eq!(rt.state.centre, CentreView::Editor);
+        assert!(fire_menu(&mut rt.state, "Tools/Blame"), "Tools/Blame action fires");
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        println!("[T-302] after blame: centre={:?} len={} keys sample={:?}", rt.state.centre, rt.state.blame_lines.len(), ks.iter().filter(|k| k.starts_with("blame")).take(14).collect::<Vec<_>>());
+        assert_eq!(rt.state.centre, CentreView::Blame);
+        assert_eq!(rt.state.blame_lines.len(), 2, "one BlameLine per line: {:?}", rt.state.blame_lines);
+        assert_eq!(rt.state.blame_rel, "src/lib.rs");
+        for k in ["blame-pane", "blame-titlebar", "blame-title", "blame-list", "blame-row-0", "blame-row-0-id", "blame-row-0-author", "blame-row-0-summary", "blame-row-1", "blame-row-1-line"] {
+            assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
+        }
+        let id0 = live_text(&rt, "blame-row-0-id");
+        let author0 = live_text(&rt, "blame-row-0-author");
+        let summary0 = live_text(&rt, "blame-row-0-summary");
+        println!("[T-302] blame row 0: id={id0:?} author={author0:?} summary={summary0:?}");
+        assert_eq!(author0, "Test", "author from the fixture commit");
+        assert_eq!(summary0, "two lines", "summary from the fixture commit");
+        assert_eq!(id0.len(), 7, "short commit id is 7 chars: {id0:?}");
+        assert!(rt.state.status_message.contains("Blame src/lib.rs"), "status: {:?}", rt.state.status_message);
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        // Navigate → Back returns to the editor; Forward returns to the blame list
+        assert!(fire_menu(&mut rt.state, "Navigate/Back"));
+        settle(&mut rt);
+        assert_eq!(rt.state.centre, CentreView::Editor, "Back from blame returns to the editor");
+        assert!(!keys(&live_elements(&rt)).iter().any(|k| k == "blame-pane"), "blame-pane gone after Back");
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "code-editor"), "the editor is back");
+        assert!(fire_menu(&mut rt.state, "Navigate/Forward"));
+        settle(&mut rt);
+        assert_eq!(rt.state.centre, CentreView::Blame, "Forward returns to the blame view");
+    }
+
+    #[test]
+    fn blame_with_no_file_open_reports_and_stays_in_the_editor() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("t302-nofile");
+        assert!(rt.state.current().is_none());
+        assert!(fire_menu(&mut rt.state, "Tools/Blame"));
+        settle(&mut rt);
+        println!("[T-302] blame with no file: centre={:?} status={:?}", rt.state.centre, rt.state.status_message);
+        assert_eq!(rt.state.centre, CentreView::Editor, "no document: stays in the editor placeholder");
+        assert!(rt.state.status_message.contains("no file open"), "status: {:?}", rt.state.status_message);
+        assert!(!keys(&live_elements(&rt)).iter().any(|k| k == "blame-pane"));
+    }
+
+    #[test]
+    fn blame_shows_uncommitted_buffer_lines_as_not_committed() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("t302-dirty");
+        std::fs::write(&src, "fn one() {}\n").unwrap();
+        git(&_repo, &["add", "-A"]);
+        git(&_repo, &["commit", "-q", "-m", "one line"]);
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        // edit the buffer without saving (dirty): the blame uses the in-memory text
+        rt.state.current_mut().unwrap().code.replace_text("fn one() {}\nfn added_in_buffer() {}\n");
+        rt.state.current_mut().unwrap().dirty = true;
+        show_blame(&mut rt.state);
+        settle(&mut rt);
+        println!("[T-302] dirty blame: {:?}", rt.state.blame_lines.iter().map(|l| (l.author.clone(), l.summary.clone())).collect::<Vec<_>>());
+        assert_eq!(rt.state.blame_lines.len(), 2, "two lines in the edited buffer");
+        assert_eq!(rt.state.blame_lines[0].summary, "one line", "committed line is attributed");
+        assert!(!rt.state.blame_lines[1].commit.chars().any(|c| c != '0'), "the buffer-only line has the all-zero commit: {:?}", rt.state.blame_lines[1]);
     }
 }

@@ -137,6 +137,13 @@ impl Engine {
         self.project()?.repo.commit(message, false, false).map_err(|e| e.to_string())
     }
 
+    /// Per-line blame of `abs` (repository file). `text` is the in-memory buffer when the
+    /// editor has unsaved edits (None blames the file on disk); `revision` None = HEAD.
+    pub fn blame(&self, abs: &Path, text: Option<&str>, revision: Option<&str>) -> EngineResult<Vec<ide_vcs::BlameLine>> {
+        let p = self.project()?;
+        p.repo.blame(abs, text, revision, encoding_rs::UTF_8).map_err(|e| e.to_string())
+    }
+
     // ---- remotes / worktrees (T-207) ----
 
     /// Fetches all remotes (pruning deleted branches). Progress lines are ignored here.
@@ -524,5 +531,32 @@ mod tests {
         engine.pull(false).expect("pull");
         assert!(work.join("b.txt").is_file(), "pull fast-forwarded b.txt into the working tree");
         println!("[T-207] fetch+pull brought b.txt: {:?}", std::fs::read_to_string(work.join("b.txt")));
+    }
+
+    #[test]
+    fn blame_attributes_each_line_to_its_commit() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        write_file(&repo_dir.join("a.txt"), "one\ntwo\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "first"]);
+        write_file(&repo_dir.join("a.txt"), "one\ntwo\nthree\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "second"]);
+        let mut engine = Engine::new(base_dir.join("recents"));
+        engine.open(&repo_dir).unwrap();
+        let lines = engine.blame(&repo_dir.join("a.txt"), None, None).unwrap();
+        println!("[T-302] blame lines={:?}", lines.iter().map(|l| (l.commit.chars().take(7).collect::<String>(), l.author.clone(), l.summary.clone())).collect::<Vec<_>>());
+        assert_eq!(lines.len(), 3, "one BlameLine per line: {lines:?}");
+        assert_eq!(lines[0].summary, "first");
+        assert_eq!(lines[1].summary, "first");
+        assert_eq!(lines[2].summary, "second");
+        assert_eq!(lines[0].author, "Test");
+        // unsaved text passed as `current_text` is blamed too (3 lines, the new one uncommitted)
+        let with_edit = engine.blame(&repo_dir.join("a.txt"), Some("one\ntwo\nthree\nfour\n"), None).unwrap();
+        println!("[T-302] blame with in-memory edit: {:?}", with_edit.iter().map(|l| l.author.clone()).collect::<Vec<_>>());
+        assert_eq!(with_edit.len(), 4, "the in-memory buffer is blamed: {with_edit:?}");
     }
 }
