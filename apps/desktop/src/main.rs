@@ -1,35 +1,23 @@
-//! GitRune on Rune — the v3 shell's application entry point.
-//!
-//! This is the skeleton M1's T-101 grows on: one window, the "GitRune" title, and the dark
-//! appearance of 0.1.39 read from `tok::theme(true)`. No menus, no theme module, no features:
-//! it exists so the Rune pin, the window and the headless `--snap` / `--tree` tooling the
-//! acceptance script drives are proved to work before product code lands on top.
+//! GitRune on Rune — the v3 desktop entry point: the `gitrune-desktop` binary hosts the app in
+//! [`gitrune_desktop::app`] (welcome page -> workbench). Keep this file thin: state and view live in the library.
 
 #![forbid(unsafe_code)]
 
-use rune::tok::{self, type_};
-use rune::{AppSpec, Cx, El, col, text};
-
-/// The window's state. Empty until T-101 hangs the workbench off it.
-#[derive(Default)]
-struct App;
-
-fn view(_: &App, _: &mut Cx<App>) -> El {
-    let t = tok::theme(true);
-    col()
-        .w_full()
-        .h_full()
-        .center()
-        .fill(t.bg)
-        .child(text("GitRune").font(type_::TITLE).color(t.text))
-}
+use gitrune_desktop::app;
+use rune::{App, AppSpec};
 
 fn main() {
-    // Start Metal and the render pipelines before AppKit does, so a cold launch isn't spent
-    // compiling shaders once the window is already up.
+    // 预热 Metal/渲染管线（M0 T-009 已验证）。
     rune::prewarm_gpu();
-    rune::run(AppSpec {
+    let mut state = app::App::new(app::recents_dir_from_env());
+    // `rune::extra_args()` parses the process arguments on first read (leaving Rune's own
+    // `--snap`/`--tree`/`--size`/… flags out), so `--open <path>` is available before `run`.
+    if let Some(path) = app::open_arg(rune::extra_args()) {
+        app::open_project(&mut state, &path);
+    }
+    let spec = AppSpec {
         min_size: Some((900.0, 600.0)),
-        ..AppSpec::new("GitRune", (1200.0, 800.0), App::default, view)
-    });
+        ..AppSpec::new("GitRune", (1200.0, 800.0), || unreachable!(), app::view)
+    };
+    App::new(spec).with_state(state).run();
 }
