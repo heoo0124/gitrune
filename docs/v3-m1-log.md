@@ -291,3 +291,16 @@ test result: ok. 7 passed; 0 failed
 - 真实二进制 `--script` 6×wheel(-600)（t 0.50…1.50）：`frame cpu p99 119.713 ms, over budget 3 of 150 frames`、`animating frames 20 (cpu p50 4.112 p95 118.502 ms)`、`max RSS 112.5–118 MB`、`real 1.00 s`；滚动后 `gutter.y 100 → -3500`、`input.y -3500`、`scroll.rect [240,92,960,480]` 仍 480、`gutter.text.len` 仍 108899、`warnings []`。
   **R-10 结论（如实记）**：`CodeEditor`（pin 0519b5b2）不虚拟化：内部 input/gutter 是**全内容高布局盒**（2 万行 = 360,018pt，行号 10.9 万字符全量布局），由外层 480pt `scroll` 视口裁剪。20k 行**可打开、可滚动、不崩**：debug 构建首帧 ~463 ms、内存 ~100 MB（滚动时 ~112–118 MB）；**滚轮滚动期间帧耗超 16.67 ms 预算**（p99 ~120 ms，30 帧中 3 帧超预算）。优化方向（M3+ 候选）：只读大文件用 `CodeView` 或分段虚拟化查看器，或在 `CodeEditor` 上做行窗口。**不阻塞 M2 出口**（「不卡」= 不崩不挂起；如实记帧耗数据）。
   **回归**：t102…t110 + t201 + t202 + t203 + t204 + t205 + t207 全部 exit 0。提交见 git log。
+
+## T-208 验收记录（2026-12-17 12:57）M2 集成验收
+
+**执行**：架构师亲写 `scripts/t208-m2-integration.sh`（227 行）并亲跑全量（`bash scripts/t208-m2-integration.sh` → EXIT=0，2m14s；81 单测 / 5 组全链 / 16 回归）。**过程中发现并修复 1 个 M1 遗留 bug**（`app.rs` `save_current`）：⌘S 保存后不刷新 `App.changes`，切到 Commit tab 直接点 Commit 会答「Nothing to commit」（用户真实路径：编辑→保存→切 Commit→提交 会卡住）。修复：`save_current` 成功后调 `refresh_changes(s)`（+1 行，评论注明 T-208）；补断言到 `cmd_s_saves_the_model_to_disk` 并新增 `t208_save_then_commit_from_the_commit_tab_commits_the_saved_file`（**81 passed** = 80 + 1）。提交 `6a59e6f`。
+**5 组全链（真实二进制 `--script`，每组独立会话）**：
+
+- **A M1 链路**：tap 树展开 src → tap src/lib.rs → tap code-editor → type `// edited` → ⌘S → tap t-commit → tap commit-message → type `m2 integration commit` → tap btn-commit → tap t-log → git log 有该提交、磁盘含 `// edited`、Log tab 2 行且最新行为该提交（`log rows = 2`）。
+- **B 菜单+工具窗**：`View/ToggleBottomPanel` → `pane-bottom`/`split-center-bottom` 离开树、`pane-center` 高 +>100；`View/ToggleSidebar` → `pane-center x=0 宽 >1100`；`View/ZoomIn` → viewport <1200 且 workbench-root 缩；`View/ZoomIn`+`View/ZoomOut` → viewport 回 1200；`Git/Commit` → commit-panel；`Tools/GitLog` → log-panel；warnings 全 `[]`。
+- **C 编辑器**：打开 src/lib.rs 再 src/main.rs → `editor-tabs` + `t-src/lib.rs` + `t-src/main.rs`，`editor-title` 是 `src/main.rs`；`Edit/Find` + 输入 `main` → FindBar status 子树 `1 of 1`。
+- **D Git 动作+对话框+设置窗口**：`Tools/Worktrees` → status `Worktrees: … (main)`；`Git/Push` → status `Pushed` 且 bare remote `branch --list` 有 `main`；`File/OpenProject` + `file-dialog <repo2>` → `workbench-root-path` 含 repo2；`File/Settings` + `--window settings` → 设置窗口树含 `settings-root/settings-nav/nav-appearance/btn-theme-next/settings-title`、warnings `[]`。
+- **E 大文件**：`GITRUNE_OPEN_FILE=big.rs` → tab `t-big.rs`、`scroll` 480pt、`input` 360,018pt、模型 768,890 字节、warnings `[]`。
+  **回归**：t102…t110 + t201 + t202 + t203 + t204 + t205 + t207 + t206 全部 exit 0。
+  **M2 出口对照**（docs/v3-plan.md §M2）：菜单栏 8 项可用 ✅（T-201/T-207，23 actions）· 工具窗可切可折叠 ✅（T-202）· 设置窗口可用 ✅（T-203）· 编辑器补齐（行号/查找/多标签）✅（T-107 行号、T-205 查找、T-204 多标签）· 大文件不卡 ✅ 如实记（T-206：20k 行可开可滚不崩；debug 首帧 ~463ms、RSS ~100MB；R-10 不虚拟化，滚动帧耗 p99 ~120ms，3/150 帧超预算，优化留 M3+）。**M2 完成。**
