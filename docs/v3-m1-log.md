@@ -390,3 +390,21 @@ test result: ok. 7 passed; 0 failed
 - 快捷键 ✅（T-301）· Blame ✅（T-302）· Stash（≈shelf）✅（T-303）· Changelist ✅（T-304）· 冲突/merge·rebase Continue·Abort·Skip ✅（T-305）· PR（best effort，gh CLI）✅（T-306）· 集成验收 ✅（T-307）
 - 已知边界/未做：M3 设计里没把独立「rebase 对话框」做成 UI（操作层的 rebase 走 `engine.rebase_onto`，冲突时可 Continue/Abort；但菜单里没有 Rebase 入口——`Git/Rebase` 未加；如实记）；Shelf 文件级 `ide_vcs::shelf`（`/shelf`、patch 导入）未接 UI，只做了 git stash（T-303）；PR 只列不改（无创建/合并）。
   **M3 完成 → 进入 M4 交付**（docs/v3-plan.md §M4：全新克隆可构建 → 打包 `.app` → 替换安装 → **最后**删 Tauri）。
+
+
+## M4 交付记录（2026-12-17 14:25）—— **完成（按用户 14:07 指示改为并存）**
+
+**用户指令**（钉钉群 14:07:34，架构师 14:11 回群确认并写进 `docs/v3-m4-design.md`）：「等下 现有的GitRune.app应用先别给我删了 新旧都保留」→ **旧 Tauri `GitRune.app` 原样保留**；新 rune 版另装 `GitRune-Rune.app`；**Tauri 源码/缓存不删**。`docs/v3-m4-delivery.md` 是交付说明（构建/打包/安装/回滚/已知边界）。
+**T-401 全新克隆可构建**：`git clone --branch rune-v3 . /tmp/gitrune-m4-fresh`（HEAD `9c6dfe8`，工作区 0 改动）→ `cargo build --release --bin gitrune-desktop` → `Finished release profile in 3m17s`、EXIT=0、产物 60,641,968 字节 → `--tree` exit 0、`title GitRune`、`warnings []`、102 elements、release 帧耗 p99 11.6 ms。
+  - **发现并修复**：release 构建下 rune 的 `--tree`/`--script` 被 `debug_assertions` 门控（`crates/rune/src/tooling/args.rs:159`），不加 `tooling` feature 的 release 二进制忽略 `--tree` 开真窗口挂住（sample 证实卡在 `NSApplication run`）→ `apps/desktop/Cargo.toml` 的 rune features 加 `"tooling"`（提交 `9c6dfe8`）；debug `cargo test --lib` 仍 **105 passed**；release `--tree` 正常。
+**T-402 打包**：`apps/desktop/scripts/build-macos-app.sh`（提交 `8dfd674`）→ `dist/GitRune-Rune.app`（58 MB，`CFBundleIdentifier dev.gitrune.rune`、`CFBundleExecutable gitrune-rune`、`0.1.44`、build `102`、`icon.icns`、`codesign -dv` → `Format=app bundle with Mach-O thin (arm64) Signature=adhoc`、`--verify` valid）；bundle 内二进制 `--tree` exit 0 / 102 elements / warnings `[]`。
+**T-403 并存安装**：`ditto dist/GitRune-Rune.app /Applications/GitRune-Rune.app`；`codesign --verify` valid；`--tree` exit 0；`open -a /Applications/GitRune-Rune.app --args --open <repo>` → 进程 `GitRune-Rune.app/Contents/MacOS/gitrune-rune --open …` 起来（4s 后确认，随后 kill）。旧 `/Applications/GitRune.app` 二进制 sha256 `a2b74f3b…b98208`、mtime `Nov 12 18:33:15 2026` 与安装前一致；`/Applications` 下 **GitRune.app + GitRune-Rune.app 并存**。
+**T-404 删 Tauri：取消**（用户指示）——`src/`、`src-tauri/`、`node_modules/`、`target/`（4.8 GB）未删。
+**T-405 交付文档**：`docs/v3-m4-delivery.md`（提交 `a87f372`）。
+**已知边界**：ad-hoc 签名（未公证/未做 dmg）；release 启用 rune `tooling`（体积 60.6 MB）；功能边界见 M3 记录（无独立 Rebase 菜单入口、shelf 文件级未接 UI、PR 只列不改；R-10 不虚拟化）；临时克隆 `/tmp/gitrune-m4-fresh` 1.2 GB 与构建缓存清理由用户决定。
+
+## 总结（2026-12-17 14:25）
+
+- **M0 9/9 · M1 11/11 · M2 8/8 · M3 7/7 · M4 5/5（含改并存）** = **40/40**。
+- 代码：`apps/desktop`（rune 桌面应用）——`app.rs` ~4300 行、`engine.rs` ~1000 行、`menu.rs` ~300 行、`settings.rs` 353 行、`theme.rs`；**105 个单测**；**24 个验收/回归脚本**（t102…t110、t201…t208、t301…t307）全绿；菜单 36 个 action。
+- 交付：`/Applications/GitRune-Rune.app`（新 rune 版，与旧 `/Applications/GitRune.app` 并存）；仓库 `dist/GitRune-Rune.app`；`docs/v3-m4-delivery.md`。
