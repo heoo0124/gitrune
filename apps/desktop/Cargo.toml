@@ -31,6 +31,10 @@ rune = { workspace = true, features = [
     "png",
     "svg",
     "accessibility",
+    # `--tree` / `--script` headless tooling: rune's devtools feature only exposes it in debug
+    # builds (gated on `debug_assertions`), so a release binary without `tooling` ignores
+    # `--tree`/`--script` and opens a normal window instead. Needed for the release .app (M4).
+    "tooling",
 ] }
 # `code-editor` is what puts `CodeEditor` in the tree (rune-kit-core's default only ships
 # `syntax`); `syntax` is the rune-highlights lexer set behind it.
