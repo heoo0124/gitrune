@@ -323,6 +323,24 @@ pub struct App {
     pub notifications: Vec<(String, bool)>,
     /// Whether the bottom-right notification popover is open (S6-2).
     pub notifications_open: bool,
+    // —— Bottom panel: Console + Worktrees tabs (V4 gap §2.4 / S8a) ——
+    /// Git console lines (S8a): `(HH:MM, text)` oldest first, capped at [`CONSOLE_CAP`] by
+    /// [`console_log`] (old app's `AXApplicationLog "Git console"`, old-06 AX [269]-[273]).
+    pub console_lines: Vec<(String, String)>,
+    /// Worktrees listed by the Worktrees tab (S8a): `(path, short branch or None, is_current)`
+    /// from [`Engine::worktrees`] via [`refresh_worktrees`] (old app `old-05` AX [268]-[277]).
+    pub wt_list: Vec<(std::path::PathBuf, Option<String>, bool)>,
+    /// Why the worktree list is empty or failed (shown above the rows; empty = ok).
+    pub wt_error: String,
+    // —— Menu gaps (V4 gap §2.3 / S8b) ——
+    /// Branch name the Log panel is filtered to, mirrored for the Git → Merge…/Rebase… actions
+    /// (S8b): [`log_select_branch`] records it, those handlers merge/rebase it into HEAD.
+    pub log_selected_branch: Option<String>,
+    /// Whether the editor's `Jump to Line…` row is showing (S8b; Navigate → Jump to Line…,
+    /// ⌥⌘G — ⌘G belongs to Find Next).
+    pub jump_line_open: bool,
+    /// `TextInput` model behind [`App::jump_line_open`]'s line-number field.
+    pub jump_line_edit: TextEdit,
 }
 
 impl App {
@@ -438,6 +456,12 @@ impl App {
             clock: std::cell::RefCell::new(String::new()),
             notifications: Vec::new(),
             notifications_open: false,
+            console_lines: Vec::new(),
+            wt_list: Vec::new(),
+            wt_error: String::new(),
+            log_selected_branch: None,
+            jump_line_open: false,
+            jump_line_edit: TextEdit::default(),
         }
     }
 
@@ -519,6 +543,11 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.nav_back.clear();
             s.nav_forward.clear();
             s.worktrees_status.clear();
+            // V4 S8a/S8b: per-project reset for the Worktrees tab and the Log branch selection.
+            s.wt_list.clear();
+            s.wt_error.clear();
+            s.log_selected_branch = None;
+            s.jump_line_open = false;
             s.blame_lines.clear();
             s.blame_rel.clear();
             s.blame_error.clear();
@@ -628,6 +657,8 @@ pub fn refresh_changes(s: &mut App) {
         Err(error) => {
             s.changes.clear();
             s.status_message = format!("Status failed: {error}");
+            // V4 S8a: git failures also print to the Console tab.
+            console_log(s, &format!("Status failed: {error}"));
         }
     }
 }
@@ -650,7 +681,10 @@ pub fn continue_operation_action(s: &mut App) {
             refresh_changes(s);
             refresh_log(s);
         }
-        Err(error) => s.status_message = format!("Continue failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Continue failed: {error}");
+            console_log(s, &format!("Continue failed: {error}"));
+        }
     }
 }
 
@@ -667,7 +701,10 @@ pub fn abort_operation_action(s: &mut App) {
             refresh_changes(s);
             refresh_log(s);
         }
-        Err(error) => s.status_message = format!("Abort failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Abort failed: {error}");
+            console_log(s, &format!("Abort failed: {error}"));
+        }
     }
 }
 
@@ -935,6 +972,8 @@ pub fn select_log_commit(s: &mut App, i: usize) {
 /// Points the Log at branch `name` (empty = HEAD, the `HEAD (Current Branch)` row) and re-queries.
 pub fn log_select_branch(s: &mut App, name: &str) {
     s.log_filter.branch = name.to_owned();
+    // V4 S8b: Git → Merge…/Rebase… operate on this branch (empty filter = no branch selected).
+    s.log_selected_branch = if name.is_empty() { None } else { Some(name.to_owned()) };
     s.log_selected = None;
     clear_log_selection(s);
     refresh_log_panel(s);
@@ -960,7 +999,10 @@ pub fn log_create_branch(s: &mut App) {
             s.status_message = format!("Created branch {name}");
             refresh_log_panel(s);
         }
-        Err(error) => s.status_message = format!("Create branch failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Create branch failed: {error}");
+            console_log(s, &format!("Create branch failed: {error}"));
+        }
     }
 }
 
@@ -981,9 +1023,14 @@ pub fn log_delete_branch(s: &mut App) {
         Ok(()) => {
             s.status_message = format!("Deleted branch {name}");
             s.log_filter.branch.clear();
+            // V4 S8b: the Merge/Rebase handlers follow the panel (deleted branch = none).
+            s.log_selected_branch = None;
             refresh_log_panel(s);
         }
-        Err(error) => s.status_message = format!("Delete branch failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Delete branch failed: {error}");
+            console_log(s, &format!("Delete branch failed: {error}"));
+        }
     }
 }
 
@@ -1355,7 +1402,10 @@ pub fn stash_push_action(s: &mut App) {
             refresh_stash(s);
             s.status_message = format!("Stashed {count} file(s)");
         }
-        Err(error) => s.status_message = format!("Stash failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Stash failed: {error}");
+            console_log(s, &format!("Stash failed: {error}"));
+        }
     }
 }
 
@@ -1367,7 +1417,10 @@ pub fn stash_pop_action(s: &mut App) {
             refresh_stash(s);
             s.status_message = "Popped the newest stash".into();
         }
-        Err(error) => s.status_message = format!("Stash pop failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Stash pop failed: {error}");
+            console_log(s, &format!("Stash pop failed: {error}"));
+        }
     }
 }
 
@@ -1942,6 +1995,140 @@ fn stash_panel(s: &App, k: &Kit) -> El {
     panel
 }
 
+/// The Git Console tab (V4 gap §2.4 / S8a), the old app's `AXApplicationLog "Git console"`
+/// (old-06 AX [268]-[273]): a `Clear All` toolbar row above the mono line list. Lines come from
+/// [`console_log`] (every `notify` + the engine `failed:` paths); selecting the tab reads no git.
+fn console_panel(s: &App, k: &Kit) -> El {
+    col()
+        .key("console-panel")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .gap(2.0)
+        .child(
+            row().key("console-toolbar").w_full().h(26.0).items_center().gap(2.0).child(
+                Button::new("Clear All")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(|s: &mut App| clear_console(s))
+                    .build(k)
+                    .key("console-clear")
+                    .label("Clear All")
+                    .help("Clear All"),
+            ),
+        )
+        .child(
+            col()
+                .key("console-log")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .gap(1.0)
+                .scroll(ScrollSpec { stick_bottom: true })
+                .child(if s.console_lines.is_empty() {
+                    text("No console output").key("console-empty").font(k.ty.ui).color(k.c.text_muted)
+                } else {
+                    let mut lines = col().key("console-lines").w_full().gap(1.0);
+                    for (i, (time, msg)) in s.console_lines.iter().enumerate() {
+                        lines = lines.child(
+                            text(format!("{time} {msg}"))
+                                .key(format!("console-line-{i}"))
+                                .w_full()
+                                .font(k.ty.mono)
+                                .color(k.c.text_base),
+                        );
+                    }
+                    lines
+                }),
+        )
+}
+
+/// The Worktrees tab (V4 gap §2.4 / S8a), the old app's Worktrees panel (old-05 AX
+/// [268]-[277]): a toolbar (`Refresh` bound; `New Worktree…` / `Remove Worktree` / `Open in
+/// New Window` disabled placeholders — no engine handlers yet) above one row per worktree:
+/// directory name, branch, and the `current <path>` line on the open tree's row.
+fn worktrees_panel(s: &App, k: &Kit) -> El {
+    let mut panel = col().key("worktrees-panel").w_full().h_full().min_h(0.0).gap(2.0);
+    panel = panel.child(
+        row()
+            .key("wt-toolbar")
+            .w_full()
+            .h(26.0)
+            .items_center()
+            .gap(2.0)
+            .child(
+                Button::new("Refresh")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(|s: &mut App| refresh_worktrees(s))
+                    .build(k)
+                    .key("wt-refresh")
+                    .label("Refresh")
+                    .help("Refresh"),
+            )
+            .child(
+                Button::new("New Worktree…")
+                    .variant(ButtonVariant::Ghost)
+                    .disabled(true)
+                    .build(k)
+                    .key("wt-new")
+                    .label("New Worktree…")
+                    .help("New Worktree… (unavailable: no worktree-create handler yet)"),
+            )
+            .child(
+                Button::new("Remove Worktree")
+                    .variant(ButtonVariant::Ghost)
+                    .disabled(true)
+                    .build(k)
+                    .key("wt-remove")
+                    .label("Remove Worktree")
+                    .help("Remove Worktree (unavailable: no worktree-remove handler yet)"),
+            )
+            .child(
+                Button::new("Open in New Window")
+                    .variant(ButtonVariant::Ghost)
+                    .disabled(true)
+                    .build(k)
+                    .key("wt-open-window")
+                    .label("Open in New Window")
+                    .help("Open in New Window (unavailable: single-window build in M2)"),
+            ),
+    );
+    if !s.wt_error.is_empty() {
+        return panel.child(
+            text(format!("Worktrees failed: {}", s.wt_error)).key("wt-error").font(k.ty.ui).color(k.c.danger.fg),
+        );
+    }
+    if s.wt_list.is_empty() {
+        return panel.child(text("No worktrees").key("wt-empty").font(k.ty.ui).color(k.c.text_muted));
+    }
+    for (i, (path, branch, current)) in s.wt_list.iter().enumerate() {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        panel = panel.child(
+            row()
+                .key(format!("wt-row-{i}"))
+                .w_full()
+                .h(40.0)
+                .px(8.0)
+                .gap(10.0)
+                .items_center()
+                .fill(k.c.bg_deep)
+                .child(text(name).key(format!("wt-row-{i}-name")).font(k.ty.ui).color(k.c.text_base))
+                .child(
+                    text(branch.clone().unwrap_or_else(|| "(detached)".into()))
+                        .key(format!("wt-row-{i}-branch"))
+                        .font(k.ty.small)
+                        .color(k.c.text_muted),
+                )
+                .child(
+                    text(if *current { format!("current {}", path.display()) } else { path.display().to_string() })
+                        .key(format!("wt-row-{i}-path"))
+                        .font(k.ty.mono)
+                        .color(k.c.text_faint),
+                ),
+        );
+    }
+    panel
+}
+
 /// The Pull Requests tab (T-306): one row per PR from `gh pr list`, or the reason there are none.
 fn pr_panel(s: &App, k: &Kit) -> El {
     if !s.pr_error.is_empty() {
@@ -2034,12 +2221,11 @@ fn changes_list(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .child(
             Button::new("⌫")
                 .variant(ButtonVariant::Ghost)
-                .disabled(true)
                 .on_press(|s: &mut App| rollback_selected(s))
                 .build(k)
                 .key("chg-rollback")
                 .label("Rollback…")
-                .help("Rollback… (unavailable: engine.discard wrapper missing)"),
+                .help("Rollback…"),
         )
         .child(
             Button::new("⇩")
@@ -2744,6 +2930,12 @@ pub fn handle_command_key(s: &mut App, ev: &rune::KeyEvent) -> bool {
         step_match(s, !ev.mods.shift);
         return true;
     }
+    // ⌥⌘G: Navigate → Jump to Line… (V4 S8b — ⌘G belongs to Find Next, so the row is bound to
+    // the alternate chord; `menu.rs` carries the same key).
+    if ev.mods.cmd && ev.mods.alt && ev.is_command('g') {
+        toggle_jump_line(s);
+        return true;
+    }
     // ⌘W closes the active editor tab (⌥⌘W closes every other tab).
     if ev.is_command('w') {
         if ev.mods.alt {
@@ -3037,7 +3229,10 @@ pub fn git_pull(s: &mut App) {
             refresh_changes(s);
             refresh_log(s);
         }
-        Err(error) => s.status_message = format!("Pull failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Pull failed: {error}");
+            console_log(s, &format!("Pull failed: {error}"));
+        }
     }
 }
 
@@ -3052,7 +3247,10 @@ pub fn git_push(s: &mut App) {
             s.branch =
                 s.engine.branch_info().ok().map(|b| b.head.unwrap_or_else(|| "detached".into())).unwrap_or_default();
         }
-        Err(error) => s.status_message = format!("Push failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Push failed: {error}");
+            console_log(s, &format!("Push failed: {error}"));
+        }
     }
 }
 
@@ -3090,13 +3288,149 @@ pub fn update_project(s: &mut App) {
     s.status_message = s.status_message.replace("Pulled", "Project updated");
 }
 
-/// Changes toolbar `Rollback…` (V4 S4-1): discards the working-tree changes of the selected
-/// change. blocked-by: the `Engine` facade exposes `stage`/`unstage`/`pull` but no `discard`
-/// wrapper (ide-vcs has `Repo::discard`, and app.rs may not call the git CLI directly), so this
-/// is a disabled placeholder button until `Engine::discard` lands.
+/// Changes toolbar / Git menu `Rollback…` (V4 gap §2.3 / S8b): discards the working-tree
+/// changes of `selected_change` through the new `Engine::discard` wrapper (the old app's
+/// "Rollback…" acts on the selected change only). No selection reports through `status_message`;
+/// success refreshes the change list and logs to the console + notification bubble.
 pub fn rollback_selected(s: &mut App) {
-    let _ = s.selected_change.clone();
-    s.status_message = "Rollback unavailable: engine.discard wrapper missing".into();
+    let Some(rel) = s.selected_change.clone() else {
+        s.status_message = "Select a change to roll back first".into();
+        return;
+    };
+    let abs = s.engine.root().map(|root| root.join(&rel)).unwrap_or_else(|| PathBuf::from(&rel));
+    match s.engine.discard(&[abs]) {
+        Ok(()) => {
+            refresh_changes(s);
+            // The rollback changed what the preview / centre diff show: drop to the list state
+            // (same refresh path a stage takes, S4).
+            s.preview_change = None;
+            s.diff_preview = DiffState::default();
+            s.preview_empty = true;
+            if s.selected_change.is_none() && s.centre == CentreView::Diff {
+                s.centre = CentreView::Editor;
+            }
+            notify(s, &format!("Rolled back {rel}"));
+            s.status_message = format!("Rolled back {rel}");
+        }
+        Err(error) => {
+            s.status_message = format!("Rollback failed: {error}");
+            console_log(s, &format!("Rollback failed: {error}"));
+        }
+    }
+}
+
+/// Git → Merge… (V4 S8b): merges the branch selected in the Log tree (`log_selected_branch`,
+/// recorded by [`log_select_branch`]) into HEAD. Without a selection the old app opens a
+/// branch-chooser dialog GitRune has no handler for yet, so the action reports what to do.
+pub fn git_merge_selected(s: &mut App) {
+    let Some(branch) = s.log_selected_branch.clone() else {
+        s.status_message = "Select a branch in the Log tree first".into();
+        return;
+    };
+    match s.engine.merge_branch(&branch) {
+        Ok(()) => {
+            notify(s, &format!("Merged {branch} into {}", s.branch));
+            refresh_log(s);
+            refresh_changes(s);
+        }
+        Err(error) => {
+            s.status_message = format!("Merge of {branch} failed: {error}");
+            console_log(s, &format!("Merge of {branch} failed: {error}"));
+            // A conflicted merge leaves the repo mid-operation: surface that state too.
+            s.operation = s.engine.operation().ok().flatten().unwrap_or_default();
+            refresh_changes(s);
+        }
+    }
+}
+
+/// Git → Rebase… (V4 S8b): rebases the current branch onto `log_selected_branch` (same
+/// selection rule as [`git_merge_selected`]).
+pub fn git_rebase_selected(s: &mut App) {
+    let Some(onto) = s.log_selected_branch.clone() else {
+        s.status_message = "Select a branch in the Log tree first".into();
+        return;
+    };
+    match s.engine.rebase_onto(&onto) {
+        Ok(()) => {
+            notify(s, &format!("Rebased {} onto {onto}", s.branch));
+            refresh_log(s);
+            refresh_changes(s);
+        }
+        Err(error) => {
+            s.status_message = format!("Rebase onto {onto} failed: {error}");
+            console_log(s, &format!("Rebase onto {onto} failed: {error}"));
+            s.operation = s.engine.operation().ok().flatten().unwrap_or_default();
+            refresh_changes(s);
+        }
+    }
+}
+
+/// Navigate → Jump to Line… (V4 S8b, ⌥⌘G — ⌘G is Find Next): toggles the `jump-line-input` row
+/// above the editor and parks the caret in it when opening.
+pub fn toggle_jump_line(s: &mut App) {
+    s.jump_line_open = !s.jump_line_open;
+    s.jump_line_edit = TextEdit::default();
+    if s.jump_line_open && s.current().is_some() {
+        s.status_message = "Jump to line: type a line number, press Go".into();
+    }
+}
+
+/// The Jump-to-Line row's `Go` (V4 S8b): parses `jump_line_edit` as a 1-based line number and
+/// moves the active document's caret to that line's start (old app's `Go to Line or Offset`).
+/// Invalid input reports through `status_message`; success closes the row. Returns whether the
+/// jump happened (the tests drive this directly).
+pub fn jump_line_go(s: &mut App) -> bool {
+    let raw: String = s.jump_line_edit.text.chars().filter(|c| !matches!(c, '\u{2068}' | '\u{2069}')).collect();
+    let Ok(n) = raw.trim().parse::<usize>() else {
+        s.status_message = format!("Not a line number: {}", raw.trim());
+        return false;
+    };
+    if n == 0 {
+        s.status_message = "Line numbers start at 1".into();
+        return false;
+    }
+    let Some(doc) = s.current_mut() else {
+        s.status_message = "No file open".into();
+        return false;
+    };
+    let byte = doc.code.line_range(n - 1).start;
+    doc.code.set_caret(byte);
+    let landed = doc.code.line_of_byte(byte) + 1;
+    s.jump_line_open = false;
+    s.jump_line_edit = TextEdit::default();
+    s.status_message = format!("Jumped to line {landed}");
+    true
+}
+
+/// Reads the repository's worktrees into [`App::wt_list`] for the Worktrees tab (V4 S8a),
+/// marking the row whose path matches the open root `current` (old app's `current <path>`,
+/// old-05 AX [277]). Errors keep the previous list and record the reason in `wt_error`.
+pub fn refresh_worktrees(s: &mut App) {
+    match s.engine.worktrees() {
+        Ok(list) => {
+            s.wt_error.clear();
+            let root = s.engine.root().map(|p| p.to_path_buf());
+            s.wt_list = list
+                .into_iter()
+                .map(|(path, branch, main)| {
+                    let current = root.as_ref().is_some_and(|r| same_worktree_path(r, &path)) || main;
+                    (path, branch, current)
+                })
+                .collect();
+        }
+        Err(error) => {
+            s.wt_list.clear();
+            s.wt_error = error.clone();
+            s.status_message = format!("Worktrees failed: {error}");
+            console_log(s, &format!("Worktrees failed: {error}"));
+        }
+    }
+}
+
+/// Whether two worktree paths name the same directory (canonicalized when the FS answers).
+fn same_worktree_path(a: &Path, b: &Path) -> bool {
+    let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    canon(a) == canon(b)
 }
 
 /// Selects `rel` for the right-hand preview pane (V4 S4-2): parses its unified diff and switches
@@ -3202,7 +3536,10 @@ pub fn list_worktrees(s: &mut App) {
             s.worktrees_status = lines.join(" | ");
             s.status_message = format!("Worktrees: {}", lines.join(" | "));
         }
-        Err(error) => s.status_message = format!("Worktrees failed: {error}"),
+        Err(error) => {
+            s.status_message = format!("Worktrees failed: {error}");
+            console_log(s, &format!("Worktrees failed: {error}"));
+        }
     }
 }
 
@@ -3330,6 +3667,45 @@ fn breadcrumbs(s: &App, k: &Kit) -> El {
         );
     }
     bar
+}
+
+/// The `Jump to Line…` row (V4 gap §2.3 / S8b): a zero-height placeholder unless
+/// [`App::jump_line_open`] (Navigate → Jump to Line…, ⌥⌘G — mirroring the old app's inline
+/// go-to-line field). When open it carries the `Line number` input (`jump-line-input`) and a
+/// `Go` button (`jump-line-go`) that runs [`jump_line_go`].
+fn jump_line_row(s: &App, k: &Kit) -> El {
+    if !s.jump_line_open {
+        return col().key("jump-line-row").w_full().h(0.0);
+    }
+    row()
+        .key("jump-line-row")
+        .w_full()
+        .h(28.0)
+        .items_center()
+        .gap(6.0)
+        .px(10.0)
+        .fill(k.c.bg_deep)
+        .label("Jump to Line")
+        .child(
+            TextInput::new(&s.jump_line_edit)
+                .label("Line number")
+                .placeholder("Line number")
+                .width(Some(140.0))
+                .on_edit(|s: &mut App| &mut s.jump_line_edit)
+                .on_submit(|s: &mut App, _tx| {
+                    jump_line_go(s);
+                })
+                .build(k)
+                .key("jump-line-input"),
+        )
+        .child(
+            Button::new("Go")
+                .on_press(|s: &mut App| {
+                    jump_line_go(s);
+                })
+                .build(k)
+                .key("jump-line-go"),
+        )
 }
 
 /// The editor itself (the `CodeEditor` for the active doc, or the "No file open" placeholder).
@@ -3771,6 +4147,8 @@ fn bottom_placeholder(s: &App) -> &'static str {
         "commit" => "Commit",
         "log" => "Log",
         "stash" => "Stash",
+        "console" => "Console",
+        "worktrees" => "Worktrees",
         "pr" => "PR",
         _ => "",
     }
@@ -3802,15 +4180,38 @@ fn project_tree(s: &App, k: &Kit) -> El {
 /// Cap on [`App::notifications`]: the oldest entry is dropped when a `notify` overflows it.
 pub const NOTIFY_CAP: usize = 20;
 
+/// Cap on [`App::console_lines`] (V4 S8a): the oldest line is dropped when it overflows.
+pub const CONSOLE_CAP: usize = 200;
+
+/// Appends one Git-console line (V4 S8a): `(clock_hhmm(), msg)` with the same `HH:MM` stamp the
+/// old app's console rows carry (`19:50:31 Create branch rune-v4` — the reference prints seconds,
+/// [`clock_hhmm`] the app already has prints `HH:MM`, recorded as a residual gap). Capped at
+/// [`CONSOLE_CAP`], oldest dropped.
+pub fn console_log(s: &mut App, msg: &str) {
+    if s.console_lines.len() >= CONSOLE_CAP {
+        s.console_lines.remove(0);
+    }
+    s.console_lines.push((clock_hhmm(), msg.to_string()));
+}
+
+/// `Clear All` (V4 S8a, old-06 AX [268]): empties the Git console.
+pub fn clear_console(s: &mut App) {
+    s.console_lines.clear();
+    s.status_message = "Console cleared".into();
+}
+
 /// Records a notification bubble (V4 S6-2): pushes `(msg, false)` onto [`App::notifications`]
 /// (capped at [`NOTIFY_CAP`], oldest dropped) and also sets `status_message` — `notify` is
 /// **additive**, every existing `status_message` assignment stays in place at its call site.
+/// V4 S8a: every notification doubles as a Git-console line, so the console follows the same
+/// one place all user-visible git results flow through.
 pub fn notify(s: &mut App, msg: &str) {
     if s.notifications.len() >= NOTIFY_CAP {
         s.notifications.remove(0);
     }
     s.notifications.push((msg.to_string(), false));
     s.status_message = msg.to_string();
+    console_log(s, msg);
 }
 
 /// Marks notification `i` dismissed (`Dismiss`, V4 S6-2). Out-of-range indices do nothing.
@@ -4203,6 +4604,8 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         )
         // V4 S2-1: file-path breadcrumb row under the titlebar (old app's Editor Breadcrumbs).
         .child(breadcrumbs(s, k))
+        // V4 S8b: Navigate → Jump to Line… (⌥⌘G) inline row, under the breadcrumbs.
+        .child(jump_line_row(s, k))
         .child(el().key("editor-host").w_full().grow(1.0).min_h(0.0).child(center_body(s, k)));
 
     // Bottom: kit `TabStrip` over a keyed content area that follows the active tab.
@@ -4216,13 +4619,23 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             TabStrip::new("bottom-tabs", TabOrientation::Horizontal)
                 .label("Bottom panel")
                 .tabs([
-                    TabItem::new("git", "Git"),
-                    TabItem::new("commit", "Commit"),
-                    TabItem::new("log", "Log"),
+                    // V4 S8a: labels/order aligned with the old app's Git tool window (old-01
+                    // AX [259]-[263]): Local Changes, Stash, Log, Console, Worktrees — then the
+                    // GitRune-only Commit / PR tabs. The `git` id stays (tests + handlers).
+                    TabItem::new("git", "Local Changes"),
                     TabItem::new("stash", "Stash"),
+                    TabItem::new("log", "Log"),
+                    TabItem::new("console", "Console"),
+                    TabItem::new("worktrees", "Worktrees"),
+                    TabItem::new("commit", "Commit"),
                     TabItem::new("pr", "PR"),
                 ])
                 .active(Some(s.active_bottom.as_str()))
+                // V4 S8a: seven reference tabs at equal 224pt shares would overflow the pane and
+                // push the later ones out of the click target; the old app's tab group sizes each
+                // tab to its title (old-01 AX [259]-[263]: 112/56/44/71/84 points).
+                .intrinsic_widths(true)
+                .tab_max_width(160.0)
                 .drag_state(&s.bottom_drag, |s: &mut App| &mut s.bottom_drag)
                 .on_select(|s: &mut App, id, _| {
                     s.active_bottom = id.to_owned();
@@ -4234,6 +4647,9 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                         refresh_stash(s);
                     } else if id == "pr" {
                         refresh_prs(s);
+                    } else if id == "worktrees" {
+                        // V4 S8a: re-read `git worktree list` on entry; Console is pure-local.
+                        refresh_worktrees(s);
                     }
                 })
                 .build(k),
@@ -4254,6 +4670,9 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                     "commit" => commit_panel(s, k),
                     "log" => log_panel(s, k),
                     "stash" => stash_panel(s, k),
+                    // V4 S8a: the old app's Console + Worktrees tabs (old-06 / old-05 AX).
+                    "console" => console_panel(s, k),
+                    "worktrees" => worktrees_panel(s, k),
                     "pr" => pr_panel(s, k),
                     _ => text(bottom_placeholder(s)).key("bottom-content").font(k.ty.ui).color(k.c.text_muted),
                 },
@@ -4909,7 +5328,7 @@ mod tests {
         );
         assert_eq!(initial_tab.role, "tab", "t-git must be a tab slot");
         assert!(initial_tab.item_selected, "t-git starts selected");
-        for (id, title) in [("git", "Git"), ("commit", "Commit"), ("log", "Log")] {
+        for (id, title) in [("git", "Local Changes"), ("commit", "Commit"), ("log", "Log")] {
             let (slot, text) = tab_title(&rt, id);
             assert_eq!(slot.role, "tab", "t-{id} must be a tab");
             assert_eq!(slot.label.as_deref(), Some(title), "t-{id} accessible label");
@@ -7844,9 +8263,9 @@ mod tests {
             let t = texts_under(&els, key);
             assert!(t.iter().any(|x| x == label), "{key} must read \"{label}\": {t:?}");
         }
-        // Rollback is a disabled placeholder (blocked-by: Engine::discard wrapper).
+        // V4 S8b: Rollback became a bound action (Engine::discard wrapper landed).
         let rb = live_info(&rt, "chg-rollback");
-        assert!(rb.disabled, "Rollback must be disabled until engine.discard is wrapped");
+        assert!(!rb.disabled, "Rollback is bound to rollback_selected since engine.discard landed");
         // The pre-existing chips remain.
         for key in ["cl-chip-all", "cl-new", "cl-move"] {
             assert!(ks.iter().any(|k| k == key), "chip {key} must survive: {ks:?}");
@@ -8353,5 +8772,227 @@ mod tests {
         );
         // The old status_message flow still works unchanged alongside notify.
         assert!(rt.state.status_message.starts_with("Committed "), "{:?}", rt.state.status_message);
+    }
+
+    // ---- V4 S8a: bottom panel structure + Console / Worktrees tabs ----
+
+    /// S8a test 1: the bottom `TabStrip` matches the old app's Git tool window (old-01 AX
+    /// [259]-[263]): `Local Changes` (id `git` unchanged), `Stash`, `Log`, `Console`,
+    /// `Worktrees`, then the GitRune-only `Commit` / `PR` tabs.
+    #[test]
+    fn bottom_tabs_aligned_with_reference() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("s8-tabs");
+        let ks: Vec<String> = keys(&live_elements(&rt)).into_iter().filter(|k| k.starts_with("t-")).collect();
+        for id in ["git", "stash", "log", "console", "worktrees", "commit", "pr"] {
+            assert!(ks.iter().any(|k| k == &format!("t-{id}")), "tab t-{id} missing: {ks:?}");
+        }
+        let want = [
+            ("git", "Local Changes"),
+            ("stash", "Stash"),
+            ("log", "Log"),
+            ("console", "Console"),
+            ("worktrees", "Worktrees"),
+            ("commit", "Commit"),
+            ("pr", "PR"),
+        ];
+        for (id, title) in want {
+            let (slot, text) = tab_title(&rt, id);
+            assert_eq!(slot.role, "tab", "t-{id} must be a tab");
+            assert_eq!(slot.label.as_deref(), Some(title), "t-{id} accessible label");
+            assert_eq!(text, title, "t-{id} title text");
+        }
+    }
+
+    /// S8a test 2: a `notify` lands a console line (old app `HH:MM message` rows, old-06 AX
+    /// [271]); switching to the Console tab renders `console-line-0` + the `Clear All` button,
+    /// and Clear All empties back to the `No console output` state.
+    #[test]
+    fn console_panel_shows_notify_lines() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("s8-console");
+        notify(&mut rt.state, "Create branch s8-test");
+        settle(&mut rt);
+        assert_eq!(rt.state.console_lines.len(), 1, "notify doubles as a console line");
+        assert_eq!(rt.state.console_lines[0].1, "Create branch s8-test");
+        assert!(rt.state.console_lines[0].0.chars().next().unwrap().is_ascii_digit(), "HH:MM stamp");
+
+        rt.try_click("t-console").expect("click t-console");
+        settle(&mut rt);
+        assert_eq!(rt.state.active_bottom, "console", "console tab selected");
+        let ks: Vec<String> = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "console-panel"), "console-panel missing: {ks:?}");
+        assert!(ks.iter().any(|k| k == "console-clear"), "Clear All button missing: {ks:?}");
+        assert_eq!(live_text(&rt, "console-line-0"), format!("{} Create branch s8-test", rt.state.console_lines[0].0));
+
+        rt.try_click("console-clear").expect("click console-clear");
+        settle(&mut rt);
+        assert!(rt.state.console_lines.is_empty(), "Clear All empties the console");
+        assert_eq!(live_text(&rt, "console-empty"), "No console output");
+    }
+
+    /// S8a test 3: switching to Worktrees refreshes `wt_list` and the row for the open tree
+    /// reads `current <path>` (old-05 AX [277]); the toolbar carries Refresh + the three
+    /// disabled placeholders.
+    #[test]
+    fn worktrees_panel_lists_current() {
+        let (_tmp, repo, mut rt) = workbench_runtime("s8-worktrees");
+        rt.try_click("t-worktrees").expect("click t-worktrees");
+        settle(&mut rt);
+        assert_eq!(rt.state.active_bottom, "worktrees");
+        assert_eq!(rt.state.wt_list.len(), 1, "throwaway repo has one worktree: {:?}", rt.state.wt_list);
+        assert!(rt.state.wt_list[0].2, "the open tree is marked current");
+        assert_eq!(rt.state.wt_list[0].1.as_deref(), Some("main"), "short branch name (old app 'rune-v4' row)");
+
+        let ks: Vec<String> = keys(&live_elements(&rt));
+        for key in ["wt-toolbar", "wt-refresh", "wt-new", "wt-remove", "wt-open-window", "wt-row-0", "wt-row-0-path"] {
+            assert!(ks.iter().any(|k| k == key), "worktrees element {key} missing: {ks:?}");
+        }
+        // The placeholders are disabled exactly like the old app (old-05 AX: Remove / Open in
+        // New Window carry the disabled state; New Worktree… is GitRune's stricter mirror).
+        for key in ["wt-new", "wt-remove", "wt-open-window"] {
+            assert!(live_info(&rt, key).disabled, "{key} must be a disabled placeholder");
+        }
+        assert!(!live_info(&rt, "wt-refresh").disabled, "Refresh is bound");
+        let path_text = texts_under(&live_elements(&rt), "wt-row-0-path");
+        let needle = format!("current {}", repo.display());
+        assert!(path_text.iter().any(|t| t == &needle), "wt-row-0 must read {needle:?}: {path_text:?}");
+        let name = texts_under(&live_elements(&rt), "wt-row-0-name");
+        assert!(
+            name.iter().any(|t| t == repo.file_name().unwrap().to_str().unwrap()),
+            "row shows the directory name like the old app's 'gitrune': {name:?}"
+        );
+    }
+
+    /// S8a: the cap drops the oldest line (200).
+    #[test]
+    fn console_log_caps_at_two_hundred() {
+        let mut s = App::new(std::env::temp_dir().join("gitrune-s8-console-cap"));
+        for i in 0..(CONSOLE_CAP + 5) {
+            console_log(&mut s, &format!("line {i}"));
+        }
+        assert_eq!(s.console_lines.len(), CONSOLE_CAP, "cap holds");
+        assert_eq!(s.console_lines[0].1, "line 5", "oldest dropped");
+        assert_eq!(s.console_lines.last().unwrap().1, format!("line {}", CONSOLE_CAP + 4));
+    }
+
+    // ---- V4 S8b: menu blocked-by items became bound handlers ----
+
+    /// S8b test 1: `Rollback…` (chg-rollback / Git menu) restores the selected file's disk
+    /// copy through the new `Engine::discard`, refreshes the change list, and logs.
+    #[test]
+    fn rollback_selected_restores_file() {
+        let (_tmp, repo, mut rt) = changes_runtime("s8-rollback");
+        std::fs::write(repo.join("a.txt"), "one\ntwo\nthree\n").unwrap(); // modified
+        refresh_changes(&mut rt.state);
+        rt.state.selected_change = Some("a.txt".into());
+        settle(&mut rt);
+        assert!(!live_info(&rt, "chg-rollback").disabled, "the toolbar button is bound now");
+
+        rollback_selected(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "one\n", "disk restored from HEAD");
+        assert!(
+            !rt.state.changes.iter().any(|c| c.rel_path == "a.txt" && c.unstaged.is_some()),
+            "{:?}",
+            rt.state.changes
+        );
+        assert_eq!(rt.state.status_message, "Rolled back a.txt", "{:?}", rt.state.status_message);
+        assert!(rt.state.console_lines.iter().any(|(_, m)| m == "Rolled back a.txt"), "console logged it");
+
+        // No selection: report instead of touching the tree.
+        rt.state.selected_change = None;
+        rollback_selected(&mut rt.state);
+        assert_eq!(rt.state.status_message, "Select a change to roll back first");
+
+        // The menu row is bound to the same handler.
+        rt.state.selected_change = Some("new.txt".into());
+        assert!(fire_menu(&mut rt.state, "Git/Rollback"), "Git/Rollback enabled");
+        assert_eq!(rt.state.status_message, "Rolled back new.txt");
+        assert!(!repo.join("new.txt").exists(), "an untracked rollback deletes the file");
+    }
+
+    /// S8b test 2: Git → Merge…/Rebase… without a Log branch selection ask for one (the old
+    /// app opens a branch chooser; no chooser handler exists — recorded gap).
+    #[test]
+    fn merge_needs_selection_message() {
+        let (_tmp, _repo, mut rt) = workbench_runtime("s8-merge");
+        assert!(fire_menu(&mut rt.state, "Git/Merge"), "Git/Merge is enabled since S8b");
+        assert_eq!(rt.state.status_message, "Select a branch in the Log tree first");
+        assert!(fire_menu(&mut rt.state, "Git/Rebase"), "Git/Rebase is enabled since S8b");
+        assert_eq!(rt.state.status_message, "Select a branch in the Log tree first");
+
+        // Selecting a branch in the Log tree records it for both handlers.
+        log_select_branch(&mut rt.state, "main");
+        assert_eq!(rt.state.log_selected_branch.as_deref(), Some("main"), "log_select_branch records it");
+        settle(&mut rt);
+    }
+
+    /// S8b: merging the Log-selected branch really merges (fixture with a side branch).
+    #[test]
+    fn merge_selected_merges_recorded_branch() {
+        let (_tmp, repo, mut rt) = workbench_runtime("s8-merge-real");
+        git(&repo, &["checkout", "-q", "-b", "s8-side"]);
+        std::fs::write(repo.join("b.txt"), "side\n").unwrap();
+        git(&repo, &["add", "b.txt"]);
+        git(&repo, &["commit", "-q", "-m", "side commit"]);
+        git(&repo, &["checkout", "-q", "main"]);
+        refresh_log(&mut rt.state);
+        log_select_branch(&mut rt.state, "s8-side");
+        git_merge_selected(&mut rt.state);
+        println!("[S8b] merge: status={:?} op={:?}", rt.state.status_message, rt.state.operation);
+        assert!(rt.state.status_message.starts_with("Merged s8-side"), "{:?}", rt.state.status_message);
+        assert!(repo.join("b.txt").exists(), "the merge brought the side file in");
+        assert!(rt.state.console_lines.iter().any(|(_, m)| m.starts_with("Merged s8-side")));
+    }
+
+    /// S8b test 3: `Jump to Line…` (⌥⌘G) opens `jump-line-input`, and `Go` moves the caret to
+    /// the requested line's start and closes the row.
+    #[test]
+    fn jump_line_moves_caret() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s8-jumpline");
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        // The text is "fn main() {\n    let x = 42;\n    println!(\"{x}\");\n}\n" — 1-based line 3.
+        toggle_jump_line(&mut rt.state);
+        settle(&mut rt);
+        let ks: Vec<String> = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "jump-line-input"), "jump-line-input missing: {ks:?}");
+        assert!(ks.iter().any(|k| k == "jump-line-go"), "jump-line-go missing: {ks:?}");
+
+        rt.state.jump_line_edit = TextEdit::new("3");
+        assert!(jump_line_go(&mut rt.state), "line 3 exists");
+        let (start, _end) = rt.state.current().unwrap().code.range();
+        let line = rt.state.current().unwrap().code.line_of_byte(start) + 1;
+        let text = &rt.state.current().unwrap().code.text;
+        let target = text.split('\n').nth(2).unwrap();
+        assert_eq!(line, 3, "caret lands on line 3 (byte {start}): {text:?}");
+        assert_eq!(&text[start..start + target.len()], target, "caret at the line's first byte");
+        assert!(!rt.state.jump_line_open, "the row closes after the jump");
+
+        // Garbage input reports and keeps the row open.
+        toggle_jump_line(&mut rt.state);
+        rt.state.jump_line_edit = TextEdit::new("x");
+        assert!(!jump_line_go(&mut rt.state), "non-numeric fails");
+        assert!(rt.state.status_message.starts_with("Not a line number"), "{:?}", rt.state.status_message);
+        assert!(rt.state.jump_line_open, "row stays open for a retry");
+
+        // ⌥⌘G toggles it through the window key handler.
+        rt.state.jump_line_open = false;
+        assert!(handle_command_key(
+            &mut rt.state,
+            &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, alt: true, logo: true, ..Mods::default() } }
+        ));
+        assert!(rt.state.jump_line_open, "⌥⌘G opens the row");
+    }
+
+    /// S8b: `Navigate/JumpToLine` is enabled and bound to the toggle (menu-side half).
+    #[test]
+    fn navigate_jump_to_line_menu_binds_toggle() {
+        let mut s = App::new(std::env::temp_dir().join("gitrune-s8-jump-menu"));
+        assert!(!s.jump_line_open);
+        assert!(fire_menu(&mut s, "Navigate/JumpToLine"), "enabled since S8b");
+        assert!(s.jump_line_open, "the action toggles the row open");
+        assert!(fire_menu(&mut s, "Navigate/JumpToLine"), "and back");
+        assert!(!s.jump_line_open);
     }
 }

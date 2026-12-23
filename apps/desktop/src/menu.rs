@@ -1,10 +1,11 @@
 //! GitRune's native menu bar (H6: `rune::MenuItem`, never drawn): the ten top-level menus
 //! aligned with the reference app's groups — File, Edit, View, Navigate, Code, Refactor, Git,
 //! Tools, Window, Help — each action a closure over [`App`] and `&mut Tx` with a stable id
-//! (`View/ToggleSidebar`, `Git/Commit`, …). S3b filled the groups: 104 enabled actions (every
-//! one bound to an existing app.rs / engine.rs handler or a rune-native `Tx` call) plus 47
-//! disabled placeholders that mirror old-app rows without a handler yet (Code / Refactor are
-//! placeholders only; Build / Run stay unbuilt until S8 — no bindable handler exists).
+//! (`View/ToggleSidebar`, `Git/Commit`, …). S3b filled the groups; S8b re-bound four placeholders
+//! (Git Merge…/Rebase…/Rollback…, Navigate Jump to Line…) to app.rs handlers: 108 enabled
+//! actions (every one bound to an existing app.rs / engine.rs handler or a rune-native `Tx`
+//! call) plus 43 disabled placeholders that mirror old-app rows without a handler yet (Code /
+//! Refactor are placeholders only; Build / Run stay unbuilt — no bindable handler exists).
 //!
 //! Installed pre-launch in `main.rs`: `App::new(spec).with_state(state)` then
 //! `.menu_item(item)` folded over [`menu_items`] (same shape as the T-003 probe
@@ -402,13 +403,19 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         keyed(act("Navigate/Back", "Back", "Navigate", |s: &mut App, _tx: &mut Tx| nav_back(s)), "mod+[").keys_first(),
         keyed(act("Navigate/Forward", "Forward", "Navigate", |s: &mut App, _tx: &mut Tx| nav_forward(s)), "mod+]")
             .keys_first(),
-        // placeholder: needs app::goto_declaration / app::jump_to_line / app::bookmarks
+        // placeholder: needs app::goto_declaration (no symbol API in the crates — recorded gap)
         act("Navigate/Declaration", "Declaration or Usages", "Navigate", |_s: &mut App, _tx: &mut Tx| {})
             .enabled(false),
+        // V4 S8b: bindable — toggle_jump_line opens the editor's inline line-number row. The
+        // old app's ⌘G is Find Next here (Edit/FindNext), so the row carries ⌥⌘G (app.rs
+        // handle_command_key mirrors this chord); the old ⌘⇧L placeholder key is retired.
         keyed(
-            act("Navigate/JumpToLine", "Jump to Line…", "Navigate", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-            "mod+shift+l",
-        ),
+            act("Navigate/JumpToLine", "Jump to Line…", "Navigate", |s: &mut App, _tx: &mut Tx| {
+                crate::app::toggle_jump_line(s)
+            }),
+            "mod+alt+g",
+        )
+        .keys_first(),
         act("Navigate/Bookmarks", "Bookmarks", "Navigate", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         // ---- Code (group parity with the reference app; every row is a placeholder because no
         // code intent handler exists in app.rs — none counts toward the enabled target) ----
@@ -457,10 +464,11 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         act("Git/Fetch", "Fetch", "Git", |s: &mut App, _tx: &mut Tx| git_fetch(s)),
         // bindable: log_fetch is the Log toolbar Fetch (fetch + panel refresh, S1b)
         act("Git/FetchAll", "Fetch All Remotes", "Git", |s: &mut App, _tx: &mut Tx| crate::app::log_fetch(s)),
-        // placeholder: needs app::git_merge / app::git_rebase dialog (engine has merge_branch /
-        // rebase_onto but no branch-picker handler in app.rs — creating one is out of slice scope)
-        act("Git/Merge", "Merge…", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Git/Rebase", "Rebase…", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S8b: bindable — merge/rebase the Log tree's selected branch (log_select_branch
+        // records `App::log_selected_branch`; no selection reports "Select a branch in the Log
+        // tree first" — the old app opens a branch chooser, which stays a recorded gap).
+        act("Git/Merge", "Merge…", "Git", |s: &mut App, _tx: &mut Tx| crate::app::git_merge_selected(s)),
+        act("Git/Rebase", "Rebase…", "Git", |s: &mut App, _tx: &mut Tx| crate::app::git_rebase_selected(s)),
         // bindable: New Branch… opens the Log panel's inline new-branch row (S1b handler).
         act("Git/NewBranch", "New Branch…", "Git", |s: &mut App, _tx: &mut Tx| {
             s.active_bottom = "log".into();
@@ -523,7 +531,9 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         // placeholder: needs app::unstage_selected (engine.unstage exists; no app.rs wrapper —
         // "Discard Edits" semantics also want a checkout-file path)
         act("Git/DiscardEdits", "Discard Edits", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Git/Rollback", "Rollback…", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S8b: bindable — same handler as the Local Changes toolbar's Rollback… button
+        // (rollback_selected discards `selected_change` through the new Engine::discard).
+        act("Git/Rollback", "Rollback…", "Git", |s: &mut App, _tx: &mut Tx| crate::app::rollback_selected(s)),
         MenuItem::separator().menu("Git"),
         act("Git/Continue", "Continue Operation", "Git", |s: &mut App, _tx: &mut Tx| {
             crate::app::continue_operation_action(s)
@@ -786,7 +796,7 @@ mod tests {
             assert_eq!(s.last_menu_action, item.item_id(), "action records its own id");
             fired += 1;
         }
-        assert_eq!(fired, 104, "enabled leaf count changed — update the floor test too");
+        assert_eq!(fired, 108, "enabled leaf count changed — update the floor test too");
         println!("[T-201] fired {fired} enabled actions of {} leaves, last={}", leaf_items.len(), s.last_menu_action);
     }
 
@@ -813,7 +823,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(enabled >= 100, "enabled menu actions {enabled} < floor 100");
+        assert!(enabled >= 108, "enabled menu actions {enabled} < floor 108 (V4 S8b)");
         assert_eq!(groups.len(), 10, "ten app-defined top-level groups");
         println!("[S3b] floor ok: enabled={enabled} disabled={disabled} groups={}", groups.len());
     }

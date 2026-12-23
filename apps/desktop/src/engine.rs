@@ -263,6 +263,12 @@ impl Engine {
         self.project()?.repo.commit(message, false, false).map_err(|e| e.to_string())
     }
 
+    /// Discard working-tree changes of the given repository-relative paths
+    /// (`Repo::discard`; restores tracked files from the index/HEAD).
+    pub fn discard(&self, rel_paths: &[PathBuf]) -> EngineResult<()> {
+        self.project()?.repo.discard(rel_paths).map_err(|e| e.to_string())
+    }
+
     /// Per-line blame of `abs` (repository file). `text` is the in-memory buffer when the
     /// editor has unsaved edits (None blames the file on disk); `revision` None = HEAD.
     pub fn blame(
@@ -1480,5 +1486,42 @@ mod tests {
         assert_eq!(tags, vec!["v10".to_string()], "{tags:?}");
         assert!(!engine.log_refs().unwrap().contains_key("tag: v9"), "the badge goes away too");
         assert!(Engine::new(base_dir.join("recents-2")).tags().is_err(), "no project errors");
+    }
+
+    // ---- V4 gap S8b: Engine::discard (Rollback… wrapper) ----
+
+    #[test]
+    fn discard_restores_working_tree_from_index() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let repo_dir = base_dir.join("repo");
+        init_repo(&repo_dir);
+        write_file(&repo_dir.join("a.txt"), "one\n");
+        git(&repo_dir, &["add", "-A"]);
+        git(&repo_dir, &["commit", "-q", "-m", "alpha"]);
+        let mut engine = Engine::new(base_dir.join("recents"));
+        engine.open(&repo_dir).unwrap();
+
+        // Modify on disk, then discard the absolute path back to the index/HEAD copy.
+        write_file(&repo_dir.join("a.txt"), "one\nTWO\nthree\n");
+        assert_eq!(engine.status().unwrap()[0].rel_path, "a.txt");
+        engine.discard(&[repo_dir.join("a.txt")]).unwrap();
+        println!(
+            "[S8b] discard(a.txt): status={:?} disk={:?}",
+            engine.status().unwrap(),
+            std::fs::read_to_string(repo_dir.join("a.txt")).unwrap()
+        );
+        assert!(engine.status().unwrap().is_empty(), "the change is gone from status");
+        assert_eq!(std::fs::read_to_string(repo_dir.join("a.txt")).unwrap(), "one\n", "disk restored");
+
+        // Staged changes survive a discard (restore --worktree rolls back to the index).
+        write_file(&repo_dir.join("a.txt"), "one\nstaged\n");
+        engine.stage(&[repo_dir.join("a.txt")]).unwrap();
+        write_file(&repo_dir.join("a.txt"), "one\nstaged\nand more\n");
+        engine.discard(&[repo_dir.join("a.txt")]).unwrap();
+        assert_eq!(std::fs::read_to_string(repo_dir.join("a.txt")).unwrap(), "one\nstaged\n", "index kept");
+
+        // No project open → the facade error, never a panic.
+        assert!(Engine::new(base_dir.join("recents-2")).discard(&[PathBuf::from("a.txt")]).is_err());
     }
 }
