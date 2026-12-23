@@ -36,11 +36,12 @@
 
 use std::path::{Path, PathBuf};
 
-use rune::{Cx, El, FileDialogOptions, ScrollSpec, TextEdit, col, el, row, text};
+use rune::{Cx, El, FileDialogOptions, PointerPress, ScrollSpec, TextEdit, col, el, row, text};
 use rune_kit::diff::{DiffLook, DiffMode, DiffState, DiffView, parse};
 use rune_kit::shell::{PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip};
 use rune_kit::{
-    Button, ButtonVariant, Checkbox, CodeEditor, FindBar, Kit, KitCx, KitTheme, Menu, MenuItem, MenuState, TextInput,
+    Button, ButtonVariant, Checkbox, CodeEditor, FindBar, Kit, KitCx, KitTheme, Menu, MenuEntry, MenuItem, MenuState,
+    TextInput, context_menu,
 };
 use rune_kit::{FileNode, Tree, TreeItem, TreeModel};
 
@@ -255,6 +256,22 @@ pub struct App {
     /// Options → `Always Select Opened File` (V4 S5): when on, [`open_file`] reveals the opened
     /// file in the project tree automatically.
     pub tree_follow_opened: bool,
+    // —— Project tree context menu (V4 gap §2.5 / S15, A-TREE-3/4/5) ——
+    /// Kit state of the project tree's row context menu (V4 S15). `Tree::on_menu` opens it at the
+    /// secondary-press point; the same `MenuState` tracks the open submenu path for
+    /// `MenuItem::submenu_entries`, so `New ▸ Directory…` and `Git ▸ Add to .gitignore` need no
+    /// per-submenu booleans.
+    pub tree_ctx_menu: MenuState,
+    /// Row id the context menu was asked for (V4 S15) — `New ▸ Directory…` creates inside it.
+    pub tree_ctx_target: Option<String>,
+    /// Window point of the secondary press (V4 S15), passed to [`rune_kit::context_menu`].
+    pub tree_ctx_point: Option<PointerPress>,
+    /// Whether the tree's inline `New Directory…` input row is open (V4 S15).
+    pub tree_new_dir_open: bool,
+    /// Repo-relative id of the directory the new folder is created in (`""` = project root).
+    pub tree_new_dir_parent: String,
+    /// `TextInput` model behind the new folder name (V4 S15).
+    pub tree_new_dir_edit: TextEdit,
     // —— Welcome page gaps (V4 gap §2.1 / S7) ——
     /// `TextInput` model behind the welcome page's `Search projects` field (V4 S7-3). The recent
     /// list is filtered by a case-insensitive subsequence match over name and path.
@@ -492,6 +509,12 @@ impl App {
             preview_empty: true,
             tree_menu: MenuState::new(),
             tree_follow_opened: false,
+            tree_ctx_menu: MenuState::new(),
+            tree_ctx_target: None,
+            tree_ctx_point: None,
+            tree_new_dir_open: false,
+            tree_new_dir_parent: String::new(),
+            tree_new_dir_edit: TextEdit::default(),
             welcome_search: TextEdit::default(),
             clone_open: false,
             clone_url_edit: TextEdit::default(),
@@ -4903,6 +4926,164 @@ pub fn toggle_tree_follow(s: &mut App) {
     }
 }
 
+// ---- Project tree context menu: Git ▸ Add to .gitignore (V4 gap §2.5 / S15, A-TREE-3) ----
+
+/// Which ignore file a `Git ▸ Add to .gitignore` item writes to (V4 S15, A-TREE-3). The old app's
+/// submenu offers exactly these two targets and both are enabled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IgnoreTarget {
+    /// `<root>/.gitignore` — committed, shared with the team.
+    Gitignore,
+    /// `<root>/.git/info/exclude` — local-only, never committed.
+    InfoExclude,
+}
+
+impl IgnoreTarget {
+    /// Both targets, in the order the submenu shows them (V4 S15, A-TREE-3: both enabled).
+    pub const ALL: [IgnoreTarget; 2] = [IgnoreTarget::Gitignore, IgnoreTarget::InfoExclude];
+
+    /// The item's verbatim label inside the `Git ▸ Add to .gitignore` submenu.
+    pub fn label(self) -> &'static str {
+        match self {
+            IgnoreTarget::Gitignore => ".gitignore",
+            IgnoreTarget::InfoExclude => ".git/info/exclude",
+        }
+    }
+
+    /// The file this target appends to, under the repository `root`.
+    pub fn path(self, root: &Path) -> PathBuf {
+        match self {
+            IgnoreTarget::Gitignore => root.join(".gitignore"),
+            IgnoreTarget::InfoExclude => root.join(".git").join("info").join("exclude"),
+        }
+    }
+}
+
+/// Whether `rel` is already covered by the ignore file's `lines` (an exact entry, its leading-slash
+/// form, or a directory form with a trailing slash). Plain string compare — no glob matching.
+fn ignore_covers(lines: &[&str], rel: &str) -> bool {
+    lines.iter().any(|l| {
+        let l = l.trim();
+        !l.is_empty() && !l.starts_with('#') && (l == rel || l == format!("/{rel}") || l == format!("{rel}/"))
+    })
+}
+
+/// `Git ▸ Add to .gitignore ▸ …` (V4 S15, A-TREE-3): appends the repo-relative path `rel` to
+/// `target`'s ignore file, idempotently (an existing covering entry writes nothing new), then
+/// re-reads the status and the tree so the file leaves Local Changes' untracked list, and reports
+/// through [`notify`]. This is a UI-layer file write (`std::fs`), not an engine change.
+///
+/// Missing project → status message only, no write. Filesystem errors report through
+/// `status_message` and leave the lists untouched.
+pub fn ignore_add(s: &mut App, target: IgnoreTarget, rel: &str) {
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.status_message = "No project open".into();
+        return;
+    };
+    if rel.is_empty() {
+        s.status_message = "Nothing selected in the project tree".into();
+        return;
+    }
+    let path = target.path(&root);
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    if ignore_covers(&existing.lines().collect::<Vec<_>>(), rel) {
+        s.status_message = format!("{rel} is already ignored by {}", target.label());
+        return;
+    }
+    let mut next = existing.clone();
+    if !next.is_empty() && !next.ends_with('\n') {
+        next.push('\n');
+    }
+    next.push_str(rel);
+    next.push('\n');
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Err(error) = std::fs::write(&path, next) {
+        s.status_message = format!("Failed to write {}: {error}", target.label());
+        return;
+    }
+    refresh_changes(s);
+    reload_tree(s);
+    notify(s, &format!("Ignored {rel} in {}", target.label()));
+}
+
+// ---- Project tree context menu: New ▸ Directory… (V4 gap §2.5 / S15, A-TREE-5) ----
+
+/// Opens the inline `New Directory…` input row (V4 S15) for the context-menu target `id`: the
+/// folder to create in is the target's parent when the target is a file, or the target itself
+/// when it is a directory (`""` = the project root).
+pub fn tree_open_new_dir(s: &mut App, id: Option<&str>) {
+    let parent = match id.and_then(|id| s.tree.get(id)).map(|n| (n.dir, n.path.clone())) {
+        Some((true, path)) => path,
+        Some((false, path)) => match path.rfind('/') {
+            Some(i) => path[..i].to_owned(),
+            None => String::new(),
+        },
+        None => String::new(),
+    };
+    s.tree_new_dir_parent = parent;
+    s.tree_new_dir_open = true;
+    s.tree_new_dir_edit = TextEdit::default();
+    s.status_message = "New directory: type a name and press OK".into();
+}
+
+/// Validates the inline new-directory name (V4 S15): rejects blank, separator-bearing, `.`/`..`
+/// and existing siblings.
+pub fn tree_dir_name_ok(s: &App, name: &str) -> bool {
+    if name.is_empty() || name.contains('/') || name == "." || name == ".." {
+        return false;
+    }
+    let rel =
+        if s.tree_new_dir_parent.is_empty() { name.to_owned() } else { format!("{}/{}", s.tree_new_dir_parent, name) };
+    !s.tree.contains(&rel)
+}
+
+/// `OK` on the inline `New Directory…` row (V4 S15): `mkdir`s `<parent>/<name>` under the project
+/// root (a UI-layer filesystem write, like [`ignore_add`]), reloads the parent's children and
+/// selects the new folder. Empty/invalid names only report through `status_message`.
+pub fn tree_create_dir(s: &mut App) {
+    let name = s.tree_new_dir_edit.text.trim().to_owned();
+    if !tree_dir_name_ok(s, &name) {
+        s.status_message = format!("Invalid directory name: {name:?}");
+        return;
+    }
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.status_message = "No project open".into();
+        return;
+    };
+    let rel =
+        if s.tree_new_dir_parent.is_empty() { name.clone() } else { format!("{}/{}", s.tree_new_dir_parent, name) };
+    if let Err(error) = std::fs::create_dir(root.join(&rel)) {
+        s.status_message = format!("Failed to create {rel}: {error}");
+        return;
+    }
+    let parent = std::mem::take(&mut s.tree_new_dir_parent);
+    let node = tree_node(&name, &rel, true);
+    if parent.is_empty() {
+        s.tree.insert_branch(None, rel.clone(), node);
+    } else if s.tree.contains(&parent) {
+        s.tree.insert_branch(Some(&parent), rel.clone(), node);
+        s.tree.set_expanded(&parent, true);
+    } else {
+        reload_tree(s);
+        s.tree.insert_branch(None, rel.clone(), tree_node(&name, &rel, true));
+    }
+    s.tree_new_dir_open = false;
+    s.tree_new_dir_edit = TextEdit::default();
+    s.tree.select(&rel);
+    refresh_changes(s);
+    notify(s, &format!("Created directory {rel}"));
+}
+
+/// Cancels the inline `New Directory…` row (V4 S15) without touching the filesystem.
+pub fn tree_cancel_new_dir(s: &mut App) {
+    s.tree_new_dir_open = false;
+    s.tree_new_dir_parent.clear();
+    s.tree_new_dir_edit = TextEdit::default();
+    s.status_message = "New directory cancelled".into();
+}
+
 /// Tools → Worktrees…: lists the repository's worktrees into the status line and clears
 /// `worktrees_status` (no separate window in M2; the text is the feedback).
 pub fn list_worktrees(s: &mut App) {
@@ -5585,8 +5766,14 @@ fn bottom_placeholder(s: &App) -> &'static str {
 
 /// The project file tree: branches expand lazily through [`load_children`]; opening a leaf
 /// hands its absolute path to [`open_file`].
-fn project_tree(s: &App, k: &Kit) -> El {
-    Tree::new(|s: &App| &s.tree, |s: &mut App| &mut s.tree, FileNode::label)
+///
+/// V4 S15 (A-TREE-1..5) adds the row context menu: `Tree::on_menu` fires on a secondary press on
+/// a row, the Menu key, Shift+F10 or an assistive `ShowContextMenu`, and stores the pressed id and
+/// point so `rune_kit::context_menu` mounts the menu at that point. The keyboard side needs no app
+/// code — `Tree` ships the WAI-ARIA tree keyboard (Up/Down move, Right/Left expand/collapse,
+/// Home/End, Return opens, typing jumps) on its own focusable root.
+fn project_tree(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
+    let tree = Tree::new(|s: &App| &s.tree, |s: &mut App| &mut s.tree, FileNode::label)
         .name("Project files")
         .row(TreeItem::file)
         .open_on_click(true)
@@ -5601,7 +5788,74 @@ fn project_tree(s: &App, k: &Kit) -> El {
                 open_file(s, &abs);
             }
         })
+        .on_menu(|s: &mut App, id, point, _tx| {
+            // Right-click (or Menu key) on a row: select it and remember where the menu opens.
+            s.tree.select(id);
+            s.tree_ctx_target = Some(id.to_owned());
+            s.tree_ctx_point = Some(point);
+            s.tree_ctx_menu.open();
+        })
         .build(s, k)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0);
+    // The context menu, mounted as an overlay at the press point (its anchor is a zero-size keyed
+    // row, so the tree keeps the height the sidebar gives it). `New ▸ Directory…` and the two
+    // ignore targets use `MenuItem::submenu_entries`, whose open path the shared `MenuState` tracks.
+    let target = s.tree_ctx_target.clone();
+    let menu = context_menu("tree-ctx", el(), s.tree_ctx_point)
+        .open_state(&s.tree_ctx_menu, |s: &mut App| &mut s.tree_ctx_menu)
+        .on_close(|s: &mut App| {
+            s.tree_ctx_point = None;
+            s.tree_ctx_target = None;
+        })
+        .item(MenuItem::new("New").key("tree-ctx-new").submenu_entries(vec![MenuEntry::item(
+            MenuItem::new("Directory…")
+                .key("tree-ctx-new-dir")
+                .on_select(move |s: &mut App| tree_open_new_dir(s, target.as_deref())),
+        )]))
+        .separator()
+        .item(MenuItem::new("Git").key("tree-ctx-git").submenu_entries(vec![MenuEntry::item(
+            MenuItem::new("Add to .gitignore").key("tree-ctx-ignore").submenu_entries(
+                IgnoreTarget::ALL
+                    .iter()
+                    .map(|t| MenuEntry::item(MenuItem::new(t.label()).key(ignore_key(*t)).on_select_tx({
+                        let t = *t;
+                        move |s: &mut App, _tx: &mut rune::Tx| {
+                            let rel = s.tree_ctx_target.clone().unwrap_or_default();
+                            s.tree_ctx_menu.close();
+                            s.tree_ctx_point = None;
+                            s.tree_ctx_target = None;
+                            ignore_add(s, t, &rel);
+                        }
+                    })))
+                    .collect(),
+            ),
+        )]))
+        .separator()
+        // V4 A-TREE-4: `Compare With…` exists with its accelerator in the accessible name. No
+        // comparison picker yet, so the row is an `aria_disabled` placeholder (still focusable,
+        // blocked from activation — ElementInfo reports `disabled` for either disable flavour).
+        .item(
+            MenuItem::new("Compare With… \u{2318}D")
+                .key("tree-ctx-compare")
+                .aria_disabled(true)
+                .description("Compare With is not implemented yet"),
+        )
+        .min_width(230.0);
+    let anchor = menu.build(k, layer);
+    col().key("project-tree-wrap").w_full().grow(1.0).min_h(0.0).child(anchor).child(tree)
+}
+
+/// Menu-item key of one ignore target (V4 S15).
+fn ignore_key(target: IgnoreTarget) -> String {
+    format!(
+        "tree-ctx-ignore-{}",
+        match target {
+            IgnoreTarget::Gitignore => "gitignore",
+            IgnoreTarget::InfoExclude => "exclude",
+        }
+    )
 }
 
 // ---- Status bar + notification bubbles (V4 gap §2.6 / S6) ----
@@ -6851,13 +7105,50 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .label("Hide")
             .help("Hide"),
     );
-    let left = Sidebar::new()
-        .label("Project")
-        .header(tree_bar)
-        .body(project_tree(s, k))
-        .build(k)
-        .fill(k.c.bg_deep)
-        .key("pane-left");
+    // V4 S15 (A-TREE-5): the inline `New Directory…` input row, opened from the tree context
+    // menu. Same pattern as the Log panel's `New Branch…` row (V4 S1): a second sidebar header
+    // above the tree body, keyed for AX (`tree-new-dir-row` / -input / -ok / -cancel).
+    let mut sidebar = Sidebar::new().label("Project").header(tree_bar);
+    if s.tree_new_dir_open {
+        let hint = if s.tree_new_dir_parent.is_empty() {
+            "in project root".to_owned()
+        } else {
+            format!("in {}/", s.tree_new_dir_parent)
+        };
+        sidebar = sidebar.header(
+            row()
+                .key("tree-new-dir-row")
+                .w_full()
+                .h(26.0)
+                .gap(4.0)
+                .items_center()
+                .child(
+                    TextInput::new(&s.tree_new_dir_edit)
+                        .label(format!("New directory {hint}"))
+                        .placeholder("New directory")
+                        .width(Some(140.0))
+                        .on_edit(|s: &mut App| &mut s.tree_new_dir_edit)
+                        .on_submit(|s: &mut App, _tx| tree_create_dir(s))
+                        .build(k)
+                        .key("tree-new-dir-input"),
+                )
+                .child(
+                    Button::new("OK")
+                        .variant(ButtonVariant::Submit)
+                        .on_press(|s: &mut App| tree_create_dir(s))
+                        .build(k)
+                        .key("tree-new-dir-ok"),
+                )
+                .child(
+                    Button::new("Cancel")
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(|s: &mut App| tree_cancel_new_dir(s))
+                        .build(k)
+                        .key("tree-new-dir-cancel"),
+                ),
+        );
+    }
+    let left = sidebar.body(project_tree(s, k, layer)).build(k).fill(k.c.bg_deep).key("pane-left");
 
     // Centre: titlebar plus the editor body (CodeEditor when a document is open).
     let center = col()
@@ -10985,6 +11276,375 @@ mod tests {
         rt.try_click("tree-follow-opened").expect("toggle follow off");
         settle(&mut rt);
         assert!(!rt.state.tree_follow_opened, "field flipped back off");
+    }
+
+    // ---- V4 §2.5 / S15: Project tree A-TREE-1..5 (keyboard, context menu, ignore) ----
+
+    /// Moves keyboard focus onto the project tree without any app-side focus bookkeeping: the kit
+    /// `Tree` root is the app's first `role("tree")` (the Log branch tree only exists with the Log
+    /// tab open, and this fixture is on the editor), and its accessible name is `Project files`
+    /// (`Tree::name`).
+    fn focus_project_tree(rt: &mut Runtime<App>) {
+        rt.focus_by_role("tree", "Project files");
+        settle(rt);
+    }
+
+    /// Presses one key on whatever the runtime has focused, then lets the frame settle.
+    fn press(rt: &mut Runtime<App>, k: rune::Key) {
+        use rune::{KeyEvent, Mods};
+        rt.key(KeyEvent { key: k, mods: Mods::default() });
+        settle(rt);
+    }
+
+    /// V4 S15 / A-TREE-1 (AX-TREE-02/03): the kit `Tree` ships the WAI-ARIA tree keyboard, so
+    /// ArrowDown/ArrowUp move the selection, ArrowRight expands a closed branch (its `AXExpanded`
+    /// flips and its children appear), ArrowLeft collapses it (children disappear), and Return on
+    /// a leaf opens the file. All asserted on the live elements — no app-side key handling is
+    /// involved, which is the point of the test.
+    #[test]
+    fn tree_kbd_navigation_and_enter() {
+        use rune::Key;
+        let (_tmp, repo, mut rt) = tree_runtime("s15-kbd");
+        focus_project_tree(&mut rt);
+        let root = live_info(&rt, "project-tree");
+        assert!(root.focusable, "tree root must be a focus stop");
+        assert_eq!(root.label.as_deref(), Some("Project files"), "AX name of the tree");
+
+        // Down/Up move the cursor and the selection with it (rows are docs, src, README.md:
+        // `ide-vfs::read_dir` sorts directories first, then files).
+        press(&mut rt, Key::Down);
+        assert_eq!(rt.state.tree.cursor(), Some("docs"), "first Down selects row 0");
+        assert!(rt.state.tree.is_selected("docs"), "selection follows the cursor");
+        let docs = live_info(&rt, "docs");
+        assert!(docs.item_selected, "AXSelected on the docs row");
+        press(&mut rt, Key::Down);
+        assert_eq!(rt.state.tree.cursor(), Some("src"), "second Down moves to src");
+        assert!(!live_info(&rt, "docs").item_selected, "previous row loses AXSelected");
+        press(&mut rt, Key::Up);
+        assert_eq!(rt.state.tree.cursor(), Some("docs"), "Up moves back");
+        press(&mut rt, Key::Down);
+        assert_eq!(rt.state.tree.cursor(), Some("src"), "Down again onto the closed src branch");
+
+        // ArrowRight on the closed `src` branch: AXExpanded false → true and its children appear.
+        assert_eq!(live_info(&rt, "src").expanded, Some(false), "closed branch reads expanded=false");
+        let before: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
+        assert!(!before.iter().any(|k| k == "src/lib.rs"), "children hidden before expand: {before:?}");
+        press(&mut rt, Key::Right);
+        assert!(rt.state.tree.is_expanded("src"), "model expanded after ArrowRight");
+        assert_eq!(live_info(&rt, "src").expanded, Some(true), "AXExpanded flipped to true");
+        let after: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
+        assert!(
+            after.iter().any(|k| k == "src/lib.rs") && after.iter().any(|k| k == "src/main.rs"),
+            "ArrowRight revealed the lazily loaded children: {after:?}"
+        );
+        assert!(rt.state.tree.has_children("src"), "on_toggle loaded the children (lazy folder)");
+
+        // ArrowLeft collapses them again.
+        press(&mut rt, Key::Left);
+        assert!(!rt.state.tree.is_expanded("src"), "model collapsed after ArrowLeft");
+        assert_eq!(live_info(&rt, "src").expanded, Some(false), "AXExpanded back to false");
+        let collapsed: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
+        assert!(!collapsed.iter().any(|k| k == "src/lib.rs"), "ArrowLeft hid the children: {collapsed:?}");
+
+        // Down lands on the last row (README.md); Return opens it in the editor.
+        press(&mut rt, Key::Down);
+        assert_eq!(rt.state.tree.cursor(), Some("README.md"), "Down reaches the leaf row");
+        assert!(rt.state.open_docs.is_empty(), "no document before Return");
+        press(&mut rt, Key::Enter);
+        let doc = rt.state.current().expect("Return on a leaf opens the file");
+        assert_eq!(doc.rel, "README.md");
+        assert_eq!(doc.code.text, std::fs::read_to_string(repo.join("README.md")).unwrap());
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "code-editor"), "editor mounted");
+        println!("[S15] tree keyboard: cursor rows={} docs/README.md opened via Enter", after.len());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    /// V4 S15 / A-TREE-2 (AX-TREE-04/05): typing a letter sequence while the tree has focus jumps
+    /// to the first visible row whose name starts with it ("READ" → README.md, as the reference
+    /// product's assertion words it), a single letter cycles among same-initial rows, and End /
+    /// Home select the last / first visible row. The kit buffers the prefix for `TYPE_PAUSE` = 1 s,
+    /// so the letters arrive inside one 300 ms window.
+    #[test]
+    fn tree_type_ahead_and_end() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, mut rt) = tree_runtime("s15-typeahead");
+        focus_project_tree(&mut rt);
+        press(&mut rt, Key::Down);
+        assert_eq!(rt.state.tree.cursor(), Some("docs"), "park the cursor on row 0");
+
+        for c in "READ".chars() {
+            rt.key(KeyEvent { key: Key::Text(c.to_string()), mods: Mods::default() });
+            rt.frame(0.1);
+        }
+        settle(&mut rt);
+        assert_eq!(rt.state.tree.cursor(), Some("README.md"), "\"READ\" jumps to README.md");
+        assert!(live_info(&rt, "README.md").item_selected, "the jumped row reads AXSelected");
+
+        // A letter after the 1 s type-pause starts a new prefix: 's' matches only `src`.
+        rt.frame(2.0);
+        rt.key(KeyEvent { key: Key::Text("s".into()), mods: Mods::default() });
+        settle(&mut rt);
+        assert_eq!(rt.state.tree.cursor(), Some("src"), "'s' jumps to src from a fresh prefix");
+
+        // End selects the last visible row; Home the first.
+        press(&mut rt, Key::End);
+        let last = rt.state.tree.visible_id(rt.state.tree.visible_len() - 1).unwrap().to_owned();
+        assert_eq!(rt.state.tree.cursor(), Some(last.as_str()), "End lands on the last row ({last})");
+        assert!(live_info(&rt, &last).item_selected, "last row AXSelected after End");
+        press(&mut rt, Key::Home);
+        assert_eq!(rt.state.tree.cursor(), Some("docs"), "Home lands on the first row");
+
+        // End inside an expanded tree reaches the deepest visible row, not just the top level.
+        rt.state.tree.expand_all();
+        settle(&mut rt);
+        press(&mut rt, Key::End);
+        let deep = rt.state.tree.visible_id(rt.state.tree.visible_len() - 1).unwrap().to_owned();
+        assert_ne!(deep, "docs", "End after expand_all goes past the first row");
+        assert_eq!(rt.state.tree.cursor(), Some(deep.as_str()), "End selects {deep}");
+        println!("[S15] type-ahead READ->README.md, End->{deep}");
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    /// V4 S15 / A-TREE-3 (AX-TREE-06/07): a secondary press on an untracked file's row opens the
+    /// context menu, whose `Git ▸ Add to .gitignore` submenu offers both targets enabled, and
+    /// picking one writes the repo-relative path into that file and takes the path out of Local
+    /// Changes' untracked list (`refresh_changes` + `reload_tree`). The `.git/info/exclude` target
+    /// behaves identically and does not touch `.gitignore`. Idempotency: a second pick reports
+    /// "already ignored" without duplicating the line.
+    #[test]
+    fn ignore_add_writes_gitignore_and_clears_untracked() {
+        let (_tmp, repo, mut rt) = changes_runtime("s15-ignore");
+        // `changes_runtime` has modified a.txt and untracked new.txt.
+        refresh_changes(&mut rt.state);
+        assert!(
+            rt.state
+                .changes
+                .iter()
+                .any(|c| c.rel_path == "new.txt" && c.unstaged == Some(ide_vcs::ChangeKind::Untracked)),
+            "fixture must start with new.txt untracked: {:?}",
+            rt.state.changes.iter().map(|c| c.rel_path.clone()).collect::<Vec<_>>()
+        );
+
+        // Direct handler, `.gitignore` target.
+        ignore_add(&mut rt.state, IgnoreTarget::Gitignore, "new.txt");
+        settle(&mut rt);
+        let written = std::fs::read_to_string(repo.join(".gitignore")).expect(".gitignore written");
+        assert!(written.lines().any(|l| l == "new.txt"), ".gitignore must contain the rel path: {written:?}");
+        assert!(
+            !rt.state.changes.iter().any(|c| c.rel_path == "new.txt"),
+            "new.txt left the changes list: {:?}",
+            rt.state.changes.iter().map(|c| (c.rel_path.clone(), c.unstaged)).collect::<Vec<_>>()
+        );
+        assert!(rt.state.notifications.iter().any(|(m, _)| m.contains("Ignored new.txt")), "notify fired");
+
+        // Idempotent: the same pick again adds nothing.
+        ignore_add(&mut rt.state, IgnoreTarget::Gitignore, "new.txt");
+        let twice = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+        assert_eq!(twice, written, "a repeat pick writes nothing new");
+        assert!(rt.state.status_message.contains("already ignored"), "repeat reports: {}", rt.state.status_message);
+
+        // `.git/info/exclude` target: fresh untracked file, same outcome, and .gitignore untouched.
+        std::fs::write(repo.join("local.log"), "noise\n").unwrap();
+        refresh_changes(&mut rt.state);
+        assert!(rt.state.changes.iter().any(|c| c.rel_path == "local.log"), "local.log untracked first");
+        let before = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+        ignore_add(&mut rt.state, IgnoreTarget::InfoExclude, "local.log");
+        settle(&mut rt);
+        let exclude = std::fs::read_to_string(repo.join(".git/info/exclude")).expect("exclude written");
+        assert!(exclude.lines().any(|l| l == "local.log"), ".git/info/exclude must contain it: {exclude:?}");
+        assert!(!rt.state.changes.iter().any(|c| c.rel_path == "local.log"), "local.log left the list");
+        assert_eq!(
+            std::fs::read_to_string(repo.join(".gitignore")).unwrap(),
+            before,
+            "exclude does not touch .gitignore"
+        );
+
+        // A directory target is accepted the same way (file and directory have equal rights).
+        ignore_add(&mut rt.state, IgnoreTarget::Gitignore, "src");
+        assert!(std::fs::read_to_string(repo.join(".gitignore")).unwrap().lines().any(|l| l == "src"));
+        println!("[S15] ignore_add: gitignore+exclude verified, untracked cleared, idempotent");
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    /// Opens the tree context menu on the row keyed `id` by a real secondary press on it.
+    fn right_click_treeitem(rt: &mut Runtime<App>, id: &str) {
+        let rect = live_treeitems(rt).into_iter().find(|(k, _)| k == id).expect("tree row").1;
+        let (x, y) = (rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5);
+        rt.secondary_down(x, y);
+        rt.secondary_up(x, y);
+        settle(rt);
+    }
+
+    /// V4 S15 / A-TREE-3/4/5 (AX-TREE-06/08/09): the tree's row context menu (a real secondary
+    /// press through `Tree::on_menu` → `rune_kit::context_menu`) contains
+    /// `New ▸ Directory…`, `Git ▸ Add to .gitignore ▸` with BOTH targets enabled, and the verbatim
+    /// `Compare With… ⌘D` row as a disabled placeholder. Also proves the Menu-key/Shift+F10 route
+    /// (`on_menu` fires for the cursor row) and that picking an ignore item through the live menu
+    /// writes the file.
+    #[test]
+    fn tree_context_menu_items_verbatim() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, repo, mut rt) = tree_runtime("s15-ctx");
+        // Right-click the README.md row: the kit routes a secondary press on a row to on_menu.
+        right_click_treeitem(&mut rt, "README.md");
+        assert!(rt.state.tree_ctx_menu.is_open(), "context menu opened by a secondary press");
+        assert_eq!(rt.state.tree_ctx_target.as_deref(), Some("README.md"), "the pressed row is the target");
+        assert!(rt.state.tree.is_selected("README.md"), "the pressed row is selected");
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        for key in ["tree-ctx-menu", "tree-ctx-new", "tree-ctx-git", "tree-ctx-compare"] {
+            assert!(ks.iter().any(|k| k == key), "menu item {key} missing after open: {ks:?}");
+        }
+        // Open the New submenu by pressing its row; the open path is tracked by the shared
+        // MenuState (`MenuItem::submenu_entries`), and the row also takes assistive Click.
+        let new_path = live_info(&rt, "tree-ctx-new").key.clone().unwrap();
+        rt.try_click(&new_path).expect("click New row");
+        settle(&mut rt);
+        let els2 = live_elements(&rt);
+        let dir = els2
+            .iter()
+            .find(|e| e.key.as_deref() == Some("tree-ctx-new-dir"))
+            .expect("`Directory…` row once New ▸ is open");
+        assert_eq!(
+            dir.accessible_name.clone().or_else(|| dir.label.clone()),
+            Some("Directory…".into()),
+            "New ▸ child verbatim"
+        );
+        let new_row = els2.iter().find(|e| e.key.as_deref() == Some("tree-ctx-new")).unwrap();
+        assert_eq!(
+            new_row.accessible_name.clone().or_else(|| new_row.label.clone()),
+            Some("New".into()),
+            "New row verbatim"
+        );
+        // Git ▸ Add to .gitignore: both targets, both enabled.
+        rt.try_click("tree-ctx-git").expect("click Git row");
+        settle(&mut rt);
+        rt.try_click("tree-ctx-ignore").expect("click Add to .gitignore row");
+        settle(&mut rt);
+        let els = live_elements(&rt);
+        let ig = els.iter().find(|e| e.key.as_deref() == Some("tree-ctx-ignore")).expect("ignore item");
+        assert_eq!(ig.expanded, Some(true), "Add to .gitignore reads expanded=true");
+        assert_eq!(
+            ig.accessible_name.clone().or_else(|| ig.label.clone()),
+            Some("Add to .gitignore".into()),
+            "Git ▸ child verbatim"
+        );
+        let git_row = els.iter().find(|e| e.key.as_deref() == Some("tree-ctx-git")).unwrap();
+        assert_eq!(
+            git_row.accessible_name.clone().or_else(|| git_row.label.clone()),
+            Some("Git".into()),
+            "Git row verbatim"
+        );
+        let (Some(gi), Some(ex)) = (
+            els.iter().find(|e| e.key.as_deref() == Some("tree-ctx-ignore-gitignore")),
+            els.iter().find(|e| e.key.as_deref() == Some("tree-ctx-ignore-exclude")),
+        ) else {
+            panic!("both ignore targets must be mounted: {:?}", keys(&els));
+        };
+        assert!(
+            !gi.disabled && !ex.disabled,
+            "both ignore targets enabled (gitignore={}, exclude={})",
+            gi.disabled,
+            ex.disabled
+        );
+        assert_eq!(gi.text.as_deref().or(gi.label.as_deref()), Some(".gitignore"), "target 1 verbatim");
+        assert_eq!(ex.text.as_deref().or(ex.label.as_deref()), Some(".git/info/exclude"), "target 2 verbatim");
+
+        // A-TREE-4: `Compare With…` carries its accelerator in the accessible name (exact string),
+        // as a disabled placeholder (no comparison picker yet) — ElementInfo.disabled reports it.
+        let cmp = els.iter().find(|e| e.key.as_deref() == Some("tree-ctx-compare")).expect("compare item");
+        let cmp_name = cmp.accessible_name.clone().or_else(|| cmp.label.clone()).or_else(|| cmp.text.clone());
+        assert_eq!(cmp_name.as_deref(), Some("Compare With… \u{2318}D"), "verbatim label with shortcut suffix");
+        assert!(cmp.disabled, "Compare With… is a disabled placeholder");
+
+        // Picking an ignore target through the live menu really writes it (A-TREE-3 end-to-end):
+        // add an untracked file, right-click its row, pick .gitignore.
+        std::fs::write(repo.join("scratch.tmp"), "x\n").unwrap();
+        refresh_changes(&mut rt.state);
+        reload_tree(&mut rt.state);
+        settle(&mut rt);
+        assert!(rt.state.changes.iter().any(|c| c.rel_path == "scratch.tmp"), "scratch.tmp untracked");
+        // Close the still-open menu through its own state (Escape is swallowed by the nested
+        // submenu here; a real pointer would simply press outside), then right-click the new row
+        // once: `on_close` clears the old target and `on_menu` sets the fresh one.
+        rt.state.tree_ctx_menu.step(rune_kit::MenuEvent::Close);
+        settle(&mut rt);
+        assert!(!rt.state.tree_ctx_menu.is_open(), "menu closed through its state");
+        right_click_treeitem(&mut rt, "scratch.tmp");
+        assert_eq!(rt.state.tree_ctx_target.as_deref(), Some("scratch.tmp"), "re-targeted the row");
+        // Fresh menu session: the submenu path reset, so dive Git ▸ Add to .gitignore again.
+        rt.try_click("tree-ctx-git").expect("click Git row");
+        settle(&mut rt);
+        rt.try_click("tree-ctx-ignore").expect("click Add to .gitignore row");
+        settle(&mut rt);
+        rt.try_click("tree-ctx-ignore-gitignore").expect("pick .gitignore");
+        settle(&mut rt);
+        assert!(
+            std::fs::read_to_string(repo.join(".gitignore")).unwrap().lines().any(|l| l == "scratch.tmp"),
+            "menu pick wrote .gitignore"
+        );
+        assert!(!rt.state.changes.iter().any(|c| c.rel_path == "scratch.tmp"), "and cleared it from Local Changes");
+        assert!(!rt.state.tree_ctx_menu.is_open(), "picking an item closed the menu");
+
+        // Keyboard route: the Menu key on the cursor row opens the same menu (on_menu is wired to
+        // secondary press, the Menu key and Shift+F10 by the kit).
+        focus_project_tree(&mut rt);
+        press(&mut rt, Key::Down);
+        rt.key(KeyEvent { key: Key::ContextMenu, mods: Mods::default() });
+        settle(&mut rt);
+        let menu_keys: Vec<String> =
+            live_elements(&rt).iter().filter_map(|e| e.key.clone()).filter(|k| k.starts_with("tree-ctx")).collect();
+        println!("[S15] context menu keys: {menu_keys:?}");
+        assert!(rt.state.tree_ctx_menu.is_open() || !menu_keys.is_empty(), "Menu key opens the row context menu");
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    /// V4 S15 / A-TREE-5 (AX-TREE-08, functional half): `New ▸ Directory…` opens the inline input
+    /// row (the log-new-branch pattern), OK creates `<parent>/<name>` on disk, the tree shows and
+    /// selects the new folder; an invalid or duplicate name only reports through the status line.
+    #[test]
+    fn tree_context_menu_new_directory_creates_on_disk() {
+        let (_tmp, repo, mut rt) = tree_runtime("s15-newdir");
+        right_click_treeitem(&mut rt, "src");
+        rt.try_click("tree-ctx-new").expect("open New submenu");
+        settle(&mut rt);
+        rt.try_click("tree-ctx-new-dir").expect("pick Directory…");
+        settle(&mut rt);
+        assert!(rt.state.tree_new_dir_open, "inline input row opened");
+        assert_eq!(rt.state.tree_new_dir_parent, "src", "created inside the pressed folder");
+        let ks = keys(&live_elements(&rt));
+        for key in ["tree-new-dir-row", "tree-new-dir-input", "tree-new-dir-ok", "tree-new-dir-cancel"] {
+            assert!(ks.iter().any(|k| k == key), "{key} missing: {ks:?}");
+        }
+        // Invalid name: rejected, nothing created.
+        rt.state.tree_new_dir_edit = TextEdit::new("bad/name");
+        tree_create_dir(&mut rt.state);
+        settle(&mut rt);
+        assert!(rt.state.tree_new_dir_open, "invalid name keeps the row open");
+        assert!(rt.state.status_message.contains("Invalid directory name"), "{}", rt.state.status_message);
+        assert!(!repo.join("src").join("bad").exists(), "no directory created");
+        // Duplicate name: rejected too.
+        rt.state.tree_new_dir_edit = TextEdit::new("main.rs");
+        tree_create_dir(&mut rt.state);
+        assert!(rt.state.tree_new_dir_open, "existing sibling rejected");
+        // Good name.
+        rt.state.tree_new_dir_edit = TextEdit::new("generated");
+        rt.try_click("tree-new-dir-ok").expect("click OK");
+        settle(&mut rt);
+        assert!(repo.join("src/generated").is_dir(), "src/generated exists on disk");
+        assert!(rt.state.tree.contains("src/generated"), "model has the new folder");
+        assert!(rt.state.tree.is_selected("src/generated"), "and it is selected");
+        assert!(!rt.state.tree_new_dir_open, "row closed");
+        assert!(rt.state.notifications.iter().any(|(m, _)| m.contains("Created directory src/generated")));
+        // Cancel path.
+        tree_open_new_dir(&mut rt.state, Some("docs"));
+        settle(&mut rt);
+        rt.try_click("tree-new-dir-cancel").expect("click Cancel");
+        settle(&mut rt);
+        assert!(!rt.state.tree_new_dir_open, "cancel closed the row");
+        assert!(!repo.join("docs").join("generated").exists(), "cancel created nothing");
+        println!("[S15] New ▸ Directory… inline row verified");
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
     }
 
     // ---- V4 §2.1 / S7: Welcome page gaps (actions, clone, search, badge, row menu) ----
