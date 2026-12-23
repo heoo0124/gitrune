@@ -52,3 +52,8 @@
 - S10 菜单第三批 +46 真绑 111→157（161 绿）；S11 第四批 +22 → **179 ≥ 178，过旧 app 296 的 60% 硬线**（178 绿，floor 硬断言）。
 - S12 Stash 工具条五钮对齐参考 AX（179 绿），§2.8 闭合。
 - **事故与整改**：两名 S11 worker 并发同文件互踩 + 首报虚数（自报 180 实写 2 项、测试 FAILED 未同步）——架构师停线、以测试原样输出（t201 fired=179）独立复验后才提交；此后同文件组严格单 worker。菜单线累计 4 次停摆均按催办→撤换→重派闭环处理。
+
+## S13（a188907）· 已验收
+- Log `Date` 过滤（Any time/Today/7d/30d 循环钮 → `LogFilter.since/until_days` → `LogQuery.since_ms/until_ms`；UI 侧故意只装下界，防整秒粒度丢最新行）+ Local Changes 工具条 `Commit…`（切 Commit tab，近似声明内联）。§2.1 控件 9/12、§2.4 钮 8/9+1 半，剩余长尾逐项写明不做原因（Paths 聚合/多选 popup/多 Log tab/书签存储）。
+- 证据：`cargo test --lib` 182/182；headless `--script` 驱动切 Log tab 后 `--tree` dump（`/tmp/v4gap/s13drive/log-tree.json`）含 log-date-dd/Any time/status-clock/t-log 等新 app 独有键——AX 级佐证成立。**注意**：锁屏状态下 `--snap` 抓到了错误窗口（截出旧 app 画面，含 "IDE and Project Settings" 且无新 app 键），该 PNG 已改名 INVALID 不作证据；真窗口并排截图按铁律待屏幕解锁后由架构师 cua 补拍。
+- 全程隔离：`GITRUNE_RECENTS_DIR` 临时目录；真 `dev.gitrune.app/recent.json` mtime 未变；旧 app mtime 仍 Nov 12。
