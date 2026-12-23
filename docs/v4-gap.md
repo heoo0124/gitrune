@@ -49,7 +49,7 @@
 出口：新 app Log tab 的 AX 树出现上述五组控件名，且提交图/过滤交互后列表随之变化；cua 截图与旧 app 同区域并排存 `/tmp/v4gap/`。
 
 ### 2.2 Editor — 旧有 / 新半
-1. 逐行语法着色 + **行级 AX 可访问**（旧 app 每行独立 AXStaticText）。现状 新半（着色有，行级 AX 无证据，gutter `.a11y_hidden()`）。
+1. 逐行语法着色 + **行级 AX 可访问**（旧 app 每行独立 AXStaticText）。现状 新半（着色有；编辑器对外仅单个 AXTextArea "Editor"——ms-02/fa-09 dump 实证 code-editor 子树零逐行节点；行/着色为 kit surface 自绘而非逐行 El 节点，行级 AX 不可闭合除非 fork kit）。
 2. 面包屑（路径链 + 代码结构链）。现状 新无（仅 editor-title 单行）。
 3. 多 tab + Tab Actions 弹层（关闭/其他/分栏）。现状 新半（TabStrip 有，无 Tab Actions）。
 4. 查找 **与替换**（Replace/Replace All/Regex/Match Case）。现状 新半（FindBar 仅 Find）。
@@ -111,7 +111,7 @@
 |---|---|---|
 | 1 欢迎页 | 搜索/图标/Open+Clone/三点/空态 | ✅ 全闭合（recent-remove 带二段确认；Remove 真写盘）；长尾：分组拖放、Customize/Plugins 页、命中高亮——v4-gap 未列硬项 |
 | 2 Project 树 | 5 工具钮+右键 | ✅ 5 钮 + A-TREE-1..5 全闭合（键盘内建实证 / 真右键：New▸Directory…、Git▸Add to .gitignore 双目标真写盘、Compare With… ⌘D 注明占位；13 组全量复刻属长尾非硬出口） |
-| 3 Editor | 逐行着色AX/面包屑/多tab/查找 | 🟡 面包屑✅ 多tab+TabActions✅ Replace one/All✅；逐行 AX=rune-kit 边界（view.rs a11y_hidden，不造假，S2 记录） |
+| 3 Editor | 逐行着色AX/面包屑/多tab/查找 | 🟡 面包屑✅ 多tab+TabActions✅ Replace one/All✅；逐行 AX=rune-kit 边界（编辑器对外仅单个 AXTextArea "Editor"，ms-02/fa-09 dump 实证 code-editor 子树零逐行节点；kit 自绘文本面非逐行 El，行级 AX 不可闭合除非 fork kit；不造假，S2 记录） |
 | 4 Local Changes | 9钮+两栏预览 | ✅ 8/9 钮在 toolbar（New Changelist 位移至 chips 行、动作真实）+ Split 分栏（x 偏移实证） |
 | 5 Log | 五项缺一不过 | ✅ 5/5（分支树+图 lane+过滤[Text/Regex/Cc/Branch/User/Date/Go-to]+Changed files+rev-diff+详情六件）；Date/Branch/User 为循环钮近似已注；控件 9/12，长尾 3 钮+Graph Options 非硬项 |
 | 6 Stash | 工具条+空态disabled | ✅ 5/5 钮 + disabled 逐 ElementInfo 断言；message 对话框 🟡（固定消息，inline 注明） |

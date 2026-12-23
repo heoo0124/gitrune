@@ -29,7 +29,7 @@
 
 ## S2 Editor（0259738）· 已验收
 - 面包屑（AXGroup "Breadcrumbs" 真窗口确认）、Tab Actions 弹层（kit Menu；Close/Others/All/Reopen 真绑，Split/CopyPath disabled）、Replace one/All（真替换+dirty）。
-- app:: 93 绿（5 新）。行级 AX=kit 边界（view.rs a11y_hidden），记录不造假。
+- app:: 93 绿（5 新）。行级 AX=kit 边界（编辑器对外仅单个 AXTextArea "Editor"，ms-02/fa-09 dump 实证 code-editor 子树零逐行节点；kit 自绘文本面非逐行 El，行级 AX 不可闭合除非 fork kit），记录不造假。
 
 ## S3b 菜单（957f947）· 已验收
 - menu.rs enabled 36→104 全真绑逐 invoke；+47 disabled 占位；新建 Code/Refactor 组。
