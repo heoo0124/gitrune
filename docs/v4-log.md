@@ -66,3 +66,9 @@
 
 ## S14 Log 溢出修复（新 HEAD）· 已验收
 - 终审发现的真实缺陷（真仓库 300+ 字符 summary 溢出，fixture 测不到）：ellipsize_chars（summary 64/author 24/branch 24）+ 详情 wrap_anywhere + pill/路径截断；红→绿测试证据在切片内。185/185。
+
+
+## S15 后 binary 级回归复跑（07:19，日志 /tmp/v4gap/scripts-run2/）· 全绿
+- 12 条 acceptance 脚本（t102/103/104/105/107/108/109/110/204/205/303/304）全部 `EXIT=0` 且自身 `acceptance: PASS`，内嵌回归链同样全 0。
+- 证实 S14（Log 溢出截断）+ S15（树键盘/右键/.gitignore 写盘）未破坏任何端到端链路：tree 展开点击、changes、editor、⌘S 落盘、commit、log 平铺行、tabs、find、stash roundtrip、changelist。
+- lib 级：190 passed / 0 failed。
