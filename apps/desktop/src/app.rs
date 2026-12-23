@@ -34,12 +34,10 @@
 use std::path::{Path, PathBuf};
 
 use rune::{Cx, El, ScrollSpec, TextEdit, col, el, row, text};
-use rune_kit::shell::{
-    PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip,
-};
+use rune_kit::diff::{DiffLook, DiffState, DiffView, parse};
+use rune_kit::shell::{PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip};
 use rune_kit::{Button, ButtonVariant, CodeEditor, FindBar, Kit, KitCx, KitTheme, TextInput};
 use rune_kit::{FileNode, Tree, TreeItem, TreeModel};
-use rune_kit::diff::{DiffLook, DiffState, DiffView, parse};
 
 use crate::engine::Engine;
 use crate::theme;
@@ -187,6 +185,37 @@ pub struct App {
     pub blame_rel: String,
     /// Blame read error, shown in place of the list.
     pub blame_error: String,
+    // —— Log panel (V4 gap S1b: the five-point Log UI) ——
+    /// Branch rows for the Log `Branches` tree (local + remote; from `Engine::branches`).
+    pub log_branches: Vec<ide_vcs::Branch>,
+    /// Tag names for the `Tags` group (from `Engine::tags`).
+    pub log_tags: Vec<String>,
+    /// `Filter branches and tags` needle — pure UI substring filter over the tree rows.
+    pub log_branch_filter: String,
+    /// `TextInput` model behind [`App::log_branch_filter`] (the kit field edits a `TextEdit`).
+    pub log_branch_filter_edit: TextEdit,
+    /// Author strings `"Name <mail>"` for the `User` dropdown (from `Engine::log_users`).
+    pub log_users_cache: Vec<String>,
+    /// The active Log filters (text/regex/match-case/branch/user); the panel refresh runs them.
+    pub log_filter: crate::engine::LogFilter,
+    /// `TextInput` model behind [`App::log_filter`]'s `text` field.
+    pub log_text_filter_edit: TextEdit,
+    /// `TextInput` model behind `Go to Hash/Branch/Tag`.
+    pub log_seek_edit: TextEdit,
+    /// Index into `App::log` of the selected commit row.
+    pub log_selected: Option<usize>,
+    /// Changed files of the selected commit (Log › Changed files subtree).
+    pub log_changed_files: Vec<ide_vcs::ChangedFile>,
+    /// Index into `log_changed_files` of the selected file row.
+    pub log_file_selected: Option<usize>,
+    /// Unified text of the selected changed file (`log-file-diff`, capped at 400 lines).
+    pub log_file_diff: String,
+    /// Selected commit's details: `(commit id, LogDetails)` from `Engine::log_details`.
+    pub log_detail: Option<(String, ide_vcs::LogDetails)>,
+    /// Whether the inline `New Branch…` input row is open.
+    pub log_new_branch_open: bool,
+    /// `TextInput` model for the new branch name.
+    pub log_new_branch_edit: TextEdit,
     // —— Settings window state (T-203; the T-007 probe page bound to the real app) ——
     /// Selected settings category id (`appearance`, `editor`, …).
     pub settings_selected: &'static str,
@@ -280,6 +309,21 @@ impl App {
             blame_lines: Vec::new(),
             blame_rel: String::new(),
             blame_error: String::new(),
+            log_branches: Vec::new(),
+            log_tags: Vec::new(),
+            log_branch_filter: String::new(),
+            log_branch_filter_edit: TextEdit::default(),
+            log_users_cache: Vec::new(),
+            log_filter: crate::engine::LogFilter { limit: LOG_PAGE_LIMIT, ..Default::default() },
+            log_text_filter_edit: TextEdit::default(),
+            log_seek_edit: TextEdit::default(),
+            log_selected: None,
+            log_changed_files: Vec::new(),
+            log_file_selected: None,
+            log_file_diff: String::new(),
+            log_detail: None,
+            log_new_branch_open: false,
+            log_new_branch_edit: TextEdit::default(),
             settings_selected: "appearance",
             settings_font_size: 13.0,
             settings_tab_size: 4,
@@ -320,9 +364,7 @@ pub fn recents_dir_from_env() -> PathBuf {
             return PathBuf::from(dir);
         }
     }
-    dirs::data_dir()
-        .map(|data| data.join("dev.gitrune.rune"))
-        .unwrap_or_else(|| PathBuf::from("dev.gitrune.rune"))
+    dirs::data_dir().map(|data| data.join("dev.gitrune.rune")).unwrap_or_else(|| PathBuf::from("dev.gitrune.rune"))
 }
 
 /// Parses `--open <path>` (also `--open=<path>`) out of the app arguments Rune left after
@@ -351,12 +393,8 @@ pub fn open_project(s: &mut App, path: &Path) {
         Ok(()) => {
             s.recents = s.engine.recent_projects();
             s.status_message.clear();
-            s.branch = s
-                .engine
-                .branch_info()
-                .ok()
-                .map(|b| b.head.unwrap_or_else(|| "detached".into()))
-                .unwrap_or_default();
+            s.branch =
+                s.engine.branch_info().ok().map(|b| b.head.unwrap_or_else(|| "detached".into())).unwrap_or_default();
             s.open_docs.clear();
             s.active_doc = 0;
             s.find_open = false;
@@ -498,9 +536,7 @@ pub fn refresh_changes(s: &mut App) {
 
 /// Whether the change row `rel` is a conflicted file (`unstaged == Conflicted`).
 pub fn is_conflicted(s: &App, rel: &str) -> bool {
-    s.changes
-        .iter()
-        .any(|c| c.rel_path == rel && c.unstaged == Some(ide_vcs::ChangeKind::Conflicted))
+    s.changes.iter().any(|c| c.rel_path == rel && c.unstaged == Some(ide_vcs::ChangeKind::Conflicted))
 }
 
 /// Git → Continue: concludes the operation in progress (merge/rebase/cherry-pick/revert).
@@ -646,7 +682,11 @@ pub fn new_changelist(s: &mut App) {
             for rel in existing {
                 s.changelists.files.entry(rel).or_insert_with(|| previous.clone());
             }
-            s.changelists.lists.push(ide_vcs::Changelist { id: id.clone(), name: format!("Changelist {n}"), comment: String::new() });
+            s.changelists.lists.push(ide_vcs::Changelist {
+                id: id.clone(),
+                name: format!("Changelist {n}"),
+                comment: String::new(),
+            });
             s.changelists.active = id.clone();
             s.active_changelist = id;
             save_changelists(s);
@@ -709,12 +749,8 @@ pub fn commit_all(s: &mut App) {
     }
     // Stage the not-yet-staged entries so "Commit" means what it says; already-staged files keep
     // their partial state (`git add -A` on them is a no-op for identical content).
-    let unstaged: Vec<PathBuf> = s
-        .changes
-        .iter()
-        .filter(|c| c.unstaged.is_some())
-        .map(|c| c.path.to_path_buf())
-        .collect();
+    let unstaged: Vec<PathBuf> =
+        s.changes.iter().filter(|c| c.unstaged.is_some()).map(|c| c.path.to_path_buf()).collect();
     if !unstaged.is_empty() {
         if let Err(error) = s.engine.stage(&unstaged) {
             s.commit_status = format!("Stage failed: {error}");
@@ -734,9 +770,27 @@ pub fn commit_all(s: &mut App) {
     }
 }
 
-/// Re-reads the commit history (up to 50 commits, newest first) into `App::log`.
+/// Rows one Log panel load fetches through `Engine::log_filtered` (S1b; `0` would mean
+/// "unlimited" — the panel pages by hand, so a fixed cap keeps the graph cheap to draw).
+pub const LOG_PAGE_LIMIT: u32 = 500;
+
+/// Re-reads the commit history (up to 50 commits, newest first) into `App::log`. Since S1b
+/// this is the five-point panel refresh: every call site (tab activation, git mutations,
+/// open_project) also brings branches, tags and users up to date.
 pub fn refresh_log(s: &mut App) {
-    match s.engine.log(50) {
+    refresh_log_panel(s);
+}
+
+/// Re-reads everything the five-point Log panel shows in one pass: the branch rows, the tags,
+/// the author strings behind the `User` dropdown, and up to [`LOG_PAGE_LIMIT`] commits run
+/// through the active `log_filter` (S1b). Reads that fail for the side panes degrade to empty
+/// lists (an unborn HEAD has no branches); only the commit-list error sets `log_error`.
+pub fn refresh_log_panel(s: &mut App) {
+    s.log_branches = s.engine.branches().unwrap_or_default();
+    s.log_tags = s.engine.tags().unwrap_or_default();
+    s.log_users_cache = s.engine.log_users().unwrap_or_default();
+    let filter = s.log_filter.clone();
+    match s.engine.log_filtered(&filter) {
         Ok(commits) => {
             s.log = commits;
             s.log_error.clear();
@@ -746,6 +800,376 @@ pub fn refresh_log(s: &mut App) {
             s.log_error = error;
         }
     }
+    // Keep the selection consistent with the surviving rows: re-pick the same index after a
+    // filter change, or clear the side panes when the row went away.
+    match s.log_selected {
+        Some(i) if i < s.log.len() => select_log_commit(s, i),
+        Some(_) => {
+            s.log_selected = None;
+            clear_log_selection(s);
+        }
+        None => {}
+    }
+}
+
+/// Drops the selected commit's side-pane data (changed files, file diff, details).
+fn clear_log_selection(s: &mut App) {
+    s.log_changed_files.clear();
+    s.log_file_selected = None;
+    s.log_file_diff.clear();
+    s.log_detail = None;
+}
+
+/// Selects commit row `i` and loads its right-hand panes: `Engine::commit_files` for the
+/// `Changed files` list and `Engine::log_details` for the detail pane (S1b).
+pub fn select_log_commit(s: &mut App, i: usize) {
+    let Some(commit) = s.log.get(i).cloned() else { return };
+    s.log_selected = Some(i);
+    s.log_changed_files = s.engine.commit_files(&commit.id).unwrap_or_default();
+    s.log_file_selected = None;
+    s.log_file_diff.clear();
+    s.log_detail = s.engine.log_details(&commit.id).ok().map(|d| (commit.id.clone(), d));
+}
+
+// ---- Log panel actions (S1b) ----
+
+/// Points the Log at branch `name` (empty = HEAD, the `HEAD (Current Branch)` row) and re-queries.
+pub fn log_select_branch(s: &mut App, name: &str) {
+    s.log_filter.branch = name.to_owned();
+    s.log_selected = None;
+    clear_log_selection(s);
+    refresh_log_panel(s);
+}
+
+/// `New Branch…` (Branches toolbar): opens the inline name field.
+pub fn log_open_new_branch(s: &mut App) {
+    s.log_new_branch_open = true;
+    s.log_new_branch_edit = TextEdit::default();
+}
+
+/// Inline new-branch `OK`: creates `log_new_branch_edit` at HEAD and refreshes the panel.
+pub fn log_create_branch(s: &mut App) {
+    let name = s.log_new_branch_edit.text.trim().to_owned();
+    if name.is_empty() {
+        s.status_message = "Branch name is empty".into();
+        return;
+    }
+    match s.engine.create_branch(&name, None, false) {
+        Ok(()) => {
+            s.log_new_branch_open = false;
+            s.log_new_branch_edit = TextEdit::default();
+            s.status_message = format!("Created branch {name}");
+            refresh_log_panel(s);
+        }
+        Err(error) => s.status_message = format!("Create branch failed: {error}"),
+    }
+}
+
+/// Inline new-branch `Cancel`.
+pub fn log_cancel_new_branch(s: &mut App) {
+    s.log_new_branch_open = false;
+    s.log_new_branch_edit = TextEdit::default();
+}
+
+/// `Delete Branch`: deletes the branch the Log is filtered to (disabled for HEAD/empty).
+pub fn log_delete_branch(s: &mut App) {
+    let name = s.log_filter.branch.clone();
+    if name.is_empty() {
+        s.status_message = "No branch selected".into();
+        return;
+    }
+    match s.engine.delete_branch(&name, false) {
+        Ok(()) => {
+            s.status_message = format!("Deleted branch {name}");
+            s.log_filter.branch.clear();
+            refresh_log_panel(s);
+        }
+        Err(error) => s.status_message = format!("Delete branch failed: {error}"),
+    }
+}
+
+/// Branches-toolbar `Fetch`: fetches all remotes, then re-reads the panel (refs moved).
+pub fn log_fetch(s: &mut App) {
+    match s.engine.fetch() {
+        Ok(()) => {
+            s.status_message = "Fetched all remotes".into();
+            refresh_log_panel(s);
+        }
+        Err(error) => s.status_message = format!("Fetch failed: {error}"),
+    }
+}
+
+/// Filters-row `Refresh`: re-runs branches/tags/users/log with the active filters.
+pub fn log_refresh_filters(s: &mut App) {
+    refresh_log_panel(s);
+    s.status_message = "Log refreshed".into();
+}
+
+/// `Regex` toggle: `log_filter.text` is a regular expression.
+pub fn log_toggle_regex(s: &mut App) {
+    s.log_filter.regex = !s.log_filter.regex;
+    refresh_log_panel(s);
+}
+
+/// `Match Case` toggle.
+pub fn log_toggle_match_case(s: &mut App) {
+    s.log_filter.match_case = !s.log_filter.match_case;
+    refresh_log_panel(s);
+}
+
+/// Cycles the `Branch` dropdown: HEAD → each local branch → HEAD (the reference product's
+/// popup is reduced to a cycling button here — recorded as a gap).
+pub fn log_cycle_branch_filter(s: &mut App) {
+    let mut options: Vec<&str> = vec![""];
+    options.extend(s.log_branches.iter().filter(|b| !b.remote).map(|b| b.name.as_str()));
+    let next = options
+        .iter()
+        .position(|o| *o == s.log_filter.branch)
+        .map(|i| options[(i + 1) % options.len()])
+        .unwrap_or("")
+        .to_owned();
+    log_select_branch(s, &next);
+}
+
+/// Cycles the `User` dropdown over `Engine::log_users` (`Name <mail>` strings) plus the
+/// "any user" entry (the reference product's popup is reduced to a cycling button — recorded
+/// as a gap).
+pub fn log_cycle_user_filter(s: &mut App) {
+    let mut options: Vec<&str> = vec![""];
+    options.extend(s.log_users_cache.iter().map(|u| u.as_str()));
+    let next = options
+        .iter()
+        .position(|o| *o == s.log_filter.author)
+        .map(|i| options[(i + 1) % options.len()])
+        .unwrap_or("")
+        .to_owned();
+    s.log_filter.author = next;
+    s.log_selected = None;
+    clear_log_selection(s);
+    refresh_log_panel(s);
+}
+
+/// `Go to Hash/Branch/Tag`: selects the first row whose short/full id starts with the needle.
+pub fn log_goto_seek(s: &mut App) {
+    let needle = s.log_seek_edit.text.trim().to_owned();
+    if needle.is_empty() {
+        return;
+    }
+    if let Some(i) = s.log.iter().position(|c| c.short_id.starts_with(&needle) || c.id.starts_with(&needle)) {
+        select_log_commit(s, i);
+        s.status_message = format!("Selected {}", s.log[i].short_id);
+    } else {
+        s.status_message = format!("No visible commit matches {needle}");
+    }
+}
+
+/// Selects changed-file row `i` of the selected commit and loads its diff between the commit's
+/// first parent (or [`Engine::EMPTY_TREE`] for a root commit) and the commit itself (S1b).
+pub fn log_select_file(s: &mut App, i: usize) {
+    let Some(commit) = s.log_selected.and_then(|i| s.log.get(i)).cloned() else { return };
+    let Some(file) = s.log_changed_files.get(i).cloned() else { return };
+    s.log_file_selected = Some(i);
+    let from = if commit.parents.is_empty() { Engine::EMPTY_TREE.to_owned() } else { commit.parents[0].clone() };
+    let path = file.old_path.clone().unwrap_or_else(|| file.path.clone());
+    match s.engine.diff_rev_files(&path, &from, &commit.id) {
+        Ok(hunks) => {
+            // `LineHunk` only carries the old side's text, so the preview reads both revisions
+            // (the panel already renders at most 400 lines) and slices them at the hunk spans.
+            let old = if from == Engine::EMPTY_TREE {
+                String::new()
+            } else {
+                s.engine.file_at_rev(&path, &from).ok().flatten().unwrap_or_default()
+            };
+            let new = s.engine.file_at_rev(&path, &commit.id).ok().flatten().unwrap_or_default();
+            s.log_file_diff = render_log_diff(&hunks, &old, &new);
+        }
+        Err(error) => s.log_file_diff = format!("Diff failed: {error}"),
+    }
+}
+
+/// Renders commit diff hunks as mono unified-style text, capped at 400 lines total (S1b): the
+/// Log panel's preview is a plain text pane, not the full `DiffView`. Deleted lines come from
+/// `old`, added lines from `new`, sliced at each hunk's span.
+fn render_log_diff(hunks: &[ide_vcs::LineHunk], old: &str, new: &str) -> String {
+    const MAX_LINES: usize = 400;
+    let old_lines: Vec<&str> = old.lines().collect();
+    let new_lines: Vec<&str> = new.lines().collect();
+    let mut out = String::new();
+    let mut lines = 0usize;
+    for hunk in hunks {
+        if lines >= MAX_LINES {
+            out.push_str("… diff truncated at 400 lines …\n");
+            return out;
+        }
+        lines += 1;
+        out.push_str(&format!("@@ {},{} +{},{} @@\n", hunk.old_start + 1, hunk.old_lines, hunk.start + 1, hunk.lines));
+        let o = hunk.old_start as usize;
+        for line in &old_lines[o.min(old_lines.len())..(o + hunk.old_lines as usize).min(old_lines.len())] {
+            if lines >= MAX_LINES {
+                out.push_str("… diff truncated at 400 lines …\n");
+                return out;
+            }
+            lines += 1;
+            out.push_str(&format!("- {line}\n"));
+        }
+        let n = hunk.start as usize;
+        for line in &new_lines[n.min(new_lines.len())..(n + hunk.lines as usize).min(new_lines.len())] {
+            if lines >= MAX_LINES {
+                out.push_str("… diff truncated at 400 lines …\n");
+                return out;
+            }
+            lines += 1;
+            out.push_str(&format!("+ {line}\n"));
+        }
+    }
+    if out.is_empty() {
+        return "(no line changes)".to_owned();
+    }
+    out
+}
+
+/// Selects the parent revision `id` shown in the detail pane: visible rows are picked in
+/// place; a hidden parent jumps to it by hash through the seek field's logic (S1b).
+pub fn log_select_parent(s: &mut App, id: &str) {
+    if let Some(i) = s.log.iter().position(|c| c.id == id || c.short_id == id) {
+        select_log_commit(s, i);
+    } else {
+        s.log_seek_edit = TextEdit::new(id);
+        log_goto_seek(s);
+    }
+}
+
+/// One row of the Log `Branches` tree (S1b): a clickable member under a group header.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogBranchRow {
+    /// Group header the row sits under: `HEAD (Current Branch)` / `Local` / `Remote` / `Tags`.
+    pub group: &'static str,
+    /// Display label (branch/tag name).
+    pub label: String,
+    /// Trailing detail: `current`, `↑n ↓m`, empty for tags.
+    pub detail: String,
+    /// Value written to `log_filter.branch` when the row is pressed (empty = HEAD).
+    pub filter: String,
+}
+
+/// Builds the tree rows from the loaded branches/tags, applying `log_branch_filter` as an
+/// instant substring match over label and group (S1b, reference `buildBranchTree`).
+pub fn log_branch_rows(s: &App) -> Vec<LogBranchRow> {
+    let mut rows = vec![LogBranchRow {
+        group: "HEAD (Current Branch)",
+        label: s.branch.clone(),
+        detail: String::new(),
+        filter: String::new(),
+    }];
+    for b in &s.log_branches {
+        let detail = if b.current {
+            "current".to_owned()
+        } else if b.ahead > 0 || b.behind > 0 {
+            format!("↑{} ↓{}", b.ahead, b.behind)
+        } else {
+            String::new()
+        };
+        rows.push(LogBranchRow {
+            group: if b.remote { "Remote" } else { "Local" },
+            label: b.name.clone(),
+            detail,
+            filter: b.name.clone(),
+        });
+    }
+    for t in &s.log_tags {
+        rows.push(LogBranchRow { group: "Tags", label: t.clone(), detail: String::new(), filter: t.clone() });
+    }
+    if s.log_branch_filter.is_empty() {
+        rows
+    } else {
+        let needle = s.log_branch_filter.as_str();
+        rows.into_iter().filter(|r| r.label.contains(needle) || r.group.contains(needle)).collect()
+    }
+}
+
+/// One graph cell of a Log row (S1b): which lane it paints on, its colour index, and the glyph.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogGraphCell {
+    /// Lane index (colour = index % 8 of the palette).
+    pub lane: usize,
+    /// `"o"` node (this commit), `"|"` pass-through, `"."` empty.
+    pub glyph: &'static str,
+}
+
+/// Computes the graph cells for every visible commit row (S1b).
+///
+/// Lane algorithm: `active: Vec<Option<String>>` maps lane index → the revision that continues
+/// there. For each commit (newest first) the lane that points at it becomes the commit's own
+/// node lane (the first one found; an unreferenced commit opens a fresh lane at the end). The
+/// commit's first parent inherits that lane; further parents open new lanes; lanes pointing at
+/// revisions no longer in the window are dropped after the row, so their line ends. Cells are
+/// emitted per row for every lane that existed while drawing the row: `"o"` on the node lane,
+/// `"|"` on a lane that passes through, `"."` where a lane opens/ends mid-row so columns stay
+/// aligned.
+pub fn log_graph_cells(log: &[ide_vcs::Commit]) -> Vec<Vec<LogGraphCell>> {
+    let mut active: Vec<Option<String>> = Vec::new();
+    let mut rows = Vec::with_capacity(log.len());
+    for commit in log {
+        // Which lane (if any) currently leads into this commit.
+        let node_lane = active.iter().position(|l| l.as_deref() == Some(commit.id.as_str()));
+        let node_lane = match node_lane {
+            Some(l) => l,
+            None => {
+                active.push(Some(commit.id.clone()));
+                active.len() - 1
+            }
+        };
+        // Resolve parents: first parent keeps the node lane, later parents open lanes.
+        let mut parent_lanes: Vec<usize> = Vec::new();
+        for (pi, parent) in commit.parents.iter().enumerate() {
+            if pi == 0 {
+                active[node_lane] = Some(parent.clone());
+                parent_lanes.push(node_lane);
+            } else if let Some(l) = active.iter().position(|a| a.as_deref() == Some(parent.as_str())) {
+                parent_lanes.push(l);
+            } else {
+                active.push(Some(parent.clone()));
+                parent_lanes.push(active.len() - 1);
+            }
+        }
+        if commit.parents.is_empty() {
+            active[node_lane] = None;
+        }
+        // The row spans every lane that existed while drawing it, including ones just opened
+        // by a merge parent (the edge leaves the node on this row).
+        let width = active.len();
+        // Convergence: two lanes must not continue at the same revision — the lowest lane
+        // index keeps it, the duplicate dies after this row. `seen` holds owned strings so the
+        // scan does not borrow `active` across the mutation below.
+        let mut seen: Vec<String> = Vec::new();
+        for slot in active.iter_mut() {
+            let stale = slot.as_deref().is_some_and(|rev| seen.iter().any(|s| s == rev));
+            if stale {
+                *slot = None;
+            }
+            if let Some(rev) = slot.as_deref() {
+                seen.push(rev.to_owned());
+            }
+        }
+        // Trim dead trailing lanes; interior holes render as "." cells while later commits
+        // still occupy lanes to their right.
+        while active.last().is_some_and(|a| a.is_none()) {
+            active.pop();
+        }
+        let mut cells = Vec::with_capacity(width);
+        for lane in 0..width {
+            let glyph = if lane == node_lane {
+                "o"
+            } else if active.get(lane).is_some_and(|a| a.is_some()) || parent_lanes.contains(&lane) {
+                "|"
+            } else {
+                "."
+            };
+            cells.push(LogGraphCell { lane, glyph });
+        }
+        rows.push(cells);
+    }
+    rows
 }
 
 /// Re-reads the stash list into `App::stashes` (Stash tab, Git → Stash List).
@@ -871,20 +1295,283 @@ pub fn stash_drop_entry(s: &mut App, index: u32) {
     }
 }
 
-/// The Log tab: one row per commit (`log-row-<i>`), newest first — short id, summary, author.
-/// An empty repository says so (`log-empty`); a read error shows `log-error`.
+/// One Log line of the graph-column palette (packed sRGB), indexed by lane % 8 (S1b). Cool
+/// IntelliJ-ish hues so adjacent lanes stay distinguishable on the dark theme. `Color::srgb`
+/// is not const, so the array stores the packed values behind [`lane_color`].
+const LANE_COLORS: [u32; 8] = [0x58a6ff, 0x3fb950, 0xd29922, 0xf778ba, 0xa371f7, 0x39c5cf, 0xff7b72, 0x8b949e];
+
+/// The graph colour of a lane index.
+fn lane_color(lane: usize) -> rune::Color {
+    rune::Color::srgb(LANE_COLORS[lane % LANE_COLORS.len()])
+}
+
+/// The Log tab (V4 gap S1b): the reference product's five-point layout — Branches tree |
+/// filter row + commit graph list | changed files + diff preview + commit details — in one
+/// three-column row (220 / flex / 320). `log-empty` and `log-error` stay inside the centre
+/// column so the shell keeps its frame either way.
 fn log_panel(s: &App, k: &Kit) -> El {
-    if !s.log_error.is_empty() {
-        return col().key("log-panel").w_full().h_full().min_h(0.0).child(
-            text(format!("Log failed: {}", s.log_error)).key("log-error").font(k.ty.ui).color(k.c.danger.fg),
+    row()
+        .key("log-panel")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .gap(6.0)
+        .child(log_branches_col(s, k))
+        .child(
+            col()
+                .key("log-center")
+                .grow(1.0)
+                .min_h(0.0)
+                .min_w(0.0)
+                .gap(4.0)
+                .child(log_filters_row(s, k))
+                .child(log_commit_list(s, k)),
+        )
+        .child(log_right_col(s, k))
+}
+
+/// Left column (S1b): the `Branches` tree with its instant filter field and the vertical
+/// toolbar (`New Branch…` / `Delete Branch` / `Fetch` / `Refresh`, matching the old AX names).
+fn log_branches_col(s: &App, k: &Kit) -> El {
+    let mut tree = col()
+        .key("log-branches-tree")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .gap(1.0)
+        .scroll(ScrollSpec { stick_bottom: false });
+    let rows = log_branch_rows(s);
+    let mut group_i = 0usize;
+    let mut member_i = 0usize;
+    let mut last_group: Option<&'static str> = None;
+    for rowdata in &rows {
+        if last_group != Some(rowdata.group) {
+            last_group = Some(rowdata.group);
+            tree = tree.child(
+                text(rowdata.group.to_owned())
+                    .key(format!("log-branch-group-{group_i}"))
+                    .font(k.ty.small)
+                    .color(k.c.text_faint),
+            );
+            group_i += 1;
+        }
+        let filter = rowdata.filter.clone();
+        let selected = s.log_filter.branch == rowdata.filter && !rowdata.filter.is_empty()
+            || (rowdata.filter.is_empty()
+                && s.log_filter.branch.is_empty()
+                && rowdata.group == "HEAD (Current Branch)");
+        tree = tree.child(
+            row()
+                .key(format!("log-branch-{member_i}"))
+                .w_full()
+                .h(20.0)
+                .px(6.0)
+                .gap(6.0)
+                .items_center()
+                .fill(if selected { k.c.hover } else { k.c.bg_deep })
+                .on_press(move |s: &mut App| log_select_branch(s, &filter))
+                .child(
+                    text(rowdata.label.clone())
+                        .key(format!("log-branch-{member_i}-name"))
+                        .font(k.ty.small)
+                        .color(k.c.text_base),
+                )
+                .child(
+                    text(rowdata.detail.clone())
+                        .key(format!("log-branch-{member_i}-detail"))
+                        .font(k.ty.small)
+                        .color(k.c.text_muted),
+                ),
+        );
+        member_i += 1;
+    }
+    if rows.is_empty() {
+        tree = tree.child(text("No matching branches").key("log-branch-empty").font(k.ty.small).color(k.c.text_muted));
+    }
+
+    let mut toolbar = col()
+        .key("log-branches-toolbar")
+        .w_full()
+        .gap(4.0)
+        .child(
+            Button::new("New Branch…")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| log_open_new_branch(s))
+                .build(k)
+                .key("log-new-branch"),
+        )
+        .child(
+            Button::new("Delete Branch")
+                .variant(ButtonVariant::Ghost)
+                .disabled(s.log_filter.branch.is_empty())
+                .on_press(|s: &mut App| log_delete_branch(s))
+                .build(k)
+                .key("log-delete-branch"),
+        )
+        .child(
+            Button::new("Fetch")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| log_fetch(s))
+                .build(k)
+                .key("log-fetch"),
+        )
+        .child(
+            Button::new("Refresh")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| log_refresh_filters(s))
+                .build(k)
+                .key("log-branch-refresh"),
+        );
+    if s.log_new_branch_open {
+        toolbar = toolbar.child(
+            row()
+                .key("log-new-branch-row")
+                .w_full()
+                .gap(4.0)
+                .items_center()
+                .child(
+                    TextInput::new(&s.log_new_branch_edit)
+                        .label("New branch name")
+                        .placeholder("New branch name")
+                        .width(Some(120.0))
+                        .on_edit(|s: &mut App| &mut s.log_new_branch_edit)
+                        .on_submit(|s: &mut App, _tx| log_create_branch(s))
+                        .build(k)
+                        .key("log-new-branch-input"),
+                )
+                .child(
+                    Button::new("OK")
+                        .variant(ButtonVariant::Submit)
+                        .on_press(|s: &mut App| log_create_branch(s))
+                        .build(k)
+                        .key("log-new-branch-ok"),
+                )
+                .child(
+                    Button::new("Cancel")
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(|s: &mut App| log_cancel_new_branch(s))
+                        .build(k)
+                        .key("log-new-branch-cancel"),
+                ),
         );
     }
-    let mut panel = col().key("log-panel").w_full().h_full().min_h(0.0).gap(2.0);
-    if s.log.is_empty() {
-        return panel.child(text("No commits yet").key("log-empty").font(k.ty.ui).color(k.c.text_muted));
+    col()
+        .key("log-branches")
+        .w(220.0)
+        .h_full()
+        .min_h(0.0)
+        .gap(4.0)
+        .child(
+            TextInput::new(&s.log_branch_filter_edit)
+                .label("Filter branches and tags")
+                .placeholder("Branch or tag")
+                .width(Some(204.0))
+                .on_edit(|s: &mut App| &mut s.log_branch_filter_edit)
+                .on_change(|s: &mut App, _tx| s.log_branch_filter = s.log_branch_filter_edit.text.clone())
+                .build(k)
+                .key("log-branch-filter"),
+        )
+        .child(toolbar)
+        .child(tree)
+}
+
+/// Centre top (S1b): the `Log filters` toolbar — text needle with `Regex` / `Match Case`
+/// toggles, cycling `Branch` / `User` popups, `Refresh`, `Go to Hash/Branch/Tag` and the
+/// placeholder `Bookmarked Commits` (disabled: bookmarks are not stored yet — recorded gap).
+/// The row wraps (`flex_wrap`) so narrow panels never overflow their pane.
+fn log_filters_row(s: &App, k: &Kit) -> El {
+    let branch_value = if s.log_filter.branch.is_empty() { "HEAD" } else { &s.log_filter.branch };
+    let user_value = if s.log_filter.author.is_empty() { "All" } else { &s.log_filter.author };
+    let user_short: String = user_value.chars().take(24).collect();
+    row()
+        .key("log-filters")
+        .w_full()
+        .gap(4.0)
+        .items_center()
+        .flex_wrap()
+        .child(
+            TextInput::new(&s.log_text_filter_edit)
+                .label("Filter by message")
+                .placeholder("Text or hash")
+                .width(Some(150.0))
+                .on_edit(|s: &mut App| &mut s.log_text_filter_edit)
+                .on_change(|s: &mut App, _tx| {
+                    s.log_filter.text = s.log_text_filter_edit.text.clone();
+                    refresh_log_panel(s);
+                })
+                .build(k)
+                .key("log-text-filter"),
+        )
+        .child(
+            Button::new("Regex")
+                .variant(if s.log_filter.regex { ButtonVariant::Submit } else { ButtonVariant::Ghost })
+                .on_press(|s: &mut App| log_toggle_regex(s))
+                .build(k)
+                .key("log-regex"),
+        )
+        .child(
+            Button::new("Match Case")
+                .variant(if s.log_filter.match_case { ButtonVariant::Submit } else { ButtonVariant::Ghost })
+                .on_press(|s: &mut App| log_toggle_match_case(s))
+                .build(k)
+                .key("log-match-case"),
+        )
+        .child(Button::new("Branch").on_press(|s: &mut App| log_cycle_branch_filter(s)).build(k).key("log-branch-dd"))
+        .child(
+            text(format!("{branch_value} \u{21b3}")).key("log-branch-dd-value").font(k.ty.small).color(k.c.text_muted),
+        )
+        .child(Button::new("User").on_press(|s: &mut App| log_cycle_user_filter(s)).build(k).key("log-user-dd"))
+        .child(text(user_short).key("log-user-dd-value").font(k.ty.small).color(k.c.text_muted))
+        .child(Button::new("Refresh").on_press(|s: &mut App| log_refresh_filters(s)).build(k).key("log-refresh"))
+        .child(
+            TextInput::new(&s.log_seek_edit)
+                .label("Go to Hash/Branch/Tag")
+                .placeholder("Hash")
+                .width(Some(110.0))
+                .on_edit(|s: &mut App| &mut s.log_seek_edit)
+                .on_submit(|s: &mut App, _tx| log_goto_seek(s))
+                .build(k)
+                .key("log-goto"),
+        )
+        .child(Button::new("Go…").on_press(|s: &mut App| log_goto_seek(s)).build(k).key("log-goto-btn"))
+        .child(Button::new("Bookmarked Commits").disabled(true).build(k).key("log-bookmarked"))
+}
+
+/// Centre body (S1b): one row per commit (`log-row-<i>`), newest first. The lane algorithm
+/// ([`log_graph_cells`]) paints the graph column; pressing a row selects it and loads the
+/// right-hand panes ([`select_log_commit`]).
+fn log_commit_list(s: &App, k: &Kit) -> El {
+    let mut list =
+        col().key("log-list").w_full().grow(1.0).min_h(0.0).gap(1.0).scroll(ScrollSpec { stick_bottom: false });
+    if !s.log_error.is_empty() {
+        return list
+            .child(text(format!("Log failed: {}", s.log_error)).key("log-error").font(k.ty.ui).color(k.c.danger.fg));
     }
+    if s.log.is_empty() {
+        return list.child(text("No commits yet").key("log-empty").font(k.ty.ui).color(k.c.text_muted));
+    }
+    let cells = log_graph_cells(&s.log);
     for (i, commit) in s.log.iter().enumerate() {
-        panel = panel.child(
+        let selected = s.log_selected == Some(i);
+        let mut graph = row().key(format!("log-row-{i}-graph")).gap(3.0).items_center();
+        for cell in cells.get(i).map(Vec::as_slice).unwrap_or(&[]) {
+            graph = graph.child(
+                text(
+                    if cell.glyph == "o" {
+                        "\u{25cf}"
+                    } else if cell.glyph == "|" {
+                        "\u{2502}"
+                    } else {
+                        "\u{b7}"
+                    }
+                    .to_owned(),
+                )
+                .key(format!("log-row-{i}-graph-{}", cell.lane))
+                .font(k.ty.mono)
+                .color(lane_color(cell.lane)),
+            );
+        }
+        list = list.child(
             row()
                 .key(format!("log-row-{i}"))
                 .w_full()
@@ -892,13 +1579,209 @@ fn log_panel(s: &App, k: &Kit) -> El {
                 .px(8.0)
                 .gap(10.0)
                 .items_center()
-                .fill(k.c.bg_deep)
-                .child(text(commit.short_id.clone()).key(format!("log-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted))
-                .child(text(commit.summary.clone()).key(format!("log-row-{i}-summary")).font(k.ty.small).color(k.c.text_base))
-                .child(text(commit.author.clone()).key(format!("log-row-{i}-author")).font(k.ty.small).color(k.c.text_muted)),
+                .fill(if selected { k.c.hover } else { k.c.bg_deep })
+                .on_press(move |s: &mut App| select_log_commit(s, i))
+                .child(graph)
+                .child(
+                    text(commit.short_id.clone()).key(format!("log-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted),
+                )
+                .child(
+                    text(commit.summary.clone())
+                        .key(format!("log-row-{i}-summary"))
+                        .font(k.ty.small)
+                        .color(k.c.text_base),
+                )
+                .child(
+                    text(commit.author.clone())
+                        .key(format!("log-row-{i}-author"))
+                        .font(k.ty.small)
+                        .color(k.c.text_muted),
+                ),
         );
     }
-    panel
+    list
+}
+
+/// Right column (S1b): the selected commit's changed files (`log-changed-files`, rows
+/// `log-file-<i>` with an A/M/D/R badge), the inline diff preview (`log-file-diff`, mono text
+/// capped at 400 lines) and the commit details (`log-detail`).
+fn log_right_col(s: &App, k: &Kit) -> El {
+    let mut files =
+        col().key("log-changed-files").w_full().h(150.0).min_h(0.0).gap(1.0).scroll(ScrollSpec { stick_bottom: false });
+    if s.log_changed_files.is_empty() {
+        files = files.child(
+            text("Select a commit to view changes").key("log-changed-empty").font(k.ty.small).color(k.c.text_muted),
+        );
+    }
+    for (i, file) in s.log_changed_files.iter().enumerate() {
+        let badge = match file.kind {
+            ide_vcs::ChangeKind::Added => ("A", k.c.success.fg),
+            ide_vcs::ChangeKind::Modified => ("M", k.c.warning.fg),
+            ide_vcs::ChangeKind::Deleted => ("D", k.c.danger.fg),
+            ide_vcs::ChangeKind::Renamed => ("R", k.c.info.fg),
+            ide_vcs::ChangeKind::Untracked => ("U", k.c.text_muted),
+            ide_vcs::ChangeKind::Ignored => ("I", k.c.text_faint),
+            ide_vcs::ChangeKind::Conflicted => ("C", k.c.danger.fg),
+        };
+        let selected = s.log_file_selected == Some(i);
+        files = files.child(
+            row()
+                .key(format!("log-file-{i}"))
+                .w_full()
+                .h(20.0)
+                .px(6.0)
+                .gap(6.0)
+                .items_center()
+                .fill(if selected { k.c.hover } else { k.c.bg_deep })
+                .on_press(move |s: &mut App| log_select_file(s, i))
+                .child(text(badge.0.to_owned()).key(format!("log-file-{i}-kind")).font(k.ty.mono).color(badge.1))
+                .child(
+                    text(file.path.clone())
+                        .key(format!("log-file-{i}-path"))
+                        .font(k.ty.small)
+                        .color(k.c.text_base)
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .wrap(),
+                ),
+        );
+    }
+    let diff =
+        col().key("log-file-diff").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec { stick_bottom: false }).child(
+            text(if s.log_file_diff.is_empty() {
+                "Select a file to preview its diff".to_owned()
+            } else {
+                s.log_file_diff.clone()
+            })
+            .key("log-file-diff-text")
+            .font(k.ty.mono)
+            .color(k.c.text_base),
+        );
+    col()
+        .key("log-detail-column")
+        .w(320.0)
+        .h_full()
+        .min_h(0.0)
+        .gap(4.0)
+        .child(files)
+        .child(diff)
+        .child(log_detail_pane(s, k))
+}
+
+/// The detail pane (S1b): subject+body message, short-hash button, author line, clickable
+/// parents, containing branches and the signature verdict for the selected commit.
+fn log_detail_pane(s: &App, k: &Kit) -> El {
+    let Some(commit) = s.log_selected.and_then(|i| s.log.get(i)).cloned() else {
+        return col().key("log-detail").w_full().h(180.0).min_h(0.0).child(
+            text("Select a commit to see its details").key("log-detail-empty").font(k.ty.small).color(k.c.text_muted),
+        );
+    };
+    let detail = s.log_detail.as_ref().filter(|(id, _)| *id == commit.id).map(|(_, d)| d.clone());
+    let message = detail.as_ref().map(|d| d.message.clone()).unwrap_or_else(|| commit.message.clone());
+    let mut pane = col()
+        .key("log-detail")
+        .w_full()
+        .h(180.0)
+        .min_h(0.0)
+        .gap(4.0)
+        .scroll(ScrollSpec { stick_bottom: false })
+        .child(text(message).key("log-detail-message").font(k.ty.ui).color(k.c.text_base))
+        .child(
+            row()
+                .key("log-detail-line")
+                .w_full()
+                .gap(8.0)
+                .items_center()
+                .child(
+                    Button::new(commit.short_id.clone())
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(move |s: &mut App| s.status_message = format!("Copied {}", commit.id))
+                        .build(k)
+                        .key("log-detail-hash"),
+                )
+                .child(
+                    text(format!("{} <{}> on {}", commit.author, commit.email, format_time_ms(commit.time_ms)))
+                        .key("log-detail-author")
+                        .font(k.ty.small)
+                        .color(k.c.text_muted)
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .wrap(),
+                ),
+        );
+    for (pi, parent) in commit.parents.iter().enumerate() {
+        let id = parent.clone();
+        let short: String = parent.chars().take(8).collect();
+        pane = pane.child(
+            row()
+                .key(format!("log-detail-parents-{pi}"))
+                .gap(6.0)
+                .items_center()
+                .child(
+                    text(if commit.parents.len() > 1 { format!("Parent {pi}") } else { "Parent".to_owned() })
+                        .key(format!("log-detail-parent-label-{pi}"))
+                        .font(k.ty.small)
+                        .color(k.c.text_muted),
+                )
+                .child(
+                    Button::new(short)
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(move |s: &mut App| log_select_parent(s, &id))
+                        .build(k)
+                        .key(format!("log-detail-parent-{pi}")),
+                ),
+        );
+    }
+    let containing = detail.as_ref().map(|d| d.containing_branches.join(", ")).unwrap_or_default();
+    pane = pane.child(
+        text(format!("Containing branches: {}", if containing.is_empty() { "None" } else { &containing }))
+            .key("log-detail-branches")
+            .font(k.ty.small)
+            .color(k.c.text_muted),
+    );
+    let signature = detail.map(|d| log_signature_label(&d.signature)).unwrap_or("Unsigned");
+    pane.child(
+        text(format!("Signature: {signature}")).key("log-detail-signature").font(k.ty.small).color(k.c.text_muted),
+    )
+}
+
+/// Git's `%G?` verification code to the reference product's Signature label (S1b).
+fn log_signature_label(code: &str) -> &'static str {
+    match code.chars().next() {
+        Some('G') => "Good",
+        Some('U') => "Unknown",
+        Some('B') => "Bad",
+        Some('E') => "Error",
+        Some('X') => "Good (expired)",
+        Some('Y') => "Good (expired key)",
+        Some('R') => "Good (revoked key)",
+        Some('N') | _ => "Unsigned",
+    }
+}
+
+/// UTC epoch milliseconds to `YYYY/M/D HH:MM:SS` at a fixed +08:00 offset — the reference
+/// machine's local zone. No chrono here (S1b keeps the dependency set): the days-to-civil
+/// conversion is Howard Hinnant's algorithm.
+fn format_time_ms(ms: f64) -> String {
+    let secs = (ms / 1000.0).floor() as i64 + 8 * 3600;
+    let days = secs.div_euclid(86_400);
+    let tod = secs.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days);
+    format!("{y}/{m}/{d} {:02}:{:02}:{:02}", tod / 3600, (tod % 3600) / 60, tod % 60)
+}
+
+/// Days since 1970-01-01 to (year, month, day) in the proleptic Gregorian calendar.
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
 /// The Stash tab (T-303): one row per stash entry with Apply / Pop / Drop buttons, or a
@@ -924,11 +1807,36 @@ fn stash_panel(s: &App, k: &Kit) -> El {
                 .gap(8.0)
                 .items_center()
                 .fill(k.c.bg_deep)
-                .child(text(format!("stash@{{{index}}}")).key(format!("stash-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted))
-                .child(text(entry.message.clone()).key(format!("stash-row-{i}-message")).font(k.ty.small).color(k.c.text_base))
-                .child(Button::new("Apply").on_press(move |s: &mut App| stash_apply_entry(s, index, false)).build(k).key(format!("stash-row-{i}-apply")))
-                .child(Button::new("Pop").on_press(move |s: &mut App| stash_apply_entry(s, index, true)).build(k).key(format!("stash-row-{i}-pop")))
-                .child(Button::new("Drop").on_press(move |s: &mut App| stash_drop_entry(s, index)).build(k).key(format!("stash-row-{i}-drop"))),
+                .child(
+                    text(format!("stash@{{{index}}}"))
+                        .key(format!("stash-row-{i}-id"))
+                        .font(k.ty.mono)
+                        .color(k.c.text_muted),
+                )
+                .child(
+                    text(entry.message.clone())
+                        .key(format!("stash-row-{i}-message"))
+                        .font(k.ty.small)
+                        .color(k.c.text_base),
+                )
+                .child(
+                    Button::new("Apply")
+                        .on_press(move |s: &mut App| stash_apply_entry(s, index, false))
+                        .build(k)
+                        .key(format!("stash-row-{i}-apply")),
+                )
+                .child(
+                    Button::new("Pop")
+                        .on_press(move |s: &mut App| stash_apply_entry(s, index, true))
+                        .build(k)
+                        .key(format!("stash-row-{i}-pop")),
+                )
+                .child(
+                    Button::new("Drop")
+                        .on_press(move |s: &mut App| stash_drop_entry(s, index))
+                        .build(k)
+                        .key(format!("stash-row-{i}-drop")),
+                ),
         );
     }
     panel
@@ -958,7 +1866,9 @@ fn pr_panel(s: &App, k: &Kit) -> El {
                 .gap(10.0)
                 .items_center()
                 .fill(k.c.bg_deep)
-                .child(text(format!("#{number}")).key(format!("pr-row-{i}-number")).font(k.ty.mono).color(k.c.text_muted))
+                .child(
+                    text(format!("#{number}")).key(format!("pr-row-{i}-number")).font(k.ty.mono).color(k.c.text_muted),
+                )
                 .child(text(title.clone()).key(format!("pr-row-{i}-title")).font(k.ty.small).color(k.c.text_base))
                 .child(text(state.clone()).key(format!("pr-row-{i}-state")).font(k.ty.small).color(k.c.text_muted))
                 .child(text(head.clone()).key(format!("pr-row-{i}-head")).font(k.ty.small).color(k.c.text_muted)),
@@ -1020,16 +1930,27 @@ fn changes_list(s: &App, k: &Kit) -> El {
         );
     }
     chips = chips
-        .child(Button::new("New").variant(ButtonVariant::Ghost).on_press(|s: &mut App| new_changelist(s)).build(k).key("cl-new"))
-        .child(Button::new("Move here").variant(ButtonVariant::Ghost).on_press(|s: &mut App| move_selected_to_changelist(s)).build(k).key("cl-move"));
+        .child(
+            Button::new("New")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| new_changelist(s))
+                .build(k)
+                .key("cl-new"),
+        )
+        .child(
+            Button::new("Move here")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| move_selected_to_changelist(s))
+                .build(k)
+                .key("cl-move"),
+        );
     list = list.child(chips);
     if !s.changelist_error.is_empty() {
-        list = list.child(text(s.changelist_error.clone()).key("changelist-error").font(k.ty.small).color(k.c.danger.fg));
+        list =
+            list.child(text(s.changelist_error.clone()).key("changelist-error").font(k.ty.small).color(k.c.danger.fg));
     }
     if s.changes.is_empty() {
-        return list.child(
-            text("No changes").key("changes-empty").font(k.ty.ui).color(k.c.text_muted),
-        );
+        return list.child(text("No changes").key("changes-empty").font(k.ty.ui).color(k.c.text_muted));
     }
     let mut shown = 0usize;
     for c in &s.changes {
@@ -1114,12 +2035,7 @@ fn commit_panel(s: &App, k: &Kit) -> El {
                         .build(k)
                         .key("btn-commit"),
                 )
-                .child(
-                    Button::new("Stage all")
-                        .on_press(|s: &mut App| stage_all(s))
-                        .build(k)
-                        .key("btn-stage-all"),
-                )
+                .child(Button::new("Stage all").on_press(|s: &mut App| stage_all(s)).build(k).key("btn-stage-all"))
                 .child(
                     Button::new("Refresh")
                         .on_press(|s: &mut App| refresh_changes(s))
@@ -1128,12 +2044,7 @@ fn commit_panel(s: &App, k: &Kit) -> El {
                 ),
         );
     if !s.commit_status.is_empty() {
-        panel = panel.child(
-            text(s.commit_status.clone())
-                .key("commit-status")
-                .font(k.ty.small)
-                .color(k.c.text_muted),
-        );
+        panel = panel.child(text(s.commit_status.clone()).key("commit-status").font(k.ty.small).color(k.c.text_muted));
     }
     panel
 }
@@ -1306,26 +2217,16 @@ fn diff_pane(s: &App, k: &Kit) -> El {
                 .fill(k.c.bg_deep)
                 .child(text(title).key("diff-title").font(k.ty.small).color(k.c.text_muted)),
         )
-        .child(
-            el()
-                .key("diff-host")
+        .child(el().key("diff-host").w_full().grow(1.0).min_h(0.0).child(if s.diff_empty {
+            col()
                 .w_full()
-                .grow(1.0)
+                .h_full()
                 .min_h(0.0)
-                .child(if s.diff_empty {
-                    col()
-                        .w_full()
-                        .h_full()
-                        .min_h(0.0)
-                        .center()
-                        .child(text("No changes to show").key("diff-empty").font(k.ty.ui).color(k.c.text_muted))
-                } else {
-                    DiffView::new(|s: &App| &s.diff, |s: &mut App| &mut s.diff)
-                        .key("diff-view")
-                        .look(diff_look(k))
-                        .build(s, k)
-                }),
-        )
+                .center()
+                .child(text("No changes to show").key("diff-empty").font(k.ty.ui).color(k.c.text_muted))
+        } else {
+            DiffView::new(|s: &App| &s.diff, |s: &mut App| &mut s.diff).key("diff-view").look(diff_look(k)).build(s, k)
+        }))
 }
 
 /// The conflict resolution pane (T-305): base / ours / theirs texts with Accept Ours / Accept
@@ -1363,9 +2264,25 @@ fn conflict_pane(s: &App, k: &Kit) -> El {
                 .gap(10.0)
                 .px(10.0)
                 .fill(k.c.bg_deep)
-                .child(text(format!("Conflict — {}", s.conflict_rel)).key("conflict-title").font(k.ty.small).color(k.c.text_muted))
-                .child(Button::new("Accept Ours").variant(ButtonVariant::Submit).on_press(|s: &mut App| resolve_conflict(s, true)).build(k).key("btn-accept-ours"))
-                .child(Button::new("Accept Theirs").on_press(|s: &mut App| resolve_conflict(s, false)).build(k).key("btn-accept-theirs")),
+                .child(
+                    text(format!("Conflict — {}", s.conflict_rel))
+                        .key("conflict-title")
+                        .font(k.ty.small)
+                        .color(k.c.text_muted),
+                )
+                .child(
+                    Button::new("Accept Ours")
+                        .variant(ButtonVariant::Submit)
+                        .on_press(|s: &mut App| resolve_conflict(s, true))
+                        .build(k)
+                        .key("btn-accept-ours"),
+                )
+                .child(
+                    Button::new("Accept Theirs")
+                        .on_press(|s: &mut App| resolve_conflict(s, false))
+                        .build(k)
+                        .key("btn-accept-theirs"),
+                ),
         )
         .child(
             row()
@@ -1382,21 +2299,11 @@ fn conflict_pane(s: &App, k: &Kit) -> El {
 /// The centre pane when [`CentreView::Blame`] is active (T-302): one row per line --
 /// short commit id, author, commit summary, line number.
 fn blame_pane(s: &App, k: &Kit) -> El {
-    let panel = col()
-        .key("blame-pane")
-        .w_full()
-        .h_full()
-        .min_h(0.0)
-        .fill(k.c.bg_base)
-        .child(
-            row()
-                .key("blame-titlebar")
-                .w_full()
-                .h(28.0)
-                .items_center()
-                .px(10.0)
-                .fill(k.c.bg_deep)
-                .child(text(format!("Blame — {}", s.blame_rel)).key("blame-title").font(k.ty.small).color(k.c.text_muted)),
+    let panel =
+        col().key("blame-pane").w_full().h_full().min_h(0.0).fill(k.c.bg_base).child(
+            row().key("blame-titlebar").w_full().h(28.0).items_center().px(10.0).fill(k.c.bg_deep).child(
+                text(format!("Blame — {}", s.blame_rel)).key("blame-title").font(k.ty.small).color(k.c.text_muted),
+            ),
         );
     if !s.blame_error.is_empty() {
         return panel.child(
@@ -1417,9 +2324,24 @@ fn blame_pane(s: &App, k: &Kit) -> El {
                 .items_center()
                 .fill(if i % 2 == 0 { k.c.bg_deep } else { k.c.bg_base })
                 .child(text(format!("{i:>4}")).key(format!("blame-row-{i}-line")).font(k.ty.mono).color(k.c.text_faint))
-                .child(text(if uncommitted { "--------".to_owned() } else { short }).key(format!("blame-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted))
-                .child(text(line.author.clone()).key(format!("blame-row-{i}-author")).font(k.ty.small).color(k.c.text_base))
-                .child(text(line.summary.clone()).key(format!("blame-row-{i}-summary")).font(k.ty.small).color(k.c.text_muted)),
+                .child(
+                    text(if uncommitted { "--------".to_owned() } else { short })
+                        .key(format!("blame-row-{i}-id"))
+                        .font(k.ty.mono)
+                        .color(k.c.text_muted),
+                )
+                .child(
+                    text(line.author.clone())
+                        .key(format!("blame-row-{i}-author"))
+                        .font(k.ty.small)
+                        .color(k.c.text_base),
+                )
+                .child(
+                    text(line.summary.clone())
+                        .key(format!("blame-row-{i}-summary"))
+                        .font(k.ty.small)
+                        .color(k.c.text_muted),
+                ),
         );
     }
     panel.child(list)
@@ -1513,13 +2435,7 @@ pub fn save_current(s: &mut App) -> bool {
 /// Saves every dirty document (⌘⇧S). Reports one line: how many were written, or the first error.
 pub fn save_all(s: &mut App) -> usize {
     let original = s.active_doc;
-    let dirty: Vec<usize> = s
-        .open_docs
-        .iter()
-        .enumerate()
-        .filter(|(_, d)| d.dirty)
-        .map(|(i, _)| i)
-        .collect();
+    let dirty: Vec<usize> = s.open_docs.iter().enumerate().filter(|(_, d)| d.dirty).map(|(i, _)| i).collect();
     if dirty.is_empty() {
         s.status_message = "Nothing to save".into();
         return 0;
@@ -1686,12 +2602,8 @@ pub fn git_push(s: &mut App) {
         Ok(()) => {
             s.status_message = "Pushed".into();
             refresh_changes(s);
-            s.branch = s
-                .engine
-                .branch_info()
-                .ok()
-                .map(|b| b.head.unwrap_or_else(|| "detached".into()))
-                .unwrap_or_default();
+            s.branch =
+                s.engine.branch_info().ok().map(|b| b.head.unwrap_or_else(|| "detached".into())).unwrap_or_default();
         }
         Err(error) => s.status_message = format!("Push failed: {error}"),
     }
@@ -1828,33 +2740,21 @@ fn welcome(s: &App, k: &Kit) -> El {
         .child(text("Recent projects").key("welcome-subtitle").font(k.ty.ui).color(k.c.text_muted));
 
     if !s.status_message.is_empty() {
-        page = page.child(
-            text(s.status_message.clone())
-                .key("welcome-error")
-                .font(k.ty.ui)
-                .color(k.c.danger.fg),
-        );
+        page = page.child(text(s.status_message.clone()).key("welcome-error").font(k.ty.ui).color(k.c.danger.fg));
     }
 
     if s.recents.is_empty() {
-        page = page
-            .child(text("No recent projects").key("welcome-empty").font(k.ty.ui).color(k.c.text_muted))
-            .child(
-                text("Open a repository with --open <path>")
-                    .key("welcome-empty-hint")
-                    .font(k.ty.small)
-                    .color(k.c.text_faint),
-            );
+        page = page.child(text("No recent projects").key("welcome-empty").font(k.ty.ui).color(k.c.text_muted)).child(
+            text("Open a repository with --open <path>")
+                .key("welcome-empty-hint")
+                .font(k.ty.small)
+                .color(k.c.text_faint),
+        );
     } else {
         // The list owns the remaining height and scrolls: with up to 30 recents the rows do
         // not fit an 800pt window, and the scroll viewport keeps the page overflow-free.
-        let mut list = col()
-            .key("welcome-list")
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .gap(8.0)
-            .scroll(ScrollSpec { stick_bottom: false });
+        let mut list =
+            col().key("welcome-list").w_full().grow(1.0).min_h(0.0).gap(8.0).scroll(ScrollSpec { stick_bottom: false });
         for (i, recent) in s.recents.iter().enumerate() {
             let entry = row()
                 .key(format!("recent-row-{i}"))
@@ -1883,11 +2783,7 @@ fn welcome(s: &App, k: &Kit) -> El {
 
 /// Top-bar branch label: `Branch: <name>`, or empty when no branch is known.
 fn branch_label(s: &App) -> String {
-    if s.branch.is_empty() {
-        String::new()
-    } else {
-        format!("Branch: {}", s.branch)
-    }
+    if s.branch.is_empty() { String::new() } else { format!("Branch: {}", s.branch) }
 }
 
 /// Text of the bottom panel's content area for the active tab.
@@ -1950,21 +2846,12 @@ fn workbench(s: &App, k: &Kit) -> El {
         );
     }
     if !s.status_message.is_empty() {
-        topbar = topbar.child(
-            text(s.status_message.clone())
-                .key("workbench-status")
-                .font(k.ty.small)
-                .color(k.c.text_muted),
-        );
+        topbar =
+            topbar.child(text(s.status_message.clone()).key("workbench-status").font(k.ty.small).color(k.c.text_muted));
     }
 
     // Left: kit `Sidebar` whose body is the kit `Tree` over the project's files (lazy folders).
-    let left = Sidebar::new()
-        .label("Project")
-        .body(project_tree(s, k))
-        .build(k)
-        .fill(k.c.bg_deep)
-        .key("pane-left");
+    let left = Sidebar::new().label("Project").body(project_tree(s, k)).build(k).fill(k.c.bg_deep).key("pane-left");
 
     // Centre: titlebar plus the editor body (CodeEditor when a document is open).
     let center = col()
@@ -2014,13 +2901,7 @@ fn workbench(s: &App, k: &Kit) -> El {
                 .fill(k.c.bg_deep)
                 .child(text(editor_title(s)).key("editor-title").font(k.ty.small).color(k.c.text_muted)),
         )
-        .child(
-            el().key("editor-host")
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .child(center_body(s, k)),
-        );
+        .child(el().key("editor-host").w_full().grow(1.0).min_h(0.0).child(center_body(s, k)));
 
     // Bottom: kit `TabStrip` over a keyed content area that follows the active tab.
     let bottom = col()
@@ -2055,26 +2936,16 @@ fn workbench(s: &App, k: &Kit) -> El {
                 })
                 .build(k),
         )
-        .child(
-            col()
-                .key("bottom-body")
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .px(12.0)
-                .pt(8.0)
-                .child(match s.active_bottom.as_str() {
-                    "git" => changes_list(s, k),
-                    "commit" => commit_panel(s, k),
-                    "log" => log_panel(s, k),
-                    "stash" => stash_panel(s, k),
-                    "pr" => pr_panel(s, k),
-                    _ => text(bottom_placeholder(s))
-                        .key("bottom-content")
-                        .font(k.ty.ui)
-                        .color(k.c.text_muted),
-                }),
-        );
+        .child(col().key("bottom-body").w_full().grow(1.0).min_h(0.0).px(12.0).pt(8.0).child(
+            match s.active_bottom.as_str() {
+                "git" => changes_list(s, k),
+                "commit" => commit_panel(s, k),
+                "log" => log_panel(s, k),
+                "stash" => stash_panel(s, k),
+                "pr" => pr_panel(s, k),
+                _ => text(bottom_placeholder(s)).key("bottom-content").font(k.ty.ui).color(k.c.text_muted),
+            },
+        ));
 
     // Right column: kit `SplitPane`, centre over bottom — or the centre alone when the bottom
     // panel is collapsed (View → Toggle Bottom Panel): `pane-bottom` leaves the tree and the
@@ -2091,28 +2962,17 @@ fn workbench(s: &App, k: &Kit) -> El {
     };
 
     // Window body: kit `SplitView` owns the resizable left sidebar next to the right column.
-    col()
-        .key("workbench-root")
-        .w_full()
-        .h_full()
-        .fill(k.c.page)
-        .child(topbar)
-        .child(
-            col()
-                .key("workbench-body")
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .child(
-                    SplitView::new(right)
-                        .key("layout-split")
-                        .sidebar(&s.sidebar, |s: &mut App| &mut s.sidebar, left)
-                        .titlebar(false)
-                        .flat_main(true)
-                        .frame_inset(0.0)
-                        .build(k),
-                ),
-        )
+    col().key("workbench-root").w_full().h_full().fill(k.c.page).child(topbar).child(
+        col().key("workbench-body").w_full().grow(1.0).min_h(0.0).child(
+            SplitView::new(right)
+                .key("layout-split")
+                .sidebar(&s.sidebar, |s: &mut App| &mut s.sidebar, left)
+                .titlebar(false)
+                .flat_main(true)
+                .frame_inset(0.0)
+                .build(k),
+        ),
+    )
 }
 
 #[cfg(test)]
@@ -2219,9 +3079,7 @@ mod tests {
 
     /// The `text` field of the live element keyed `key`.
     fn live_text(rt: &Runtime<App>, key: &str) -> String {
-        live_info(rt, key)
-            .text
-            .unwrap_or_else(|| panic!("element {key:?} has no text"))
+        live_info(rt, key).text.unwrap_or_else(|| panic!("element {key:?} has no text"))
     }
 
     /// The label or text carried by the live element keyed `key` (or by its subtree), if any.
@@ -2241,8 +3099,12 @@ mod tests {
         }
         for e in &hits {
             let prefix = format!("{}/", e.path);
-            if let Some(v) =
-                els.iter().filter(|c| c.path.starts_with(&prefix)).flat_map(|c| [&c.text, &c.label]).flatten().find(|s| !s.is_empty())
+            if let Some(v) = els
+                .iter()
+                .filter(|c| c.path.starts_with(&prefix))
+                .flat_map(|c| [&c.text, &c.label])
+                .flatten()
+                .find(|s| !s.is_empty())
             {
                 return Some(v.clone());
             }
@@ -2308,7 +3170,7 @@ mod tests {
         (tmp, repo, rt)
     }
 
-        /// Fires a native-menu action id on `state` via the same `MenuItem::invoke` the hub uses.
+    /// Fires a native-menu action id on `state` via the same `MenuItem::invoke` the hub uses.
     fn fire_menu(state: &mut App, id: &str) -> bool {
         crate::menu::menu_items()
             .iter()
@@ -2402,11 +3264,7 @@ mod tests {
 
         let elements = live_elements(&rt);
         let live_keys = keys(&elements);
-        println!(
-            "[T-102] after click route={:?} root={} keys={live_keys:?}",
-            rt.state.route,
-            target.display()
-        );
+        println!("[T-102] after click route={:?} root={} keys={live_keys:?}", rt.state.route, target.display());
 
         let root = elements
             .iter()
@@ -2437,10 +3295,7 @@ mod tests {
             !live_keys.iter().any(|k| k == "welcome-root"),
             "welcome-root must be gone after the switch: {live_keys:?}"
         );
-        let title = elements
-            .iter()
-            .find(|e| e.key.as_deref() == Some("workbench-title"))
-            .and_then(|e| e.text.clone());
+        let title = elements.iter().find(|e| e.key.as_deref() == Some("workbench-title")).and_then(|e| e.text.clone());
         assert_eq!(title.as_deref(), Some("GitRune"), "workbench-title text");
         let under = texts_under(&elements, "workbench-root");
         assert!(
@@ -2455,10 +3310,7 @@ mod tests {
             target.display()
         );
         let branch = texts_under(&elements, "workbench-branch");
-        assert!(
-            branch.iter().any(|t| t.contains("Branch:")),
-            "workbench-branch must show the branch: {branch:?}"
-        );
+        assert!(branch.iter().any(|t| t.contains("Branch:")), "workbench-branch must show the branch: {branch:?}");
 
         assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
         assert!(rt.overflow_warnings().is_empty(), "overflow warnings: {:?}", rt.overflow_warnings());
@@ -2481,10 +3333,7 @@ mod tests {
         let live_texts = texts(&elements);
         assert!(live_keys.iter().any(|k| k == "welcome-root"), "missing welcome-root in {live_keys:?}");
         assert!(live_keys.iter().any(|k| k == "welcome-empty"), "missing welcome-empty in {live_keys:?}");
-        assert!(
-            live_texts.iter().any(|t| t == "No recent projects"),
-            "empty placeholder text missing: {live_texts:?}"
-        );
+        assert!(live_texts.iter().any(|t| t == "No recent projects"), "empty placeholder text missing: {live_texts:?}");
         assert!(!live_keys.iter().any(|k| k == "recent-0"), "no recents to click: {live_keys:?}");
         assert!(rt.overflow_warnings().is_empty(), "overflow warnings: {:?}", rt.overflow_warnings());
     }
@@ -2505,10 +3354,8 @@ mod tests {
 
         let gone = base_dir.join("gone-repo");
         assert!(!gone.exists());
-        let payload = format!(
-            "[{{\"path\":\"{}\",\"name\":\"gone\",\"openedAtMs\":0.0,\"branch\":null}}]",
-            gone.display()
-        );
+        let payload =
+            format!("[{{\"path\":\"{}\",\"name\":\"gone\",\"openedAtMs\":0.0,\"branch\":null}}]", gone.display());
         std::fs::write(&recent_json, payload).unwrap();
 
         let app = App::new(recents_dir);
@@ -2528,10 +3375,7 @@ mod tests {
         assert_eq!(rt.state.route, Route::Welcome, "a failed open must stay on the welcome route");
         assert!(!rt.state.status_message.is_empty(), "a failed open must fill status_message");
         assert!(rt.state.engine.root().is_none(), "a failed open must not open a project");
-        println!(
-            "[T-102] missing recent -> route={:?} status_message={:?}",
-            rt.state.route, rt.state.status_message
-        );
+        println!("[T-102] missing recent -> route={:?} status_message={:?}", rt.state.route, rt.state.status_message);
 
         let elements = live_elements(&rt);
         let live_keys = keys(&elements);
@@ -2584,22 +3428,14 @@ mod tests {
             "recents must be refreshed with B: {:?}",
             app.recents.iter().map(|r| r.name.clone()).collect::<Vec<_>>()
         );
-        println!(
-            "[T-102] open_project({}) -> route={:?} recents={}",
-            repo_b.display(),
-            app.route,
-            app.recents.len()
-        );
+        println!("[T-102] open_project({}) -> route={:?} recents={}", repo_b.display(), app.route, app.recents.len());
 
         open_project(&mut app, Path::new("/nonexistent/zzz"));
         assert_eq!(app.route, Route::Workbench, "a failed open keeps the current route");
         assert!(!app.status_message.is_empty(), "a failed open sets status_message");
         assert_eq!(app.engine.root(), Some(repo_b.as_path()), "a failed open keeps the previous project");
         assert!(app.recents.iter().any(|r| r.path.to_path_buf() == repo_b));
-        println!(
-            "[T-102] failed open -> route={:?} status_message={:?}",
-            app.route, app.status_message
-        );
+        println!("[T-102] failed open -> route={:?} status_message={:?}", app.route, app.status_message);
     }
 
     #[test]
@@ -2669,10 +3505,7 @@ mod tests {
         // Left: kit Sidebar, flush to the leading edge, 180..=420 wide, full body height (about
         // 764pt: the 36pt top bar sits above it).
         assert!(left[0].abs() < 0.5, "pane-left must start at x=0: {left:?}");
-        assert!(
-            (180.0..=420.0).contains(&left[2]),
-            "pane-left width must be in 180..=420: {left:?}"
-        );
+        assert!((180.0..=420.0).contains(&left[2]), "pane-left width must be in 180..=420: {left:?}");
         assert!(left[3] >= 700.0, "pane-left must span the workbench body height (~764): {left:?}");
 
         // Right column: centre over bottom, starting at/after the sidebar's trailing edge.
@@ -2682,7 +3515,10 @@ mod tests {
         );
         assert!(center[2] > 500.0, "pane-center must be wider than 500: {center:?}");
         assert!(center[3] > 300.0, "pane-center must be taller than 300: {center:?}");
-        assert!((bottom[0] - center[0]).abs() <= 1.0, "centre and bottom must share x: center={center:?} bottom={bottom:?}");
+        assert!(
+            (bottom[0] - center[0]).abs() <= 1.0,
+            "centre and bottom must share x: center={center:?} bottom={bottom:?}"
+        );
         assert!(bottom[2] > 500.0, "pane-bottom must be wider than 500: {bottom:?}");
         assert!(bottom[3] > 100.0, "pane-bottom must be taller than 100: {bottom:?}");
         assert!(
@@ -2720,10 +3556,7 @@ mod tests {
         let title = live_info(&rt, "workbench-title").text.clone();
         let branch = texts_under(&elements, "workbench-branch");
         let root = texts_under(&elements, "workbench-root-path");
-        println!(
-            "[T-103] topbar title={title:?} branch={branch:?} root={root:?} state.branch={:?}",
-            rt.state.branch
-        );
+        println!("[T-103] topbar title={title:?} branch={branch:?} root={root:?} state.branch={:?}", rt.state.branch);
 
         assert_eq!(rt.state.branch, "main", "state.branch must be the repo's current branch");
         assert_eq!(title.as_deref(), Some("GitRune"), "workbench-title text");
@@ -2732,10 +3565,7 @@ mod tests {
             branch.iter().any(|t| t.contains("Branch: main")),
             "workbench-branch must show 'Branch: main': {branch:?}"
         );
-        assert!(
-            root.iter().any(|t| t.contains(&root_text)),
-            "workbench-root-path must show {root_text:?}: {root:?}"
-        );
+        assert!(root.iter().any(|t| t.contains(&root_text)), "workbench-root-path must show {root_text:?}: {root:?}");
     }
 
     #[test]
@@ -2751,9 +3581,7 @@ mod tests {
             initial_tab.item_selected, initial_tab.role
         );
         assert!(
-            initial_keys
-                .iter()
-                .any(|k| k == "changes-list" || k == "changes-empty" || k.starts_with("change-")),
+            initial_keys.iter().any(|k| k == "changes-list" || k == "changes-empty" || k.starts_with("change-")),
             "git tab must host the changes list: {initial_keys:?}"
         );
         assert_eq!(initial_tab.role, "tab", "t-git must be a tab slot");
@@ -2804,10 +3632,14 @@ mod tests {
              t-log.selected={} t-commit.selected={}",
             rt.state.active_bottom,
             ks.iter().filter(|k| k.starts_with("log-")).collect::<Vec<_>>(),
-            log_tab.item_selected, commit_after.item_selected
+            log_tab.item_selected,
+            commit_after.item_selected
         );
         assert_eq!(rt.state.active_bottom, "log");
-        assert!(ks.iter().any(|k| k == "log-panel" || k == "log-empty" || k.starts_with("log-row-")), "log panel missing: {ks:?}");
+        assert!(
+            ks.iter().any(|k| k == "log-panel" || k == "log-empty" || k.starts_with("log-row-")),
+            "log panel missing: {ks:?}"
+        );
         assert!(log_tab.item_selected, "t-log is now selected");
         assert!(!commit_after.item_selected, "t-commit lost the selection");
 
@@ -2826,7 +3658,8 @@ mod tests {
                 .iter()
                 .filter(|k| k.as_str() == "changes-list" || k.as_str() == "changes-empty" || k.starts_with("change-"))
                 .collect::<Vec<_>>(),
-            git_back.item_selected, log_after.item_selected
+            git_back.item_selected,
+            log_after.item_selected
         );
         assert_eq!(rt.state.active_bottom, "git");
         assert!(
@@ -2836,7 +3669,11 @@ mod tests {
         assert!(git_back.item_selected && !log_after.item_selected);
 
         // Re-rendering after tab switches stays clean.
-        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings after clicks: {:?}", rt.key_warnings());
+        assert!(
+            rt.key_warnings().is_some_and(<[String]>::is_empty),
+            "key warnings after clicks: {:?}",
+            rt.key_warnings()
+        );
         assert!(rt.duplicate_keys().is_empty(), "duplicate keys after clicks: {:?}", rt.duplicate_keys());
         assert!(rt.overflow_warnings().is_empty(), "overflow warnings after clicks: {:?}", rt.overflow_warnings());
     }
@@ -2845,7 +3682,10 @@ mod tests {
     fn topbar_shows_status_message_when_present() {
         let mut rt = workbench_runtime("status").2;
         let keys_before = keys(&live_elements(&rt));
-        assert!(!keys_before.iter().any(|k| k == "workbench-status"), "no status element when status_message is empty: {keys_before:?}");
+        assert!(
+            !keys_before.iter().any(|k| k == "workbench-status"),
+            "no status element when status_message is empty: {keys_before:?}"
+        );
 
         rt.update(|s, _| s.status_message = "boom".into());
         rt.frame(0.0);
@@ -2937,11 +3777,18 @@ mod tests {
     fn editor_input_visible_height_is_bounded() {
         let (_tmp, _repo, src, mut rt) = editor_runtime("bounded");
         open_file(&mut rt.state, &src);
-        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         let editor = live_info(&rt, "code-editor").rect;
         let input = live_info(&rt, "input");
         println!("[T-107] bounded: editor={editor:?} input.rect={:?} input.visible={:?}", input.rect, input.visible);
-        assert!(input.visible[3] > 0.0 && input.visible[3] <= editor[3] + 0.5, "input visible {:?} editor {editor:?}", input.visible);
+        assert!(
+            input.visible[3] > 0.0 && input.visible[3] <= editor[3] + 0.5,
+            "input visible {:?} editor {editor:?}",
+            input.visible
+        );
         assert!(rt.overflow_warnings().is_empty());
     }
 
@@ -2957,8 +3804,16 @@ mod tests {
         let k = crate::theme::build(&rune_kit::KitEnv::new(true));
         let kw = rune_kit::syntax::SyntaxTheme::from_kit(&k).color(rune_kit::syntax::Syntax::Keyword);
         let glyphs = rt.instances.iter().filter(|i| i.params[1] == rune::render::KIND_GLYPH).count();
-        let keywords = rt.instances.iter().filter(|i| i.params[1] == rune::render::KIND_GLYPH
-            && (i.fill[0] - kw.r).abs() < 0.02 && (i.fill[1] - kw.g).abs() < 0.02 && (i.fill[2] - kw.b).abs() < 0.02).count();
+        let keywords = rt
+            .instances
+            .iter()
+            .filter(|i| {
+                i.params[1] == rune::render::KIND_GLYPH
+                    && (i.fill[0] - kw.r).abs() < 0.02
+                    && (i.fill[1] - kw.g).abs() < 0.02
+                    && (i.fill[2] - kw.b).abs() < 0.02
+            })
+            .count();
         println!("[T-107] syntax: glyph_instances={glyphs} keyword_coloured={keywords}");
         assert!(glyphs > 0);
         assert!(keywords > 0, "Rust keyword glyphs must be coloured with {kw:?}; glyphs={glyphs}");
@@ -2969,7 +3824,10 @@ mod tests {
         use rune::{Key, KeyEvent, Mods};
         let (_tmp, _repo, src, mut rt) = editor_runtime("type");
         open_file(&mut rt.state, &src);
-        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         let before = rt.state.current().unwrap().code.text.len();
         let r = live_info(&rt, "input").rect;
         let (x, y) = (r[0] + 8.0, r[1] + 8.0);
@@ -3025,7 +3883,11 @@ mod tests {
         let typed = rt.state.current().unwrap().code.text.clone();
         let dirty_after_typing = rt.state.current().unwrap().dirty;
         let title_dirty = live_text(&rt, "editor-title");
-        println!("[T-108] after typing: model_len={} disk_len={} dirty={dirty_after_typing} title={title_dirty:?}", typed.len(), before.len());
+        println!(
+            "[T-108] after typing: model_len={} disk_len={} dirty={dirty_after_typing} title={title_dirty:?}",
+            typed.len(),
+            before.len()
+        );
         assert_ne!(typed, before, "typing must change the model");
         assert_eq!(typed.matches('X').count(), 3, "three typed X must reach the model: {typed:?}");
         assert_eq!(std::fs::read_to_string(&src).unwrap(), before, "disk must stay untouched until save");
@@ -3073,7 +3935,10 @@ mod tests {
         assert!(rt.state.changes.iter().any(|c| c.rel_path == "src/lib.rs"), "save refreshed changes");
         rt.state.commit_message = TextEdit::new("t208 save then commit");
         commit_all(&mut rt.state);
-        println!("[T-208] after save→commit: status={:?} commit_status={:?}", rt.state.status_message, rt.state.commit_status);
+        println!(
+            "[T-208] after save→commit: status={:?} commit_status={:?}",
+            rt.state.status_message, rt.state.commit_status
+        );
         let log = git(&repo, &["log", "--format=%s", "-1"]);
         assert_eq!(log.trim(), "t208 save then commit", "commit created from the just-saved file");
         assert!(rt.state.status_message.starts_with("Committed "), "status: {:?}", rt.state.status_message);
@@ -3088,7 +3953,11 @@ mod tests {
         // Real key routing with no document open and no focused editor.
         rt.key(cmd_s.clone());
         rt.frame(0.0);
-        println!("[T-108] nosave after rt.key: open_none={} status={:?}", rt.state.current().is_none(), rt.state.status_message);
+        println!(
+            "[T-108] nosave after rt.key: open_none={} status={:?}",
+            rt.state.current().is_none(),
+            rt.state.status_message
+        );
         assert!(rt.state.current().is_none(), "no document was opened");
         // Direct command-key path (the exact function `on_key` delegates to): must be harmless and
         // report "Nothing to save" regardless of whether the window routed the bare key.
@@ -3164,7 +4033,9 @@ mod tests {
         assert!(!names.contains(&"src/lib.rs"), "not visible before expanding: {names:?}");
         // rows are inside pane-left
         let left = live_info(&rt, "pane-left").rect;
-        for (k, r) in &items { assert!(r[0] >= left[0] - 0.5 && r[0] < left[0] + left[2], "row {k} {r:?} outside pane-left {left:?}"); }
+        for (k, r) in &items {
+            assert!(r[0] >= left[0] - 0.5 && r[0] < left[0] + left[2], "row {k} {r:?} outside pane-left {left:?}");
+        }
         assert!(rt.overflow_warnings().is_empty() && rt.key_warnings().is_some_and(<[String]>::is_empty));
     }
 
@@ -3173,15 +4044,20 @@ mod tests {
         let (_tmp, _repo, mut rt) = tree_runtime("expand");
         let src = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src").expect("src row").1;
         click_center(&mut rt, src);
-        rt.settle_all(); rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         let names: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
         println!("[T-104] after expand: {names:?}");
         assert!(rt.state.tree.children(Some("src")).any(|c| c == "src/lib.rs"), "model children missing");
-        assert!(names.iter().any(|n| n == "src/lib.rs") && names.iter().any(|n| n == "src/main.rs"), "children not visible: {names:?}");
+        assert!(
+            names.iter().any(|n| n == "src/lib.rs") && names.iter().any(|n| n == "src/main.rs"),
+            "children not visible: {names:?}"
+        );
         // collapse again: children stay in the model, hidden from view
         let src2 = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src").unwrap().1;
         click_center(&mut rt, src2);
-        rt.settle_all(); rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         let names2: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
         assert!(!names2.iter().any(|n| n == "src/lib.rs"), "collapsed must hide children: {names2:?}");
         assert!(rt.state.tree.children(Some("src")).any(|c| c == "src/lib.rs"), "children stay loaded");
@@ -3192,10 +4068,12 @@ mod tests {
         let (_tmp, repo, mut rt) = tree_runtime("open");
         let src = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src").expect("src row").1;
         click_center(&mut rt, src);
-        rt.settle_all(); rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         let row = live_treeitems(&rt).into_iter().find(|(k, _)| k == "src/lib.rs").expect("src/lib.rs row").1;
         click_center(&mut rt, row);
-        rt.settle_all(); rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         let doc = rt.state.current().expect("clicking src/lib.rs must open it");
         assert_eq!(doc.rel, "src/lib.rs");
         assert_eq!(doc.code.text, std::fs::read_to_string(repo.join("src/lib.rs")).unwrap());
@@ -3216,9 +4094,16 @@ mod tests {
         std::fs::write(other.join("only.txt"), "x\n").unwrap();
         git(&other, &["init", "-q", "-b", "main"]);
         open_project(&mut rt.state, &other);
-        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         let model = &rt.state.tree;
-        assert!(model.contains("only.txt") && !model.contains("src") && !model.contains("README.md"), "tree must be replaced: len={}", model.len());
+        assert!(
+            model.contains("only.txt") && !model.contains("src") && !model.contains("README.md"),
+            "tree must be replaced: len={}",
+            model.len()
+        );
         assert!(rt.state.current().is_none());
         let names: Vec<String> = live_treeitems(&rt).into_iter().map(|(k, _)| k).collect();
         assert_eq!(names, vec!["only.txt".to_string()]);
@@ -3239,7 +4124,7 @@ mod tests {
         git(&repo, &["config", "user.name", "T"]);
         git(&repo, &["config", "user.email", "t@e"]);
         std::fs::write(repo.join("a.txt"), "one\ntwo\n").unwrap(); // modified (unstaged)
-        std::fs::write(repo.join("new.txt"), "hello\n").unwrap();   // untracked
+        std::fs::write(repo.join("new.txt"), "hello\n").unwrap(); // untracked
         let recents = base_dir.join(format!("recents-{tag}"));
         let mut engine = Engine::new(recents.clone());
         engine.open(&repo).unwrap();
@@ -3276,7 +4161,10 @@ mod tests {
         let bottom = live_info(&rt, "pane-bottom").rect;
         for i in 0..2 {
             let r = live_info(&rt, &format!("change-{i}")).rect;
-            assert!(r[1] >= bottom[1] - 0.5 && r[1] < bottom[1] + bottom[3], "change-{i} {r:?} outside pane-bottom {bottom:?}");
+            assert!(
+                r[1] >= bottom[1] - 0.5 && r[1] < bottom[1] + bottom[3],
+                "change-{i} {r:?} outside pane-bottom {bottom:?}"
+            );
         }
         let all_texts = texts(&els);
         assert!(all_texts.iter().any(|t| t == "a.txt") && all_texts.iter().any(|t| t == "new.txt"), "{all_texts:?}");
@@ -3290,8 +4178,20 @@ mod tests {
         let els = live_elements(&rt);
         let k = theme::build(&rune_kit::KitEnv::new(true));
         let t = crate::theme::tokens_of(&k);
-        let modified_letter = els.iter().find(|e| e.key.as_deref() == Some("change-0-unstaged")).expect("change-0-unstaged missing").text.clone().unwrap();
-        let untracked_letter = els.iter().find(|e| e.key.as_deref() == Some("change-1-unstaged")).expect("change-1-unstaged missing").text.clone().unwrap();
+        let modified_letter = els
+            .iter()
+            .find(|e| e.key.as_deref() == Some("change-0-unstaged"))
+            .expect("change-0-unstaged missing")
+            .text
+            .clone()
+            .unwrap();
+        let untracked_letter = els
+            .iter()
+            .find(|e| e.key.as_deref() == Some("change-1-unstaged"))
+            .expect("change-1-unstaged missing")
+            .text
+            .clone()
+            .unwrap();
         println!("[T-105] letters: change-0={modified_letter:?} change-1={untracked_letter:?}");
         assert_eq!(modified_letter, "M");
         assert_eq!(untracked_letter, "U");
@@ -3299,7 +4199,11 @@ mod tests {
         let u = els.iter().find(|e| e.key.as_deref() == Some("change-1-unstaged")).unwrap();
         assert_eq!(m.text_color.unwrap().hex(), t.vcs_modified.hex(), "M badge colour");
         assert_eq!(u.text_color.unwrap().hex(), t.vcs_added.hex(), "U badge colour (untracked uses vcs_added)");
-        assert_ne!(m.text_color.unwrap().hex(), u.text_color.unwrap().hex(), "different kinds must be different colours");
+        assert_ne!(
+            m.text_color.unwrap().hex(),
+            u.text_color.unwrap().hex(),
+            "different kinds must be different colours"
+        );
     }
 
     #[test]
@@ -3309,11 +4213,20 @@ mod tests {
         rt.try_click("change-1").expect("clicking change-1");
         rt.frame(0.0);
         rt.frame(0.0);
-        println!("[T-105] selected_change={:?} fill={}", rt.state.selected_change, live_info(&rt, "change-1").fill.hex());
-        assert_eq!(rt.state.selected_change.as_deref(), Some("new.txt"), "clicking the second row selects its rel_path");
+        println!(
+            "[T-105] selected_change={:?} fill={}",
+            rt.state.selected_change,
+            live_info(&rt, "change-1").fill.hex()
+        );
+        assert_eq!(
+            rt.state.selected_change.as_deref(),
+            Some("new.txt"),
+            "clicking the second row selects its rel_path"
+        );
         assert!(rt.state.changes.iter().any(|c| c.rel_path == "new.txt"));
         rt.try_click("change-0").expect("clicking change-0");
-        rt.frame(0.0); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
         assert_eq!(rt.state.selected_change.as_deref(), Some("a.txt"));
     }
 
@@ -3332,11 +4245,13 @@ mod tests {
         assert_eq!(rt.state.changes.len(), 2);
         // a third file appears on disk while the Commit tab is active
         rt.try_click("t-commit").unwrap();
-        rt.frame(0.0); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
         assert_eq!(rt.state.active_bottom, "commit");
         std::fs::write(repo.join("late.txt"), "late\n").unwrap();
         rt.try_click("t-git").unwrap();
-        rt.frame(0.0); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
         let rels: Vec<String> = rt.state.changes.iter().map(|c| c.rel_path.clone()).collect();
         println!("[T-105] after returning to git tab: {rels:?}");
         assert!(rels.iter().any(|r| r == "late.txt"), "t-git click must refresh status: {rels:?}");
@@ -3345,7 +4260,9 @@ mod tests {
     #[test]
     fn selected_change_cleared_when_file_no_longer_changed() {
         let (_tmp, repo, mut rt) = changes_runtime("cleared");
-        rt.try_click("change-0").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("change-0").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         let sel = rt.state.selected_change.clone().expect("selected");
         // revert that file on disk
         git(&repo, &["checkout", "--", sel.as_str()]);
@@ -3382,19 +4299,33 @@ mod tests {
     #[test]
     fn diff_colours_come_from_the_diff_tokens() {
         let (_tmp, _repo, mut rt) = changes_runtime("diff-colors");
-        rt.try_click("change-0").unwrap(); rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        rt.try_click("change-0").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         let k = theme::build(&rune_kit::KitEnv::new(true));
         let t = crate::theme::tokens_of(&k);
         let els = live_elements(&rt);
         // The 3pt bar inside each diff row carries look.add.bar / look.del.bar.
         let bars: Vec<&ElementInfo> = els.iter().filter(|e| e.key.as_deref() == Some("bar")).collect();
         let fills: Vec<String> = bars.iter().map(|b| b.fill.hex()).collect();
-        println!("[T-106] bar fills={fills:?} gutter_added={} gutter_deleted={}", t.gutter_added.hex(), t.gutter_deleted.hex());
+        println!(
+            "[T-106] bar fills={fills:?} gutter_added={} gutter_deleted={}",
+            t.gutter_added.hex(),
+            t.gutter_deleted.hex()
+        );
         assert!(fills.iter().any(|f| *f == t.gutter_added.hex()), "no added bar with --gutter-added: {fills:?}");
         // the modified file has no removed line here, so only the added bar must appear
         // (if the fixture ever gains a removed line, this assertion simply finds its colour too)
-        let added_rows: Vec<&ElementInfo> = els.iter().filter(|e| e.role == "listitem" && e.label.as_deref().is_some_and(|l| l.starts_with("added line"))).collect();
-        let ctx_rows: Vec<&ElementInfo> = els.iter().filter(|e| e.role == "listitem" && e.label.as_deref().is_some_and(|l| l.starts_with("unchanged line"))).collect();
+        let added_rows: Vec<&ElementInfo> = els
+            .iter()
+            .filter(|e| e.role == "listitem" && e.label.as_deref().is_some_and(|l| l.starts_with("added line")))
+            .collect();
+        let ctx_rows: Vec<&ElementInfo> = els
+            .iter()
+            .filter(|e| e.role == "listitem" && e.label.as_deref().is_some_and(|l| l.starts_with("unchanged line")))
+            .collect();
         assert!(!added_rows.is_empty() && !ctx_rows.is_empty());
         let added_fill = added_rows[0].fill.hex();
         let ctx_fill = ctx_rows[0].fill.hex();
@@ -3405,21 +4336,36 @@ mod tests {
     #[test]
     fn untracked_file_diff_is_all_added() {
         let (_tmp, _repo, mut rt) = changes_runtime("diff-untracked");
-        rt.try_click("change-1").unwrap(); rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        rt.try_click("change-1").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         assert_eq!(rt.state.centre, CentreView::Diff);
         assert_eq!(rt.state.selected_change.as_deref(), Some("new.txt"));
-        let labels: Vec<String> = live_elements(&rt).iter().filter(|e| e.role == "listitem").filter_map(|e| e.label.clone()).collect();
+        let labels: Vec<String> =
+            live_elements(&rt).iter().filter(|e| e.role == "listitem").filter_map(|e| e.label.clone()).collect();
         println!("[T-106] untracked diff labels: {labels:?}");
-        assert!(labels.iter().any(|l| l.starts_with("added line 1")), "untracked file must show its line as added: {labels:?}");
+        assert!(
+            labels.iter().any(|l| l.starts_with("added line 1")),
+            "untracked file must show its line as added: {labels:?}"
+        );
     }
 
     #[test]
     fn opening_a_file_switches_back_to_the_editor() {
         let (_tmp, repo, mut rt) = changes_runtime("diff-back");
-        rt.try_click("change-0").unwrap(); rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        rt.try_click("change-0").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         assert_eq!(rt.state.centre, CentreView::Diff);
         open_file(&mut rt.state, &repo.join("a.txt"));
-        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
         assert_eq!(rt.state.centre, CentreView::Editor, "opening a file returns to the editor");
         let ks = keys(&live_elements(&rt));
         assert!(ks.iter().any(|k| k == "code-editor"), "code-editor missing: {ks:?}");
@@ -3437,8 +4383,12 @@ mod tests {
         assert_eq!(a.staged, Some(ide_vcs::ChangeKind::Modified), "a.txt must be staged-modified");
         assert_eq!(a.unstaged, None);
         show_diff(&mut rt.state, "a.txt");
-        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
-        let labels: Vec<String> = live_elements(&rt).iter().filter(|e| e.role == "listitem").filter_map(|e| e.label.clone()).collect();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        let labels: Vec<String> =
+            live_elements(&rt).iter().filter(|e| e.role == "listitem").filter_map(|e| e.label.clone()).collect();
         println!("[T-106] staged diff labels: {labels:?}");
         assert!(labels.iter().any(|l| l.starts_with("added line")), "staged diff must show the added line: {labels:?}");
     }
@@ -3455,7 +4405,8 @@ mod tests {
     fn commit_tab_shows_message_field_and_buttons() {
         let (_tmp, _repo, mut rt) = changes_runtime("commit-ui");
         rt.try_click("t-commit").expect("clicking t-commit");
-        rt.frame(0.0); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
         assert_eq!(rt.state.active_bottom, "commit");
         let els = live_elements(&rt);
         let ks = keys(&els);
@@ -3471,7 +4422,9 @@ mod tests {
     #[test]
     fn typing_a_message_and_committing_creates_a_real_commit() {
         let (_tmp, repo, mut rt) = changes_runtime("commit-real");
-        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("t-commit").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         // type into the message field (focus it, then send text)
         rt.update(|_, tx| tx.focus("commit-message", false));
         rt.frame(0.0);
@@ -3481,17 +4434,33 @@ mod tests {
         }
         assert_eq!(rt.state.commit_message.text.trim(), "T-109 commit", "typed message must reach the TextEdit");
         rt.try_click("btn-commit").expect("clicking Commit");
-        rt.frame(0.0); rt.frame(0.0);
-        println!("[T-109] after commit: status={:?} changes={} commit_status={:?}", rt.state.status_message, rt.state.changes.len(), rt.state.commit_status);
+        rt.frame(0.0);
+        rt.frame(0.0);
+        println!(
+            "[T-109] after commit: status={:?} changes={} commit_status={:?}",
+            rt.state.status_message,
+            rt.state.changes.len(),
+            rt.state.commit_status
+        );
         assert!(rt.state.commit_status.starts_with("Committed "), "commit_status={:?}", rt.state.commit_status);
-        assert!(rt.state.changes.is_empty(), "working tree must be clean after commit: {:?}", rt.state.changes.iter().map(|c| c.rel_path.clone()).collect::<Vec<_>>());
+        assert!(
+            rt.state.changes.is_empty(),
+            "working tree must be clean after commit: {:?}",
+            rt.state.changes.iter().map(|c| c.rel_path.clone()).collect::<Vec<_>>()
+        );
         assert_eq!(rt.state.commit_message.text, "", "message clears after a commit");
         // T1: the commit really exists in the repo
-        let log = std::process::Command::new("git").args(["-C", repo.to_str().unwrap(), "log", "-1", "--format=%s"]).output().unwrap();
+        let log = std::process::Command::new("git")
+            .args(["-C", repo.to_str().unwrap(), "log", "-1", "--format=%s"])
+            .output()
+            .unwrap();
         let subject = String::from_utf8_lossy(&log.stdout).trim().to_owned();
         println!("[T-109] git log -1 --format=%s => {subject:?}");
         assert_eq!(subject, "T-109 commit", "the commit must be in the repository's history");
-        let files = std::process::Command::new("git").args(["-C", repo.to_str().unwrap(), "show", "--stat", "--oneline", "HEAD"]).output().unwrap();
+        let files = std::process::Command::new("git")
+            .args(["-C", repo.to_str().unwrap(), "show", "--stat", "--oneline", "HEAD"])
+            .output()
+            .unwrap();
         let shown = String::from_utf8_lossy(&files.stdout).to_owned();
         println!("[T-109] git show HEAD: {shown}");
         assert!(shown.contains("a.txt") && shown.contains("new.txt"), "the commit must include both files: {shown}");
@@ -3500,46 +4469,70 @@ mod tests {
     #[test]
     fn empty_message_is_rejected() {
         let (_tmp, repo, mut rt) = changes_runtime("commit-empty");
-        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
-        rt.try_click("btn-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("t-commit").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.try_click("btn-commit").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         println!("[T-109] empty message: commit_status={:?}", rt.state.commit_status);
         assert!(rt.state.commit_status.to_lowercase().contains("empty"), "{:?}", rt.state.commit_status);
         assert!(!rt.state.changes.is_empty(), "nothing may be committed without a message");
-        let count = std::process::Command::new("git").args(["-C", repo.to_str().unwrap(), "rev-list", "--count", "HEAD"]).output().unwrap();
+        let count = std::process::Command::new("git")
+            .args(["-C", repo.to_str().unwrap(), "rev-list", "--count", "HEAD"])
+            .output()
+            .unwrap();
         assert_eq!(String::from_utf8_lossy(&count.stdout).trim(), "1", "still only the init commit");
     }
 
     #[test]
     fn stage_all_moves_changes_to_the_staged_side() {
         let (_tmp, _repo, mut rt) = changes_runtime("commit-stage");
-        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
-        rt.try_click("btn-stage-all").unwrap(); rt.frame(0.0); rt.frame(0.0);
-        let summary: Vec<(String, Option<ide_vcs::ChangeKind>, Option<ide_vcs::ChangeKind>)> = rt.state.changes.iter().map(|c| (c.rel_path.clone(), c.staged, c.unstaged)).collect();
+        rt.try_click("t-commit").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.try_click("btn-stage-all").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let summary: Vec<(String, Option<ide_vcs::ChangeKind>, Option<ide_vcs::ChangeKind>)> =
+            rt.state.changes.iter().map(|c| (c.rel_path.clone(), c.staged, c.unstaged)).collect();
         println!("[T-109] after stage-all: {summary:?} status={:?}", rt.state.commit_status);
-        assert!(summary.iter().all(|(_, staged, unstaged)| staged.is_some() && unstaged.is_none()), "everything must be staged: {summary:?}");
+        assert!(
+            summary.iter().all(|(_, staged, unstaged)| staged.is_some() && unstaged.is_none()),
+            "everything must be staged: {summary:?}"
+        );
     }
 
     #[test]
     fn committing_with_no_changes_reports_nothing_to_commit() {
         let (_tmp, _repo, mut rt) = workbench_runtime("commit-clean");
-        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("t-commit").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         rt.update(|_, tx| tx.focus("commit-message", false));
         rt.frame(0.0);
         rt.key(rune::KeyEvent { key: rune::Key::Text("x".into()), mods: rune::Mods::default() });
         rt.frame(0.0);
-        rt.try_click("btn-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("btn-commit").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         println!("[T-109] clean repo: {:?}", rt.state.commit_status);
         assert!(rt.state.commit_status.to_lowercase().contains("nothing to commit"), "{:?}", rt.state.commit_status);
     }
 
     #[test]
     fn log_tab_lists_commits_newest_first() {
+        // S1b note: the flat Log tab became the five-point panel (Branches tree | filters +
+        // graph list | files + diff + detail). The row keys this test asserts (`log-panel`,
+        // `log-row-<i>[-id|-summary]`) survive inside the centre column unchanged, so the
+        // assertions hold as-is; the new structure's own keys get dedicated tests below.
         let (_tmp, repo, mut rt) = changes_runtime("log-list");
         // make a second commit on top of init so there are two rows
         git(&repo, &["add", "-A"]);
         git(&repo, &["commit", "-q", "-m", "second commit"]);
         rt.try_click("t-log").expect("clicking t-log");
-        rt.frame(0.0); rt.frame(0.0);
+        rt.frame(0.0);
+        rt.frame(0.0);
         assert_eq!(rt.state.active_bottom, "log");
         let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
         println!("[T-110] log summaries={summaries:?}");
@@ -3565,25 +4558,42 @@ mod tests {
     #[test]
     fn committing_then_opening_log_shows_the_new_commit() {
         let (_tmp, repo, mut rt) = changes_runtime("log-after-commit");
-        rt.try_click("t-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("t-commit").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         rt.update(|_, tx| tx.focus("commit-message", false));
         rt.frame(0.0);
         for c in "log me".chars() {
             rt.key(rune::KeyEvent { key: rune::Key::Text(c.to_string()), mods: rune::Mods::default() });
             rt.frame(0.0);
         }
-        rt.try_click("btn-commit").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("btn-commit").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         assert!(rt.state.commit_status.starts_with("Committed "), "commit failed: {:?}", rt.state.commit_status);
-        rt.try_click("t-log").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
         println!("[T-110] after commit, log={summaries:?}");
-        assert_eq!(summaries.first().map(String::as_str), Some("log me"), "the new commit must be first in the log: {summaries:?}");
+        assert_eq!(
+            summaries.first().map(String::as_str),
+            Some("log me"),
+            "the new commit must be first in the log: {summaries:?}"
+        );
         assert_eq!(live_text(&rt, "log-row-0-summary"), "log me");
-        let head = std::process::Command::new("git").args(["-C", repo.to_str().unwrap(), "log", "-1", "--format=%h %s"]).output().unwrap();
+        let head = std::process::Command::new("git")
+            .args(["-C", repo.to_str().unwrap(), "log", "-1", "--format=%h %s"])
+            .output()
+            .unwrap();
         let head_line = String::from_utf8_lossy(&head.stdout).trim().to_owned();
         println!("[T-110] git log -1: {head_line}");
         assert!(head_line.ends_with("log me"), "{head_line}");
-        assert!(rt.state.log[0].id.starts_with(&head_line[..7]), "the row must be the real HEAD: row id={} head={head_line}", rt.state.log[0].id);
+        assert!(
+            rt.state.log[0].id.starts_with(&head_line[..7]),
+            "the row must be the real HEAD: row id={} head={head_line}",
+            rt.state.log[0].id
+        );
     }
 
     #[test]
@@ -3601,9 +4611,19 @@ mod tests {
         let mut app = App::new(recents);
         open_project(&mut app, &repo);
         let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
-        rt.frame(0.0); rt.frame(0.0); rt.settle_all(); rt.frame(0.0);
-        rt.try_click("t-log").unwrap(); rt.frame(0.0); rt.frame(0.0);
-        println!("[T-110] empty repo: log_error={:?} log_len={} keys_has_log_empty={}", rt.state.log_error, rt.state.log.len(), keys(&live_elements(&rt)).iter().any(|k| k == "log-empty"));
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        println!(
+            "[T-110] empty repo: log_error={:?} log_len={} keys_has_log_empty={}",
+            rt.state.log_error,
+            rt.state.log.len(),
+            keys(&live_elements(&rt)).iter().any(|k| k == "log-empty")
+        );
         // An unborn HEAD may either list zero commits (log-empty) or report an error (log-error);
         // both are acceptable UI states -- assert one of them is on screen.
         let ks = keys(&live_elements(&rt));
@@ -3613,16 +4633,26 @@ mod tests {
     #[test]
     fn log_refreshes_when_tab_is_reopened() {
         let (_tmp, repo, mut rt) = changes_runtime("log-refresh");
-        rt.try_click("t-log").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         assert_eq!(rt.state.log.len(), 1);
         // new commit appears behind the UI's back
         git(&repo, &["add", "-A"]);
         git(&repo, &["commit", "-q", "-m", "external commit"]);
-        rt.try_click("t-git").unwrap(); rt.frame(0.0); rt.frame(0.0);
-        rt.try_click("t-log").unwrap(); rt.frame(0.0); rt.frame(0.0);
+        rt.try_click("t-git").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
         let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
         println!("[T-110] refreshed log={summaries:?}");
-        assert_eq!(summaries.first().map(String::as_str), Some("external commit"), "log must reload when the tab is opened: {summaries:?}");
+        assert_eq!(
+            summaries.first().map(String::as_str),
+            Some("external commit"),
+            "log must reload when the tab is opened: {summaries:?}"
+        );
     }
 
     #[test]
@@ -3639,11 +4669,18 @@ mod tests {
         settle(&mut rt);
         let after = live_elements(&rt);
         let ka = keys(&after);
-        println!("[T-202] after collapse: keys_has_pane_bottom={} pane-center={:?}", ka.iter().any(|k| k == "pane-bottom"), live_info(&rt, "pane-center").rect);
+        println!(
+            "[T-202] after collapse: keys_has_pane_bottom={} pane-center={:?}",
+            ka.iter().any(|k| k == "pane-bottom"),
+            live_info(&rt, "pane-center").rect
+        );
         assert!(!ka.iter().any(|k| k == "pane-bottom"), "pane-bottom must leave the tree when collapsed: {ka:?}");
         assert!(!ka.iter().any(|k| k == "split-center-bottom"), "the split container must be gone when collapsed");
         let center1 = live_info(&rt, "pane-center").rect;
-        assert!(center1[3] > center0[3] + 100.0, "centre must grow into the collapsed bottom: {center0:?} -> {center1:?}");
+        assert!(
+            center1[3] > center0[3] + 100.0,
+            "centre must grow into the collapsed bottom: {center0:?} -> {center1:?}"
+        );
         assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
         // toggle back
         assert!(fire_menu(&mut rt.state, "View/ToggleBottomPanel"));
@@ -3725,7 +4762,11 @@ mod tests {
         assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs");
         assert!(live_text(&rt, "editor-title").contains("src/lib.rs"));
         let ta = live_elements(&rt).into_iter().find(|e| e.key.as_deref() == Some("input")).expect("input");
-        assert!(ta.text.as_deref().unwrap_or("").contains("fn main() {"), "editor switched back to src/lib.rs: {:?}", ta.text);
+        assert!(
+            ta.text.as_deref().unwrap_or("").contains("fn main() {"),
+            "editor switched back to src/lib.rs: {:?}",
+            ta.text
+        );
         assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
         assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
     }
@@ -3872,7 +4913,9 @@ mod tests {
         rt.pointer_up(r[0] + 60.0, r[1] + 30.0);
         settle(&mut rt);
         let editor_input_focused = || {
-            rt.elements().into_iter().any(|e| e.key.as_deref() == Some("input") && e.focused && !e.path.contains("find-bar"))
+            rt.elements()
+                .into_iter()
+                .any(|e| e.key.as_deref() == Some("input") && e.focused && !e.path.contains("find-bar"))
         };
         println!("[T-205] before ⌘F: editor input focused={}", editor_input_focused());
         rt.key(KeyEvent { key: Key::Command('f'), mods: Mods { cmd: true, logo: true, ..Mods::default() } });
@@ -3885,9 +4928,15 @@ mod tests {
             .map(|e| (e.path.rsplit("pane-center").next().unwrap_or(&e.path).to_string(), e.path.contains("find-bar")))
             .collect();
         println!("[T-205] after ⌘F focused={focused_keys:?}");
-        let query_focused = rt.elements().into_iter().any(|e| e.key.as_deref() == Some("input") && e.focused && e.path.contains("find-bar"));
+        let query_focused = rt
+            .elements()
+            .into_iter()
+            .any(|e| e.key.as_deref() == Some("input") && e.focused && e.path.contains("find-bar"));
         println!("[T-205] after ⌘F: find-bar input focused={query_focused}");
-        assert!(query_focused, "⌘F must move focus from the editor into the find query (headless autofocus alone leaves it on the editor)");
+        assert!(
+            query_focused,
+            "⌘F must move focus from the editor into the find query (headless autofocus alone leaves it on the editor)"
+        );
         // Typing right after ⌘F must land in the find query, not in the document.
         for c in "main".chars() {
             rt.key(KeyEvent { key: Key::Text(c.to_string()), mods: Mods::default() });
@@ -3929,7 +4978,11 @@ mod tests {
         // Enter (on the query input) → next match
         rt.key(KeyEvent { key: Key::Enter, mods: Mods::default() });
         rt.frame(0.0);
-        println!("[T-205] after Enter: active={:?} sel={:?}", rt.state.find_active, rt.state.current().unwrap().code.selected());
+        println!(
+            "[T-205] after Enter: active={:?} sel={:?}",
+            rt.state.find_active,
+            rt.state.current().unwrap().code.selected()
+        );
         assert_eq!(rt.state.find_active, Some(1), "Enter steps to the next match");
         let range1 = rt.state.find_matches[1].clone();
         assert_eq!(
@@ -3974,7 +5027,10 @@ mod tests {
             let els = rt.elements();
             let bar = els.iter().find(|e| e.key.as_deref() == Some("find-bar") && !e.exiting).expect("find-bar live");
             let prefix = format!("{}/", bar.path);
-            els.iter().find(|e| e.key.as_deref() == Some("close") && e.path.starts_with(&prefix) && !e.exiting).expect("find-bar close").rect
+            els.iter()
+                .find(|e| e.key.as_deref() == Some("close") && e.path.starts_with(&prefix) && !e.exiting)
+                .expect("find-bar close")
+                .rect
         };
         rt.pointer_down(close_rect[0] + close_rect[2] / 2.0, close_rect[1] + close_rect[3] / 2.0);
         rt.pointer_up(close_rect[0] + close_rect[2] / 2.0, close_rect[1] + close_rect[3] / 2.0);
@@ -4029,7 +5085,11 @@ mod tests {
         assert_eq!(rt.state.current().unwrap().rel, "src/main.rs");
         assert!(fire_menu(&mut rt.state, "Navigate/Back"));
         settle(&mut rt);
-        println!("[T-207] after Back: centre={:?} doc={:?}", rt.state.centre, rt.state.current().map(|d| d.rel.clone()));
+        println!(
+            "[T-207] after Back: centre={:?} doc={:?}",
+            rt.state.centre,
+            rt.state.current().map(|d| d.rel.clone())
+        );
         assert_eq!(rt.state.centre, CentreView::Editor);
         assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs", "Back returns to the previously active document");
         assert!(fire_menu(&mut rt.state, "Navigate/Forward"));
@@ -4100,7 +5160,12 @@ mod tests {
         assert_eq!(rt.state.status_message, "Fetched all remotes");
         assert!(fire_menu(&mut rt.state, "Git/Pull"));
         settle(&mut rt);
-        println!("[T-207] after Git/Pull: status={:?} log_len={} workbench-status={:?}", rt.state.status_message, rt.state.log.len(), live_text_or_none(&rt, "workbench-status"));
+        println!(
+            "[T-207] after Git/Pull: status={:?} log_len={} workbench-status={:?}",
+            rt.state.status_message,
+            rt.state.log.len(),
+            live_text_or_none(&rt, "workbench-status")
+        );
         assert_eq!(rt.state.status_message, "Pulled");
         assert!(repo.join("b.txt").is_file(), "pull brought b.txt into the working tree");
         assert!(rt.state.log.len() >= 2, "pull refreshed the log: {}", rt.state.log.len());
@@ -4117,7 +5182,10 @@ mod tests {
         assert!(status.contains("(main)"), "the main worktree is marked: {status:?}");
         assert!(rt.state.worktrees_status.contains("(main)"));
         let repo_name = repo.file_name().unwrap().to_string_lossy().into_owned();
-        assert!(status.contains(&repo_name) || status.contains("repo-t103-t207-wt"), "status names the worktree path: {status:?}");
+        assert!(
+            status.contains(&repo_name) || status.contains("repo-t103-t207-wt"),
+            "status names the worktree path: {status:?}"
+        );
     }
 
     #[test]
@@ -4170,9 +5238,17 @@ mod tests {
         println!("[T-207] resolve_file_dialog -> {ok:?}");
         settle(&mut rt);
         settle(&mut rt);
-        println!("[T-207] after dialog: root={:?} status={:?}", rt.state.engine.root().map(|p| p.to_path_buf()), rt.state.status_message);
+        println!(
+            "[T-207] after dialog: root={:?} status={:?}",
+            rt.state.engine.root().map(|p| p.to_path_buf()),
+            rt.state.status_message
+        );
         assert!(ok.is_ok(), "the runtime accepted the resolved file dialog: {ok:?}");
-        assert_eq!(rt.state.engine.root().map(|p| p.to_path_buf()), Some(std::fs::canonicalize(&repo_b).unwrap()), "the chosen repo is open");
+        assert_eq!(
+            rt.state.engine.root().map(|p| p.to_path_buf()),
+            Some(std::fs::canonicalize(&repo_b).unwrap()),
+            "the chosen repo is open"
+        );
     }
 
     /// 20,000-line source fixture for the T-206 big-file stress test.
@@ -4236,11 +5312,21 @@ mod tests {
             gutter.text.as_deref().map_or(0, str::len)
         );
         assert_eq!(line_count, 20_000, "20k logical lines in the model");
-        assert!(scroll[3] <= 480.0 + 0.5, "the scroll viewport stays bounded (R-10: content box is full-height, the viewport clips it): {scroll:?}");
-        assert!(input[3] > 300_000.0, "the inner input is a full-content-height layout box (R-10, not virtualized): {input:?}");
+        assert!(
+            scroll[3] <= 480.0 + 0.5,
+            "the scroll viewport stays bounded (R-10: content box is full-height, the viewport clips it): {scroll:?}"
+        );
+        assert!(
+            input[3] > 300_000.0,
+            "the inner input is a full-content-height layout box (R-10, not virtualized): {input:?}"
+        );
         assert!(gutter.rect[3] > 300_000.0, "the gutter lays out every line number: {:?}", gutter.rect);
         let gutter_text = gutter.text.clone().unwrap_or_default();
-        assert!(gutter_text.starts_with("1\n2\n3\n"), "gutter numbers start at 1: {:?}", &gutter_text[..gutter_text.len().min(20)]);
+        assert!(
+            gutter_text.starts_with("1\n2\n3\n"),
+            "gutter numbers start at 1: {:?}",
+            &gutter_text[..gutter_text.len().min(20)]
+        );
         let max = rt.scroll_max_f64("scroll").expect("scroll viewport reports a max offset");
         println!("[T-206] scroll_max={max:?} scroll_offset(before)={:?}", rt.scroll_offset_f64("scroll"));
         assert!(max.1 > 300_000.0, "the scroll range covers the whole 20k-line document: {max:?}");
@@ -4262,9 +5348,17 @@ mod tests {
         let scroll_ms = t2.elapsed().as_secs_f64() * 1000.0;
         let after = rt.scroll_offset_f64("scroll").map_or(0.0, |(_, y)| y);
         let gutter_after = live_info(&rt, "gutter-numbers").rect;
-        println!("[T-206] wheel: offset {before:.1} -> {after:.1} in {scroll_ms:.1} ms (30 frames); gutter.rect before={:?} after={gutter_after:?}", gutter.rect);
+        println!(
+            "[T-206] wheel: offset {before:.1} -> {after:.1} in {scroll_ms:.1} ms (30 frames); gutter.rect before={:?} after={gutter_after:?}",
+            gutter.rect
+        );
         assert!(after > before + 1.0, "wheel over the 20k-line editor moves the scroll offset: {before} -> {after}");
-        assert!(gutter_after[1] < gutter.rect[1] - 1.0, "gutter content moved up: {:?} -> {:?}", gutter.rect, gutter_after);
+        assert!(
+            gutter_after[1] < gutter.rect[1] - 1.0,
+            "gutter content moved up: {:?} -> {:?}",
+            gutter.rect,
+            gutter_after
+        );
         assert!(rt.overflow_warnings().is_empty(), "overflow after scroll: {:?}", rt.overflow_warnings());
         println!("[T-206] big-file stress: PASS (open/first-frame plus a 20k-line wheel scroll)");
     }
@@ -4281,9 +5375,16 @@ mod tests {
         assert_eq!(rt.state.open_docs.len(), 2);
         assert_eq!(rt.state.current().unwrap().rel, "src/main.rs");
         // ⌘W closes src/main.rs (the active tab) and falls back to src/lib.rs
-        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('w'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }));
+        assert!(handle_command_key(
+            &mut rt.state,
+            &KeyEvent { key: Key::Command('w'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }
+        ));
         settle(&mut rt);
-        println!("[T-301] after ⌘W: docs={:?} active={}", rt.state.open_docs.iter().map(|d| d.rel.clone()).collect::<Vec<_>>(), rt.state.active_doc);
+        println!(
+            "[T-301] after ⌘W: docs={:?} active={}",
+            rt.state.open_docs.iter().map(|d| d.rel.clone()).collect::<Vec<_>>(),
+            rt.state.active_doc
+        );
         assert_eq!(rt.state.open_docs.len(), 1, "⌘W closed the active tab");
         assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs");
         // add two more tabs, then ⌥⌘W keeps only the active one
@@ -4293,13 +5394,19 @@ mod tests {
         open_file(&mut rt.state, &repo.join("c.txt"));
         settle(&mut rt);
         assert_eq!(rt.state.open_docs.len(), 3);
-        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('w'), mods: Mods { cmd: true, logo: true, alt: true, ..Mods::default() } }));
+        assert!(handle_command_key(
+            &mut rt.state,
+            &KeyEvent { key: Key::Command('w'), mods: Mods { cmd: true, logo: true, alt: true, ..Mods::default() } }
+        ));
         settle(&mut rt);
         println!("[T-301] after ⌥⌘W: docs={:?}", rt.state.open_docs.iter().map(|d| d.rel.clone()).collect::<Vec<_>>());
         assert_eq!(rt.state.open_docs.len(), 1, "⌥⌘W closed the other tabs");
         assert_eq!(rt.state.current().unwrap().rel, "c.txt", "the active tab survived");
         assert!(rt.state.status_message.contains("Closed 2"), "status: {:?}", rt.state.status_message);
-        assert!(live_elements(&rt).iter().any(|e| e.key.as_deref() == Some("t-c.txt")), "the surviving tab is in the tree");
+        assert!(
+            live_elements(&rt).iter().any(|e| e.key.as_deref() == Some("t-c.txt")),
+            "the surviving tab is in the tree"
+        );
     }
 
     #[test]
@@ -4317,17 +5424,27 @@ mod tests {
         rt.state.open_docs[1].code.replace_text("// edited main\n");
         rt.state.open_docs[1].dirty = true;
         let saved = save_all(&mut rt.state);
-        println!("[T-301] save_all -> {saved}; disk lib={:?} main={:?}", std::fs::read_to_string(&src).unwrap(), std::fs::read_to_string(&main_rs).unwrap());
+        println!(
+            "[T-301] save_all -> {saved}; disk lib={:?} main={:?}",
+            std::fs::read_to_string(&src).unwrap(),
+            std::fs::read_to_string(&main_rs).unwrap()
+        );
         assert_eq!(saved, 2, "both dirty documents were written");
         assert_eq!(std::fs::read_to_string(&src).unwrap(), "// edited lib\n");
         assert_eq!(std::fs::read_to_string(&main_rs).unwrap(), "// edited main\n");
         assert!(rt.state.open_docs.iter().all(|d| !d.dirty), "no document is dirty after Save All");
         // ⌘⇧S through the key handler on a clean set reports Nothing to save
-        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() } }));
+        assert!(handle_command_key(
+            &mut rt.state,
+            &KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() } }
+        ));
         assert_eq!(rt.state.status_message, "Nothing to save", "status: {:?}", rt.state.status_message);
         // ⌘0 resets the zoom
         rt.state.zoom = 1.7;
-        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('0'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }));
+        assert!(handle_command_key(
+            &mut rt.state,
+            &KeyEvent { key: Key::Command('0'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }
+        ));
         println!("[T-301] zoom after ⌘0 = {}", rt.state.zoom);
         assert_eq!(rt.state.zoom, 1.0, "⌘0 resets the zoom");
         settle(&mut rt);
@@ -4347,14 +5464,26 @@ mod tests {
         settle(&mut rt);
         assert_eq!(rt.state.find_matches.len(), 3);
         assert_eq!(rt.state.find_active, Some(0));
-        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }));
+        assert!(handle_command_key(
+            &mut rt.state,
+            &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }
+        ));
         assert_eq!(rt.state.find_active, Some(1), "⌘G goes to the next match");
-        assert!(handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() } }));
+        assert!(handle_command_key(
+            &mut rt.state,
+            &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() } }
+        ));
         println!("[T-301] find_active after ⌘G, ⇧⌘G = {:?}", rt.state.find_active);
         assert_eq!(rt.state.find_active, Some(0), "⇧⌘G goes back");
         // ⌘G without an open find bar is not consumed (the editor keeps the key)
         close_find(&mut rt.state);
-        assert!(!handle_command_key(&mut rt.state, &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }), "⌘G outside the find bar is not ours");
+        assert!(
+            !handle_command_key(
+                &mut rt.state,
+                &KeyEvent { key: Key::Command('g'), mods: Mods { cmd: true, logo: true, ..Mods::default() } }
+            ),
+            "⌘G outside the find bar is not ours"
+        );
     }
 
     #[test]
@@ -4388,7 +5517,10 @@ mod tests {
         let doc = rt.state.current_mut().unwrap();
         doc.code.replace_text("// runtime save all\n");
         doc.dirty = true;
-        rt.key(KeyEvent { key: Key::Command('s'), mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() } });
+        rt.key(KeyEvent {
+            key: Key::Command('s'),
+            mods: Mods { cmd: true, logo: true, shift: true, ..Mods::default() },
+        });
         settle(&mut rt);
         println!("[T-301] runtime ⇧⌘S: disk={:?}", std::fs::read_to_string(&src).unwrap());
         assert_eq!(std::fs::read_to_string(&src).unwrap(), "// runtime save all\n", "⇧⌘S wrote the active document");
@@ -4406,11 +5538,27 @@ mod tests {
         assert!(fire_menu(&mut rt.state, "Tools/Blame"), "Tools/Blame action fires");
         settle(&mut rt);
         let ks = keys(&live_elements(&rt));
-        println!("[T-302] after blame: centre={:?} len={} keys sample={:?}", rt.state.centre, rt.state.blame_lines.len(), ks.iter().filter(|k| k.starts_with("blame")).take(14).collect::<Vec<_>>());
+        println!(
+            "[T-302] after blame: centre={:?} len={} keys sample={:?}",
+            rt.state.centre,
+            rt.state.blame_lines.len(),
+            ks.iter().filter(|k| k.starts_with("blame")).take(14).collect::<Vec<_>>()
+        );
         assert_eq!(rt.state.centre, CentreView::Blame);
         assert_eq!(rt.state.blame_lines.len(), 2, "one BlameLine per line: {:?}", rt.state.blame_lines);
         assert_eq!(rt.state.blame_rel, "src/lib.rs");
-        for k in ["blame-pane", "blame-titlebar", "blame-title", "blame-list", "blame-row-0", "blame-row-0-id", "blame-row-0-author", "blame-row-0-summary", "blame-row-1", "blame-row-1-line"] {
+        for k in [
+            "blame-pane",
+            "blame-titlebar",
+            "blame-title",
+            "blame-list",
+            "blame-row-0",
+            "blame-row-0-id",
+            "blame-row-0-author",
+            "blame-row-0-summary",
+            "blame-row-1",
+            "blame-row-1-line",
+        ] {
             assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
         }
         let id0 = live_text(&rt, "blame-row-0-id");
@@ -4458,10 +5606,17 @@ mod tests {
         rt.state.current_mut().unwrap().dirty = true;
         show_blame(&mut rt.state);
         settle(&mut rt);
-        println!("[T-302] dirty blame: {:?}", rt.state.blame_lines.iter().map(|l| (l.author.clone(), l.summary.clone())).collect::<Vec<_>>());
+        println!(
+            "[T-302] dirty blame: {:?}",
+            rt.state.blame_lines.iter().map(|l| (l.author.clone(), l.summary.clone())).collect::<Vec<_>>()
+        );
         assert_eq!(rt.state.blame_lines.len(), 2, "two lines in the edited buffer");
         assert_eq!(rt.state.blame_lines[0].summary, "one line", "committed line is attributed");
-        assert!(!rt.state.blame_lines[1].commit.chars().any(|c| c != '0'), "the buffer-only line has the all-zero commit: {:?}", rt.state.blame_lines[1]);
+        assert!(
+            !rt.state.blame_lines[1].commit.chars().any(|c| c != '0'),
+            "the buffer-only line has the all-zero commit: {:?}",
+            rt.state.blame_lines[1]
+        );
     }
 
     #[test]
@@ -4472,7 +5627,12 @@ mod tests {
         assert!(!rt.state.changes.is_empty(), "a modified file is listed");
         assert!(fire_menu(&mut rt.state, "Git/StashChanges"), "Git/StashChanges fires");
         settle(&mut rt);
-        println!("[T-303] after stash push: status={:?} stashes={:?} changes={}", rt.state.status_message, rt.state.stashes.iter().map(|s| s.message.clone()).collect::<Vec<_>>(), rt.state.changes.len());
+        println!(
+            "[T-303] after stash push: status={:?} stashes={:?} changes={}",
+            rt.state.status_message,
+            rt.state.stashes.iter().map(|s| s.message.clone()).collect::<Vec<_>>(),
+            rt.state.changes.len()
+        );
         assert!(rt.state.status_message.starts_with("Stashed "), "status: {:?}", rt.state.status_message);
         assert_eq!(rt.state.stashes.len(), 1, "one stash entry: {:?}", rt.state.stashes);
         assert!(rt.state.changes.is_empty(), "the working tree is clean after the stash");
@@ -4483,14 +5643,31 @@ mod tests {
         assert_eq!(rt.state.active_bottom, "stash");
         let ks = keys(&live_elements(&rt));
         println!("[T-303] stash tab keys: {:?}", ks.iter().filter(|k| k.starts_with("stash")).collect::<Vec<_>>());
-        for k in ["stash-panel", "stash-row-0", "stash-row-0-id", "stash-row-0-message", "stash-row-0-apply", "stash-row-0-pop", "stash-row-0-drop"] {
+        for k in [
+            "stash-panel",
+            "stash-row-0",
+            "stash-row-0-id",
+            "stash-row-0-message",
+            "stash-row-0-apply",
+            "stash-row-0-pop",
+            "stash-row-0-drop",
+        ] {
             assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
         }
-        assert!(live_text(&rt, "stash-row-0-id").contains("stash@{0}"), "row id: {:?}", live_text(&rt, "stash-row-0-id"));
+        assert!(
+            live_text(&rt, "stash-row-0-id").contains("stash@{0}"),
+            "row id: {:?}",
+            live_text(&rt, "stash-row-0-id")
+        );
         // Pop from the row applies and removes it
         rt.try_click("stash-row-0-pop").expect("clicking Pop");
         settle(&mut rt);
-        println!("[T-303] after Pop: status={:?} stashes={} changes={}", rt.state.status_message, rt.state.stashes.len(), rt.state.changes.len());
+        println!(
+            "[T-303] after Pop: status={:?} stashes={} changes={}",
+            rt.state.status_message,
+            rt.state.stashes.len(),
+            rt.state.changes.len()
+        );
         assert!(rt.state.stashes.is_empty(), "pop dropped the entry");
         assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "changed\n", "pop restored the edit");
         assert!(keys(&live_elements(&rt)).iter().any(|k| k == "stash-empty"), "the empty placeholder is back");
@@ -4535,14 +5712,22 @@ mod tests {
         refresh_changes(&mut rt.state);
         settle(&mut rt);
         let ks = keys(&live_elements(&rt));
-        println!("[T-304] git tab keys: {:?}", ks.iter().filter(|k| k.starts_with("change-") || k.starts_with("cl-")).collect::<Vec<_>>());
+        println!(
+            "[T-304] git tab keys: {:?}",
+            ks.iter().filter(|k| k.starts_with("change-") || k.starts_with("cl-")).collect::<Vec<_>>()
+        );
         for k in ["changes-list", "change-0", "change-1", "cl-chip-all", "cl-chip-default", "cl-new", "cl-move"] {
             assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
         }
         // new changelist → active, persists
         rt.try_click("cl-new").expect("clicking New");
         settle(&mut rt);
-        println!("[T-304] after New: lists={:?} active={:?} status={:?}", rt.state.changelists.lists.iter().map(|l| (l.id.clone(), l.name.clone())).collect::<Vec<_>>(), rt.state.changelists.active, rt.state.status_message);
+        println!(
+            "[T-304] after New: lists={:?} active={:?} status={:?}",
+            rt.state.changelists.lists.iter().map(|l| (l.id.clone(), l.name.clone())).collect::<Vec<_>>(),
+            rt.state.changelists.active,
+            rt.state.status_message
+        );
         assert_eq!(rt.state.changelists.lists.len(), 2, "default + Changelist 2");
         assert_eq!(rt.state.changelists.active, "cl-2", "the new list is active");
         assert!(rt.state.status_message.contains("New changelist"), "status: {:?}", rt.state.status_message);
@@ -4571,7 +5756,12 @@ mod tests {
         let mut app2 = App::new(std::env::temp_dir().join("gitrune-t304-reload-recents"));
         open_project(&mut app2, &repo);
         settle(&mut rt);
-        println!("[T-304] reopened: lists={} active={:?} files={:?}", app2.changelists.lists.len(), app2.changelists.active, app2.changelists.files);
+        println!(
+            "[T-304] reopened: lists={} active={:?} files={:?}",
+            app2.changelists.lists.len(),
+            app2.changelists.active,
+            app2.changelists.files
+        );
         assert_eq!(app2.changelists.lists.len(), 2, "reloaded lists");
         assert_eq!(app2.changelists.active, "cl-2", "reloaded active");
         assert_eq!(app2.changelists.files.get(&moved).map(String::as_str), Some("cl-2"), "reloaded assignment");
@@ -4629,7 +5819,12 @@ mod tests {
         refresh_changes(&mut rt.state);
         settle(&mut rt);
         let ks = keys(&live_elements(&rt));
-        println!("[T-305] after conflicting merge: operation={:?} keys_has_operation={} changes={:?}", rt.state.operation, ks.iter().any(|k| k == "workbench-operation"), rt.state.changes.iter().map(|c| (c.rel_path.clone(), c.unstaged)).collect::<Vec<_>>());
+        println!(
+            "[T-305] after conflicting merge: operation={:?} keys_has_operation={} changes={:?}",
+            rt.state.operation,
+            ks.iter().any(|k| k == "workbench-operation"),
+            rt.state.changes.iter().map(|c| (c.rel_path.clone(), c.unstaged)).collect::<Vec<_>>()
+        );
         assert_eq!(rt.state.operation, "merge");
         assert!(ks.iter().any(|k| k == "workbench-operation"), "the topbar shows the operation: {ks:?}");
         let op_text = live_text(&rt, "workbench-operation");
@@ -4639,17 +5834,46 @@ mod tests {
         rt.try_click("change-0").expect("clicking the conflicted change row");
         settle(&mut rt);
         let ks = keys(&live_elements(&rt));
-        println!("[T-305] conflict pane keys: {:?}", ks.iter().filter(|k| k.starts_with("conflict") || k.starts_with("btn-accept")).collect::<Vec<_>>());
-        for k in ["conflict-pane", "conflict-titlebar", "conflict-title", "conflict-columns", "conflict-ours", "conflict-ours-text", "conflict-theirs", "conflict-theirs-text", "btn-accept-ours", "btn-accept-theirs"] {
+        println!(
+            "[T-305] conflict pane keys: {:?}",
+            ks.iter().filter(|k| k.starts_with("conflict") || k.starts_with("btn-accept")).collect::<Vec<_>>()
+        );
+        for k in [
+            "conflict-pane",
+            "conflict-titlebar",
+            "conflict-title",
+            "conflict-columns",
+            "conflict-ours",
+            "conflict-ours-text",
+            "conflict-theirs",
+            "conflict-theirs-text",
+            "btn-accept-ours",
+            "btn-accept-theirs",
+        ] {
             assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
         }
-        println!("[T-305] conflict texts: ours={:?} theirs={:?}", live_text_or_none(&rt, "conflict-ours-text"), live_text_or_none(&rt, "conflict-theirs-text"));
-        assert!(live_text_or_none(&rt, "conflict-ours-text").unwrap_or_default().contains("main"), "ours text is main's version");
-        assert!(live_text_or_none(&rt, "conflict-theirs-text").unwrap_or_default().contains("feature"), "theirs text is feature's version");
+        println!(
+            "[T-305] conflict texts: ours={:?} theirs={:?}",
+            live_text_or_none(&rt, "conflict-ours-text"),
+            live_text_or_none(&rt, "conflict-theirs-text")
+        );
+        assert!(
+            live_text_or_none(&rt, "conflict-ours-text").unwrap_or_default().contains("main"),
+            "ours text is main's version"
+        );
+        assert!(
+            live_text_or_none(&rt, "conflict-theirs-text").unwrap_or_default().contains("feature"),
+            "theirs text is feature's version"
+        );
         // Accept Ours: writes main's text and stages it
         rt.try_click("btn-accept-ours").expect("clicking Accept Ours");
         settle(&mut rt);
-        println!("[T-305] after Accept Ours: status={:?} disk={:?} conflicted={}", rt.state.status_message, std::fs::read_to_string(repo.join("a.txt")).unwrap(), is_conflicted(&rt.state, "a.txt"));
+        println!(
+            "[T-305] after Accept Ours: status={:?} disk={:?} conflicted={}",
+            rt.state.status_message,
+            std::fs::read_to_string(repo.join("a.txt")).unwrap(),
+            is_conflicted(&rt.state, "a.txt")
+        );
         assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "main\n", "the ours side was written");
         assert!(!is_conflicted(&rt.state, "a.txt"), "a.txt is staged and no longer conflicted");
         assert!(rt.state.status_message.contains("Accepted ours"), "status: {:?}", rt.state.status_message);
@@ -4657,17 +5881,29 @@ mod tests {
         assert!(fire_menu(&mut rt.state, "Git/Continue"));
         settle(&mut rt);
         println!("[T-305] after Git/Continue: status={:?} operation={:?}", rt.state.status_message, rt.state.operation);
-        assert!(rt.state.operation.is_empty(), "the merge concluded: {:?} / {:?}", rt.state.operation, rt.state.status_message);
+        assert!(
+            rt.state.operation.is_empty(),
+            "the merge concluded: {:?} / {:?}",
+            rt.state.operation,
+            rt.state.status_message
+        );
         let log = git(&repo, &["log", "--format=%s", "-1"]);
         assert!(log.contains("Merge"), "a merge commit is HEAD: {log:?}");
-        assert!(!keys(&live_elements(&rt)).iter().any(|k| k == "workbench-operation"), "the operation indicator is gone");
+        assert!(
+            !keys(&live_elements(&rt)).iter().any(|k| k == "workbench-operation"),
+            "the operation indicator is gone"
+        );
     }
 
     #[test]
     fn abort_operation_restores_the_branch_and_menus_report_without_an_operation() {
         let (_tmp, repo, mut rt) = workbench_runtime("t305-abort");
         // no operation in progress: each menu item reports and changes nothing
-        for (id, want) in [("Git/Continue", "No operation in progress"), ("Git/Abort", "No operation in progress"), ("Git/Skip", "No operation in progress")] {
+        for (id, want) in [
+            ("Git/Continue", "No operation in progress"),
+            ("Git/Abort", "No operation in progress"),
+            ("Git/Skip", "No operation in progress"),
+        ] {
             assert!(fire_menu(&mut rt.state, id));
             settle(&mut rt);
             assert_eq!(rt.state.status_message, want, "{id} status");
@@ -4687,12 +5923,21 @@ mod tests {
         assert_eq!(rt.state.operation, "merge");
         assert!(fire_menu(&mut rt.state, "Git/Abort"));
         settle(&mut rt);
-        println!("[T-305] after Git/Abort: status={:?} operation={:?} head={:?}", rt.state.status_message, rt.state.operation, git(&repo, &["log", "--format=%s", "-1"]));
+        println!(
+            "[T-305] after Git/Abort: status={:?} operation={:?} head={:?}",
+            rt.state.status_message,
+            rt.state.operation,
+            git(&repo, &["log", "--format=%s", "-1"])
+        );
         assert!(rt.state.operation.is_empty(), "abort cleared the operation");
         assert!(rt.state.status_message.contains("Aborted"), "status: {:?}", rt.state.status_message);
         assert_eq!(git(&repo, &["log", "--format=%s", "-1"]).trim(), "main edit", "HEAD is back on main's commit");
         assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "main\n", "the working tree is clean again");
-        assert!(rt.state.changes.is_empty(), "no conflicted changes left: {:?}", rt.state.changes.iter().map(|c| c.rel_path.clone()).collect::<Vec<_>>());
+        assert!(
+            rt.state.changes.is_empty(),
+            "no conflicted changes left: {:?}",
+            rt.state.changes.iter().map(|c| c.rel_path.clone()).collect::<Vec<_>>()
+        );
     }
 
     #[test]
@@ -4710,14 +5955,24 @@ mod tests {
         refresh_changes(&mut rt.state);
         assert!(fire_menu(&mut rt.state, "Git/Continue"), "Git/Continue fires");
         settle(&mut rt);
-        assert!(rt.state.status_message.contains("resolve all conflicts") || rt.state.status_message.contains("Continue failed"), "continuing with unresolved conflicts reports: {:?}", rt.state.status_message);
+        assert!(
+            rt.state.status_message.contains("resolve all conflicts")
+                || rt.state.status_message.contains("Continue failed"),
+            "continuing with unresolved conflicts reports: {:?}",
+            rt.state.status_message
+        );
         show_conflict(&mut rt.state, "a.txt");
         settle(&mut rt);
         assert_eq!(rt.state.centre, CentreView::Diff);
         assert!(is_conflicted(&rt.state, "a.txt"));
         resolve_conflict(&mut rt.state, false);
         settle(&mut rt);
-        println!("[T-305] after Accept Theirs: disk={:?} status={:?} conflicted={}", std::fs::read_to_string(repo.join("a.txt")).unwrap(), rt.state.status_message, is_conflicted(&rt.state, "a.txt"));
+        println!(
+            "[T-305] after Accept Theirs: disk={:?} status={:?} conflicted={}",
+            std::fs::read_to_string(repo.join("a.txt")).unwrap(),
+            rt.state.status_message,
+            is_conflicted(&rt.state, "a.txt")
+        );
         assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "feature\n", "theirs side written");
         assert!(!is_conflicted(&rt.state, "a.txt"), "staged");
         assert!(rt.state.status_message.contains("Accepted theirs"), "status: {:?}", rt.state.status_message);
@@ -4747,12 +6002,19 @@ mod tests {
     fn pull_requests_menu_lists_gh_output_in_the_pr_tab() {
         let tmp = tempfile::tempdir().unwrap();
         let base = std::fs::canonicalize(tmp.path()).unwrap();
-        let fake = fake_gh(&base, r#"[{"number":2,"title":"Test from Rune","state":"OPEN","headRefName":"make-pr-test"},{"number":1,"title":"Fix crash","state":"MERGED","headRefName":"fix"}]"#, 0);
+        let fake = fake_gh(
+            &base,
+            r#"[{"number":2,"title":"Test from Rune","state":"OPEN","headRefName":"make-pr-test"},{"number":1,"title":"Fix crash","state":"MERGED","headRefName":"fix"}]"#,
+            0,
+        );
         let (_t, _repo, mut rt) = workbench_runtime("t306-pr");
         rt.state.gh_bin = fake.to_string_lossy().into_owned();
         assert!(fire_menu(&mut rt.state, "Tools/PullRequests"), "Tools/PullRequests fires");
         settle(&mut rt);
-        println!("[T-306] after Tools/PullRequests: active_bottom={:?} status={:?} pr_error={:?} list={:?}", rt.state.active_bottom, rt.state.status_message, rt.state.pr_error, rt.state.pr_list);
+        println!(
+            "[T-306] after Tools/PullRequests: active_bottom={:?} status={:?} pr_error={:?} list={:?}",
+            rt.state.active_bottom, rt.state.status_message, rt.state.pr_error, rt.state.pr_list
+        );
         assert_eq!(rt.state.active_bottom, "pr", "the PR tab is selected");
         assert!(rt.state.pr_error.is_empty(), "no error: {:?}", rt.state.pr_error);
         assert_eq!(rt.state.pr_list.len(), 2, "{:?}", rt.state.pr_list);
@@ -4763,7 +6025,15 @@ mod tests {
         assert_eq!(rt.state.status_message, "Pull requests: 2");
         let ks = keys(&live_elements(&rt));
         println!("[T-306] pr tab keys: {:?}", ks.iter().filter(|k| k.starts_with("pr-")).collect::<Vec<_>>());
-        for k in ["pr-panel", "pr-row-0", "pr-row-0-number", "pr-row-0-title", "pr-row-0-state", "pr-row-0-head", "pr-row-1-title"] {
+        for k in [
+            "pr-panel",
+            "pr-row-0",
+            "pr-row-0-number",
+            "pr-row-0-title",
+            "pr-row-0-state",
+            "pr-row-0-head",
+            "pr-row-1-title",
+        ] {
             assert!(ks.iter().any(|x| x == k), "missing {k}: {ks:?}");
         }
         assert_eq!(live_text(&rt, "pr-row-0-number"), "#2");
@@ -4782,11 +6052,18 @@ mod tests {
         rt.state.gh_bin = base.join("no-such-gh").to_string_lossy().into_owned();
         assert!(fire_menu(&mut rt.state, "Tools/PullRequests"));
         settle(&mut rt);
-        println!("[T-306] missing gh: pr_error={:?} keys_has_error={}", rt.state.pr_error, keys(&live_elements(&rt)).iter().any(|k| k == "pr-error"));
+        println!(
+            "[T-306] missing gh: pr_error={:?} keys_has_error={}",
+            rt.state.pr_error,
+            keys(&live_elements(&rt)).iter().any(|k| k == "pr-error")
+        );
         assert!(rt.state.pr_error.contains("gh CLI not available"), "pr_error: {:?}", rt.state.pr_error);
         assert!(rt.state.pr_list.is_empty());
         let ks = keys(&live_elements(&rt));
-        assert!(ks.iter().any(|k| k == "pr-panel") && ks.iter().any(|k| k == "pr-error"), "the panel shows the message: {ks:?}");
+        assert!(
+            ks.iter().any(|k| k == "pr-panel") && ks.iter().any(|k| k == "pr-error"),
+            "the panel shows the message: {ks:?}"
+        );
         assert_eq!(live_text(&rt, "pr-error"), rt.state.pr_error);
         // 2) gh exits non-zero (not authenticated)
         let failing = fake_gh(&base, "not logged in", 1);
@@ -4828,5 +6105,219 @@ mod tests {
         settle(&mut rt);
         let ks = keys(&live_elements(&rt));
         assert!(ks.iter().any(|k| k == "t-pr"), "the PR tab exists in the strip: {ks:?}");
+    }
+
+    // ---- S1b: the five-point Log panel ----
+
+    /// Builds a synthetic commit for the lane matrix (git-backed fixtures cover the rest).
+    fn fake_commit(id: &str, parents: &[&str]) -> ide_vcs::Commit {
+        ide_vcs::Commit {
+            id: id.to_owned(),
+            short_id: id.chars().take(7).collect(),
+            parents: parents.iter().map(|p| p.to_string()).collect(),
+            graph_parents: None,
+            graph_dashed: Vec::new(),
+            history_path: None,
+            log_position: None,
+            log_total: None,
+            graph_boundary_parents: Vec::new(),
+            on_current_branch: None,
+            author: "T".to_owned(),
+            email: "t@e".to_owned(),
+            committer: String::new(),
+            committer_email: String::new(),
+            time_ms: 0.0,
+            summary: id.to_owned(),
+            message: id.to_owned(),
+            message_truncated: false,
+            refs: Vec::new(),
+            commit_time_ms: 0.0,
+            dashed: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn log_five_points_present() {
+        let (_tmp, _repo, mut rt) = changes_runtime("s1b-five");
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let ks = keys(&live_elements(&rt));
+        for k in ["log-branches", "log-filters", "log-changed-files", "log-detail", "log-list"] {
+            assert!(ks.iter().any(|x| x == k), "missing five-point key {k}: {ks:?}");
+        }
+        // The named controls the reference product's AX tree carries.
+        for k in [
+            "log-branch-filter",
+            "log-new-branch",
+            "log-delete-branch",
+            "log-fetch",
+            "log-branch-refresh",
+            "log-text-filter",
+            "log-regex",
+            "log-match-case",
+            "log-branch-dd",
+            "log-user-dd",
+            "log-refresh",
+            "log-goto",
+            "log-bookmarked",
+        ] {
+            assert!(ks.iter().any(|x| x == k), "missing control key {k}: {ks:?}");
+        }
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn log_select_commit_loads_files_and_detail() {
+        let (_tmp, repo, mut rt) = changes_runtime("s1b-select");
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "second on main"]);
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert_eq!(
+            rt.state.log.len(),
+            2,
+            "two commits: {:?}",
+            rt.state.log.iter().map(|c| &c.summary).collect::<Vec<_>>()
+        );
+        // Newest first: "second on main" has no files; select the root commit for its diff.
+        rt.try_click("log-row-1").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert_eq!(rt.state.log_selected, Some(1));
+        assert_eq!(rt.state.log_changed_files.len(), 1, "the root commit added a.txt");
+        assert_eq!(rt.state.log_changed_files[0].path, "a.txt");
+        assert!(rt.state.log_detail.is_some(), "log_details must have loaded");
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "log-file-0"), "file row on screen: {ks:?}");
+        assert!(ks.iter().any(|k| k == "log-detail-message"), "detail pane on screen");
+        // Clicking the file row fills the diff preview (root commit → EMPTY_TREE side).
+        rt.try_click("log-file-0").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert_eq!(rt.state.log_file_selected, Some(0));
+        assert!(rt.state.log_file_diff.contains('+'), "all-added diff: {:?}", rt.state.log_file_diff);
+        // The detail pane names the author line and an unsigned signature.
+        let author = live_text_or_none(&rt, "log-detail-author").unwrap_or_default();
+        assert!(author.contains(" on "), "author line carries the date: {author:?}");
+        let signature = live_text_or_none(&rt, "log-detail-signature").unwrap_or_default();
+        assert!(signature.ends_with("Unsigned"), "fixture commits are unsigned: {signature:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn log_branch_filter_substring() {
+        let (_tmp, repo, mut rt) = changes_runtime("s1b-branchfilter");
+        git(&repo, &["branch", "feature-x"]);
+        git(&repo, &["branch", "release-y"]);
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert!(
+            rt.state.log_branches.iter().any(|b| b.name == "feature-x"),
+            "branches loaded: {:?}",
+            rt.state.log_branches.iter().map(|b| &b.name).collect::<Vec<_>>()
+        );
+        // The tree shows HEAD + main + feature-x + release-y: typing narrows to the match.
+        rt.state.log_branch_filter = "feature".to_owned();
+        rt.state.log_branch_filter_edit = TextEdit::new("feature");
+        settle(&mut rt);
+        let labels: Vec<String> = keys(&live_elements(&rt))
+            .into_iter()
+            .filter(|k| k.starts_with("log-branch-") && k.ends_with("-name"))
+            .map(|k| live_text(&rt, &k))
+            .collect();
+        assert!(labels.iter().any(|l| l == "feature-x"), "match stays: {labels:?}");
+        assert!(!labels.iter().any(|l| l == "release-y"), "non-match filtered: {labels:?}");
+        assert!(!labels.iter().any(|l| l == "main"), "non-match filtered: {labels:?}");
+    }
+
+    #[test]
+    fn log_text_filter_applies() {
+        let (_tmp, repo, mut rt) = changes_runtime("s1b-textfilter");
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "alpha needle one"]);
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "beta two"]);
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert_eq!(rt.state.log.len(), 3, "three commits visible: {:?}", rt.state.log.len());
+        // Plain substring.
+        rt.state.log_filter.text = "needle".to_owned();
+        refresh_log_panel(&mut rt.state);
+        settle(&mut rt);
+        let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
+        assert_eq!(summaries, vec!["alpha needle one".to_owned()], "substring filter: {summaries:?}");
+        // Regex: same engine path with `regex` on.
+        rt.state.log_filter.text = "alpha.*one".to_owned();
+        rt.state.log_filter.regex = true;
+        refresh_log_panel(&mut rt.state);
+        settle(&mut rt);
+        let summaries: Vec<String> = rt.state.log.iter().map(|c| c.summary.clone()).collect();
+        assert_eq!(summaries, vec!["alpha needle one".to_owned()], "regex filter: {summaries:?}");
+        // Match Case toggle flips the flag the engine runs with.
+        log_toggle_match_case(&mut rt.state);
+        assert!(rt.state.log_filter.match_case, "toggle sets match_case");
+        log_toggle_regex(&mut rt.state);
+        assert!(!rt.state.log_filter.regex, "toggle clears regex");
+    }
+
+    #[test]
+    fn log_lanes_merge_fixture() {
+        //      m
+        //     /\
+        //    a  b
+        //     \/
+        //      r
+        // Newest first: m, a, b, r (topological).
+        let log = vec![
+            fake_commit("m", &["a", "b"]),
+            fake_commit("a", &["r"]),
+            fake_commit("b", &["r"]),
+            fake_commit("r", &[]),
+        ];
+        let matrix: Vec<String> =
+            log_graph_cells(&log).iter().map(|row| row.iter().map(|c| c.glyph).collect::<String>()).collect();
+        assert_eq!(
+            matrix,
+            vec!["o|".to_owned(), "o|".to_owned(), "|o".to_owned(), "o".to_owned()],
+            "the merge opens lane 1 at m, both lanes pass through, b's edge converges onto r"
+        );
+    }
+
+    #[test]
+    fn log_new_branch_delete_fetch_actions() {
+        let (_tmp, repo, mut rt) = changes_runtime("s1b-branchops");
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        // New Branch… opens the inline input; OK creates at HEAD.
+        rt.try_click("log-new-branch").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "log-new-branch-input"), "inline field open");
+        rt.state.log_new_branch_edit = TextEdit::new("s1b-made");
+        settle(&mut rt);
+        rt.try_click("log-new-branch-ok").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert!(rt.state.status_message.contains("Created branch s1b-made"), "{:?}", rt.state.status_message);
+        assert!(rt.state.log_branches.iter().any(|b| b.name == "s1b-made"), "branch listed after create");
+        // Selecting it arms Delete Branch; deleting clears the filter and re-queries.
+        log_select_branch(&mut rt.state, "s1b-made");
+        settle(&mut rt);
+        rt.try_click("log-delete-branch").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert!(rt.state.status_message.contains("Deleted branch s1b-made"), "{:?}", rt.state.status_message);
+        assert!(rt.state.log_filter.branch.is_empty(), "filter returns to HEAD after delete");
+        // Fetch on a repo without remotes fails softly into status_message.
+        rt.try_click("log-fetch").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        assert!(
+            rt.state.status_message.contains("Fetch failed") || rt.state.status_message.contains("Fetched"),
+            "{:?}",
+            rt.state.status_message
+        );
     }
 }
