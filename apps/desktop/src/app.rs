@@ -36,7 +36,9 @@ use std::path::{Path, PathBuf};
 use rune::{Cx, El, ScrollSpec, TextEdit, col, el, row, text};
 use rune_kit::diff::{DiffLook, DiffState, DiffView, parse};
 use rune_kit::shell::{PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip};
-use rune_kit::{Button, ButtonVariant, CodeEditor, FindBar, Kit, KitCx, KitTheme, TextInput};
+use rune_kit::{
+    Button, ButtonVariant, CodeEditor, FindBar, Kit, KitCx, KitTheme, Menu, MenuItem, MenuState, TextInput,
+};
 use rune_kit::{FileNode, Tree, TreeItem, TreeModel};
 
 use crate::engine::Engine;
@@ -216,6 +218,15 @@ pub struct App {
     pub log_new_branch_open: bool,
     /// `TextInput` model for the new branch name.
     pub log_new_branch_edit: TextEdit,
+    // —— Editor gaps (V4 gap §2.2 / S2: breadcrumbs, Tab Actions, Replace) ——
+    /// Replace-field model shown under the find bar (V4 S2-3; `TextInput` edits it in place).
+    pub replace_query: TextEdit,
+    /// Kit state of the editor tabs' `Tab Actions` popup menu (V4 S2-2). One `MenuState` drives
+    /// open/close, outside-press dismiss and item-pick closing through `Menu::open_state`.
+    pub tab_menu: MenuState,
+    /// Tabs closed through the tab strip / Tab Actions menu, newest last: `(rel, buffer text)`.
+    /// Backs `Reopen Closed Tab` (V4 S2-2); `open_file` pushes here before dropping a document.
+    pub last_closed_docs: Vec<(String, String)>,
     // —— Settings window state (T-203; the T-007 probe page bound to the real app) ——
     /// Selected settings category id (`appearance`, `editor`, …).
     pub settings_selected: &'static str,
@@ -324,6 +335,9 @@ impl App {
             log_detail: None,
             log_new_branch_open: false,
             log_new_branch_edit: TextEdit::default(),
+            replace_query: TextEdit::default(),
+            tab_menu: MenuState::new(),
+            last_closed_docs: Vec::new(),
             settings_selected: "appearance",
             settings_font_size: 13.0,
             settings_tab_size: 4,
@@ -2393,6 +2407,8 @@ pub fn close_doc(s: &mut App, index: usize) {
     if index >= s.open_docs.len() {
         return;
     }
+    // Record the dropped tab's buffer for `Reopen Closed Tab` (V4 S2-2).
+    note_closed(s, vec![(s.open_docs[index].rel.clone(), s.open_docs[index].code.text.clone())]);
     s.open_docs.remove(index);
     if s.open_docs.is_empty() {
         s.active_doc = 0;
@@ -2465,6 +2481,10 @@ pub fn close_other_docs(s: &mut App) {
     }
     let keep = s.open_docs[s.active_doc].rel.clone();
     let dropped = s.open_docs.len() - 1;
+    // Record every tab that goes away for `Reopen Closed Tab` (V4 S2-2).
+    let closed: Vec<(String, String)> =
+        s.open_docs.iter().filter(|d| d.rel != keep).map(|d| (d.rel.clone(), d.code.text.clone())).collect();
+    note_closed(s, closed);
     s.open_docs.retain(|d| d.rel == keep);
     s.active_doc = 0;
     refind(s);
@@ -2484,6 +2504,8 @@ pub fn handle_command_key(s: &mut App, ev: &rune::KeyEvent) -> bool {
         }
         return true;
     }
+    // ⌘F opens Find; ⇧⌘F opens Find with the Replace row (V4 S2-3 — both show the bar, and the
+    // replace row is part of it, so the two keys share `open_find`).
     if ev.is_command('f') {
         open_find(s);
         return true;
@@ -2520,8 +2542,13 @@ pub fn on_key(s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
         open_find(s);
         // Headless `FindBar::autofocus` does not take focus away from a focused `CodeEditor`;
         // ask the runtime to focus the query input so typing after ⌘F lands in the find bar.
+        // ⌘⇧F (V4 S2-3) opens the same bar but parks the caret in the Replace field.
         if s.find_open && s.current().is_some() {
-            tx.focus("query", false);
+            if ev.mods.shift {
+                tx.focus("replace-field", false);
+            } else {
+                tx.focus("query", false);
+            }
         }
         return true;
     }
@@ -2570,6 +2597,188 @@ pub fn close_find(s: &mut App) {
     s.find_open = false;
     s.find_matches.clear();
     s.find_active = None;
+}
+
+// ---- Editor breadcrumbs (V4 gap §2.2-2 / S2-1) ----
+
+/// The breadcrumb chain for the active document, matching the old app's
+/// `project › dir › … › file` nav bar (S2-1): `(label, target_rel)`. `target_rel` is the
+/// repo-relative path the crumb reveals in the project tree; the leading project-root crumb has
+/// an empty target (reloads the tree). Empty when no document is open.
+pub fn breadcrumb_parts(s: &App) -> Vec<(String, String)> {
+    let Some(doc) = s.current() else {
+        return Vec::new();
+    };
+    let project = s.engine.root().and_then(|r| r.file_name().map(|n| n.to_string_lossy().into_owned()));
+    let mut parts = Vec::new();
+    if let Some(name) = project {
+        parts.push((name, String::new()));
+    }
+    let mut prefix = String::new();
+    for seg in doc.rel.split('/') {
+        if !prefix.is_empty() {
+            prefix.push('/');
+        }
+        prefix.push_str(seg);
+        parts.push((seg.to_owned(), prefix.clone()));
+    }
+    parts
+}
+
+/// Expands the project tree down to `rel`'s parent chain and selects `rel` (breadcrumb click,
+/// S2-1). Lazy folders are loaded through [`load_children`] as each ancestor is walked; a failed
+/// lookup reloads the tree once before giving up, and every outcome reports through
+/// `status_message` so the click is observable even when exact selection is impossible.
+pub fn reveal_in_tree(s: &mut App, rel: &str) {
+    if s.engine.root().is_none() {
+        s.status_message = "No project open".into();
+        return;
+    }
+    // Empty target = the project-root crumb: reload and report (no tree node to select).
+    if rel.is_empty() {
+        reload_tree(s);
+        s.status_message = "Project root".into();
+        return;
+    }
+    if !s.tree.contains(rel) {
+        reload_tree(s);
+    }
+    let segments: Vec<&str> = rel.split('/').collect();
+    let mut prefix = String::new();
+    for (i, seg) in segments.iter().enumerate() {
+        if i > 0 {
+            prefix.push('/');
+        }
+        prefix.push_str(seg);
+        let is_leaf = i + 1 == segments.len();
+        if !s.tree.contains(&prefix) {
+            s.status_message = format!("Not in project tree: {prefix}");
+            return;
+        }
+        if !is_leaf {
+            // Interior segment: a directory — make sure its children exist, then open it.
+            load_children(s, &prefix);
+            s.tree.set_expanded(&prefix, true);
+        }
+    }
+    s.tree.select(rel);
+    // A directory crumb also opens itself (old-app nav bar behaviour).
+    if s.tree.is_branch(rel) {
+        load_children(s, rel);
+        s.tree.set_expanded(rel, true);
+    }
+    s.status_message = format!("Revealed {rel} in the project tree");
+}
+
+// ---- Find & Replace (V4 gap §2.2-4 / S2-3) ----
+
+/// Replaces the current active match with `replace_query` (Replace button, S2-3): selects the
+/// active `find_matches` range in the document model and inserts the replacement (which deletes
+/// the selection), marks the tab dirty and re-runs [`refind`] so the match set follows the edit.
+/// Returns whether a match was replaced.
+pub fn replace_one(s: &mut App) -> bool {
+    let Some(active) = s.find_active else {
+        s.status_message = "No match to replace".into();
+        return false;
+    };
+    let Some(range) = s.find_matches.get(active).cloned() else {
+        return false;
+    };
+    let replacement = s.replace_query.text.clone();
+    let Some(doc) = s.current_mut() else {
+        return false;
+    };
+    doc.code.set_selection(range.start, range.end);
+    doc.code.insert(&replacement);
+    doc.dirty = true;
+    // Drop the replaced match so the active index advances even when the replacement itself
+    // would match the query again (e.g. replace `foo` with `foobar`).
+    refind(s);
+    s.status_message =
+        format!("Replaced: {}", if s.find_matches.is_empty() { "last match" } else { "next match ready" });
+    true
+}
+
+/// Replaces every match back-to-front so earlier byte ranges stay valid while later ones shift
+/// (Replace All button, S2-3). Marks the tab dirty and re-runs [`refind`]. Returns the count.
+pub fn replace_all(s: &mut App) -> usize {
+    let matches = s.find_matches.clone();
+    if matches.is_empty() {
+        s.status_message = "Nothing to replace".into();
+        return 0;
+    }
+    let replacement = s.replace_query.text.clone();
+    let Some(doc) = s.current_mut() else {
+        return 0;
+    };
+    for range in matches.iter().rev() {
+        doc.code.set_selection(range.start, range.end);
+        doc.code.insert(&replacement);
+    }
+    doc.dirty = true;
+    refind(s);
+    s.status_message = format!("Replaced {} occurrence(s)", matches.len());
+    matches.len()
+}
+
+// ---- Tab Actions (V4 gap §2.2-3 / S2-2) ----
+
+/// Records dropped tabs' `(rel, buffer)` for `Reopen Closed Tab`, newest last, capped so the
+/// stack cannot grow without bound.
+fn note_closed(s: &mut App, closed: Vec<(String, String)>) {
+    s.last_closed_docs.extend(closed);
+    let excess = s.last_closed_docs.len().saturating_sub(10);
+    if excess > 0 {
+        s.last_closed_docs.drain(..excess);
+    }
+}
+
+/// Closes every editor tab (Tab Actions › Close All), dropping unsaved edits after recording
+/// each buffer on the reopen stack.
+pub fn close_all_docs(s: &mut App) {
+    if s.open_docs.is_empty() {
+        return;
+    }
+    let dropped = s.open_docs.len();
+    let closed: Vec<(String, String)> = s.open_docs.iter().map(|d| (d.rel.clone(), d.code.text.clone())).collect();
+    note_closed(s, closed);
+    s.open_docs.clear();
+    s.active_doc = 0;
+    refind(s);
+    s.status_message = format!("Closed {dropped} tab(s)");
+}
+
+/// `Reopen Closed Tab` (Tab Actions, S2-2): pops the newest recorded closure, re-opens the file
+/// from disk when it still exists and restores the buffered text (dirty when it differs from
+/// what is on disk).
+pub fn reopen_closed_tab(s: &mut App) {
+    let Some((rel, buffer)) = s.last_closed_docs.pop() else {
+        s.status_message = "No recently closed tab".into();
+        return;
+    };
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.status_message = "No project open".into();
+        return;
+    };
+    let abs = root.join(&rel);
+    let was_dirty = {
+        let disk = s.engine.load_text(&abs).map(|l| l.text).unwrap_or_default();
+        disk != buffer
+    };
+    open_file(s, &abs);
+    let restored = s.open_docs.iter().any(|d| d.rel == rel);
+    if !restored {
+        return; // open_file reported the failure through status_message
+    }
+    if let Some(doc) = s.open_docs.iter_mut().find(|d| d.rel == rel) {
+        if doc.code.text != buffer {
+            doc.code.replace_text(&buffer);
+        }
+        doc.dirty = was_dirty;
+    }
+    s.centre = CentreView::Editor;
+    refind(s);
+    s.status_message = format!("Reopened {rel}");
 }
 
 /// Git → Fetch: fetches all remotes; reports the outcome in the status line.
@@ -2662,9 +2871,49 @@ fn center_body(s: &App, k: &Kit) -> El {
             .h_full()
             .min_h(0.0)
             .child(find_bar(s, k))
+            .child(replace_bar(s, k))
             .child(el().key("editor-find-host").w_full().grow(1.0).min_h(0.0).child(editor_body(s, k)));
     }
     editor_body(s, k)
+}
+
+/// The Replace row under the kit `FindBar` (V4 gap §2.2-4 / S2-3): a `TextInput` keyed
+/// `replace-field` plus `Replace` (`replace-one`) and `Replace All` (`replace-all`) buttons.
+/// Match finding itself stays the find bar's (`refind`); these act on `find_matches`.
+fn replace_bar(s: &App, k: &Kit) -> El {
+    row()
+        .key("replace-bar")
+        .w_full()
+        .h(30.0)
+        .items_center()
+        .gap(8.0)
+        .px(8.0)
+        .fill(k.c.bg_deep)
+        .child(
+            TextInput::new(&s.replace_query)
+                .label("Replace")
+                .placeholder("Replace")
+                .width(Some(220.0))
+                .on_edit(|s: &mut App| &mut s.replace_query)
+                .build(k)
+                .key("replace-field"),
+        )
+        .child(
+            Button::new("Replace")
+                .on_press(|s: &mut App| {
+                    replace_one(s);
+                })
+                .build(k)
+                .key("replace-one"),
+        )
+        .child(
+            Button::new("Replace All")
+                .on_press(|s: &mut App| {
+                    replace_all(s);
+                })
+                .build(k)
+                .key("replace-all"),
+        )
 }
 
 /// The kit `FindBar` bound to `App::find_query` / `find_matches` / `find_active` (T-205).
@@ -2685,6 +2934,39 @@ fn find_bar(s: &App, k: &Kit) -> El {
         .key("find-bar")
 }
 
+/// The file-path breadcrumb row under the titlebar (V4 gap §2.2-2 / S2-1): the active doc's
+/// `rel` split on `/`, one ghost `Button` per segment (`breadcrumb-<i>`), separated by `›`. The
+/// row carries the accessible label `"Breadcrumbs"` (the old app's `AXGroup "Breadcrumbs"`).
+/// Clicking segment `i` reveals `rel[..=i]` in the project tree (expand ancestors + select).
+fn breadcrumbs(s: &App, k: &Kit) -> El {
+    let parts = breadcrumb_parts(s);
+    let mut bar = row()
+        .key("breadcrumbs")
+        .w_full()
+        .h(24.0)
+        .items_center()
+        .gap(2.0)
+        .px(10.0)
+        .fill(k.c.bg_deep)
+        .label("Breadcrumbs");
+    if parts.is_empty() {
+        return bar.child(text("No file open").key("breadcrumb-empty").font(k.ty.small).color(k.c.text_faint));
+    }
+    for (i, (label, target)) in parts.into_iter().enumerate() {
+        if i > 0 {
+            bar = bar.child(text("›").key(format!("breadcrumb-sep-{i}")).font(k.ty.small).color(k.c.text_faint));
+        }
+        bar = bar.child(
+            Button::new(label.clone())
+                .variant(ButtonVariant::Ghost)
+                .on_press(move |s: &mut App| reveal_in_tree(s, &target))
+                .build(k)
+                .key(format!("breadcrumb-{i}")),
+        );
+    }
+    bar
+}
+
 /// The editor itself (the `CodeEditor` for the active doc, or the "No file open" placeholder).
 fn editor_body(s: &App, k: &Kit) -> El {
     match s.current() {
@@ -2694,7 +2976,8 @@ fn editor_body(s: &App, k: &Kit) -> El {
                 .label("Editor")
                 .language(lang)
                 .line_numbers(true)
-                .height(if s.find_open { (s.editor_height - 36.0).max(120.0) } else { s.editor_height })
+                // Find bar (36pt) + replace bar (30pt) above the editor shrink its fixed height.
+                .height(if s.find_open { (s.editor_height - 66.0).max(120.0) } else { s.editor_height })
                 .on_edit(|s: &mut App| &mut s.current_mut().expect("open doc").code)
                 .on_change(|s: &mut App, _tx| {
                     if let Some(doc) = s.current_mut() {
@@ -2714,14 +2997,20 @@ fn editor_body(s: &App, k: &Kit) -> El {
     }
 }
 
-/// View entry point: binds GitRune's theme into the kit and dispatches on [`Route`].
+/// View entry point: binds GitRune's theme into the kit and dispatches on [`Route`]. The
+/// workbench routes its kit overlay layer (the Tab Actions menu surface, V4 S2-2) through
+/// `rune_kit::root` so the open menu paints above the layout.
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     cx.with_kit(&s.theme, |cx| {
         cx.zoom(s.zoom);
         let k = cx.kit();
         match s.route {
             Route::Welcome => welcome(s, &k),
-            Route::Workbench => workbench(s, &k),
+            Route::Workbench => {
+                let mut layer: Vec<El> = Vec::new();
+                let base = workbench(s, &k, &mut layer);
+                rune_kit::root(base, layer)
+            }
         }
     })
 }
@@ -2822,7 +3111,7 @@ fn project_tree(s: &App, k: &Kit) -> El {
 /// The workbench: a top bar (title, branch, root path, optional status), then a kit
 /// `SplitView` with the left `Sidebar` beside a `SplitPane` holding the centre area over the
 /// bottom `TabStrip` panel.
-fn workbench(s: &App, k: &Kit) -> El {
+fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let root_path = s.engine.root().map(|p| p.display().to_string()).unwrap_or_default();
 
     let mut topbar = row()
@@ -2864,7 +3153,7 @@ fn workbench(s: &App, k: &Kit) -> El {
             col().key("editor-tabs-empty").w_full().h(0.0)
         } else {
             let active_rel = s.current().map(|d| d.rel.as_str()).unwrap_or("");
-            TabStrip::new("editor-tabs", TabOrientation::Horizontal)
+            let strip = TabStrip::new("editor-tabs", TabOrientation::Horizontal)
                 .label("Open files")
                 .tabs(s.open_docs.iter().map(|doc| {
                     let title = format!(
@@ -2890,6 +3179,42 @@ fn workbench(s: &App, k: &Kit) -> El {
                     }
                 })
                 .build(k)
+                .grow(1.0)
+                .min_w(0.0);
+            // V4 S2-2: the old app's `AXPopUpButton "Tab Actions"` beside the strip. `open_state`
+            // binds the popup to `App::tab_menu` (trigger press toggles; Escape/outside press and
+            // item picks close); `build` returns the keyed trigger and mounts the open surface
+            // into `layer`, which `view` paints through `rune_kit::root`.
+            let tab_actions = Menu::new("tab-actions")
+                .trigger(
+                    // The old app exposes `AXPopUpButton "Tab Actions"`: a button with
+                    // `aria-haspopup=menu` is rune's equivalent cue.
+                    Button::new("⋮").build(k).key("tab-actions").label("Tab Actions").has_popup(rune::HasPopup::Menu),
+                )
+                .open_state(&s.tab_menu, |s: &mut App| &mut s.tab_menu)
+                .item(MenuItem::new("Close").key("tab-close").on_select(|s: &mut App| {
+                    let index = s.active_doc;
+                    close_doc(s, index);
+                }))
+                .item(MenuItem::new("Close Others").key("tab-close-others").on_select(close_other_docs))
+                .item(MenuItem::new("Close All").key("tab-close-all").on_select(close_all_docs))
+                .separator()
+                .item(
+                    MenuItem::new("Split Right")
+                        .key("tab-split-right")
+                        .aria_disabled(true)
+                        .description("Split editor panes are not implemented yet"),
+                )
+                .item(
+                    MenuItem::new("Copy Path")
+                        .key("tab-copy-path")
+                        .aria_disabled(true)
+                        .description("Copy absolute path is not wired yet"),
+                )
+                .item(MenuItem::new("Reopen Closed Tab").key("tab-reopen").on_select(reopen_closed_tab))
+                .min_width(180.0)
+                .build(k, layer);
+            row().key("editor-tabs-row").w_full().items_center().gap(4.0).child(strip).child(tab_actions)
         })
         .child(
             row()
@@ -2901,6 +3226,8 @@ fn workbench(s: &App, k: &Kit) -> El {
                 .fill(k.c.bg_deep)
                 .child(text(editor_title(s)).key("editor-title").font(k.ty.small).color(k.c.text_muted)),
         )
+        // V4 S2-1: file-path breadcrumb row under the titlebar (old app's Editor Breadcrumbs).
+        .child(breadcrumbs(s, k))
         .child(el().key("editor-host").w_full().grow(1.0).min_h(0.0).child(center_body(s, k)));
 
     // Bottom: kit `TabStrip` over a keyed content area that follows the active tab.
@@ -6319,5 +6646,168 @@ mod tests {
             "{:?}",
             rt.state.status_message
         );
+    }
+
+    // ---- V4 §2.2 / S2: Editor breadcrumbs, Tab Actions, Find & Replace ----
+
+    /// A workbench runtime on a repo holding `docs/v4-gap.md` (breadcrumb path) and `f.txt`
+    /// with three `foo` occurrences (replace target). Returns (tempdir, repo, runtime).
+    fn s2_runtime(tag: &str) -> (tempfile::TempDir, PathBuf, Runtime<App>) {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base_dir.join(format!("repo-s2-{tag}"));
+        std::fs::create_dir_all(repo.join("docs")).unwrap();
+        std::fs::write(repo.join("docs/v4-gap.md"), "# gap\nsee docs and gap notes\n").unwrap();
+        std::fs::write(repo.join("f.txt"), "foo bar foo baz foo\n").unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let recents = base_dir.join(format!("recents-s2-{tag}"));
+        let mut engine = Engine::new(recents.clone());
+        engine.open(&repo).unwrap();
+        drop(engine);
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.settle_all();
+        rt.frame(0.0);
+        (tmp, repo, rt)
+    }
+
+    #[test]
+    fn breadcrumb_rows_and_click_expands_tree() {
+        let (_tmp, repo, mut rt) = s2_runtime("bc");
+        let doc = repo.join("docs/v4-gap.md");
+        open_file(&mut rt.state, &doc);
+        settle(&mut rt);
+
+        // Root + docs + v4-gap.md → breadcrumb-0/1/2 under the row keyed `breadcrumbs`.
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "breadcrumbs"), "breadcrumbs row missing: {ks:?}");
+        for i in 0..3 {
+            let key = format!("breadcrumb-{i}");
+            assert!(ks.iter().any(|k| *k == key), "missing crumb {key}: {ks:?}");
+        }
+        // The row carries the accessible label "Breadcrumbs".
+        let row = live_info(&rt, "breadcrumbs");
+        assert_eq!(row.label.as_deref(), Some("Breadcrumbs"), "breadcrumbs row label: {:?}", row.label);
+
+        // Click the `docs` directory crumb (index 1): the tree expands to it and reports.
+        rt.try_click("breadcrumb-1").expect("click breadcrumb-1 (docs)");
+        settle(&mut rt);
+        assert!(rt.state.tree.is_expanded("docs"), "docs dir expanded in the tree");
+        assert!(rt.state.status_message.contains("docs"), "status reports the reveal: {:?}", rt.state.status_message);
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    #[test]
+    fn replace_one_and_all() {
+        let (_tmp, repo, mut rt) = s2_runtime("rp");
+        let f = repo.join("f.txt");
+        open_file(&mut rt.state, &f);
+        settle(&mut rt);
+        // Three `foo`; open find + replace fields.
+        rt.state.find_query.replace_text("foo");
+        rt.state.replace_query.replace_text("bar");
+        open_find(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(rt.state.find_matches.len(), 3, "three matches for foo");
+        let ks = keys(&live_elements(&rt));
+        for key in ["replace-field", "replace-one", "replace-all"] {
+            assert!(ks.iter().any(|k| k == key), "replace control {key} missing: {ks:?}");
+        }
+
+        // Replace one: the active match becomes bar (2 foo left), tab dirty.
+        rt.try_click("replace-one").expect("click replace-one");
+        settle(&mut rt);
+        let after_one = rt.state.current().unwrap().code.text.clone();
+        assert_eq!(after_one.matches("foo").count(), 2, "one foo replaced: {after_one:?}");
+        // Initial text had one `bar`; the first `foo` became another.
+        assert_eq!(after_one.matches("bar").count(), 2, "bar inserted once: {after_one:?}");
+        assert!(rt.state.current().unwrap().dirty, "tab dirty after replace");
+
+        // Replace All: no foo left, three bars total.
+        rt.state.find_query.replace_text("foo");
+        refind(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(rt.state.find_matches.len(), 2, "two matches left for foo");
+        rt.try_click("replace-all").expect("click replace-all");
+        settle(&mut rt);
+        let after_all = rt.state.current().unwrap().code.text.clone();
+        assert_eq!(after_all.matches("foo").count(), 0, "all foo replaced: {after_all:?}");
+        assert!(after_all.contains("bar bar baz bar"), "final buffer: {after_all:?}");
+        assert!(rt.state.current().unwrap().dirty, "tab dirty after replace-all");
+    }
+
+    #[test]
+    fn tab_actions_menu_lists_entries() {
+        let (_tmp, repo, mut rt) = s2_runtime("tab");
+        open_file(&mut rt.state, &repo.join("f.txt"));
+        open_file(&mut rt.state, &repo.join("docs/v4-gap.md"));
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 2, "two docs open");
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "tab-actions"), "tab-actions trigger missing: {ks:?}");
+        // Closed by default: the menu items are not mounted.
+        assert!(!ks.iter().any(|k| k == "tab-close-others"), "menu closed initially");
+
+        // Press the trigger → MenuState opens, kit mounts the menu overlay into the root layer.
+        rt.try_click("tab-actions").expect("click tab-actions");
+        settle(&mut rt);
+        assert!(rt.state.tab_menu.is_open(), "tab menu open after trigger press");
+        let ks = keys(&live_elements(&rt));
+        for key in ["tab-close", "tab-close-others", "tab-close-all", "tab-reopen"] {
+            assert!(ks.iter().any(|k| k == key), "menu entry {key} missing after open: {ks:?}");
+        }
+        // Split Right / Copy Path render as disabled placeholders.
+        let split = live_info(&rt, "tab-split-right");
+        assert!(split.accessible_name.as_ref().is_some(), "split right item present");
+    }
+
+    #[test]
+    fn reopen_closed_tab_restores_buffer() {
+        let (_tmp, repo, mut rt) = s2_runtime("reopen");
+        let f = repo.join("f.txt");
+        open_file(&mut rt.state, &f);
+        settle(&mut rt);
+        let rel = rt.state.current().unwrap().rel.clone();
+        assert_eq!(rel, "f.txt");
+
+        // Close the only tab: buffer recorded on the reopen stack, doc list emptied.
+        close_doc(&mut rt.state, 0);
+        settle(&mut rt);
+        assert!(rt.state.open_docs.is_empty(), "tab closed");
+        assert_eq!(rt.state.last_closed_docs.len(), 1, "closure recorded");
+        assert_eq!(rt.state.last_closed_docs[0].0, "f.txt");
+
+        // Reopen: the file re-opens from disk (unmodified buffer, clean tab).
+        reopen_closed_tab(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 1, "tab reopened");
+        assert_eq!(rt.state.current().unwrap().rel, "f.txt");
+        assert!(rt.state.current().unwrap().code.text.contains("foo bar foo"), "buffer restored from disk");
+        assert!(!rt.state.current().unwrap().dirty, "reopened from disk: clean");
+        assert_eq!(rt.state.last_closed_docs.len(), 0, "stack drained after reopen");
+    }
+
+    #[test]
+    fn reopen_restores_dirty_buffer() {
+        let (_tmp, repo, mut rt) = s2_runtime("reopen-dirty");
+        let f = repo.join("f.txt");
+        open_file(&mut rt.state, &f);
+        settle(&mut rt);
+        // Edit the in-memory buffer (unsaved), then close and reopen.
+        rt.state.current_mut().unwrap().code.replace_text("edited foo content");
+        rt.state.current_mut().unwrap().dirty = true;
+        let index = rt.state.active_doc;
+        close_doc(&mut rt.state, index);
+        reopen_closed_tab(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 1, "tab reopened");
+        assert_eq!(rt.state.current().unwrap().code.text, "edited foo content", "unsaved buffer restored");
+        assert!(rt.state.current().unwrap().dirty, "restored buffer stays dirty (differs from disk)");
     }
 }
