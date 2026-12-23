@@ -34,7 +34,7 @@
 use std::path::{Path, PathBuf};
 
 use rune::{Cx, El, ScrollSpec, TextEdit, col, el, row, text};
-use rune_kit::diff::{DiffLook, DiffState, DiffView, parse};
+use rune_kit::diff::{DiffLook, DiffMode, DiffState, DiffView, parse};
 use rune_kit::shell::{PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip};
 use rune_kit::{
     Button, ButtonVariant, CodeEditor, FindBar, Kit, KitCx, KitTheme, Menu, MenuItem, MenuState, TextInput,
@@ -227,6 +227,28 @@ pub struct App {
     /// Tabs closed through the tab strip / Tab Actions menu, newest last: `(rel, buffer text)`.
     /// Backs `Reopen Closed Tab` (V4 S2-2); `open_file` pushes here before dropping a document.
     pub last_closed_docs: Vec<(String, String)>,
+    // —— Local Changes toolbar + split preview (V4 gap §2.4 / S4) ——
+    /// Whether the changes rows are flattened (old app's Expand All / Collapse All on the Local
+    /// Changes tree, V4 S4-1). `false` = only depth-0 entries show (collapsed directories).
+    pub changes_expanded: bool,
+    /// Kit state of the changes toolbar's `View Options` popup menu (V4 S4-1).
+    pub changes_menu: MenuState,
+    /// The change selected for the right-hand preview pane (V4 S4-2): `changes_preview` parses
+    /// its diff in split mode. Independent of `selected_change` (which drives the centre pane).
+    pub preview_change: Option<String>,
+    /// The split-mode `DiffState` rendered by the preview pane's `DiffView` (V4 S4-2).
+    pub diff_preview: DiffState,
+    /// Changes-list / preview horizontal split share (V4 S4-2), bound via `SplitPane::on_change`.
+    pub changes_split: f32,
+    /// Whether the preview diff has no files (drives the `Select a file to preview its changes`
+    /// empty-state text, aligned with the old app's AXStaticText [281]).
+    pub preview_empty: bool,
+    // —— Project tree toolbar (V4 gap §2.5 / S5) ——
+    /// Kit state of the tree toolbar's `Options` popup menu (V4 S5).
+    pub tree_menu: MenuState,
+    /// Options → `Always Select Opened File` (V4 S5): when on, [`open_file`] reveals the opened
+    /// file in the project tree automatically.
+    pub tree_follow_opened: bool,
     // —— Settings window state (T-203; the T-007 probe page bound to the real app) ——
     /// Selected settings category id (`appearance`, `editor`, …).
     pub settings_selected: &'static str,
@@ -338,6 +360,14 @@ impl App {
             replace_query: TextEdit::default(),
             tab_menu: MenuState::new(),
             last_closed_docs: Vec::new(),
+            changes_expanded: true,
+            changes_menu: MenuState::new(),
+            preview_change: None,
+            diff_preview: DiffState::default(),
+            changes_split: 0.5,
+            preview_empty: true,
+            tree_menu: MenuState::new(),
+            tree_follow_opened: false,
             settings_selected: "appearance",
             settings_font_size: 13.0,
             settings_tab_size: 4,
@@ -1921,9 +1951,101 @@ fn change_letter(kind: ide_vcs::ChangeKind) -> &'static str {
 /// The changes list for the bottom panel's `git` tab: one pressable row per changed file. A
 /// staged change shows its staged letter first; the working-tree letter follows. Clicking a row
 /// selects it (`selected_change`), which T-106's diff view follows.
-fn changes_list(s: &App, k: &Kit) -> El {
+fn changes_list(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let t = crate::theme::tokens_of(k);
     let mut list = col().key("changes-list").w_full().h_full().min_h(0.0).gap(2.0);
+    // V4 S4-1 (gap §2.4): the old app's `AXToolbar "Changes"` — Refresh / Rollback… / Update
+    // Project… / View Options / Select Opened File / Expand All / Collapse All. Keyed
+    // `changes-toolbar`; Rollback is a disabled placeholder (blocked-by: Engine has no `discard`
+    // wrapper — app.rs may not call the git CLI directly).
+    // Compact glyph buttons (the old app's icon toolbar): each carries the verbatim old-app
+    // accessible label via `El::label` so the AX name matches "Refresh" / "Rollback…" / ….
+    let mut toolbar = row()
+        .key("changes-toolbar")
+        .w_full()
+        .h(26.0)
+        .gap(2.0)
+        .items_center()
+        .child(
+            Button::new("↻")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| refresh_changes(s))
+                .build(k)
+                .key("chg-refresh")
+                .label("Refresh")
+                .help("Refresh"),
+        )
+        .child(
+            Button::new("⌫")
+                .variant(ButtonVariant::Ghost)
+                .disabled(true)
+                .on_press(|s: &mut App| rollback_selected(s))
+                .build(k)
+                .key("chg-rollback")
+                .label("Rollback…")
+                .help("Rollback… (unavailable: engine.discard wrapper missing)"),
+        )
+        .child(
+            Button::new("⇩")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| update_project(s))
+                .build(k)
+                .key("chg-update")
+                .label("Update Project…")
+                .help("Update Project…"),
+        )
+        .child(
+            Button::new("◎")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| select_opened_change(s))
+                .build(k)
+                .key("chg-select-opened")
+                .label("Select Opened File")
+                .help("Select Opened File"),
+        )
+        .child(
+            Button::new("⊞")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| set_changes_expanded(s, true))
+                .build(k)
+                .key("chg-expand-all")
+                .label("Expand All")
+                .help("Expand All"),
+        )
+        .child(
+            Button::new("⊟")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| set_changes_expanded(s, false))
+                .build(k)
+                .key("chg-collapse-all")
+                .label("Collapse All")
+                .help("Collapse All"),
+        );
+    // View Options (old app [274] AXPopUpButton): Show Diff Preview / Group By Directory.
+    toolbar = toolbar.child(
+        Menu::new("chg-view-options-menu")
+            .trigger(
+                Button::new("⋮")
+                    .variant(ButtonVariant::Ghost)
+                    .build(k)
+                    .key("chg-view-options")
+                    .label("View Options")
+                    .has_popup(rune::HasPopup::Menu),
+            )
+            .open_state(&s.changes_menu, |s: &mut App| &mut s.changes_menu)
+            .item(MenuItem::new("Show Diff Preview").key("chg-show-preview").checked(true).on_select(|s: &mut App| {
+                s.status_message = "Diff preview is always shown in the Git tab".into();
+            }))
+            .item(
+                MenuItem::new("Group By Directory")
+                    .key("chg-group-dir")
+                    .aria_disabled(true)
+                    .description("Directory grouping is not implemented yet"),
+            )
+            .min_width(200.0)
+            .build(k, layer),
+    );
+    list = list.child(toolbar);
     // Change-list chips (T-304): "All", every list, then "New" and "Move here".
     let mut chips = row().key("changelist-bar").w_full().gap(6.0).items_center().child(
         Button::new("All")
@@ -1975,6 +2097,10 @@ fn changes_list(s: &App, k: &Kit) -> El {
         if !in_active_changelist(s, &c.rel_path) {
             continue;
         }
+        // V4 S4-1 Collapse All: a flat list keeps only depth-0 rows while collapsed.
+        if !s.changes_expanded && c.rel_path.contains('/') {
+            continue;
+        }
         let i = shown;
         shown += 1;
         let stage_kind = c.staged;
@@ -2011,12 +2137,49 @@ fn changes_list(s: &App, k: &Kit) -> El {
             .on_press(move |s: &mut App| {
                 let rel = rel.clone();
                 show_diff(s, &rel);
+                // V4 S4-2: selecting a change also feeds the split preview pane.
+                show_preview_diff(s, &rel);
             })
             .child(badge)
             .child(text(c.rel_path.clone()).key(format!("change-{i}-path")).font(k.ty.small).color(k.c.text_base));
         list = list.child(row_el);
     }
     list
+}
+
+/// The right-hand diff preview of the Git tab (V4 gap §2.4 / S4-2): a split (side-by-side)
+/// `DiffView` over `diff_preview`, with the old app's empty-state text
+/// `Select a file to preview its changes` (AXStaticText [281] of `old-03-localchanges-ax.txt`).
+fn changes_preview(s: &App, k: &Kit) -> El {
+    let title = s.preview_change.clone().unwrap_or_default();
+    col()
+        .key("changes-preview")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .min_w(0.0)
+        .gap(2.0)
+        .child(
+            row().key("changes-preview-titlebar").w_full().h(24.0).items_center().px(8.0).fill(k.c.bg_deep).child(
+                text(if title.is_empty() { "Preview".to_owned() } else { title })
+                    .key("changes-preview-title")
+                    .font(k.ty.small)
+                    .color(k.c.text_muted),
+            ),
+        )
+        .child(el().key("changes-preview-host").w_full().grow(1.0).min_h(0.0).child(if s.preview_empty {
+            col().w_full().h_full().min_h(0.0).center().child(
+                text("Select a file to preview its changes")
+                    .key("changes-preview-empty")
+                    .font(k.ty.ui)
+                    .color(k.c.text_muted),
+            )
+        } else {
+            DiffView::new(|s: &App| &s.diff_preview, |s: &mut App| &mut s.diff_preview)
+                .key("changes-preview-view")
+                .look(diff_look(k))
+                .build(s, k)
+        }))
 }
 
 /// The Commit tab: message field, action buttons and the last action's result.
@@ -2384,6 +2547,11 @@ pub fn open_file(s: &mut App, abs: &Path) {
         s.active_doc = index;
         s.centre = CentreView::Editor;
         s.status_message.clear();
+        // V4 S5: Options → Always Select Opened File reveals the activated tab in the tree.
+        if s.tree_follow_opened {
+            let r = s.open_docs[index].rel.clone();
+            reveal_in_tree(s, &r);
+        }
         return;
     }
     push_nav(s);
@@ -2399,6 +2567,11 @@ pub fn open_file(s: &mut App, abs: &Path) {
     s.centre = CentreView::Editor;
     refind(s);
     s.status_message.clear();
+    // V4 S5: Options → Always Select Opened File reveals the freshly opened file in the tree.
+    if s.tree_follow_opened {
+        let r = s.open_docs[s.active_doc].rel.clone();
+        reveal_in_tree(s, &r);
+    }
 }
 
 /// Closes the editor tab at `index`: the document is dropped (unsaved edits are discarded),
@@ -2818,6 +2991,133 @@ pub fn git_push(s: &mut App) {
     }
 }
 
+// ---- Local Changes toolbar + split preview (V4 gap §2.4 / S4) ----
+
+/// Changes toolbar Expand All / Collapse All (V4 S4-1): the changes list is a flat Vec (not a
+/// kit Tree), so the flag toggles whether rows whose `rel_path` has a directory component under
+/// the active grouping show at all — collapsed keeps only depth-0 entries.
+pub fn set_changes_expanded(s: &mut App, expanded: bool) {
+    s.changes_expanded = expanded;
+    s.status_message = if expanded { "Changes expanded".into() } else { "Changes collapsed".into() };
+}
+
+/// Changes toolbar `Select Opened File` (V4 S4-1): selects the change row for the currently
+/// open document (`reveal`-style: sets `selected_change` and shows its diff) when that file is
+/// in the changes list; reports through `status_message` otherwise.
+pub fn select_opened_change(s: &mut App) {
+    let Some(doc) = s.current() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let rel = doc.rel.clone();
+    if s.changes.iter().any(|c| c.rel_path == rel) {
+        show_diff(s, &rel);
+        s.status_message = format!("Selected {rel} in Changes");
+    } else {
+        s.status_message = format!("{rel} has no local changes");
+    }
+}
+
+/// Changes toolbar `Update Project…` (V4 S4-1): the old app's vcs.update — a pull of the current
+/// branch. Reuses [`git_pull`] (engine.pull(false) + refresh_changes + status message).
+pub fn update_project(s: &mut App) {
+    git_pull(s);
+    s.status_message = s.status_message.replace("Pulled", "Project updated");
+}
+
+/// Changes toolbar `Rollback…` (V4 S4-1): discards the working-tree changes of the selected
+/// change. blocked-by: the `Engine` facade exposes `stage`/`unstage`/`pull` but no `discard`
+/// wrapper (ide-vcs has `Repo::discard`, and app.rs may not call the git CLI directly), so this
+/// is a disabled placeholder button until `Engine::discard` lands.
+pub fn rollback_selected(s: &mut App) {
+    let _ = s.selected_change.clone();
+    s.status_message = "Rollback unavailable: engine.discard wrapper missing".into();
+}
+
+/// Selects `rel` for the right-hand preview pane (V4 S4-2): parses its unified diff and switches
+/// the state to split mode. Falls back to the empty-state text when the diff parses to nothing.
+pub fn show_preview_diff(s: &mut App, rel: &str) {
+    let staged = s
+        .changes
+        .iter()
+        .find(|c| c.rel_path == rel)
+        .map(|c| c.staged.is_some() && c.unstaged.is_none())
+        .unwrap_or(false);
+    match s.engine.diff_unified(rel, staged) {
+        Ok(patch) => {
+            let files = parse(&patch);
+            s.preview_empty = files.is_empty();
+            let mut st = DiffState::new(files);
+            st.set_mode(DiffMode::Split);
+            s.diff_preview = st;
+            s.preview_change = Some(rel.to_owned());
+        }
+        Err(error) => {
+            s.preview_empty = true;
+            s.preview_change = None;
+            s.status_message = format!("Preview diff failed for {rel}: {error}");
+        }
+    }
+}
+
+/// Tree toolbar Expand All / Collapse All (V4 S5): the project tree is lazy, so expanding every
+/// folder first loads the children of every directory node reachable from the root (bounded by
+/// the tree model itself — already-loaded branches recurse through their children).
+pub fn tree_expand_all(s: &mut App) {
+    fn walk(s: &mut App, id: &str) {
+        load_children(s, id);
+        let kids: Vec<String> = s.tree.children(Some(id)).map(str::to_owned).collect();
+        for k in kids {
+            if s.tree.is_branch(&k) {
+                walk(s, &k);
+            }
+        }
+        s.tree.set_expanded(id, true);
+    }
+    if s.engine.root().is_none() {
+        return;
+    }
+    // Depth-first: children must exist before a parent's expand shows them. The top level has
+    // no parent id (`children(None)`); every directory below loads its own children first.
+    let tops: Vec<String> = s.tree.children(None).map(str::to_owned).collect();
+    for t in tops {
+        if s.tree.is_branch(&t) {
+            walk(s, &t);
+        }
+    }
+    s.tree.expand_all();
+    s.status_message = "Project tree expanded".into();
+}
+
+/// Tree toolbar Collapse All (V4 S5).
+pub fn tree_collapse_all(s: &mut App) {
+    s.tree.collapse_all();
+    s.status_message = "Project tree collapsed".into();
+}
+
+/// Tree toolbar `Select Opened File` (V4 S5): reveal the active document in the tree (S2-1
+/// [`reveal_in_tree`]).
+pub fn tree_select_opened(s: &mut App) {
+    match s.current().map(|d| d.rel.clone()) {
+        Some(rel) => reveal_in_tree(s, &rel),
+        None => s.status_message = "No file open".into(),
+    }
+}
+
+/// Options → `Always Select Opened File` (V4 S5): toggles follow-on-open; when turning on, the
+/// current document is revealed immediately (matching the old app's locate behaviour).
+pub fn toggle_tree_follow(s: &mut App) {
+    s.tree_follow_opened = !s.tree_follow_opened;
+    s.status_message = if s.tree_follow_opened {
+        "Always Select Opened File: on".into()
+    } else {
+        "Always Select Opened File: off".into()
+    };
+    if s.tree_follow_opened {
+        tree_select_opened(s);
+    }
+}
+
 /// Tools → Worktrees…: lists the repository's worktrees into the status line and clears
 /// `worktrees_status` (no separate window in M2; the text is the feedback).
 pub fn list_worktrees(s: &mut App) {
@@ -3140,7 +3440,89 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     }
 
     // Left: kit `Sidebar` whose body is the kit `Tree` over the project's files (lazy folders).
-    let left = Sidebar::new().label("Project").body(project_tree(s, k)).build(k).fill(k.c.bg_deep).key("pane-left");
+    // V4 S5 (gap §2.5): the old app's Project header row — Select Opened File / Expand All /
+    // Collapse All / Options ▾ / Hide (AXButtons [19]-[23] of `old-01-workbench-ax.txt`), keyed
+    // `tree-toolbar` and mounted as the sidebar header above the tree body.
+    // Compact glyph row (old app icon buttons): verbatim AX labels via `El::label`.
+    let mut tree_bar = row()
+        .key("tree-toolbar")
+        .w_full()
+        .h(26.0)
+        .items_center()
+        .gap(2.0)
+        .child(
+            Button::new("◎")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| tree_select_opened(s))
+                .build(k)
+                .key("tree-select-opened")
+                .label("Select Opened File")
+                .help("Select Opened File"),
+        )
+        .child(
+            Button::new("⊞")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| tree_expand_all(s))
+                .build(k)
+                .key("tree-expand-all")
+                .label("Expand All")
+                .help("Expand All"),
+        )
+        .child(
+            Button::new("⊟")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| tree_collapse_all(s))
+                .build(k)
+                .key("tree-collapse-all")
+                .label("Collapse All")
+                .help("Collapse All"),
+        );
+    // Options ▾ (old app AXPopUpButton [22]): Appearance/Behavior subset — Show Excluded Files is
+    // a disabled placeholder (no exclude model yet); Always Select Opened File drives
+    // `tree_follow_opened` (V4 S5).
+    tree_bar = tree_bar.child(
+        Menu::new("tree-options-menu")
+            .trigger(
+                Button::new("⋮")
+                    .variant(ButtonVariant::Ghost)
+                    .build(k)
+                    .key("tree-options")
+                    .label("Options")
+                    .has_popup(rune::HasPopup::Menu),
+            )
+            .open_state(&s.tree_menu, |s: &mut App| &mut s.tree_menu)
+            .item(
+                MenuItem::new("Show Excluded Files")
+                    .key("tree-show-excluded")
+                    .aria_disabled(true)
+                    .description("Excluded-directory visibility is not implemented yet"),
+            )
+            .item(
+                MenuItem::new("Always Select Opened File")
+                    .key("tree-follow-opened")
+                    .checked(s.tree_follow_opened)
+                    .on_select(|s: &mut App| toggle_tree_follow(s)),
+            )
+            .min_width(220.0)
+            .build(k, layer),
+    );
+    // Hide (old app AXButton [23]): collapses the sidebar (same action as View → Toggle Sidebar).
+    tree_bar = tree_bar.child(
+        Button::new("—")
+            .variant(ButtonVariant::Ghost)
+            .on_press(|s: &mut App| s.sidebar.toggle())
+            .build(k)
+            .key("tree-hide")
+            .label("Hide")
+            .help("Hide"),
+    );
+    let left = Sidebar::new()
+        .label("Project")
+        .header(tree_bar)
+        .body(project_tree(s, k))
+        .build(k)
+        .fill(k.c.bg_deep)
+        .key("pane-left");
 
     // Centre: titlebar plus the editor body (CodeEditor when a document is open).
     let center = col()
@@ -3263,16 +3645,27 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                 })
                 .build(k),
         )
-        .child(col().key("bottom-body").w_full().grow(1.0).min_h(0.0).px(12.0).pt(8.0).child(
-            match s.active_bottom.as_str() {
-                "git" => changes_list(s, k),
-                "commit" => commit_panel(s, k),
-                "log" => log_panel(s, k),
-                "stash" => stash_panel(s, k),
-                "pr" => pr_panel(s, k),
-                _ => text(bottom_placeholder(s)).key("bottom-content").font(k.ty.ui).color(k.c.text_muted),
-            },
-        ));
+        .child(
+            col().key("bottom-body").w_full().grow(1.0).min_h(0.0).px(12.0).pt(8.0).child(
+                match s.active_bottom.as_str() {
+                    // V4 S4-2: Git tab = changes list beside a split diff preview (old app's
+                    // Local Changes tab: tree | DiffEditor preview).
+                    "git" => SplitPane::horizontal(s.changes_split, changes_list(s, k, layer), changes_preview(s, k))
+                        .key("changes-split")
+                        .min_sizes(180.0, 160.0)
+                        // The pane is short (~170pt): a 6pt handle pin would escape its parent 2.5pt.
+                        .handle_size(1.0)
+                        .label("Resize changes list and diff preview")
+                        .on_change(|s: &mut App, r| s.changes_split = r)
+                        .build(k),
+                    "commit" => commit_panel(s, k),
+                    "log" => log_panel(s, k),
+                    "stash" => stash_panel(s, k),
+                    "pr" => pr_panel(s, k),
+                    _ => text(bottom_placeholder(s)).key("bottom-content").font(k.ty.ui).color(k.c.text_muted),
+                },
+            ),
+        );
 
     // Right column: kit `SplitPane`, centre over bottom — or the centre alone when the bottom
     // panel is collapsed (View → Toggle Bottom Panel): `pane-bottom` leaves the tree and the
@@ -6809,5 +7202,166 @@ mod tests {
         assert_eq!(rt.state.open_docs.len(), 1, "tab reopened");
         assert_eq!(rt.state.current().unwrap().code.text, "edited foo content", "unsaved buffer restored");
         assert!(rt.state.current().unwrap().dirty, "restored buffer stays dirty (differs from disk)");
+    }
+
+    // ---- V4 S4/S5: Local Changes toolbar + split preview, Project tree toolbar ----
+
+    /// S4 test 1: the changes toolbar is keyed `changes-toolbar` and carries the old app's
+    /// buttons (Refresh / Rollback… / Update Project… / Expand All / Collapse All / Select
+    /// Opened File / View Options) alongside the existing chips; labels match verbatim.
+    #[test]
+    fn changes_toolbar_buttons_present() {
+        let (_tmp, _repo, mut rt) = changes_runtime("s4-toolbar");
+        std::fs::write(_repo.join("a.txt"), "one\ntwo\nthree\n").unwrap();
+        refresh_changes(&mut rt.state);
+        settle(&mut rt);
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        assert!(ks.iter().any(|k| k == "changes-toolbar"), "changes-toolbar missing: {ks:?}");
+        for key in [
+            "chg-refresh",
+            "chg-rollback",
+            "chg-update",
+            "chg-expand-all",
+            "chg-collapse-all",
+            "chg-select-opened",
+            "chg-view-options",
+        ] {
+            assert!(ks.iter().any(|k| k == key), "toolbar button {key} missing: {ks:?}");
+        }
+        // AX labels verbatim-aligned with the old app (old-03-localchanges-ax.txt [269]-[277]).
+        for (key, label) in [
+            ("chg-refresh", "Refresh"),
+            ("chg-rollback", "Rollback…"),
+            ("chg-update", "Update Project…"),
+            ("chg-expand-all", "Expand All"),
+            ("chg-collapse-all", "Collapse All"),
+            ("chg-select-opened", "Select Opened File"),
+        ] {
+            let t = texts_under(&els, key);
+            assert!(t.iter().any(|x| x == label), "{key} must read \"{label}\": {t:?}");
+        }
+        // Rollback is a disabled placeholder (blocked-by: Engine::discard wrapper).
+        let rb = live_info(&rt, "chg-rollback");
+        assert!(rb.disabled, "Rollback must be disabled until engine.discard is wrapped");
+        // The pre-existing chips remain.
+        for key in ["cl-chip-all", "cl-new", "cl-move"] {
+            assert!(ks.iter().any(|k| k == key), "chip {key} must survive: {ks:?}");
+        }
+    }
+
+    /// S4 test 2: selecting a change feeds the right-hand `changes-preview` pane with the split
+    /// diff (row labels like `added line …`/`removed line …`), and the empty-state text matches
+    /// the old app (`Select a file to preview its changes`).
+    #[test]
+    fn changes_preview_shows_diff_on_select() {
+        let (_tmp, _repo, mut rt) = changes_runtime("s4-preview");
+        settle(&mut rt);
+        // Empty state first: the pane exists with the old app's text.
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "changes-preview"), "changes-preview missing: {ks:?}");
+        assert_eq!(live_text(&rt, "changes-preview-empty"), "Select a file to preview its changes");
+
+        rt.try_click("change-0").expect("click change-0");
+        settle(&mut rt);
+        assert_eq!(rt.state.preview_change.as_deref(), Some("a.txt"), "preview follows selection");
+        assert!(!rt.state.preview_empty, "preview has content");
+        assert_eq!(rt.state.diff_preview.mode(), DiffMode::Split, "preview renders in split mode");
+        let els = live_elements(&rt);
+        let under: Vec<&ElementInfo> = {
+            let root = els.iter().find(|e| e.key.as_deref() == Some("changes-preview")).unwrap();
+            let prefix = format!("{}/", root.path);
+            els.iter().filter(|e| e.path.starts_with(&prefix)).collect()
+        };
+        let labels: Vec<String> =
+            under.iter().filter(|e| e.role == "listitem").filter_map(|e| e.label.clone()).collect();
+        println!("[S4] preview labels: {labels:?}");
+        assert!(
+            labels.iter().any(|l| l.starts_with("added line")),
+            "no added-line row under changes-preview: {labels:?}"
+        );
+        assert!(
+            under.iter().any(|e| e.key.as_deref() == Some("changes-preview-view")),
+            "preview DiffView missing after select"
+        );
+        // Split-mode proof: each context line renders twice (one copy per side) at different x;
+        // a unified layout shows a single copy. This fixture's diff is a pure addition, so the
+        // two `unchanged line` copies carry the proof instead of an added/removed pair.
+        let cells: Vec<([f32; 4], String)> = under
+            .iter()
+            .filter(|e| e.role == "listitem")
+            .filter_map(|e| e.label.clone().map(|l| (e.rect, l)))
+            .collect();
+        let ctx: Vec<f32> = cells.iter().filter(|(_, l)| l.starts_with("unchanged line")).map(|(r, _)| r[0]).collect();
+        println!("[S4] preview split ctx x: {ctx:?}");
+        assert!(ctx.len() >= 2, "split mode renders context lines on both sides: {ctx:?}");
+        assert!(
+            (ctx[0] - ctx[1]).abs() > 20.0,
+            "split columns must place the two context copies at different x: {ctx:?}"
+        );
+    }
+
+    /// S5 test 3: the tree toolbar exists with the five old-app controls; Expand All reveals
+    /// strictly more tree rows than Collapse All.
+    #[test]
+    fn tree_toolbar_present_and_expand_collapse() {
+        let (_tmp, repo, mut rt) = tree_runtime("s5-toolbar");
+        // Open a nested file so Expand All has depth to reveal beyond the lazy default.
+        open_file(&mut rt.state, &repo.join("src/lib.rs"));
+        settle(&mut rt);
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        assert!(ks.iter().any(|k| k == "tree-toolbar"), "tree-toolbar missing: {ks:?}");
+        for key in ["tree-select-opened", "tree-expand-all", "tree-collapse-all", "tree-options", "tree-hide"] {
+            assert!(ks.iter().any(|k| k == key), "tree toolbar control {key} missing: {ks:?}");
+        }
+        for (key, label) in [
+            ("tree-select-opened", "Select Opened File"),
+            ("tree-expand-all", "Expand All"),
+            ("tree-collapse-all", "Collapse All"),
+            ("tree-options", "Options"),
+            ("tree-hide", "Hide"),
+        ] {
+            let t = texts_under(&els, key);
+            assert!(t.iter().any(|x| x == label), "{key} must read \"{label}\": {t:?}");
+        }
+
+        // Expand All: every lazy directory loads and opens → row count grows.
+        rt.try_click("tree-expand-all").expect("click tree-expand-all");
+        settle(&mut rt);
+        let expanded = live_treeitems(&rt).len();
+        // Collapse All → only depth-0 rows remain.
+        rt.try_click("tree-collapse-all").expect("click tree-collapse-all");
+        settle(&mut rt);
+        let collapsed = live_treeitems(&rt).len();
+        println!("[S5] tree rows expanded={expanded} collapsed={collapsed}");
+        assert!(expanded > collapsed, "Expand All must show more rows than Collapse All: {expanded} vs {collapsed}");
+    }
+
+    /// S5 test 4: Options ▾ opens the kit menu; picking `Always Select Opened File` flips
+    /// `tree_follow_opened`, and the item's checked state follows the field.
+    #[test]
+    fn options_menu_toggle_follow() {
+        let (_tmp, repo, mut rt) = tree_runtime("s5-options");
+        assert!(!rt.state.tree_follow_opened, "follow defaults off");
+        rt.try_click("tree-options").expect("click tree-options trigger");
+        settle(&mut rt);
+        assert!(rt.state.tree_menu.is_open(), "options menu open after press");
+        let ks = keys(&live_elements(&rt));
+        for key in ["tree-show-excluded", "tree-follow-opened"] {
+            assert!(ks.iter().any(|k| k == key), "menu entry {key} missing after open: {ks:?}");
+        }
+        rt.try_click("tree-follow-opened").expect("click Always Select Opened File");
+        settle(&mut rt);
+        assert!(rt.state.tree_follow_opened, "field flipped on by the menu item");
+        // Turning it on reveals the opened file (old-app behaviour): open one first, then on→off→on.
+        open_file(&mut rt.state, &repo.join("docs/notes.md"));
+        settle(&mut rt);
+        assert!(rt.state.tree.is_selected("docs/notes.md"), "follow-on-open revealed the doc in the tree");
+        rt.try_click("tree-options").expect("reopen options menu");
+        settle(&mut rt);
+        rt.try_click("tree-follow-opened").expect("toggle follow off");
+        settle(&mut rt);
+        assert!(!rt.state.tree_follow_opened, "field flipped back off");
     }
 }
