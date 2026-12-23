@@ -6,10 +6,13 @@
 //! # Routes
 //!
 //! * [`Route::Welcome`] is what a launch without an `--open` argument shows. The welcome
-//!   page lists the projects recorded in `recent.json` (newest first) as clickable kit
-//!   buttons keyed `recent-<i>`; clicking one calls [`open_recent`] → [`open_project`].
-//!   With no recents it shows the empty placeholder (`welcome-empty`), and a failed open
-//!   leaves the route unchanged while showing `welcome-error`.
+//!   page has an action row (`welcome-actions`: `welcome-open` folder dialog + `welcome-clone`
+//!   inline `git clone` area + `welcome-search` fuzzy filter), then lists the projects recorded
+//!   in `recent.json` (newest first) as rows `recent-row-<i>` — colour badge `recent-badge-<i>`,
+//!   branch suffix `recent-branch-<i>`, open button `recent-<i>` and a `⋮` popup
+//!   `recent-menu-<i>` (Open / Show in Finder / Remove). With no recents it shows the empty
+//!   placeholder (`welcome-empty`), and a failed open leaves the route unchanged while showing
+//!   `welcome-error`.
 //! * [`Route::Workbench`] is entered when [`open_project`] succeeds. It is the three-pane
 //!   workbench shell: a kit `Sidebar` on the left, a centre placeholder over a bottom
 //!   `TabStrip` panel on the right, and a top bar with the branch, root path and status.
@@ -33,7 +36,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rune::{Cx, El, ScrollSpec, TextEdit, col, el, row, text};
+use rune::{Cx, El, FileDialogOptions, ScrollSpec, TextEdit, col, el, row, text};
 use rune_kit::diff::{DiffLook, DiffMode, DiffState, DiffView, parse};
 use rune_kit::shell::{PaneState, Sidebar, SplitPane, SplitView, TabDragState, TabItem, TabOrientation, TabStrip};
 use rune_kit::{
@@ -249,6 +252,32 @@ pub struct App {
     /// Options → `Always Select Opened File` (V4 S5): when on, [`open_file`] reveals the opened
     /// file in the project tree automatically.
     pub tree_follow_opened: bool,
+    // —— Welcome page gaps (V4 gap §2.1 / S7) ——
+    /// `TextInput` model behind the welcome page's `Search projects` field (V4 S7-3). The recent
+    /// list is filtered by a case-insensitive subsequence match over name and path.
+    pub welcome_search: TextEdit,
+    /// Whether the inline clone row is open (V4 S7-2, toggled by `Clone Repository…`).
+    pub clone_open: bool,
+    /// `TextInput` model behind the clone URL field (V4 S7-2).
+    pub clone_url_edit: TextEdit,
+    /// Text of the clone in progress, shown in place of the status line (V4 S7-2). Empty when
+    /// no clone has been started.
+    pub clone_msg: String,
+    /// Result of the background `git clone` on the UI-thread side (V4 S7-2): `Some(Some(path))`
+    /// cloned, `Some(None)` failed. Drained from [`App::clone_inbox`] on the next interaction —
+    /// there is no polling timer.
+    pub clone_done: Option<Option<PathBuf>>,
+    /// Shared slot the clone thread writes its outcome to (V4 S7-2). Rune hands handlers a
+    /// `&mut App`, never a handle the thread can keep, so the worker parks its result here and
+    /// the UI thread moves it into [`App::clone_done`] when the app next runs.
+    pub clone_inbox: std::sync::Arc<std::sync::Mutex<Option<Option<PathBuf>>>>,
+    /// Whether a clone thread is running (guards against starting a second one).
+    pub clone_running: bool,
+    /// Kit state of the recent-project rows' `⋮` popup menu (V4 S7-5). One `MenuState` is
+    /// shared by every row; [`App::recent_menu_index`] says which row currently owns it.
+    pub recent_menu: MenuState,
+    /// Index into `recents` of the row whose `⋮` menu is the `MenuState`'s trigger.
+    pub recent_menu_index: usize,
     // —— Settings window state (T-203; the T-007 probe page bound to the real app) ——
     /// Selected settings category id (`appearance`, `editor`, …).
     pub settings_selected: &'static str,
@@ -368,6 +397,15 @@ impl App {
             preview_empty: true,
             tree_menu: MenuState::new(),
             tree_follow_opened: false,
+            welcome_search: TextEdit::default(),
+            clone_open: false,
+            clone_url_edit: TextEdit::default(),
+            clone_msg: String::new(),
+            clone_done: None,
+            clone_inbox: std::sync::Arc::new(std::sync::Mutex::new(None)),
+            clone_running: false,
+            recent_menu: MenuState::new(),
+            recent_menu_index: 0,
             settings_selected: "appearance",
             settings_font_size: 13.0,
             settings_tab_size: 4,
@@ -2711,6 +2749,11 @@ pub fn handle_command_key(s: &mut App, ev: &rune::KeyEvent) -> bool {
 /// left to the focused control. Runs when no control consumed the key; the `CodeEditor` also
 /// forwards it through `CodeEditor::on_key` so a focused editor never swallows ⌘S.
 pub fn on_key(s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
+    // V4 S7-2: a finished clone is picked up on the next key event (no polling timer exists —
+    // see [`drain_clone`]).
+    if s.route == Route::Welcome {
+        drain_clone(s);
+    }
     if ev.is_command('f') {
         open_find(s);
         // Headless `FindBar::autofocus` does not take focus away from a focused `CodeEditor`;
@@ -3304,20 +3347,180 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     cx.with_kit(&s.theme, |cx| {
         cx.zoom(s.zoom);
         let k = cx.kit();
-        match s.route {
-            Route::Welcome => welcome(s, &k),
-            Route::Workbench => {
-                let mut layer: Vec<El> = Vec::new();
-                let base = workbench(s, &k, &mut layer);
-                rune_kit::root(base, layer)
-            }
-        }
+        let mut layer: Vec<El> = Vec::new();
+        let base = match s.route {
+            Route::Welcome => welcome(s, &k, &mut layer),
+            Route::Workbench => workbench(s, &k, &mut layer),
+        };
+        // Both routes can hold an open kit popup (welcome `⋮` rows, workbench Tab Actions …),
+        // so the overlay layer always goes through `rune_kit::root`.
+        rune_kit::root(base, layer)
     })
 }
 
-/// The welcome page: title, "Recent projects", an optional error line, then either the
-/// scrollable list of clickable recents (`recent-<i>`) or the empty placeholder.
-fn welcome(s: &App, k: &Kit) -> El {
+/// The eight project-badge colours (V4 S7-4): the Log graph palette [`LANE_COLORS`], so a badge
+/// and a graph lane of the same index match.
+fn project_color(name: &str) -> rune::Color {
+    let sum: usize = name.as_bytes().iter().map(|b| *b as usize).sum();
+    lane_color(sum)
+}
+
+/// Case-insensitive subsequence match (V4 S7-3): every needle character appears in the haystack
+/// in order. Mirrors the old app's `filterRecent`.
+fn fuzzy_match(hay: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    let mut it = hay.chars();
+    needle.chars().all(|n| it.any(|h| h == n))
+}
+
+/// Path-side match for the welcome filter: a subsequence that is not spread across the whole
+/// path (old app `isCompactMatch` — a hit whose match span is much longer than the needle is
+/// dropped, otherwise one or two characters match every project under a deep temp dir).
+fn compact_path_match(path: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    let mut rest = path.chars().peekable();
+    let mut first = None;
+    let mut last = 0usize;
+    let mut i = 0usize;
+    for n in needle.chars() {
+        loop {
+            let Some(c) = rest.next() else { return false };
+            if c == n {
+                break;
+            }
+            i += 1;
+        }
+        if first.is_none() {
+            first = Some(i);
+        }
+        last = i;
+        i += 1;
+    }
+    let span = last - first.unwrap_or(0) + 1;
+    span <= needle.chars().count() * 4
+}
+
+/// Indices into `s.recents` that survive the welcome search filter (V4 S7-3): name match first,
+/// then path match, each in the original newest-first order — the old app ranks name hits above
+/// path hits (`recent.ts:filterRecent`).
+fn welcome_filtered(s: &App) -> Vec<usize> {
+    let needle = s.welcome_search.text.trim().to_lowercase();
+    if needle.is_empty() {
+        return (0..s.recents.len()).collect();
+    }
+    let mut names = Vec::new();
+    let mut paths = Vec::new();
+    for (i, r) in s.recents.iter().enumerate() {
+        if fuzzy_match(&r.name.to_lowercase(), &needle) {
+            names.push(i);
+        } else if compact_path_match(&r.path.display().to_string().to_lowercase(), &needle) {
+            paths.push(i);
+        }
+    }
+    names.extend(paths);
+    names
+}
+
+/// Runs a `git clone` off the UI thread (V4 S7-2). Rune gives handlers `&mut App` only — no
+/// clonable handle a worker thread can post back through — so the child process result is parked
+/// in [`App::clone_inbox`] and picked up by [`drain_clone`] on the next interaction. No polling
+/// timer is installed: the clone shows in `status_message` when the user next does anything.
+pub fn start_clone(s: &mut App) {
+    let url = s.clone_url_edit.text.trim().to_owned();
+    if url.is_empty() {
+        s.status_message = "Enter a repository URL to clone".into();
+        return;
+    }
+    if s.clone_running {
+        s.status_message = format!("Clone already in progress: {}", s.clone_msg);
+        return;
+    }
+    // Clone into `~/GitRune/<last path segment>` (the old app asks for a parent directory; this
+    // shell has no second folder dialog wired, so the destination is derived).
+    let last = url.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or("repository").trim_end_matches(".git");
+    let name = if last.is_empty() { "repository" } else { last };
+    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+    let target = home.join("GitRune").join(name);
+    if target.exists() {
+        s.status_message = format!("Clone target already exists: {}", target.display());
+        return;
+    }
+    if let Some(parent) = target.parent()
+        && let Err(e) = std::fs::create_dir_all(parent)
+    {
+        s.status_message = format!("Cannot create {}: {e}", parent.display());
+        return;
+    }
+    s.clone_running = true;
+    s.clone_done = None;
+    s.status_message.clear();
+    s.clone_msg = format!("Cloning {url} into {}…", target.display());
+    let inbox = std::sync::Arc::clone(&s.clone_inbox);
+    std::thread::spawn(move || {
+        let ok = match std::process::Command::new("git").args(["clone", &url, &target.display().to_string()]).output() {
+            Ok(out) => out.status.success(),
+            Err(_) => false,
+        };
+        let mut slot = inbox.lock().unwrap_or_else(|e| e.into_inner());
+        *slot = Some(if ok { Some(target) } else { None });
+    });
+}
+
+/// Moves a finished clone out of the thread's inbox into [`App::clone_done`] and reports it
+/// (V4 S7-2). Called from every welcome-page interaction and from [`on_key`], so the clone result
+/// lands on the first event after the thread writes it — deliberately not a timer.
+pub fn drain_clone(s: &mut App) {
+    let pending = {
+        let mut inbox = s.clone_inbox.lock().unwrap_or_else(|e| e.into_inner());
+        inbox.take()
+    };
+    if let Some(slot) = pending {
+        s.clone_done = Some(slot);
+    }
+    let Some(done) = s.clone_done.take() else { return };
+    s.clone_running = false;
+    s.clone_msg.clear();
+    s.clone_open = false;
+    match done {
+        Some(path) => {
+            s.status_message = format!("Cloned into {}", path.display());
+            open_project(s, &path);
+        }
+        None => s.status_message = "Clone failed: git clone exited with an error".into(),
+    }
+}
+
+/// Reveals the `index`-th recent project in Finder (V4 S7-5, old app `Show in Finder`).
+pub fn reveal_recent(s: &mut App, index: usize) {
+    let Some(path) = s.recents.get(index).map(|r| r.path.to_path_buf()) else { return };
+    match std::process::Command::new("open").arg("-R").arg(&path).spawn() {
+        Ok(_) => s.status_message = format!("Showing {} in Finder", path.display()),
+        Err(e) => s.status_message = format!("Cannot open Finder: {e}"),
+    }
+}
+
+/// Drops the `index`-th recent project from `recent.json` (V4 S7-5). `Engine` exposes no remove
+/// (it is read-only here), so the call goes to `ide_workspace::RecentProjects` on the same
+/// directory, then the list is re-read — exactly what `Engine::recent_projects` does on load.
+pub fn remove_recent(s: &mut App, index: usize) {
+    let Some(path) = s.recents.get(index).map(|r| r.path.to_path_buf()) else { return };
+    match ide_workspace::RecentProjects::load(s.engine.recents_dir()).remove(&path) {
+        Ok(()) => {
+            s.recents = s.engine.recent_projects();
+            s.status_message = format!("Removed {} from recent projects", path.display());
+        }
+        Err(e) => s.status_message = format!("Cannot remove {}: {e}", path.display()),
+    }
+}
+
+/// The welcome page: title, action row (Open / Clone Repository…), search field, error line, then
+/// the filtered recent-project rows (`recent-<i>` + badge + `⋮` menu) or the empty placeholder.
+/// Its `⋮` popup renders through the kit overlay layer, so `view` mounts it with `rune_kit::root`.
+fn welcome(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut page = col()
         .key("welcome-root")
         .w_full()
@@ -3328,13 +3531,94 @@ fn welcome(s: &App, k: &Kit) -> El {
         .child(text("GitRune").key("welcome-title").font(k.ty.ui_medium).color(k.c.text_base))
         .child(text("Recent projects").key("welcome-subtitle").font(k.ty.ui).color(k.c.text_muted));
 
-    if !s.status_message.is_empty() {
+    // Action row, present with and without recents (old app ProjectsPage top bar / Landing).
+    let mut actions = row().key("welcome-actions").w_full().gap(8.0).items_center().child(
+        Button::new("Open")
+            .on_press(|s: &mut App, tx: &mut rune::Tx| {
+                drain_clone(s);
+                tx.open_folder(
+                    FileDialogOptions { title: "Open Project".into(), ..Default::default() },
+                    |s: &mut App, result, _tx| {
+                        if let Ok(Some(p)) = result {
+                            open_project(s, &p);
+                        }
+                    },
+                );
+            })
+            .build(k)
+            .key("welcome-open")
+            .label("Open a project folder"),
+    );
+    actions = actions.child(
+        Button::new("Clone Repository…")
+            .variant(if s.clone_open { ButtonVariant::Submit } else { ButtonVariant::Ghost })
+            .on_press(|s: &mut App| {
+                drain_clone(s);
+                s.clone_open = !s.clone_open;
+            })
+            .build(k)
+            .key("welcome-clone")
+            .label("Clone Repository"),
+    );
+    if !s.recents.is_empty() {
+        actions = actions.child(
+            TextInput::new(&s.welcome_search)
+                .label("Search projects")
+                .placeholder("Search projects")
+                .width(Some(260.0))
+                .on_edit(|s: &mut App| &mut s.welcome_search)
+                .on_change(|s: &mut App, _tx| {
+                    drain_clone(s);
+                    // The popup is anchored to a row that the new filter may hide: close it.
+                    s.recent_menu.close();
+                })
+                .build(k)
+                .key("welcome-search"),
+        );
+    }
+    page = page.child(actions);
+
+    // Inline clone area: URL field + go button (V4 S7-2).
+    if s.clone_open {
+        let mut clone_row = row()
+            .key("welcome-clone-area")
+            .w_full()
+            .gap(8.0)
+            .items_center()
+            .child(
+                TextInput::new(&s.clone_url_edit)
+                    .label("Repository URL")
+                    .placeholder("https://example.com/org/repo.git")
+                    .width(Some(360.0))
+                    .on_edit(|s: &mut App| &mut s.clone_url_edit)
+                    .on_submit(|s: &mut App, _tx| start_clone(s))
+                    .build(k)
+                    .key("welcome-clone-url"),
+            )
+            .child(
+                Button::new("Clone")
+                    .variant(ButtonVariant::Submit)
+                    .on_press(|s: &mut App| start_clone(s))
+                    .build(k)
+                    .key("welcome-clone-go")
+                    .label("Start clone"),
+            );
+        clone_row = clone_row.child(
+            text("Cloning to ~/GitRune/<repo name>").key("welcome-clone-note").font(k.ty.small).color(k.c.text_faint),
+        );
+        page = page.child(clone_row);
+    }
+
+    // Status line: the running clone's progress text, else the last error.
+    if !s.clone_msg.is_empty() {
+        page = page.child(text(s.clone_msg.clone()).key("welcome-clone-status").font(k.ty.ui).color(k.c.text_muted));
+    } else if !s.status_message.is_empty() {
         page = page.child(text(s.status_message.clone()).key("welcome-error").font(k.ty.ui).color(k.c.danger.fg));
     }
 
     if s.recents.is_empty() {
         page = page.child(text("No recent projects").key("welcome-empty").font(k.ty.ui).color(k.c.text_muted)).child(
-            text("Open a repository with --open <path>")
+            text("Open or clone a repository to get started")
                 .key("welcome-empty-hint")
                 .font(k.ty.small)
                 .color(k.c.text_faint),
@@ -3342,26 +3626,101 @@ fn welcome(s: &App, k: &Kit) -> El {
     } else {
         // The list owns the remaining height and scrolls: with up to 30 recents the rows do
         // not fit an 800pt window, and the scroll viewport keeps the page overflow-free.
+        let visible = welcome_filtered(s);
+        if visible.is_empty() {
+            page = page.child(text("No matching projects").key("welcome-no-match").font(k.ty.ui).color(k.c.text_muted));
+            return page;
+        }
         let mut list =
             col().key("welcome-list").w_full().grow(1.0).min_h(0.0).gap(8.0).scroll(ScrollSpec { stick_bottom: false });
-        for (i, recent) in s.recents.iter().enumerate() {
-            let entry = row()
+        for &i in &visible {
+            let Some(recent) = s.recents.get(i) else { continue };
+            let display_path = recent.path.display().to_string();
+            let branch = recent.branch.clone().unwrap_or_default();
+            let mut entry = row()
                 .key(format!("recent-row-{i}"))
                 .w_full()
                 .gap(12.0)
                 .items_center()
                 .child(
+                    col()
+                        .key(format!("recent-badge-{i}"))
+                        .w(22.0)
+                        .h(22.0)
+                        .radius(6.0)
+                        .fill(project_color(&recent.name))
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            text(recent.name.chars().next().unwrap_or('?').to_uppercase().to_string())
+                                .key(format!("recent-badge-{i}-letter"))
+                                .font(k.ty.small)
+                                .color(k.c.text_base),
+                        ),
+                )
+                .child(
                     Button::new(recent.name.clone())
-                        .on_press(move |s: &mut App| open_recent(s, i))
+                        .on_press(move |s: &mut App| {
+                            drain_clone(s);
+                            open_recent(s, i);
+                        })
                         .build(k)
                         .key(format!("recent-{i}")),
                 )
                 .child(
-                    text(recent.path.display().to_string())
-                        .key(format!("recent-path-{i}"))
-                        .font(k.ty.small)
-                        .color(k.c.text_muted),
+                    text(display_path.clone()).key(format!("recent-path-{i}")).font(k.ty.small).color(k.c.text_muted),
                 );
+            // `› <branch>` suffix: recent.json records the branch of each project (V4 S7-4).
+            if !branch.is_empty() {
+                entry = entry.child(
+                    text(format!("› {branch}"))
+                        .key(format!("recent-branch-{i}"))
+                        .font(k.ty.small)
+                        .color(k.c.text_faint),
+                );
+            }
+            // `⋮` project actions (V4 S7-5): one shared MenuState plus the row index it belongs
+            // to. While the popup is open ONLY the owning row renders the `Menu`: two Menus
+            // bound to the same open state would mount two popups whose outside-press handling
+            // cancels each other. A non-owning row's trigger is a plain button that moves the
+            // shared state to itself (the open popup then follows it).
+            let owns_menu = s.recent_menu.is_open() && s.recent_menu_index == i;
+            let trigger = || {
+                Button::new("⋮")
+                    .variant(ButtonVariant::Ghost)
+                    .build(k)
+                    .key(format!("recent-menu-{i}"))
+                    .label("Project actions")
+                    .help("Project actions")
+                    .has_popup(rune::HasPopup::Menu)
+            };
+            entry = entry.child(if s.recent_menu.is_open() && !owns_menu {
+                trigger().on_press(move |s: &mut App| {
+                    s.recent_menu_index = i;
+                })
+            } else {
+                Menu::new(format!("recent-menu-{i}-popup"))
+                    .trigger(trigger())
+                    .open_state(&s.recent_menu, |s: &mut App| &mut s.recent_menu)
+                    .on_toggle(move |s: &mut App| {
+                        s.recent_menu_index = i;
+                    })
+                    .item(MenuItem::new("Open").key(format!("recent-menu-{i}-open")).on_select(move |s: &mut App| {
+                        open_recent(s, i);
+                    }))
+                    .item(
+                        MenuItem::new("Show in Finder")
+                            .key(format!("recent-menu-{i}-reveal"))
+                            .on_select(move |s: &mut App| reveal_recent(s, i)),
+                    )
+                    .item(
+                        MenuItem::new("Remove from Recent Projects…")
+                            .key(format!("recent-menu-{i}-remove"))
+                            .on_select(move |s: &mut App| remove_recent(s, i)),
+                    )
+                    .min_width(240.0)
+                    .build(k, layer)
+            });
             list = list.child(entry);
         }
         page = page.child(list);
@@ -7363,5 +7722,213 @@ mod tests {
         rt.try_click("tree-follow-opened").expect("toggle follow off");
         settle(&mut rt);
         assert!(!rt.state.tree_follow_opened, "field flipped back off");
+    }
+
+    // ---- V4 §2.1 / S7: Welcome page gaps (actions, clone, search, badge, row menu) ----
+
+    /// A welcome runtime over a hand-written `recent.json` (仿现有测试的 recent.json 写法): the
+    /// fixture names are `shop-backend` (newest, branch `main`) and `alpha-kit` (older, no
+    /// branch), so a short needle cannot match the second path by accident the way it can under
+    /// a deep temp directory.
+    fn welcome_fixture(tag: &str) -> (tempfile::TempDir, App) {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(tmp.path()).unwrap();
+        let recents = base.join(format!("recents-w-{tag}"));
+        std::fs::create_dir_all(&recents).unwrap();
+        let payload = format!(
+            "[{{\"path\":\"{}\",\"name\":\"shop-backend\",\"openedAtMs\":200.0,\"branch\":\"main\"}},\
+             {{\"path\":\"{}\",\"name\":\"alpha-kit\",\"openedAtMs\":100.0,\"branch\":null}}]",
+            base.join(format!("p-{tag}-shop-backend")).display(),
+            base.join(format!("q-{tag}")).display(),
+        );
+        std::fs::write(recents.join("recent.json"), &payload).unwrap();
+        let app = App::new(recents);
+        assert_eq!(app.recents.len(), 2, "fixture: {payload}");
+        (tmp, app)
+    }
+
+    #[test]
+    fn welcome_empty_state_no_cli_hint() {
+        // 空态：不再有 "--open" 引导（判薄证据已删），且 Open / Clone 按钮在空态也渲染。
+        let tmp = tempfile::tempdir().unwrap();
+        let app = App::new(tmp.path().join("no-recents"));
+        assert!(app.recents.is_empty(), "no recent projects for the empty state");
+
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        settle(&mut rt);
+
+        let elements = live_elements(&rt);
+        let live_keys = keys(&elements);
+        let live_texts = texts(&elements);
+        assert!(live_keys.iter().any(|k| k == "welcome-empty"), "welcome-empty missing: {live_keys:?}");
+        assert!(!live_texts.iter().any(|t| t.contains("--open")), "the CLI hint must be gone; texts: {live_texts:?}");
+        assert!(
+            live_texts.iter().any(|t| t.contains("Open or clone a repository to get started")),
+            "new empty hint missing: {live_texts:?}"
+        );
+        // 空态也给出大按钮（旧 app Landing 的 Open / Clone Repository）。
+        for key in ["welcome-actions", "welcome-open", "welcome-clone"] {
+            assert!(live_keys.iter().any(|k| k == key), "missing {key} in empty state: {live_keys:?}");
+        }
+        assert!(rt.find("welcome-open").is_some() && rt.find("welcome-clone").is_some(), "buttons clickable");
+        assert!(!live_keys.iter().any(|k| k == "welcome-search"), "no search box without recents");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn welcome_clone_button_toggles_inline_area() {
+        // Clone Repository… 点击展开内联区：welcome-clone-url + welcome-clone-go。
+        let tmp = tempfile::tempdir().unwrap();
+        let app = App::new(tmp.path().join("no-recents-2"));
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        assert!(!ks.iter().any(|k| k == "welcome-clone-url"), "clone area closed initially: {ks:?}");
+        rt.try_click("welcome-clone").expect("click welcome-clone");
+        settle(&mut rt);
+        assert!(rt.state.clone_open, "toggle flipped clone_open");
+        let ks = keys(&live_elements(&rt));
+        for key in ["welcome-clone-area", "welcome-clone-url", "welcome-clone-go"] {
+            assert!(ks.iter().any(|k| k == key), "missing {key} after toggle: {ks:?}");
+        }
+        // 空 URL 点 Clone 不启动线程，只报提示。
+        rt.try_click("welcome-clone-go").expect("click welcome-clone-go");
+        settle(&mut rt);
+        assert!(!rt.state.clone_running, "empty url must not start a clone");
+        assert!(rt.state.status_message.contains("Enter a repository URL"), "{:?}", rt.state.status_message);
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn welcome_search_filters_recents() {
+        // 注入 2 个 recent（仿现有测试构造 recent.json 的写法），输入命中串后 recent-row 数=1。
+        let (_tmp, app) = welcome_fixture("search");
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        settle(&mut rt);
+        let all: Vec<String> = keys(&live_elements(&rt)).into_iter().filter(|k| k.starts_with("recent-row-")).collect();
+        assert_eq!(all.len(), 2, "both rows before filtering: {all:?}");
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "welcome-search"), "search box present");
+
+        // `sopk` is a name subsequence of shop-backend and matches nothing else.
+        rt.state.welcome_search = TextEdit::new("sopk");
+        settle(&mut rt);
+        let rows: Vec<String> =
+            keys(&live_elements(&rt)).into_iter().filter(|k| k.starts_with("recent-row-")).collect();
+        assert_eq!(rows, vec!["recent-row-0".to_string()], "only the hit row: {rows:?}");
+
+        // 大小写不敏感：大写 needle 同结果。
+        rt.state.welcome_search = TextEdit::new("SOPK");
+        settle(&mut rt);
+        let rows2: Vec<String> =
+            keys(&live_elements(&rt)).into_iter().filter(|k| k.starts_with("recent-row-")).collect();
+        assert_eq!(rows2.len(), 1, "case-insensitive: {rows2:?}");
+
+        // 无匹配：No matching projects（旧 app 同文案）。
+        rt.state.welcome_search = TextEdit::new("zzzz");
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "welcome-no-match"), "no-match line: {ks:?}");
+        assert_eq!(ks.iter().filter(|k| k.starts_with("recent-row-")).count(), 0, "rows all hidden");
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn welcome_recent_menu_and_badge() {
+        // 行升级：色块 recent-badge-{i} + `› branch` 后缀；三点菜单 recent-menu-{i} 弹层含
+        // Show in Finder，Remove 真正落到 recent.json。
+        let (_tmp, app) = welcome_fixture("menu");
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        settle(&mut rt);
+
+        let elements = live_elements(&rt);
+        let ks = keys(&elements);
+        assert!(ks.iter().any(|k| k == "recent-badge-0"), "badge missing: {ks:?}");
+        assert!(ks.iter().any(|k| k == "recent-badge-1"), "badge 1 missing: {ks:?}");
+        assert!(ks.iter().any(|k| k == "recent-menu-0"), "⋮ trigger missing: {ks:?}");
+        assert!(ks.iter().any(|k| k == "recent-menu-1"), "⋮ trigger 1 missing: {ks:?}");
+        // recent.json 的 branch 键 → `› main` 灰字；无 branch 的行不渲染后缀。
+        assert!(ks.iter().any(|k| k == "recent-branch-0"), "branch suffix missing: {ks:?}");
+        assert!(!ks.iter().any(|k| k == "recent-branch-1"), "row 1 has no branch: {ks:?}");
+        let branch_texts = texts_under(&elements, "recent-branch-0");
+        assert!(branch_texts.iter().any(|t| t.contains("› main")), "branch shows › main: {branch_texts:?}");
+        // 色块有实际尺寸（22×22）且路径仍在。
+        let badge = live_info(&rt, "recent-badge-0");
+        assert!(badge.rect[2] >= 20.0 && badge.rect[3] >= 20.0, "badge laid out: {:?}", badge.rect);
+        assert!(ks.iter().any(|k| k == "recent-path-0"), "path still rendered: {ks:?}");
+
+        // 菜单默认收起。
+        assert!(!ks.iter().any(|k| k == "recent-menu-0-reveal"), "menu closed initially");
+        rt.try_click("recent-menu-0").expect("click recent-menu-0");
+        settle(&mut rt);
+        assert!(rt.state.recent_menu.is_open(), "menu open after trigger press");
+        assert_eq!(rt.state.recent_menu_index, 0, "owning row recorded");
+        let ks = keys(&live_elements(&rt));
+        for key in ["recent-menu-0-open", "recent-menu-0-reveal", "recent-menu-0-remove"] {
+            assert!(ks.iter().any(|k| k == key), "menu item {key} missing after open: {ks:?}");
+        }
+        // 单例 MenuState：只挂一行自己的弹层。
+        assert!(!ks.iter().any(|k| k == "recent-menu-1-reveal"), "only one popup mounts: {ks:?}");
+        let reveal = texts_under(&live_elements(&rt), "recent-menu-0-reveal");
+        assert!(reveal.iter().any(|t| t.contains("Show in Finder")), "Show in Finder label: {reveal:?}");
+
+        // Remove 项绑到 RecentProjects::remove：删后列表剩 1，磁盘 recent.json 同步。
+        let recent_json = rt.state.engine.recents_dir().join("recent.json");
+        rt.try_click("recent-menu-0-remove").expect("pick remove");
+        settle(&mut rt);
+        assert_eq!(rt.state.recents.len(), 1, "one recent removed");
+        assert_eq!(rt.state.recents[0].name, "alpha-kit", "the survivor is the other row");
+        let on_disk = std::fs::read_to_string(&recent_json).unwrap();
+        assert!(!on_disk.contains("shop-backend"), "recent.json updated: {on_disk}");
+        assert!(rt.state.status_message.contains("Removed"), "{:?}", rt.state.status_message);
+        assert!(!rt.state.recent_menu.is_open(), "menu closes after picking an item");
+        assert!(rt.key_warnings().is_some_and(<[String]>::is_empty), "key warnings: {:?}", rt.key_warnings());
+    }
+
+    #[test]
+    fn welcome_open_buttons_present_with_recents() {
+        // welcome-actions 在有 recents 时同样渲染（Open / Clone / 搜索框）。
+        let (_tmp, app) = app_with_recents("actions");
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        for key in ["welcome-actions", "welcome-open", "welcome-clone", "welcome-search"] {
+            assert!(ks.iter().any(|k| k == key), "missing {key}: {ks:?}");
+        }
+        // welcome-open 按下走 tx.open_folder（headless 下弹的是 native dialog，不会崩）。
+        rt.try_click("welcome-open").expect("click welcome-open");
+        settle(&mut rt);
+        assert_eq!(rt.state.route, Route::Welcome, "dialog does not change route synchronously");
+    }
+
+    #[test]
+    fn welcome_clone_drain_consumes_inbox() {
+        // 无轮询定时器：clone_done 由下一次交互 drain。手动模拟线程写完 inbox 后的消费。
+        let tmp = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base.join("cloned-repo");
+        git_repo(&repo); // clone 成功路径 = 打开已存在的仓库；这里只测 drain 语义
+        let mut app = App::new(base.join("recents-drain"));
+        *app.clone_inbox.lock().unwrap() = Some(Some(repo.clone()));
+        app.clone_running = true;
+        app.clone_msg = "Cloning…".into();
+        app.clone_open = true;
+        drain_clone(&mut app);
+        assert!(!app.clone_running, "running flag cleared");
+        assert!(app.clone_msg.is_empty() && !app.clone_open, "clone UI area closed");
+        assert_eq!(app.route, Route::Workbench, "open_project ran on the drained path");
+        // 失败语义：Some(None) → 状态报错，route 不动。
+        let mut app2 = App::new(base.join("recents-drain2"));
+        *app2.clone_inbox.lock().unwrap() = Some(None);
+        app2.clone_running = true;
+        drain_clone(&mut app2);
+        assert!(!app2.clone_running, "failure clears running too");
+        assert!(app2.status_message.contains("Clone failed"), "{:?}", app2.status_message);
+        assert_eq!(app2.route, Route::Welcome, "failed clone stays on welcome");
     }
 }
