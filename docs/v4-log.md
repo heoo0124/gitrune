@@ -63,3 +63,6 @@
 - 13 条 V3 acceptance 脚本对 V4 新二进制跑批：**按脚本自身断言计 12 pass / 1 fail**；唯一失败 t103 为 S6 status-bar 布局契约变更未同步进脚本（非真回归，lib 测试早已同步）；其余 11 个 EXIT=1 全是内嵌回归链被 t103 拖累。
 - script-fix worker 修 t103 三处过时断言（776 触边 + kit-root 路径前缀 + Git→Local Changes 改名），并实证豁免 t008（demo bin 无状态栏，800 断言仍真）。架构师独立复跑 t103 EXIT=0 确认。
 - 结论：S8-S13 的底栏/菜单/状态栏改动**无功能回归**（tree/changes/diff/editor/save/commit/log/tabs/find/stash/changelist 端到端全过，lib 182 绿）。
+
+## S14 Log 溢出修复（新 HEAD）· 已验收
+- 终审发现的真实缺陷（真仓库 300+ 字符 summary 溢出，fixture 测不到）：ellipsize_chars（summary 64/author 24/branch 24）+ 详情 wrap_anywhere + pill/路径截断；红→绿测试证据在切片内。185/185。
