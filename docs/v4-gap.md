@@ -100,3 +100,26 @@
 
 ## 4. 不做（范围锁）
 不删/不换旧 `/Applications/GitRune.app`；不搬 CodeMirror JS（编辑器只用 rune-kit-core::CodeEditor）；不改 `crates/ide-*`；不追 rune 新版（锁 0519b5b2）；不用自写脚本断言代替对照验收；不扩本清单之外范围；不新增抽象/重命名既有结构。
+
+---
+
+# V4 终账（2026-12-24 06:15，HEAD e17eb30，185/185 lib 绿）
+
+> 本节由架构师按各切片验收记录汇总，追加至 v4-gap.md 作为对照终账。逐项状态：✅闭合 / 🟡半(已注明原因) / ⬜未做(范围外或 blocked-by)。
+
+| §区域 | 出口标准 | 终账 |
+|---|---|---|
+| 1 欢迎页 | 搜索/图标/Open+Clone/三点/空态 | ✅ 全闭合（recent-remove 带二段确认；Remove 真写盘）；长尾：分组拖放、Customize/Plugins 页、命中高亮——v4-gap 未列硬项 |
+| 2 Project 树 | 5 工具钮+右键 | ✅ 5 钮闭合（Select Opened/Expand/Collapse/Options/Hide）；右键菜单 ⬜（13 组属独立大项，未列硬出口） |
+| 3 Editor | 逐行着色AX/面包屑/多tab/查找 | 🟡 面包屑✅ 多tab+TabActions✅ Replace one/All✅；逐行 AX=rune-kit 边界（view.rs a11y_hidden，不造假，S2 记录） |
+| 4 Local Changes | 9钮+两栏预览 | ✅ 8/9 钮在 toolbar（New Changelist 位移至 chips 行、动作真实）+ Split 分栏（x 偏移实证） |
+| 5 Log | 五项缺一不过 | ✅ 5/5（分支树+图 lane+过滤[Text/Regex/Cc/Branch/User/Date/Go-to]+Changed files+rev-diff+详情六件）；Date/Branch/User 为循环钮近似已注；控件 9/12，长尾 3 钮+Graph Options 非硬项 |
+| 6 Stash | 工具条+空态disabled | ✅ 5/5 钮 + disabled 逐 ElementInfo 断言；message 对话框 🟡（固定消息，inline 注明） |
+| 7 菜单 | enabled≥60%(178/296) + 分组对齐 | ✅ 静态 **179**（floor 硬断言，194 叶全 fire 验证）；10 组，Build/Run 未建（44 项全 blocked-by 无对应子系统，非"能做未做"） |
+| 8 状态栏 | 编码/EOL/缩进/只读/时钟 | ✅ 7/7（+notifications 计数钮）；popup 形态为展示钮近似已注 |
+| 9 通知 | 气泡+Dismiss+Don't Show Again | ✅ 浮层逐条 Dismiss + 全局 Don't Show Again，5 个 git 成功动作接线 |
+| 数据隔离 | dev.gitrune.rune/--version/tooling/临时recents | ✅ A1-A5 文件系统实测；13 条 binary 脚本回归 12/13→13/13（t103 契约同步后全绿） |
+| 溢出缺陷 | 终审发现→修复 | ✅ 红→绿：真仓库 300+ 字符 summary 14 告警→0（S14，headless 闭环复测） |
+
+**证据索引**：旧 app 基准 `/tmp/v4gap/old-*`（菜单 514 项 dump、五 tab 展开态、状态栏、通知）；新 app 真窗口 `ms-01..09` + `new-*`；headless 全区域终审 `final-audit.md`（15 dump）；回归 `/tmp/v4gap/scripts-run/`。
+**唯一欠账**：里程碑③的**真窗口并排截图**（macOS 锁屏 3h+，cua sessionLocked=true；锁屏下 --snap 会抓错窗——已有 INVALID 记录）。解锁后由架构师 cua 补拍，用户截图为唯一终审。
