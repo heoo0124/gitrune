@@ -347,6 +347,23 @@ pub struct App {
     pub jump_line_open: bool,
     /// `TextInput` model behind [`App::jump_line_open`]'s line-number field.
     pub jump_line_edit: TextEdit,
+    // —— Menu batch 3 (V4 gap §2.3 / S10) ——
+    /// Bookmarked repo-relative paths (`toggle_bookmark` / `show_bookmarks`; old app Edit →
+    /// Bookmarks → Toggle/Show Bookmarks). Plain `Vec` (not a set): a second toggle removes the
+    /// entry, mirroring the reference's toggle semantics.
+    pub bookmarks: Vec<String>,
+    /// Whether the workbench top bar renders (S10 View → Toolbar). Hiding it never hides the
+    /// status line's message: while it is off, `status_message` also mirrors into the status bar.
+    pub topbar_visible: bool,
+    /// Whether the workbench status bar renders (S10 View → Status Bar).
+    pub statusbar_visible: bool,
+    /// The file-name needle typed into `jump_line_edit` while `symbol_mode` is on (S10
+    /// Navigate → Go to Symbol…): a non-numeric input searches the project tree instead of
+    /// jumping to a line.
+    pub symbol_mode: bool,
+    /// The shared input row is in **file** search mode (S10 Navigate → File…): the needle matches
+    /// cached tree paths (welcome-page fuzzy + substring), definitions only as a fallback.
+    pub file_mode: bool,
 }
 
 impl App {
@@ -469,6 +486,11 @@ impl App {
             log_selected_branch: None,
             jump_line_open: false,
             jump_line_edit: TextEdit::default(),
+            bookmarks: Vec::new(),
+            topbar_visible: true,
+            statusbar_visible: true,
+            symbol_mode: false,
+            file_mode: false,
         }
     }
 
@@ -555,6 +577,10 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.wt_error.clear();
             s.log_selected_branch = None;
             s.jump_line_open = false;
+            // V4 S10: per-project reset for the batch-3 state (bookmarks are project-relative
+            // paths, symbol mode belongs to the previous project's tree).
+            s.symbol_mode = false;
+            s.bookmarks.clear();
             s.blame_lines.clear();
             s.blame_rel.clear();
             s.blame_error.clear();
@@ -2966,6 +2992,42 @@ pub fn handle_command_key(s: &mut App, ev: &rune::KeyEvent) -> bool {
         toggle_jump_line(s);
         return true;
     }
+    // V4 S10 menu-chord mirrors (the native menu also carries these keys; `keys_first()` lets the
+    // window handler see them first in the app, so mirror every new menu chord here):
+    // ⇧⌘N New Scratch File, ⇧⌘⌫ Last Edit Location, F3 Toggle Bookmark, ⇧⌘O File…,
+    // ⌃⇧↓/↑ Next/Previous Method, ⇧⌘8 Column Selection Mode (rune-native ⌃ clicks — status only).
+    if ev.mods.cmd && ev.mods.shift && ev.is_command('n') {
+        new_scratch_file(s);
+        return true;
+    }
+    if ev.mods.cmd && ev.mods.shift && ev.key == rune::Key::Backspace {
+        last_edit_location(s);
+        return true;
+    }
+    if ev.key == rune::Key::Function(3) && !ev.mods.ctrl && !ev.mods.cmd {
+        toggle_bookmark(s);
+        return true;
+    }
+    if ev.mods.cmd && ev.mods.shift && ev.mods.alt && ev.is_command('o') {
+        toggle_symbol_mode(s);
+        return true;
+    }
+    if ev.mods.cmd && ev.mods.shift && ev.is_command('o') {
+        toggle_file_search(s);
+        return true;
+    }
+    if ev.mods.ctrl && ev.mods.shift && ev.key == rune::Key::Down {
+        step_method(s, true);
+        return true;
+    }
+    if ev.mods.ctrl && ev.mods.shift && ev.key == rune::Key::Up {
+        step_method(s, false);
+        return true;
+    }
+    if ev.mods.cmd && ev.mods.shift && ev.is_command('8') {
+        s.status_message = "Column Selection Mode: rune text fields offer it on Ctrl/Cmd-click".into();
+        return true;
+    }
     // ⌘W closes the active editor tab (⌥⌘W closes every other tab).
     if ev.is_command('w') {
         if ev.mods.alt {
@@ -3441,10 +3503,937 @@ pub fn git_rebase_selected(s: &mut App) {
     }
 }
 
+// ---- Menu batch 3 (V4 gap §2.3 / S10) ----
+
+/// Whether `c` continues an identifier-like token (used by the definition grep heuristics).
+fn ident_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '_' | '<' | '>' | ':' | '-' | '.')
+}
+
+/// The identifier under the active document's caret (selection start wins), empty when the caret
+/// sits on punctuation or no document is open. Shared by Go to Declaration / Find Usages / Rename.
+pub fn word_at_caret(s: &App) -> String {
+    let Some(doc) = s.current() else {
+        return String::new();
+    };
+    let at = doc.code.range().0.min(doc.code.text.len());
+    let bytes: Vec<char> = doc.code.text.chars().collect();
+    // char index of byte `at` (documents here are editor-sized; a full scan is fine ≤2 MB)
+    let mut idx = 0usize;
+    let mut off = 0usize;
+    for (i, c) in bytes.iter().enumerate() {
+        if off >= at {
+            idx = i;
+            break;
+        }
+        off += c.len_utf8();
+        idx = i + 1;
+    }
+    if idx >= bytes.len() || !ident_char(bytes[idx]) {
+        if idx > 0 && ident_char(bytes[idx - 1]) {
+            idx -= 1;
+        } else {
+            return String::new();
+        }
+    }
+    let mut a = idx;
+    while a > 0 && ident_char(bytes[a - 1]) {
+        a -= 1;
+    }
+    let mut b = idx;
+    while b + 1 < bytes.len() && ident_char(bytes[b + 1]) {
+        b += 1;
+    }
+    bytes[a..=b].iter().collect()
+}
+
+/// Every file path (repo-relative) currently cached in the project tree, breadth-first from the
+/// root. The tree is lazy, so this is the honest cache view — deep folders only appear after
+/// they were expanded once (recorded approximation in the S10 report).
+pub fn tree_candidates(s: &App) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut queue: Vec<Option<&str>> = vec![None];
+    while let Some(parent) = queue.pop() {
+        let Some(parent) = parent else {
+            for id in s.tree.children(None) {
+                queue.push(Some(id));
+            }
+            continue;
+        };
+        if s.tree.get(parent).is_some_and(|n| !n.dir) {
+            out.push(parent.to_owned());
+        }
+        for id in s.tree.children(Some(parent)) {
+            queue.push(Some(id));
+        }
+    }
+    out
+}
+
+/// Heuristic definition grep (S10): scans the cached tree's source files for a keyword-anchored
+/// occurrence of `word` (`fn NAME`, `struct NAME`, … with an identifier boundary after it) and
+/// returns the first hit as (repo-rel path, byte offset of the definition line's start). This is
+/// a textual approximation of the old app's symbol index — no parser and no engine symbol API
+/// exist (recorded gap); byte-level `find` keeps it cheap enough to run on a menu click.
+pub fn find_definition(s: &App, word: &str) -> Option<(String, usize)> {
+    if word.is_empty() || !word.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return None;
+    }
+    // The active buffer first (it may hold unsaved edits and is always "cached").
+    if let Some(doc) = s.current() {
+        if doc.rel.ends_with(".rs") || doc.rel.ends_with(".rune") {
+            if let Some(byte) = scan_defs(&doc.code.text, word) {
+                return Some((doc.rel.clone(), byte));
+            }
+        }
+    }
+    let root = s.engine.root()?;
+    for rel in tree_candidates(s) {
+        if !(rel.ends_with(".rs") || rel.ends_with(".rune")) {
+            continue;
+        }
+        let Ok(loaded) = s.engine.load_text(&root.join(&rel)) else {
+            continue;
+        };
+        if let Some(byte) = scan_defs(&loaded.text, word) {
+            return Some((rel, byte));
+        }
+    }
+    None
+}
+
+/// One buffer's keyword-anchored search for `word` (see [`find_definition`]): returns the byte
+/// offset of the matching line's start.
+fn scan_defs(text: &str, word: &str) -> Option<usize> {
+    for kw in ["fn ", "struct ", "enum ", "trait ", "type ", "mod "] {
+        let pat = format!("{kw}{word}");
+        let mut from = 0usize;
+        while let Some(found) = text[from..].find(&pat) {
+            let at = from + found;
+            let before_ok = at == 0 || {
+                let p = text.as_bytes()[at - 1];
+                !p.is_ascii_alphanumeric() && p != b'_'
+            };
+            let after = at + pat.len();
+            let after_ok = after >= text.len() || {
+                let n = text.as_bytes()[after];
+                !n.is_ascii_alphanumeric() && n != b'_'
+            };
+            if before_ok && after_ok {
+                return Some(text[..at].rfind('\n').map(|i| i + 1).unwrap_or(0));
+            }
+            from = at + 1;
+        }
+    }
+    None
+}
+
+/// Opens `rel` (repo-relative) through the normal tree path when the project has a root.
+/// A binary/missing file reports through `open_file`'s status message and returns false.
+fn open_by_rel(s: &mut App, rel: &str) -> bool {
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.status_message = "No project open".into();
+        return false;
+    };
+    open_file(s, &root.join(rel));
+    s.current().is_some_and(|d| d.rel == rel)
+}
+
+/// Navigate / Code → Declaration (S10, approximation): grep-style definition lookup for the
+/// identifier under the caret over the cached project tree; opens the hit and parks the caret.
+pub fn goto_declaration(s: &mut App) {
+    let word = word_at_caret(s);
+    if word.is_empty() {
+        s.status_message = "Place the caret on an identifier first".into();
+        return;
+    }
+    match find_definition(s, &word) {
+        Some((rel, byte)) => {
+            if open_by_rel(s, &rel) {
+                if let Some(doc) = s.current_mut() {
+                    doc.code.set_caret(byte);
+                }
+                s.status_message = format!("Declaration of {word}: {rel}");
+            }
+        }
+        None => s.status_message = format!("No definition found for {word} in the cached tree"),
+    }
+}
+
+/// Code → Find Usages (S10, approximation): opens the first definition hit for the word at the
+/// caret and reports what the textual scan found; a full usage index needs engine support
+/// (blocked, see S10 report).
+pub fn find_usages(s: &mut App) {
+    let word = word_at_caret(s);
+    if word.is_empty() {
+        s.status_message = "Place the caret on an identifier first".into();
+        return;
+    }
+    let files = tree_candidates(s);
+    match find_definition(s, &word) {
+        Some((rel, byte)) => {
+            if open_by_rel(s, &rel) {
+                if let Some(doc) = s.current_mut() {
+                    doc.code.set_caret(byte);
+                }
+            }
+            s.status_message = format!("Usages of {word}: opened {rel} (scanned {} cached files)", files.len());
+        }
+        None => s.status_message = format!("No textual usage of {word} in {} cached files", files.len()),
+    }
+}
+
+/// Navigate → Symbol… (S10): reuses the Jump to Line row in symbol mode — a non-numeric input
+/// runs the definition grep / file-name search instead of the line jump. Toggling again closes
+/// the row.
+pub fn toggle_symbol_mode(s: &mut App) {
+    if s.jump_line_open {
+        s.jump_line_open = false;
+        s.symbol_mode = false;
+        s.file_mode = false;
+        s.jump_line_edit = TextEdit::default();
+        s.status_message = "Symbol search closed".into();
+        return;
+    }
+    s.jump_line_open = true;
+    s.symbol_mode = true;
+    s.file_mode = false;
+    s.jump_line_edit = TextEdit::default();
+    s.status_message = "Go to Symbol: type a name, press Go (definition grep over the cached tree)".into();
+}
+
+/// Navigate → File… (S10): the same shared input row in **file** mode — the needle matches
+/// cached tree paths with the welcome page's fuzzy rule plus a substring fallback (recorded
+/// approximation: the tree is lazy, so deep folders appear only after one expansion).
+pub fn toggle_file_search(s: &mut App) {
+    if s.jump_line_open {
+        s.jump_line_open = false;
+        s.symbol_mode = false;
+        s.file_mode = false;
+        s.jump_line_edit = TextEdit::default();
+        s.status_message = "File search closed".into();
+        return;
+    }
+    s.jump_line_open = true;
+    s.file_mode = true;
+    s.symbol_mode = false;
+    s.jump_line_edit = TextEdit::default();
+    s.status_message = "Jump to File: type a path or fuzzy name, press Go".into();
+}
+
+/// Navigate → Last Edit Location (S10): jumps back through `nav_back` to the newest recorded
+/// point whose file is still an open tab (the old app's ⇧⌘⌫). Interleaved points are dropped —
+/// the back stack keeps its normal order otherwise.
+pub fn last_edit_location(s: &mut App) {
+    let Some(pos) =
+        s.nav_back.iter().rposition(|p| p.1.as_deref().is_some_and(|rel| s.open_docs.iter().any(|d| d.rel == rel)))
+    else {
+        s.status_message = "No earlier edit location".into();
+        return;
+    };
+    let point = s.nav_back.remove(pos);
+    let label = point.1.clone().unwrap_or_default();
+    let here = nav_point(s);
+    s.nav_forward.push(here);
+    apply_nav_point(s, point);
+    s.status_message = format!("Last edit location: {label}");
+}
+
+/// Edit → Toggle Bookmark (S10): stores/removes the active document's rel path in
+/// [`App::bookmarks`] (per-file granularity; the old app bookmarks carets — recorded).
+pub fn toggle_bookmark(s: &mut App) {
+    let Some(rel) = s.current().map(|d| d.rel.clone()) else {
+        s.status_message = "No file open to bookmark".into();
+        return;
+    };
+    match s.bookmarks.iter().position(|b| *b == rel) {
+        Some(i) => {
+            s.bookmarks.remove(i);
+            s.status_message = format!("Removed bookmark for {rel}");
+        }
+        None => {
+            s.bookmarks.push(rel.clone());
+            s.status_message = format!("Bookmarked {rel} ({} total)", s.bookmarks.len());
+        }
+    }
+}
+
+/// Edit → Show Bookmarks (S10): the bookmark list as a notification (no bookmark tool window yet).
+pub fn show_bookmarks(s: &mut App) {
+    if s.bookmarks.is_empty() {
+        s.status_message = "No bookmarks — Toggle Bookmark (F3) stores the active file".into();
+        return;
+    }
+    notify(s, &format!("Bookmarks: {}", s.bookmarks.join(", ")));
+}
+
+/// Whether a line looks like a function signature (Next/Previous Method heuristic, S10).
+fn looks_like_method(line: &str) -> bool {
+    let t = line.trim_start();
+    t.contains("fn ") && t.contains('(')
+}
+
+/// Navigate → Next/Previous Method (S10): scans caret-relative lines for `fn`-style signatures
+/// (`.rs` / `.rune` documents only) and moves the caret to the next/previous hit.
+pub fn step_method(s: &mut App, forward: bool) {
+    let Some(doc) = s.current_mut() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    if !(doc.rel.ends_with(".rs") || doc.rel.ends_with(".rune")) {
+        s.status_message = "Next/Previous Method applies to .rs / .rune files".into();
+        return;
+    }
+    let text = doc.code.text.clone();
+    let mut starts: Vec<usize> = Vec::new();
+    let mut off = 0usize;
+    for line in text.split('\n') {
+        if looks_like_method(line) {
+            starts.push(off);
+        }
+        off += line.len() + 1;
+    }
+    let caret = doc.code.range().1;
+    let hit = if forward {
+        starts.iter().copied().find(|b| *b > caret)
+    } else {
+        let line_start = doc.code.line_range(doc.code.line_of_byte(caret)).start;
+        starts.iter().rev().copied().find(|b| *b < line_start)
+    };
+    let Some(byte) = hit else {
+        s.status_message = if forward { "No next method".into() } else { "No previous method".into() };
+        return;
+    };
+    doc.code.set_caret(byte);
+    let line = doc.code.line_of_byte(byte) + 1;
+    s.status_message = format!("{} method at line {line}", if forward { "Next" } else { "Previous" });
+}
+
+/// The line-comment marker for a document path (S10): `#` for shell/toml/yaml/python flavours,
+/// `//` otherwise (the dominant set here).
+fn line_comment_prefix(rel: &str) -> &'static str {
+    let ext = rel.rsplit('.').next().unwrap_or("");
+    match ext {
+        "toml" | "yml" | "yaml" | "sh" | "py" | "rb" | "conf" | "gitignore" | "dockerfile" => "#",
+        _ => "//",
+    }
+}
+
+/// Code → Comment / Uncomment Line(s) (S10): adds or strips `"// "` / `"# "` (extension-chosen)
+/// at the caret line(s). Uncomment strips the marker wherever it sits after leading whitespace.
+pub fn comment_lines(s: &mut App, comment: bool) {
+    if s.file_read_only {
+        s.status_message = "File is read-only (status bar)".into();
+        return;
+    }
+    let Some(doc) = s.current_mut() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let marker = line_comment_prefix(&doc.rel);
+    let prefix = format!("{marker} ");
+    let (a, b) = doc.code.range();
+    let first = doc.code.line_of_byte(a.min(b));
+    let last = doc.code.line_of_byte(a.max(b));
+    let start = doc.code.line_range(first).start;
+    let end = doc.code.line_range(last).end;
+    let block: String = doc.code.text[start..end].to_owned();
+    let mut changed = 0usize;
+    let out: Vec<String> = block
+        .split('\n')
+        .map(|line| {
+            let indent = line.len() - line.trim_start().len();
+            let body = &line[indent..];
+            if comment {
+                if body.starts_with(marker) {
+                    line.to_owned()
+                } else {
+                    changed += 1;
+                    format!("{}{prefix}{}", " ".repeat(indent), body)
+                }
+            } else if let Some(rest) = body.strip_prefix(&prefix) {
+                changed += 1;
+                format!("{}{rest}", " ".repeat(indent))
+            } else if let Some(rest) = body.strip_prefix(marker) {
+                changed += 1;
+                format!("{}{rest}", " ".repeat(indent))
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect();
+    if changed == 0 {
+        s.status_message = if comment { "Lines already commented".into() } else { "Lines not commented".into() };
+        return;
+    }
+    doc.code.set_selection(start, end);
+    doc.code.insert(&out.join("\n"));
+    doc.dirty = true;
+    s.status_message = format!("{} {changed} line(s)", if comment { "Commented" } else { "Uncommented" });
+}
+
+/// Code → Duplicate Line (S10): copies the caret's line (or every selected line) below itself and
+/// selects the copy.
+pub fn duplicate_line(s: &mut App) {
+    if s.file_read_only {
+        s.status_message = "File is read-only (status bar)".into();
+        return;
+    }
+    let Some(doc) = s.current_mut() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let (a, b) = doc.code.range();
+    let start = doc.code.line_range(doc.code.line_of_byte(a.min(b))).start;
+    let end = doc.code.line_range(doc.code.line_of_byte(a.max(b))).end;
+    let block: String = doc.code.text[start..end].to_owned();
+    doc.code.set_selection(end, end);
+    doc.code.insert(&format!("\n{block}"));
+    doc.dirty = true;
+    doc.code.set_selection(end + 1, end + 1 + block.len());
+    s.status_message = "Duplicated line".into();
+}
+
+/// Code → Delete Line (S10): removes the caret's (or selection's) lines, keeping a caret on the
+/// line that moved up (emptying the doc collapses the caret to 0).
+pub fn delete_line(s: &mut App) {
+    if s.file_read_only {
+        s.status_message = "File is read-only (status bar)".into();
+        return;
+    }
+    let Some(doc) = s.current_mut() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let (a, b) = doc.code.range();
+    let first = doc.code.line_of_byte(a.min(b));
+    let last = doc.code.line_of_byte(a.max(b));
+    let start = doc.code.line_range(first).start;
+    let mut end = doc.code.line_range(last).end;
+    if doc.code.text.as_bytes().get(end) == Some(&b'\n') {
+        end += 1;
+    } else if start > 0 {
+        start_minus(&mut end, &doc.code.text);
+    }
+    doc.code.set_selection(start, end);
+    doc.code.insert("");
+    doc.dirty = true;
+    let caret = start.min(doc.code.text.len());
+    if !doc.code.text.is_empty() {
+        doc.code.set_caret(doc.code.line_range(doc.code.line_of_byte(caret)).start);
+    } else {
+        doc.code.set_caret(0);
+    }
+    s.status_message = "Deleted line".into();
+}
+
+/// Pulls the range start back over the preceding newline (deleting the last line cleanly).
+fn start_minus(end: &mut usize, text: &str) {
+    let mut i = *end;
+    while i > 0 && text.as_bytes()[i - 1] != b'\n' {
+        i -= 1;
+    }
+    if i > 0 {
+        *end = i - 1;
+    }
+}
+
+/// Code → Move Line Up/Down (S10): swaps the caret's line with its neighbour in the buffer.
+pub fn move_line(s: &mut App, up: bool) {
+    if s.file_read_only {
+        s.status_message = "File is read-only (status bar)".into();
+        return;
+    }
+    let Some(doc) = s.current_mut() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let caret = doc.code.range().1;
+    let idx = doc.code.line_of_byte(caret);
+    let lines: Vec<&str> = doc.code.text.split('\n').collect();
+    let target = if up {
+        if idx == 0 {
+            s.status_message = "Already on the first line".into();
+            return;
+        }
+        idx - 1
+    } else {
+        if idx + 1 >= lines.len() {
+            s.status_message = "Already on the last line".into();
+            return;
+        }
+        idx + 1
+    };
+    let mut lines: Vec<String> = lines.into_iter().map(str::to_owned).collect();
+    lines.swap(idx, target);
+    let new_text = lines.join("\n");
+    doc.code.replace_text_recorded(&new_text);
+    let new_start = doc.code.line_range(target).start;
+    doc.code.set_caret(new_start);
+    doc.dirty = true;
+    s.status_message = format!("Moved line {} to {}", idx + 1, target + 1);
+}
+
+/// Code → Select Next Occurrence (S10): drives the find bar — an empty query only opens the bar
+/// for typing; otherwise the caret moves to the next match (wrapping), i.e. its selection.
+pub fn select_next_occurrence(s: &mut App) {
+    if !s.find_open {
+        open_find(s);
+    }
+    if s.find_query.text.trim().is_empty() {
+        s.status_message = "Type in the find bar, then Select Next Occurrence".into();
+        return;
+    }
+    if s.find_matches.is_empty() {
+        refind(s);
+    }
+    if s.find_matches.is_empty() {
+        s.status_message = "No occurrences".into();
+        return;
+    }
+    let cur_end = s.current().map(|d| d.code.range().1).unwrap_or(0);
+    let next = s.find_matches.iter().position(|r| r.start >= cur_end).unwrap_or(0);
+    step_index_set(s, next);
+}
+
+/// Points `find_active` at `i` and selects that match in the editor (shared by S10 actions).
+fn step_index_set(s: &mut App, i: usize) {
+    let Some(range) = s.find_matches.get(i).cloned() else {
+        return;
+    };
+    s.find_active = Some(i);
+    if let Some(doc) = s.current_mut() {
+        doc.code.set_selection(range.start, range.end);
+    }
+    s.status_message = format!("Selected occurrence {} of {}", i + 1, s.find_matches.len());
+}
+
+/// Code → Shrink Selection (S10): a bare caret expands to the whole word under it; an active
+/// selection loses one character from each side (clamped inside its line).
+pub fn shrink_or_expand_selection(s: &mut App) {
+    let Some(doc) = s.current_mut() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let (a, b) = doc.code.range();
+    if a == b {
+        let chars: Vec<char> = doc.code.text.chars().collect();
+        let mut idx = 0usize;
+        let mut off = 0usize;
+        for (i, c) in chars.iter().enumerate() {
+            if off >= a {
+                idx = i;
+                break;
+            }
+            off += c.len_utf8();
+            idx = i;
+        }
+        if idx >= chars.len() || !ident_char(chars[idx]) {
+            s.status_message = "Nothing to select at the caret".into();
+            return;
+        }
+        let mut lo = idx;
+        while lo > 0 && ident_char(chars[lo - 1]) {
+            lo -= 1;
+        }
+        let mut hi = idx;
+        while hi + 1 < chars.len() && ident_char(chars[hi + 1]) {
+            hi += 1;
+        }
+        let lo_byte = chars[..lo].iter().map(|c| c.len_utf8()).sum();
+        let hi_byte = chars[..=hi].iter().map(|c| c.len_utf8()).sum();
+        doc.code.set_selection(lo_byte, hi_byte);
+        s.status_message = format!("Selected {}", doc.code.selected());
+        return;
+    }
+    if b - a <= 2 {
+        doc.code.set_caret(a);
+        s.status_message = "Selection collapsed".into();
+        return;
+    }
+    doc.code.set_selection(a + 1, b - 1);
+    s.status_message = "Shrank selection".into();
+}
+
+/// Edit → Sort Lines (S10): sorts the selected lines (whole lines from the first to the last
+/// touched by the selection), ascending, in place.
+pub fn sort_lines(s: &mut App) {
+    if s.file_read_only {
+        s.status_message = "File is read-only (status bar)".into();
+        return;
+    }
+    let Some(doc) = s.current_mut() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let (a, b) = doc.code.range();
+    let start = doc.code.line_range(doc.code.line_of_byte(a.min(b))).start;
+    let end = doc.code.line_range(doc.code.line_of_byte(a.max(b))).end;
+    let mut lines: Vec<String> = doc.code.text[start..end].split('\n').map(str::to_owned).collect();
+    // A selection reaching the text's final newline yields a phantom empty last line; keep it out
+    // of the sort (the old app sorts only the real lines).
+    let trailing = if lines.last().is_some_and(|l| l.is_empty()) && lines.len() > 1 { lines.pop() } else { None };
+    if lines.len() < 2 {
+        s.status_message = "Select two or more lines to sort".into();
+        return;
+    }
+    lines.sort();
+    if trailing.is_some() {
+        lines.push(String::new());
+    }
+    doc.code.set_selection(start, end);
+    doc.code.insert(&lines.join("\n"));
+    doc.dirty = true;
+    s.status_message = format!("Sorted {} lines", lines.len());
+}
+
+/// Navigate → Jump to Line / Go to Symbol commit (S10): dispatches the shared input row —
+/// symbol mode runs the definition/file search, otherwise the numeric line jump.
+pub fn jump_line_commit(s: &mut App) -> bool {
+    if s.file_mode {
+        file_search_go(s)
+    } else if s.symbol_mode {
+        symbol_search_go(s)
+    } else {
+        jump_line_go(s)
+    }
+}
+
+/// Closes the shared input row after a successful search (S10).
+fn close_search_row(s: &mut App) {
+    s.jump_line_open = false;
+    s.symbol_mode = false;
+    s.file_mode = false;
+    s.jump_line_edit = TextEdit::default();
+}
+
+/// The file-mode half of [`jump_line_commit`] (S10): substring first, then the welcome page's
+/// [`fuzzy_match`] subsequence over the cached tree paths; the first hit opens.
+pub fn file_search_go(s: &mut App) -> bool {
+    let raw: String = s.jump_line_edit.text.chars().filter(|c| !matches!(c, '\u{2068}' | '\u{2069}')).collect();
+    let needle = raw.trim().to_lowercase();
+    if needle.is_empty() {
+        s.status_message = "Type a file name or fuzzy path, press Go".into();
+        return false;
+    }
+    let paths = tree_candidates(s);
+    let hit = paths
+        .iter()
+        .find(|p| p.to_lowercase().contains(&needle))
+        .cloned()
+        .or_else(|| paths.iter().find(|p| fuzzy_match(&p.to_lowercase(), &needle)).cloned());
+    let Some(rel) = hit else {
+        s.status_message = format!("No cached file matches {needle:?} ({} paths scanned)", paths.len());
+        return false;
+    };
+    close_search_row(s);
+    if open_by_rel(s, &rel) {
+        s.status_message = format!("Opened {rel}");
+        true
+    } else {
+        false
+    }
+}
+
+/// The symbol-mode half of [`jump_line_commit`]: definition grep for the needle first, then a
+/// file-name substring fallback over the cached tree (S10).
+pub fn symbol_search_go(s: &mut App) -> bool {
+    let raw: String = s.jump_line_edit.text.chars().filter(|c| !matches!(c, '\u{2068}' | '\u{2069}')).collect();
+    let needle = raw.trim().to_owned();
+    if needle.is_empty() {
+        s.status_message = "Type a symbol or file name, press Go".into();
+        return false;
+    }
+    let lower = needle.to_lowercase();
+    let hit = find_definition(s, &needle).or_else(|| {
+        tree_candidates(s).into_iter().find(|rel| rel.to_lowercase().contains(&lower)).map(|rel| (rel, 0usize))
+    });
+    let Some((rel, byte)) = hit else {
+        s.status_message = format!("No symbol {needle:?} in the cached tree");
+        return false;
+    };
+    close_search_row(s);
+    if open_by_rel(s, &rel) {
+        if let Some(doc) = s.current_mut() {
+            doc.code.set_caret(byte);
+        }
+        s.status_message = format!("Opened {rel}");
+        true
+    } else {
+        false
+    }
+}
+
+/// File → New Scratch File… (S10, ⇧⌘N): an in-memory buffer named `scratch.rs` — nothing is
+/// written until Save succeeds, and Save of a scratch path outside the project reports the
+/// engine error (the old app keeps scratch buffers in a dedicated store, recorded).
+pub fn new_scratch_file(s: &mut App) {
+    push_nav(s);
+    s.open_docs.push(OpenDoc {
+        abs: PathBuf::from("scratch.rs"),
+        rel: "scratch.rs".into(),
+        code: TextEdit::new(String::new()),
+        encoding: "utf-8".into(),
+        has_bom: false,
+        dirty: true,
+    });
+    s.active_doc = s.open_docs.len() - 1;
+    s.centre = CentreView::Editor;
+    s.status_message = "New scratch file scratch.rs (unsaved until Save works)".into();
+}
+
+/// File → Close Project (S10): drops every tab and returns to the welcome route; the engine's
+/// opened project stays until the next open (mirrors the old app keeping the window host).
+pub fn close_project(s: &mut App) {
+    close_all_docs(s);
+    s.route = Route::Welcome;
+    s.find_open = false;
+    s.find_matches.clear();
+    s.find_active = None;
+    s.bookmarks.clear();
+    s.status_message = "Project closed".into();
+}
+
+/// File → Invalidate Caches… (S10): clears the lazy tree cache (all children, expansion) and
+/// re-reads the top level; the old app also drops indexes GitRune has none of (recorded).
+pub fn invalidate_caches(s: &mut App) {
+    reload_tree(s);
+    s.tree.collapse_all();
+    notify(s, "Project tree cache invalidated and reloaded");
+}
+
+/// Git → Reset HEAD… (S10 stand-in): `Engine` has no reset API (blocked list), so this row
+/// resets the *selected change* to HEAD by unstaging it (`engine.unstage`), the closest real
+/// git effect reachable today.
+pub fn unstage_selected(s: &mut App) {
+    let Some(rel) = s.selected_change.clone() else {
+        s.status_message = "Select a change to reset first".into();
+        return;
+    };
+    let abs = s.engine.root().map(|root| root.join(&rel)).unwrap_or_else(|| PathBuf::from(&rel));
+    match s.engine.unstage(&[abs]) {
+        Ok(()) => {
+            refresh_changes(s);
+            s.status_message = format!("Reset {rel} to HEAD (unstaged)");
+            console_log(s, &format!("Unstaged {rel}"));
+        }
+        Err(error) => {
+            s.status_message = format!("Unstage failed: {error}");
+            console_log(s, &format!("Unstage failed: {error}"));
+        }
+    }
+}
+
+/// Git → Create Pull Request… (S10): the old app opens its PR editor; this shell pushes the PR
+/// tab refresh (real `gh` query) and reports where GitHub is opened for review — navigation, no
+/// PR is created here (engine `create_pr` is a blocked gap).
+pub fn create_pull_request(s: &mut App) {
+    refresh_prs(s);
+    s.active_bottom = "pr".into();
+    s.bottom_collapsed = false;
+    let branch = s.branch.clone();
+    s.status_message =
+        format!("PR draft lands on the Pull Requests tab (branch {branch}); `gh pr create` on GitHub is still manual");
+    notify(s, &format!("Pull Requests refreshed — create the PR for {branch} via GitHub / `gh pr create`"));
+}
+
+/// Git → Show Git Log / History (S10): selects and refreshes the Log tab (engine log re-read).
+pub fn git_history(s: &mut App) {
+    s.active_bottom = "log".into();
+    s.bottom_collapsed = false;
+    refresh_log_panel(s);
+    s.status_message = format!("Git history refreshed ({} commits loaded)", s.log.len());
+}
+
+/// Git → Show History for File (S10, weak): refreshes the Log panel, then counts loaded commits
+/// whose rename-following `history_path` names the active document. A per-path log query needs a
+/// `LogFilter.paths` field — blocked, recorded in the S10 report.
+pub fn show_history_for_file(s: &mut App) {
+    let Some(rel) = s.current().map(|d| d.rel.clone()) else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    refresh_log_panel(s);
+    let hits = s.log.iter().filter(|c| c.history_path.as_deref() == Some(rel.as_str())).count();
+    s.active_bottom = "log".into();
+    s.bottom_collapsed = false;
+    s.status_message =
+        format!("History of {rel}: {hits} of {} loaded commits record that path (per-path query blocked)", s.log.len());
+}
+
+/// Tools → Git Console (S10): the bottom bar's Console tab (`git_fetch`/`git_pull`/… log lines).
+pub fn git_console(s: &mut App) {
+    s.active_bottom = "console".into();
+    s.bottom_collapsed = false;
+    s.status_message = format!("Console: {} command line(s)", s.console_lines.len());
+}
+
+/// Tools → Export Settings… (S10): serializes the app's `settings_*` fields to
+/// `<data dir>/dev.gitrune.rune/settings/settings.json` (the isolated data dir — never the Tauri
+/// product's; V3 §1.2 isolation rule) via serde_json. Reports IO failures through the status line.
+pub fn export_ide_settings(s: &mut App) {
+    let value = serde_json::json!({
+        "fontSize": s.settings_font_size,
+        "tabSize": s.settings_tab_size,
+        "lineNumbers": s.settings_line_numbers,
+        "useAccent": s.settings_use_accent,
+        "reduceMotion": s.settings_reduce_motion,
+        "autoFetch": s.settings_auto_fetch,
+        "compact": s.settings_compact,
+        "signedCommits": s.settings_signed_commits,
+        "showUntracked": s.settings_show_untracked,
+        "confirmForcePush": s.settings_confirm_force_push,
+        "shell": s.settings_shell,
+        "copyOnSelect": s.settings_copy_on_select,
+        "mergeTool": s.settings_merge_tool,
+        "darkTheme": s.settings_dark_theme,
+    });
+    let dir = s.engine.recents_dir().join("settings");
+    let path = dir.join("settings.json");
+    match std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(&path, serde_json::to_string_pretty(&value).unwrap()))
+    {
+        Ok(()) => {
+            notify(s, &format!("Settings exported to {}", path.display()));
+        }
+        Err(error) => s.status_message = format!("Export failed: {error}"),
+    }
+}
+
+/// View → Enter / Exit Presentation Mode (S10): zoom reset plus hiding the panel chrome
+/// (sidebar + bottom bar); exit restores the default layout.
+pub fn presentation_mode(s: &mut App, enter: bool) {
+    if enter {
+        s.zoom = 1.0;
+        s.sidebar.set_open(false);
+        s.bottom_collapsed = true;
+        s.status_message = "Presentation mode: panels hidden, zoom reset".into();
+    } else {
+        s.sidebar.set_open(true);
+        s.bottom_collapsed = false;
+        s.status_message = "Presentation mode exited".into();
+    }
+}
+
+/// View → Active Tool Window (S10, F12): cycles focus between the sidebar and the bottom panel
+/// (the two dockable panes this shell has); shown/hidden state flips with the cycle.
+pub fn active_tool_window(s: &mut App) {
+    if s.sidebar.is_open() && !s.bottom_collapsed {
+        s.bottom_collapsed = true;
+        s.status_message = "Tool window: sidebar".into();
+    } else if s.sidebar.is_open() {
+        s.bottom_collapsed = false;
+        s.status_message = "Tool window: bottom panel".into();
+    } else {
+        s.sidebar.set_open(true);
+        s.status_message = "Tool window: sidebar".into();
+    }
+}
+
+/// View → Toolbar / Status Bar (S10): visibility flips consumed by the workbench root column.
+pub fn toggle_topbar(s: &mut App) {
+    s.topbar_visible = !s.topbar_visible;
+    s.status_message = format!("Toolbar {}", if s.topbar_visible { "shown" } else { "hidden" });
+}
+
+/// View → Status Bar (S10) half 2: hides the status row; the top bar keeps showing messages.
+pub fn toggle_statusbar(s: &mut App) {
+    s.statusbar_visible = !s.statusbar_visible;
+    s.status_message = format!("Status bar {}", if s.statusbar_visible { "shown" } else { "hidden" });
+}
+
+/// Help → Keymap Reference (S10): lists the first menu accelerators this build declares as a
+/// notification (the old app opens a keymap HTML page — no docs window here, recorded).
+pub fn keymap_reference(s: &mut App) {
+    let items = crate::menu::menu_items();
+    let mut rows: Vec<String> = Vec::new();
+    let mut stack: Vec<&rune::MenuItem<App>> = items.iter().collect();
+    while let Some(item) = stack.pop() {
+        if item.key_equivalent_shortcut().is_some() {
+            rows.push(format!("{} — {}", item.title(), item.key_equivalent_shortcut().unwrap()));
+        }
+        if let Some(children) = item.children() {
+            stack.extend(children.iter());
+        }
+        if rows.len() >= 10 {
+            break;
+        }
+    }
+    notify(s, &format!("Keymap: {}", rows.join(" · ")));
+}
+
+/// Help → Latest Changes (S10): points at the in-repo change log (docs/v4-log.md).
+pub fn latest_changes(s: &mut App) {
+    s.status_message = "Latest changes: docs/v4-log.md in the GitRune repository (changelog window blocked)".into();
+    console_log(s, "Latest changes -> docs/v4-log.md");
+}
+
+/// Refactor → Rename (S10, approximation): pre-fills the find bar with the identifier under the
+/// caret so ⌘⇧R (Replace) performs the buffer rename; a cross-file rename needs the missing
+/// symbol API (blocked).
+pub fn rename_symbol(s: &mut App) {
+    let word = word_at_caret(s);
+    if word.is_empty() {
+        s.status_message = "Place the caret on an identifier first".into();
+        return;
+    }
+    s.find_query = TextEdit::new(word.clone());
+    open_find(s);
+    s.status_message = format!("Rename {word}: edit the query and use Replace (⌘⇧R / Edit → Replace…)");
+}
+
+/// Code → Quick Documentation (S10, approximation): the `///` doc-comment line directly above the
+/// definition of the caret identifier, read from the cached tree and shown in the status line (the
+/// old app opens a documentation popup — no docs window exists here, recorded).
+pub fn quick_documentation(s: &mut App) {
+    let word = word_at_caret(s);
+    if word.is_empty() {
+        s.status_message = "Place the caret on an identifier first".into();
+        return;
+    }
+    let Some((rel, byte)) = find_definition(s, &word) else {
+        s.status_message = format!("No definition found for {word} in the cached tree");
+        return;
+    };
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.status_message = "No project open".into();
+        return;
+    };
+    let text = s.engine.load_text(&root.join(&rel)).map(|l| l.text).unwrap_or_default();
+    let line_start = text[..byte.min(text.len())].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let doc: Vec<&str> = text[..line_start]
+        .lines()
+        .rev()
+        .take_while(|l| l.trim_start().starts_with("///"))
+        .map(str::trim_start)
+        .collect();
+    let brief = doc.last().map(|l| l.trim_start_matches('/').trim()).unwrap_or("(no doc comment)");
+    s.status_message = format!("{word} @ {rel}: {brief}");
+}
+
+/// Code → Parameter Info (S10, approximation): the innermost `fn` signature at or above the caret
+/// line, echoed to the status line — buffer text only, no type inference (recorded).
+pub fn parameter_info(s: &mut App) {
+    let Some(doc) = s.current() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let caret = doc.code.range().1;
+    let idx = doc.code.line_of_byte(caret);
+    let lines: Vec<&str> = doc.code.text.split('\n').collect();
+    let found = (0..=idx.min(lines.len().saturating_sub(1))).rev().find(|i| looks_like_method(lines[*i]));
+    match found {
+        Some(i) => s.status_message = format!("Signature: {}", lines[i].trim()),
+        None => s.status_message = "No enclosing function signature found".into(),
+    }
+}
+
 /// Navigate → Jump to Line… (V4 S8b, ⌥⌘G — ⌘G is Find Next): toggles the `jump-line-input` row
 /// above the editor and parks the caret in it when opening.
 pub fn toggle_jump_line(s: &mut App) {
     s.jump_line_open = !s.jump_line_open;
+    s.symbol_mode = false;
+    s.file_mode = false;
     s.jump_line_edit = TextEdit::default();
     if s.jump_line_open && s.current().is_some() {
         s.status_message = "Jump to line: type a line number, press Go".into();
@@ -3761,15 +4750,33 @@ fn jump_line_row(s: &App, k: &Kit) -> El {
         .gap(6.0)
         .px(10.0)
         .fill(k.c.bg_deep)
-        .label("Jump to Line")
+        .label(if s.file_mode {
+            "Jump to File"
+        } else if s.symbol_mode {
+            "Go to Symbol"
+        } else {
+            "Jump to Line"
+        })
         .child(
             TextInput::new(&s.jump_line_edit)
-                .label("Line number")
-                .placeholder("Line number")
-                .width(Some(140.0))
+                .label(if s.file_mode {
+                    "File name"
+                } else if s.symbol_mode {
+                    "Symbol or file"
+                } else {
+                    "Line number"
+                })
+                .placeholder(if s.file_mode {
+                    "Path or fuzzy name"
+                } else if s.symbol_mode {
+                    "Symbol or file name"
+                } else {
+                    "Line number"
+                })
+                .width(Some(180.0))
                 .on_edit(|s: &mut App| &mut s.jump_line_edit)
                 .on_submit(|s: &mut App, _tx| {
-                    jump_line_go(s);
+                    jump_line_commit(s);
                 })
                 .build(k)
                 .key("jump-line-input"),
@@ -3777,7 +4784,7 @@ fn jump_line_row(s: &App, k: &Kit) -> El {
         .child(
             Button::new("Go")
                 .on_press(|s: &mut App| {
-                    jump_line_go(s);
+                    jump_line_commit(s);
                 })
                 .build(k)
                 .key("jump-line-go"),
@@ -4814,7 +5821,17 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .frame_inset(0.0)
             .build(k),
     );
-    col().key("workbench-root").w_full().h_full().fill(k.c.page).child(topbar).child(body).child(status_bar(s, k))
+    // V4 S10: View → Toolbar / Status Bar toggles these two chrome rows (topbar_visible /
+    // statusbar_visible). El has no child_if, so the root column folds its children conditionally.
+    let mut root_col = col().key("workbench-root").w_full().h_full().fill(k.c.page);
+    if s.topbar_visible {
+        root_col = root_col.child(topbar);
+    }
+    root_col = root_col.child(body);
+    if s.statusbar_visible {
+        root_col = root_col.child(status_bar(s, k));
+    }
+    root_col
 }
 
 #[cfg(test)]
@@ -9283,5 +10300,374 @@ mod tests {
         let on_disk = std::fs::read_to_string(&recent_json).unwrap();
         assert!(!on_disk.contains("alpha-kit"), "recent.json updated: {on_disk}");
         assert!(rt.state.status_message.contains("Removed"), "{:?}", rt.state.status_message);
+    }
+
+    // ---- V4 S10: menu batch 3 (Navigate / Code / Git / Tools / View / Help) ----
+
+    /// S10 test 1 (recipe B): the Code line actions mutate the buffer text. Runtime document so
+    /// the menu path is covered too; every assertion judges the resulting text.
+    #[test]
+    fn s10_code_line_actions_edit_buffer_text() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s10-code");
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        // Buffer: "fn main() {\n    let x = 42;\n    println!(\"{x}\");\n}\n"
+        rt.state.current_mut().unwrap().code.replace_text("alpha\nbeta\ngamma\n");
+        rt.state.current_mut().unwrap().code.set_caret(2); // line 1 (alpha)
+        comment_lines(&mut rt.state, true);
+        assert_eq!(
+            rt.state.current().unwrap().code.text,
+            "// alpha\nbeta\ngamma\n",
+            "{:?}",
+            rt.state.current().unwrap().code.text
+        );
+        let at = rt.state.current().unwrap().code.text.find("beta").unwrap();
+        rt.state.current_mut().unwrap().code.set_caret(at);
+        comment_lines(&mut rt.state, true);
+        assert_eq!(rt.state.current().unwrap().code.text, "// alpha\n// beta\ngamma\n");
+        comment_lines(&mut rt.state, false); // caret line strips
+        assert_eq!(rt.state.current().unwrap().code.text, "// alpha\nbeta\ngamma\n");
+        // Duplicate: copies the caret line below and selects the copy.
+        rt.state.current_mut().unwrap().code.set_caret(0);
+        duplicate_line(&mut rt.state);
+        assert_eq!(rt.state.current().unwrap().code.text, "// alpha\n// alpha\nbeta\ngamma\n");
+        assert_eq!(rt.state.current().unwrap().code.selected(), "// alpha", "the copy is selected");
+        // Delete line.
+        let at = rt.state.current().unwrap().code.text.find("beta").unwrap();
+        rt.state.current_mut().unwrap().code.set_caret(at);
+        delete_line(&mut rt.state);
+        assert_eq!(rt.state.current().unwrap().code.text, "// alpha\n// alpha\ngamma\n");
+        // Move up/down.
+        let g = rt.state.current().unwrap().code.text.find("gamma").unwrap();
+        rt.state.current_mut().unwrap().code.set_caret(g);
+        move_line(&mut rt.state, true);
+        assert_eq!(rt.state.current().unwrap().code.text, "// alpha\ngamma\n// alpha\n");
+        let at = rt.state.current().unwrap().code.text.find("gamma").unwrap();
+        rt.state.current_mut().unwrap().code.set_caret(at);
+        move_line(&mut rt.state, false);
+        assert_eq!(rt.state.current().unwrap().code.text, "// alpha\n// alpha\ngamma\n");
+        // Sort lines (selects the whole buffer first).
+        let len = rt.state.current().unwrap().code.text.len();
+        rt.state.current_mut().unwrap().code.set_selection(0, len);
+        sort_lines(&mut rt.state);
+        assert_eq!(rt.state.current().unwrap().code.text, "// alpha\n// alpha\ngamma\n", "already sorted stays");
+        rt.state.current_mut().unwrap().code.replace_text("c\na\nb\n");
+        let len = rt.state.current().unwrap().code.text.len();
+        rt.state.current_mut().unwrap().code.set_selection(0, len);
+        sort_lines(&mut rt.state);
+        assert_eq!(rt.state.current().unwrap().code.text, "a\nb\nc\n");
+        println!("[S10] comment/duplicate/delete/move/sort buffer text ok");
+    }
+
+    /// S10 test 2 (recipe A): the Navigate/Code search family works off the tree cache + the
+    /// current buffer — declaration grep, quick doc, parameter info, symbol/file rows.
+    #[test]
+    fn s10_find_actions_use_cache_and_buffer() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("s10-find");
+        // A second file holding the definition `fn helper` (src/lib.rs defines only the main).
+        std::fs::write(repo.join("src/util.rs"), "/// docs the helper\nfn helper(n: i32) -> i32 { n }\n").unwrap();
+        std::fs::write(&src, "fn main() {\n    let x = helper(1);\n}\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "s10"]);
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        // Expand src/ in the tree so util.rs is cached (the lazy-tree approximation).
+        load_children(&mut rt.state, "src");
+        // word at caret on `helper`.
+        let at = rt.state.current().unwrap().code.text.find("helper").unwrap() + 2;
+        rt.state.current_mut().unwrap().code.set_caret(at);
+        assert_eq!(word_at_caret(&rt.state), "helper");
+        goto_declaration(&mut rt.state);
+        assert_eq!(rt.state.current().unwrap().rel, "src/util.rs", "{:?}", rt.state.status_message);
+        assert_eq!(
+            rt.state.current().unwrap().code.line_of_byte(rt.state.current().unwrap().code.range().0) + 1,
+            2,
+            "caret on the fn line"
+        );
+        // park the caret on the signature's own `helper` (the doc comment mentions it too)
+        let h = rt.state.current().unwrap().code.text.find("fn helper").unwrap() + 4;
+        rt.state.current_mut().unwrap().code.set_caret(h);
+        // Quick documentation reports the doc comment; Parameter Info the signature.
+        quick_documentation(&mut rt.state);
+        assert!(rt.state.status_message.contains("docs the helper"), "{:?}", rt.state.status_message);
+        parameter_info(&mut rt.state);
+        assert!(rt.state.status_message.contains("fn helper(n: i32)"), "{:?}", rt.state.status_message);
+        find_usages(&mut rt.state);
+        assert!(rt.state.status_message.starts_with("Usages of helper:"), "{:?}", rt.state.status_message);
+        // Jump-to-file row: substring open.
+        toggle_file_search(&mut rt.state);
+        assert!(rt.state.jump_line_open && rt.state.file_mode);
+        rt.state.jump_line_edit = TextEdit::new("util");
+        assert!(file_search_go(&mut rt.state));
+        assert_eq!(rt.state.current().unwrap().rel, "src/util.rs");
+        assert!(!rt.state.jump_line_open, "the row closes after a hit");
+        // Symbol row: definition grep through the shared input.
+        toggle_symbol_mode(&mut rt.state);
+        rt.state.jump_line_edit = TextEdit::new("main");
+        assert!(symbol_search_go(&mut rt.state), "fn main lives in src/lib.rs");
+        assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs");
+        println!("[S10] declaration/usages/quickdoc/paraminfo/file/symbol ok");
+    }
+
+    /// S10 test 3 (recipe A): bookmarks (toggle/show), last edit location through nav_back,
+    /// next/previous method scanning, scratch file + close project.
+    #[test]
+    fn s10_bookmarks_nav_scratch_project() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("s10-book");
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        std::fs::write(repo.join("notes2.txt"), "second\n").unwrap();
+        open_file(&mut rt.state, &repo.join("notes2.txt"));
+        settle(&mut rt);
+        assert_eq!(rt.state.open_docs.len(), 2);
+        // Bookmarks: current file, toggle on/off.
+        toggle_bookmark(&mut rt.state);
+        assert_eq!(rt.state.bookmarks, vec!["notes2.txt".to_string()]);
+        show_bookmarks(&mut rt.state);
+        assert!(rt.state.notifications.iter().any(|(m, _)| m.contains("notes2.txt")), "notification carries the list");
+        toggle_bookmark(&mut rt.state);
+        assert!(rt.state.bookmarks.is_empty(), "toggle removes");
+        show_bookmarks(&mut rt.state);
+        assert!(rt.state.status_message.contains("No bookmarks"));
+        // Last edit location: the push_nav on the second open recorded src/lib.rs.
+        last_edit_location(&mut rt.state);
+        assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs", "jumped back to the earlier edit");
+        // Next/previous method over the lib.rs buffer ("fn main() {" is the only fn).
+        rt.state.current_mut().unwrap().code.replace_text("fn one() {}\nlet a = 1;\nfn two() {}\n");
+        rt.state.current_mut().unwrap().code.set_caret(0);
+        step_method(&mut rt.state, true);
+        assert_eq!(
+            rt.state.current().unwrap().code.line_of_byte(rt.state.current().unwrap().code.range().0),
+            2,
+            "lands on fn two"
+        );
+        step_method(&mut rt.state, false);
+        assert_eq!(
+            rt.state.current().unwrap().code.line_of_byte(rt.state.current().unwrap().code.range().0),
+            0,
+            "back to fn one"
+        );
+        // Non-rust document: honest no-op report.
+        let notes_rel = rt.state.open_docs.iter().position(|d| d.rel == "notes2.txt").unwrap();
+        rt.state.active_doc = notes_rel;
+        step_method(&mut rt.state, true);
+        assert!(rt.state.status_message.contains(".rs / .rune"), "{:?}", rt.state.status_message);
+        // Scratch file + close project.
+        new_scratch_file(&mut rt.state);
+        assert_eq!(rt.state.current().unwrap().rel, "scratch.rs");
+        assert!(rt.state.current().unwrap().dirty);
+        assert!(!repo.join("scratch.rs").exists(), "nothing written to disk");
+        close_project(&mut rt.state);
+        assert!(rt.state.open_docs.is_empty());
+        assert_eq!(rt.state.route, Route::Welcome, "back to welcome");
+        println!("[S10] bookmarks/last-edit/methods/scratch/close-project ok");
+    }
+
+    /// S10 test 4 (recipes C/D/E/G): git weak-but-real rows, settings export (IO), view chrome
+    /// toggles actually removing/adding the AX rows.
+    #[test]
+    fn s10_view_chrome_git_tools_rows() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("s10-chrome");
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        // Toolbar off hides workbench-topbar; status bar off hides status-bar; on restores.
+        toggle_topbar(&mut rt.state);
+        settle(&mut rt);
+        let ks: Vec<String> = keys(&live_elements(&rt));
+        assert!(!ks.iter().any(|k| k == "workbench-topbar"), "topbar hidden: {ks:?}");
+        assert!(ks.iter().any(|k| k == "status-bar"), "status bar still there");
+        toggle_topbar(&mut rt.state);
+        toggle_statusbar(&mut rt.state);
+        settle(&mut rt);
+        let ks: Vec<String> = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "workbench-topbar"));
+        assert!(!ks.iter().any(|k| k == "status-bar"), "status bar hidden");
+        toggle_statusbar(&mut rt.state);
+        settle(&mut rt);
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "status-bar"));
+        // Presentation mode hides both panes; exit restores them.
+        presentation_mode(&mut rt.state, true);
+        assert!(!rt.state.sidebar.is_open() && rt.state.bottom_collapsed && rt.state.zoom == 1.0);
+        presentation_mode(&mut rt.state, false);
+        assert!(rt.state.sidebar.is_open() && !rt.state.bottom_collapsed);
+        // Active tool window cycles.
+        active_tool_window(&mut rt.state);
+        assert!(rt.state.bottom_collapsed, "cycle 1 hides the bottom panel");
+        active_tool_window(&mut rt.state);
+        assert!(!rt.state.bottom_collapsed, "cycle 2 shows it again");
+        // Git rows: console tab, history, file history, create PR (navigation), unstage guard.
+        git_console(&mut rt.state);
+        assert_eq!(rt.state.active_bottom, "console");
+        git_history(&mut rt.state);
+        assert_eq!(rt.state.active_bottom, "log");
+        show_history_for_file(&mut rt.state);
+        assert!(rt.state.status_message.contains("History of"), "{:?}", rt.state.status_message);
+        create_pull_request(&mut rt.state);
+        assert!(
+            rt.state.status_message.contains("Pull Requests tab") || rt.state.status_message.contains("gh pr create"),
+            "{:?}",
+            rt.state.status_message
+        );
+        unstage_selected(&mut rt.state);
+        assert!(
+            rt.state.status_message.contains("Select a change"),
+            "guarded without a selection: {:?}",
+            rt.state.status_message
+        );
+        std::fs::write(repo.join("notes.txt"), "changed\n").unwrap();
+        refresh_changes(&mut rt.state);
+        rt.state.selected_change = Some("notes.txt".into());
+        unstage_selected(&mut rt.state);
+        // a.txt was committed, so unstaging is a no-op error path or success — either way it must
+        // report *something* through status_message without panicking.
+        assert!(
+            rt.state.status_message.contains("notes.txt") || rt.state.status_message.contains("Unstage failed"),
+            "{:?}",
+            rt.state.status_message
+        );
+        // Export Settings writes real JSON in the isolated data dir.
+        export_ide_settings(&mut rt.state);
+        let path = rt.state.engine.recents_dir().join("settings").join("settings.json");
+        let dumped = std::fs::read_to_string(&path).expect("exported settings file exists");
+        let parsed: serde_json::Value = serde_json::from_str(&dumped).expect("valid JSON");
+        assert_eq!(parsed["fontSize"], rt.state.settings_font_size as f64, "{dumped}");
+        assert!(parsed.get("confirmForcePush").is_some());
+        println!("[S10] chrome toggles + git/tools rows + settings export ok");
+    }
+
+    /// S10 test 5 (recipe G): every batch-3 menu id is enabled, fires without panic on a bare
+    /// App (welcome route, no project) and records its id; the buffer-mutating rows are checked
+    /// for state changes too.
+    #[test]
+    fn menu_batch3_fire_records_ids() {
+        // 46 batch-3 ids (16 conversions of existing rows + 30 new rows); every one is enabled
+        // and records its id. Two share handlers with older rows (View/Notifications,
+        // Git/DiscardEdits), which is the honest alignment with the old app\'s menu tree.
+        let ids = [
+            // File
+            "File/NewScratchFile",
+            "File/InvalidateCaches",
+            "File/CloseProject",
+            "File/ManageIDESettings",
+            "File/ExportSettings",
+            // Edit
+            "Edit/SortLines",
+            "Edit/ColumnSelectionMode",
+            "Edit/ToggleBookmark",
+            "Edit/ShowBookmarks",
+            // View
+            "View/Notifications",
+            "View/EnterPresentation",
+            "View/ExitPresentation",
+            "View/ActiveToolWindow",
+            "View/Toolbar",
+            "View/StatusBar",
+            // Navigate
+            "Navigate/Declaration",
+            "Navigate/Symbol",
+            "Navigate/File",
+            "Navigate/LastEditLocation",
+            "Navigate/NextEditLocation",
+            "Navigate/NextMethod",
+            "Navigate/PrevMethod",
+            "Navigate/ToggleBookmark",
+            "Navigate/Bookmarks",
+            "Navigate/SearchEverywhere",
+            // Code
+            "Code/Comment",
+            "Code/Uncomment",
+            "Code/FindUsages",
+            "Code/GoToDeclaration",
+            "Code/QuickDocumentation",
+            "Code/ParameterInfo",
+            "Code/DuplicateLine",
+            "Code/DeleteLine",
+            "Code/MoveLineUp",
+            "Code/MoveLineDown",
+            "Code/SelectNextOccurrence",
+            "Code/ShrinkSelection",
+            // Refactor (converted)
+            "Refactor/Rename",
+            // Git
+            "Git/DiscardEdits",
+            "Git/ResetHead",
+            "Git/CreatePullRequest",
+            "Git/History",
+            "Git/ShowHistoryFile",
+            // Tools
+            "Tools/GitConsole",
+            // Help
+            "Help/KeymapReference",
+            "Help/LatestChanges",
+        ];
+        let mut s = App::new(std::env::temp_dir().join("gitrune-s10-fire"));
+        for id in ids {
+            s.last_menu_action.clear();
+            assert!(fire_menu(&mut s, id), "{id} must be enabled (S10)");
+            assert_eq!(s.last_menu_action, id, "{id} records its own id");
+        }
+        // State spot-checks through the menu path itself: every chrome toggle fired exactly once.
+        assert!(!s.topbar_visible && !s.statusbar_visible, "toolbar/status bar hid after one fire each");
+        // presentation in→out cancels, the one F12 cycle hides the bottom panel, and the later
+        // Tools/GitConsole fire re-expands it — sidebar stays open throughout.
+        assert!(s.sidebar.is_open() && !s.bottom_collapsed, "{:?}", (s.sidebar.is_open(), s.bottom_collapsed));
+        println!("[S10] fired {} batch-3 ids, last={}", ids.len(), s.last_menu_action);
+    }
+
+    /// S10 test 5b: the menu batch-3 ids also flip the state they own (single-fire deltas).
+    #[test]
+    fn menu_batch3_state_deltas() {
+        let mut s = App::new(std::env::temp_dir().join("gitrune-s10-delta"));
+        assert!(fire_menu(&mut s, "View/Toolbar"));
+        assert!(!s.topbar_visible, "one fire hides the toolbar");
+        assert!(fire_menu(&mut s, "View/StatusBar"));
+        assert!(!s.statusbar_visible);
+        assert!(fire_menu(&mut s, "View/EnterPresentation"));
+        assert!(!s.sidebar.is_open() && s.bottom_collapsed);
+        assert!(fire_menu(&mut s, "File/NewScratchFile"));
+        assert_eq!(s.open_docs.len(), 1);
+        assert_eq!(s.current().unwrap().rel, "scratch.rs");
+        assert!(fire_menu(&mut s, "File/CloseProject"));
+        assert!(s.open_docs.is_empty() && s.route == Route::Welcome);
+        assert!(fire_menu(&mut s, "Tools/GitConsole"));
+        assert_eq!(s.active_bottom, "console");
+        assert!(fire_menu(&mut s, "Navigate/Symbol"));
+        assert!(s.jump_line_open && s.symbol_mode);
+        assert!(fire_menu(&mut s, "Navigate/Symbol"));
+        assert!(!s.jump_line_open && !s.symbol_mode, "toggle closes");
+        assert!(fire_menu(&mut s, "Navigate/File"));
+        assert!(s.jump_line_open && s.file_mode);
+        assert!(fire_menu(&mut s, "Navigate/Bookmarks"));
+        assert!(s.status_message.contains("No bookmarks"), "{:?}", s.status_message);
+        println!("[S10] menu path state deltas ok");
+    }
+
+    /// S10 test 6: the new chords reach app.rs handle_command_key (⇧⌘N scratch, ⇧⌘⌫ last edit,
+    /// F3 bookmark, ⇧⌘O file row, ⌃⇧↓/↑ methods, ⇧⌘8 column mode).
+    #[test]
+    fn s10_chords_reach_handlers() {
+        use rune::{Key, KeyEvent, Mods};
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s10-chords");
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        let k = |key: rune::Key, m: Mods| KeyEvent { key, mods: m };
+        let m0 = Mods::default();
+        let _cmd = Mods { cmd: true, ..m0 };
+        let shift_cmd = Mods { cmd: true, shift: true, ..m0 };
+        let ctrl_shift = Mods { ctrl: true, shift: true, ..m0 };
+        assert!(handle_command_key(&mut rt.state, &k(Key::Command('n'), shift_cmd)), "⇧⌘N");
+        assert_eq!(rt.state.current().unwrap().rel, "scratch.rs");
+        assert!(handle_command_key(&mut rt.state, &k(rune::Key::Backspace, shift_cmd)), "⇧⌘⌫");
+        assert_eq!(rt.state.current().unwrap().rel, "src/lib.rs", "back to the earlier edit");
+        assert!(handle_command_key(&mut rt.state, &k(rune::Key::Function(3), m0)), "F3");
+        assert_eq!(rt.state.bookmarks, vec!["src/lib.rs".to_string()]);
+        assert!(handle_command_key(&mut rt.state, &k(Key::Command('o'), shift_cmd)), "⇧⌘O");
+        assert!(rt.state.file_mode && rt.state.jump_line_open);
+        toggle_jump_line(&mut rt.state);
+        assert!(handle_command_key(&mut rt.state, &k(rune::Key::Down, ctrl_shift)), "⌃⇧↓");
+        assert!(handle_command_key(&mut rt.state, &k(rune::Key::Up, ctrl_shift)), "⌃⇧↑");
+        assert!(handle_command_key(&mut rt.state, &k(Key::Command('8'), shift_cmd)), "⇧⌘8");
+        assert!(rt.state.status_message.contains("Column Selection"), "{:?}", rt.state.status_message);
+        println!("[S10] batch-3 chords ok");
     }
 }

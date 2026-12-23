@@ -3,10 +3,14 @@
 //! Tools, Window, Help — each action a closure over [`App`] and `&mut Tx` with a stable id
 //! (`View/ToggleSidebar`, `Git/Commit`, …). S3b filled the groups; S8b re-bound four placeholders
 //! (Git Merge…/Rebase…/Rollback…, Navigate Jump to Line…) to app.rs handlers; S9 re-bound three
-//! more (Window Reopen Closed Tab, Edit Replace…, new Git Discard All Changes…) — 111 enabled
-//! actions (every one bound to an existing app.rs / engine.rs handler or a rune-native `Tx`
-//! call) plus 41 disabled placeholders that mirror old-app rows without a handler yet (Code /
-//! Refactor are placeholders only; Build / Run stay unbuilt — no bindable handler exists).
+//! more (Window Reopen Closed Tab, Edit Replace…, new Git Discard All Changes…); S10 batch 3
+//! converted 17 existing placeholder rows to real handlers and added 29 new enabled rows — 157
+//! enabled
+//! actions (every one bound to an app.rs / engine.rs handler, a rune-native `Tx` call, or a
+//! documented heuristic wrapper — several Code/Refactor/Git rows are intentionally weak: they
+//! report through `status_message` and their limits are named in the S10 report) plus 25 disabled
+//! placeholders that mirror old-app rows without a handler yet (Build / Run stay unbuilt — no
+//! bindable handler exists).
 //!
 //! Installed pre-launch in `main.rs`: `App::new(spec).with_state(state)` then
 //! `.menu_item(item)` folded over [`menu_items`] (same shape as the T-003 probe
@@ -15,7 +19,14 @@
 
 use rune::{FileDialogOptions, Key, KeyEvent, MenuItem, Mods, Shortcut, Tx};
 
-use crate::app::{App, git_fetch, git_pull, git_push, list_worktrees, nav_back, nav_forward, open_project};
+use crate::app::{
+    App, active_tool_window, close_project, comment_lines, create_pull_request, delete_line, duplicate_line,
+    export_ide_settings, find_usages, git_console, git_fetch, git_history, git_pull, git_push, goto_declaration,
+    invalidate_caches, keymap_reference, last_edit_location, latest_changes, list_worktrees, move_line, nav_back,
+    nav_forward, new_scratch_file, open_project, presentation_mode, rename_symbol, select_next_occurrence,
+    show_bookmarks, show_history_for_file, shrink_or_expand_selection, sort_lines, step_method, toggle_bookmark,
+    toggle_file_search, toggle_statusbar, toggle_symbol_mode, toggle_topbar, unstage_selected,
+};
 
 /// Attach a shortcut parsed from a literal like `"mod+o"` (`mod` is ⌘ on macOS).
 fn keyed(item: MenuItem<App>, keys: &str) -> MenuItem<App> {
@@ -136,18 +147,25 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             }),
             "alt+shift+mod+o",
         ),
-        // placeholder: needs app::new_scratch_file (no scratch buffer yet)
+        // V4 S10: bound to app::new_scratch_file — an in-memory `scratch.rs` tab (nothing on
+        // disk until Save succeeds; the old app keeps scratch in a dedicated store — recorded).
         keyed(
-            act("File/NewScratchFile", "New Scratch File…", "File", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+            act("File/NewScratchFile", "New Scratch File…", "File", |s: &mut App, _tx: &mut Tx| {
+                new_scratch_file(s);
+            }),
             "shift+mod+n",
         ),
         // bindable: reload_changelists re-reads .gitrune/changelists.json from disk
         act("File/ReloadChangelists", "Reload Change Lists", "File", |s: &mut App, _tx: &mut Tx| {
             crate::app::reload_changelists(s);
         }),
-        // placeholder: needs app::manage_projects / app::rename_project / app::invalidate_caches
+        // placeholder: needs app::manage_projects (project manager window doesn't exist yet)
         act("File/ManageProjects", "Manage Projects…", "File", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("File/InvalidateCaches", "Invalidate Caches…", "File", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10: bound to app::invalidate_caches — drops the lazy tree cache and reloads the
+        // top level (the old app's index invalidation is broader; recorded approximation).
+        act("File/InvalidateCaches", "Invalidate Caches…", "File", |s: &mut App, _tx: &mut Tx| {
+            invalidate_caches(s);
+        }),
         // Open Recent submenu: open_recent(i) is guarded (index outside s.recents is a no-op),
         // bindable. Labels are positional because menu_items() runs before the state exists.
         MenuItem::submenu(
@@ -161,8 +179,23 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             }),
         )
         .menu("File"),
-        // placeholder: needs app::close_project (Close Project distinct from Close Window)
-        act("File/CloseProject", "Close Project", "File", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10: bound to app::close_project — tabs drop, welcome route returns (bookmarks go
+        // with the project; the engine keeps its handle until the next open — recorded).
+        act("File/CloseProject", "Close Project", "File", |s: &mut App, _tx: &mut Tx| {
+            close_project(s);
+        }),
+        // V4 S10 (Tools recipe D): "Manage IDE Settings…" opens the existing Settings window
+        // (same handler as File/Settings — the old app's row opens the settings tree too).
+        act("File/ManageIDESettings", "Manage IDE Settings…", "File", |s: &mut App, tx: &mut Tx| {
+            open_settings(s, tx);
+        }),
+        // V4 S10: Export Settings… → app::export_ide_settings (serde_json dump of the
+        // settings_* fields into the isolated data dir — real IO, real file, reported path).
+        act("File/ExportSettings", "Export Settings…", "File", |s: &mut App, _tx: &mut Tx| {
+            export_ide_settings(s);
+        }),
+        // placeholder: Import needs a settings-schema merge path (no importer exists yet)
+        act("File/ImportSettings", "Import Settings…", "File", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         // placeholder: needs app::project_structure (no project-settings window yet)
         keyed(
             act("File/ProjectStructure", "Project Structure…", "File", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
@@ -235,10 +268,36 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             "mod+alt+r",
         )
         .keys_first(),
-        // placeholder: needs app::find_usages / app::copy_reference / app::sort_lines
+        // placeholder: needs app::find_usages (full index) / app::copy_reference — the S10
+        // Find Usages lives in Code with the grep approximation.
         act("Edit/CopyPath", "Copy Path", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         act("Edit/CopyReference", "Copy Reference", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Edit/SortLines", "Sort Lines", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10: bound to app::sort_lines (buffer sort of the selected lines).
+        act("Edit/SortLines", "Sort Lines", "Edit", |s: &mut App, _tx: &mut Tx| sort_lines(s)),
+        MenuItem::separator().menu("Edit"),
+        // V4 S10: rune text fields take column (block) selection natively on Ctrl/Cmd-click; the
+        // menu row is the discoverable pointer + status echo (real editor behaviour, no app flag —
+        // honest approximation, recorded).
+        keyed(
+            act("Edit/ColumnSelectionMode", "Column Selection Mode", "Edit", |s: &mut App, _tx: &mut Tx| {
+                s.status_message = "Column Selection Mode: drag with Ctrl (⌃) or ⌘-click in the editor".into();
+            }),
+            "shift+mod+8",
+        ),
+        MenuItem::separator().menu("Edit"),
+        // V4 S10: the old app's Edit → Bookmarks rows (⌥F3 mnemonics and Next/Previous Bookmark
+        // stay blocked — no per-caret bookmark model yet; recorded). F3 is mirrored in app.rs's
+        // handle_command_key too, so the chord works with the editor focused.
+        keyed(
+            act("Edit/ToggleBookmark", "Toggle Bookmark", "Edit", |s: &mut App, _tx: &mut Tx| {
+                toggle_bookmark(s);
+            }),
+            "f3",
+        )
+        .keys_first(),
+        act("Edit/ShowBookmarks", "Show Bookmarks", "Edit", |s: &mut App, _tx: &mut Tx| {
+            show_bookmarks(s);
+        }),
         MenuItem::separator().menu("Edit"),
         act("Edit/Cut", "Cut", "Edit", |_s: &mut App, tx: &mut Tx| {
             tx.send_key(KeyEvent { key: Key::Command('x'), mods: Mods { cmd: true, ..Mods::default() } });
@@ -394,11 +453,37 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             act("View/RecentLocations", "Recent Locations", "View", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
             "shift+mod+e",
         ),
-        // placeholder: needs app::notifications (notification list lives in the workbench, not a window)
-        act("View/Notifications", "Notifications", "View", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10: bound to app::toggle_notifications — the S6 popover with per-item Dismiss /
+        // Don\'t Show Again (the old app\'s notifications tool window is this popover here).
+        act("View/Notifications", "Notifications", "View", |s: &mut App, _tx: &mut Tx| {
+            crate::app::toggle_notifications(s);
+        }),
         // bindable: the bottom panel's tab strip is the IDE's tool-window bar
         act("View/ToolButtons", "Tool Windows Bar", "View", |s: &mut App, _tx: &mut Tx| {
             s.bottom_collapsed = !s.bottom_collapsed
+        }),
+        // V4 S10: Enter/Exit Presentation Mode (app::presentation_mode — zoom reset + panel
+        // chrome hidden; exit restores the default layout).
+        act("View/EnterPresentation", "Enter Presentation Mode", "View", |s: &mut App, _tx: &mut Tx| {
+            presentation_mode(s, true);
+        }),
+        act("View/ExitPresentation", "Exit Presentation Mode", "View", |s: &mut App, _tx: &mut Tx| {
+            presentation_mode(s, false);
+        }),
+        // V4 S10: Active Tool Window (old app F12) cycles the two dockable panes; ⌃⌥⌘F free.
+        keyed(
+            act("View/ActiveToolWindow", "Active Tool Window", "View", |s: &mut App, _tx: &mut Tx| {
+                active_tool_window(s);
+            }),
+            "ctrl+alt+f",
+        ),
+        // V4 S10: Toolbar / Status Bar chrome toggles (App::topbar_visible / statusbar_visible,
+        // consumed by the workbench root column).
+        act("View/Toolbar", "Toolbar", "View", |s: &mut App, _tx: &mut Tx| {
+            toggle_topbar(s);
+        }),
+        act("View/StatusBar", "Status Bar", "View", |s: &mut App, _tx: &mut Tx| {
+            toggle_statusbar(s);
         }),
         MenuItem::separator().menu("View"),
         keyed(
@@ -415,9 +500,12 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         keyed(act("Navigate/Back", "Back", "Navigate", |s: &mut App, _tx: &mut Tx| nav_back(s)), "mod+[").keys_first(),
         keyed(act("Navigate/Forward", "Forward", "Navigate", |s: &mut App, _tx: &mut Tx| nav_forward(s)), "mod+]")
             .keys_first(),
-        // placeholder: needs app::goto_declaration (no symbol API in the crates — recorded gap)
-        act("Navigate/Declaration", "Declaration or Usages", "Navigate", |_s: &mut App, _tx: &mut Tx| {})
-            .enabled(false),
+        // V4 S10 (approximation): app::goto_declaration greps the cached tree for `fn <word>` /
+        // `struct <word>` at the caret identifier and opens the hit — textual, not a symbol index
+        // (engine symbol API: blocked, S10 report). No chord: ⌘B belongs to the sidebar here.
+        act("Navigate/Declaration", "Go to Declaration", "Navigate", |s: &mut App, _tx: &mut Tx| {
+            goto_declaration(s);
+        }),
         // V4 S8b: bindable — toggle_jump_line opens the editor's inline line-number row. The
         // old app's ⌘G is Find Next here (Edit/FindNext), so the row carries ⌥⌘G (app.rs
         // handle_command_key mirrors this chord); the old ⌘⇧L placeholder key is retired.
@@ -428,24 +516,138 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             "mod+alt+g",
         )
         .keys_first(),
-        act("Navigate/Bookmarks", "Bookmarks", "Navigate", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        // ---- Code (group parity with the reference app; every row is a placeholder because no
-        // code intent handler exists in app.rs — none counts toward the enabled target) ----
-        // placeholder: needs app::comment_line / app::reformat_code / app::optimize_imports /
-        // app::generate / app::surround_with — engine.rs exposes no code intent API yet
-        act("Code/Comment", "Comment/Uncomment Line with Comment", "Code", |_s: &mut App, _tx: &mut Tx| {})
-            .enabled(false),
-        act("Code/FindUsages", "Find Usages", "Code", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Code/GoToDeclaration", "Go to Declaration", "Code", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10: app::toggle_symbol_mode reuses the Jump to Line row in symbol mode; Go with a
+        // non-numeric input runs the definition grep / file fallback (⌥⌘O free — File/Open File
+        // is ⌥⇧⌘O).
+        keyed(
+            act("Navigate/Symbol", "Go to Symbol…", "Navigate", |s: &mut App, _tx: &mut Tx| {
+                toggle_symbol_mode(s);
+            }),
+            "mod+alt+o",
+        )
+        .keys_first(),
+        // V4 S10: app::toggle_file_search — the shared row in file mode (substring + the welcome
+        // page\'s fuzzy rule over the cached tree paths).
+        keyed(
+            act("Navigate/File", "File…", "Navigate", |s: &mut App, _tx: &mut Tx| {
+                toggle_file_search(s);
+            }),
+            "shift+mod+o",
+        )
+        .keys_first(),
+        // V4 S10: app::last_edit_location jumps back through nav_back to the newest point whose
+        // file is still an open tab (old app ⇧⌘⌫; mirrored in app.rs handle_command_key).
+        keyed(
+            act("Navigate/LastEditLocation", "Last Edit Location", "Navigate", |s: &mut App, _tx: &mut Tx| {
+                last_edit_location(s);
+            }),
+            "shift+mod+backspace",
+        )
+        .keys_first(),
+        // V4 S10: the old app\'s forward-for-edits; nav_forward replays later nav points.
+        act("Navigate/NextEditLocation", "Next Edit Location", "Navigate", |s: &mut App, _tx: &mut Tx| {
+            nav_forward(s);
+        }),
+        // V4 S10: app::step_method scans caret-relative lines for fn-style signatures (.rs /
+        // .rune documents only; ⌃⇧↓/↑ mirrored in app.rs handle_command_key).
+        keyed(
+            act("Navigate/NextMethod", "Next Method", "Navigate", |s: &mut App, _tx: &mut Tx| {
+                step_method(s, true);
+            }),
+            "ctrl+shift+down",
+        )
+        .keys_first(),
+        keyed(
+            act("Navigate/PrevMethod", "Previous Method", "Navigate", |s: &mut App, _tx: &mut Tx| {
+                step_method(s, false);
+            }),
+            "ctrl+shift+up",
+        )
+        .keys_first(),
+        // V4 S10: the Navigate-side bookmark rows (same handlers as Edit → Bookmarks; the old app
+        // lists them under both menus).
+        act("Navigate/ToggleBookmark", "Toggle Bookmark", "Navigate", |s: &mut App, _tx: &mut Tx| {
+            toggle_bookmark(s);
+        }),
+        act("Navigate/Bookmarks", "Bookmarks…", "Navigate", |s: &mut App, _tx: &mut Tx| {
+            show_bookmarks(s);
+        }),
+        // V4 S10: the old app\'s ⇧⇧ Search Everywhere — reuses the file-search row (substring +
+        // fuzzy pass over the cached tree; recents stay on the welcome page — approximation).
+        act("Navigate/SearchEverywhere", "Search Everywhere", "Navigate", |s: &mut App, _tx: &mut Tx| {
+            toggle_file_search(s);
+        }),
+        // ---- Code (group parity with the reference app; S10 bound every row that has a
+        // buffer-level approximation — app.rs handlers, pure buffer/tree operations) ----
+        // V4 S10: app::comment_lines — caret line(s) get/strike `// ` (`#` for toml/yaml/sh/py)
+        // through the editor model; the tests assert the resulting text.
+        act("Code/Comment", "Comment/Uncomment Line with Comment", "Code", |s: &mut App, _tx: &mut Tx| {
+            comment_lines(s, true);
+        }),
+        act("Code/Uncomment", "Uncomment Line", "Code", |s: &mut App, _tx: &mut Tx| {
+            comment_lines(s, false);
+        }),
+        // V4 S10: Find Usages — grep approximation via app::find_usages (opens the first textual
+        // definition hit, reports the scanned-file count; a real usage index is engine-blocked).
+        keyed(
+            act("Code/FindUsages", "Find Usages", "Code", |s: &mut App, _tx: &mut Tx| {
+                find_usages(s);
+            }),
+            "alt+f7",
+        ),
+        // V4 S10: Declaration mirrors the Navigate row (same handler; the old app lists both).
+        act("Code/GoToDeclaration", "Go to Declaration", "Code", |s: &mut App, _tx: &mut Tx| {
+            goto_declaration(s);
+        }),
+        // placeholder: needs a real formatter (no rustfmt-as-library in this shell — blocked,
+        // S10 report)
         act("Code/Reformat", "Reformat Code", "Code", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Code/QuickDocumentation", "Quick Documentation", "Code", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Code/ParameterInfo", "Parameter Info", "Code", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10: Quick Documentation — the doc-comment above the definition of the caret word,
+        // read off the cached tree and shown in the status line (no popup yet — approximation).
+        keyed(
+            act("Code/QuickDocumentation", "Quick Documentation", "Code", |s: &mut App, _tx: &mut Tx| {
+                crate::app::quick_documentation(s);
+            }),
+            "f1",
+        )
+        .keys_first(),
+        // V4 S10: Parameter Info — the innermost fn signature at/above the caret line (buffer
+        // text, no type inference — approximation).
+        act("Code/ParameterInfo", "Parameter Info", "Code", |s: &mut App, _tx: &mut Tx| {
+            crate::app::parameter_info(s);
+        }),
+        // V4 S10: the old app\'s editing rows, all pure-buffer handlers in app.rs.
+        act("Code/DuplicateLine", "Duplicate Line", "Code", |s: &mut App, _tx: &mut Tx| {
+            duplicate_line(s);
+        }),
+        act("Code/DeleteLine", "Delete Line", "Code", |s: &mut App, _tx: &mut Tx| {
+            delete_line(s);
+        }),
+        act("Code/MoveLineUp", "Move Line Up", "Code", |s: &mut App, _tx: &mut Tx| {
+            move_line(s, true);
+        }),
+        act("Code/MoveLineDown", "Move Line Down", "Code", |s: &mut App, _tx: &mut Tx| {
+            move_line(s, false);
+        }),
+        act("Code/SelectNextOccurrence", "Select Next Occurrence", "Code", |s: &mut App, _tx: &mut Tx| {
+            select_next_occurrence(s);
+        }),
+        act("Code/ShrinkSelection", "Shrink Selection", "Code", |s: &mut App, _tx: &mut Tx| {
+            shrink_or_expand_selection(s);
+        }),
+        // placeholder: needs a template/generator engine and an import parser (blocked, S10)
         act("Code/Generate", "Generate…", "Code", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         act("Code/OptimizeImports", "Optimize Imports", "Code", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        // ---- Refactor (group parity; placeholders — app.rs has no rename/extract handlers) ----
-        // placeholder: needs app::rename_symbol / app::extract_method (crates/ide-text has no
-        // symbol API; S5/S6 slices own these)
-        act("Refactor/Rename", "Rename…", "Refactor", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // ---- Refactor (S10: Rename… bound; the rest stay placeholders — crates/ide-text has
+        // no symbol/PSI API; extract/introduce/inline/move/safe-delete are recorded gaps) ----
+        // V4 S10: app::rename_symbol pre-fills the find query with the caret identifier; the
+        // buffer rename runs through Replace (Edit → Replace…). Cross-file rename is blocked.
+        keyed(
+            act("Refactor/Rename", "Rename…", "Refactor", |s: &mut App, _tx: &mut Tx| {
+                rename_symbol(s);
+            }),
+            "shift+f6",
+        ),
         act("Refactor/ExtractMethod", "Extract Method…", "Refactor", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         act("Refactor/IntroduceVariable", "Introduce Variable…", "Refactor", |_s: &mut App, _tx: &mut Tx| {})
             .enabled(false),
@@ -491,8 +693,13 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         act("Git/DeleteBranch", "Delete Branch…", "Git", |s: &mut App, _tx: &mut Tx| {
             crate::app::log_delete_branch(s)
         }),
-        // placeholder: needs app::git_reset_head / app::push_tags / app::create_patch
-        act("Git/ResetHead", "Reset HEAD…", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10 (stand-in): `Engine` has no reset API (blocked), so Reset HEAD… resets the
+        // *selected change* to HEAD through the real engine call `unstage` — documented, not a
+        // fabricated reset. No selection reports what to do.
+        act("Git/ResetHead", "Reset HEAD… (Unstage Selected)", "Git", |s: &mut App, _tx: &mut Tx| {
+            unstage_selected(s);
+        }),
+        // placeholder: Push Tags needs an engine push-tags port (blocked, S10 report)
         act("Git/PushTags", "Push Tags", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         MenuItem::separator().menu("Git"),
         // bindable: Branches… = show the Log panel whose branch tree is the branch browser
@@ -540,9 +747,11 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         // bindable: stage_all / refresh_changes are the Changes-tab refresh + Stage All actions
         act("Git/RefreshChanges", "Refresh Changes", "Git", |s: &mut App, _tx: &mut Tx| crate::app::refresh_changes(s)),
         act("Git/StageAll", "Stage All", "Git", |s: &mut App, _tx: &mut Tx| crate::app::stage_all(s)),
-        // placeholder: needs app::unstage_selected (engine.unstage exists; no app.rs wrapper —
-        // the single-file "Discard Edits" still wants an unstage + checkout path)
-        act("Git/DiscardEdits", "Discard Edits", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10: bound to app::rollback_selected (engine.discard on the selected change) — the
+        // old app\'s "Discard Edits" is exactly a single-file rollback; the toolbar keeps its row.
+        act("Git/DiscardEdits", "Discard Edits", "Git", |s: &mut App, _tx: &mut Tx| {
+            crate::app::rollback_selected(s);
+        }),
         // V4 S9-3: bound to the new app::discard_all_changes (old app "Discard All Changes…":
         // engine.discard over every App::changes rel path + refresh + console/notify).
         act("Git/DiscardAllChanges", "Discard All Changes…", "Git", |s: &mut App, _tx: &mut Tx| {
@@ -559,9 +768,23 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         act("Git/Skip", "Skip Commit", "Git", |s: &mut App, _tx: &mut Tx| crate::app::skip_operation_action(s)),
         // bindable: Annotate with Git Blame = Tools/Blame's handler, mirrored per the reference app
         act("Git/Blame", "Annotate with Git Blame", "Git", |s: &mut App, _tx: &mut Tx| crate::app::show_blame(s)),
-        // placeholder: needs app::git_clone / app::git_create_pr (no dialog handlers in app.rs)
+        // placeholder: Clone needs the welcome page's threaded clone relocated (blocked, S10)
         act("Git/Clone", "Clone…", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Git/CreatePullRequest", "Create Pull Request…", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10 (navigation): refresh_prs + the PR tab (real gh query); creating the PR itself is
+        // `gh pr create` on GitHub — the status line says so (engine create_pr: blocked).
+        act("Git/CreatePullRequest", "Create Pull Request…", "Git", |s: &mut App, _tx: &mut Tx| {
+            create_pull_request(s);
+        }),
+        // V4 S10: Git → History = the Log tab with a real engine re-read (refresh_log_panel).
+        act("Git/History", "Git/History", "Git", |s: &mut App, _tx: &mut Tx| {
+            git_history(s);
+        }),
+        // V4 S10 (weak, real engine query): refreshes the Log panel, then counts loaded commits
+        // whose rename-following history_path names the active file. A per-path log filter needs
+        // `LogFilter.paths` — blocked and reported; the row never fakes a result.
+        act("Git/ShowHistoryFile", "Show History for File", "Git", |s: &mut App, _tx: &mut Tx| {
+            show_history_for_file(s);
+        }),
         // ---- Log (S1b panel actions; submenu mirrors the reference app's Log group) ----
         MenuItem::submenu(
             "Log",
@@ -631,6 +854,10 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             s.active_bottom = "pr".into();
             crate::app::refresh_prs(s);
         }),
+        // V4 S10: Git Console — the bottom bar's Console tab (real engine-command log lines).
+        act("Tools/GitConsole", "Git Console", "Tools", |s: &mut App, _tx: &mut Tx| {
+            git_console(s);
+        }),
         // placeholder: needs app::open_terminal / app::http_client / app::database (the reference
         // app's Tools rows have no handler in app.rs)
         act("Tools/Terminal", "Terminal", "Tools", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
@@ -674,8 +901,16 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             act("Help/FindAction", "Find Action…", "Help", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
             "shift+mod+a",
         ),
-        // placeholder: needs app::keymap_reference (no keymap docs window)
-        act("Help/KeymapReference", "Keymap Reference", "Help", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S10: app::keymap_reference lists the first declared menu accelerators as a
+        // notification (no keymap docs window yet — recorded).
+        act("Help/KeymapReference", "Keymap Reference", "Help", |s: &mut App, _tx: &mut Tx| {
+            keymap_reference(s);
+        }),
+        // V4 S10: Latest Changes points at the in-repo change log (docs/v4-log.md) through the
+        // status line + console (no changelog window — recorded).
+        act("Help/LatestChanges", "Latest Changes", "Help", |s: &mut App, _tx: &mut Tx| {
+            latest_changes(s);
+        }),
     ]
 }
 
@@ -731,9 +966,10 @@ mod tests {
             tops_ref,
             ["File", "Edit", "View", "Navigate", "Code", "Refactor", "Git", "Tools", "Window", "Help"]
         );
-        // 36 original actions + the S3b additions + Git/DiscardAllChanges (S9), all top-level
-        // entries (submenus count once).
-        assert_eq!(actions.len(), 116, "{actions:?}");
+        // 36 original + S3b/S9 additions + the S10 batch-3 rows (File 3, Edit 3, View 5,
+        // Navigate 8, Code 7, Refactor 0, Git 2, Tools 1, Help 2 new top-level entries;
+        // submenus count once). All top-level entries (submenus count once).
+        assert_eq!(actions.len(), 146, "{actions:?}");
         let mut leaf_ids: Vec<&str> = Vec::new();
         let mut leaf_items: Vec<&MenuItem<App>> = Vec::new();
         leaves(&items, &mut leaf_items);
@@ -804,6 +1040,38 @@ mod tests {
             "Window/ReopenClosedTab",
             "Edit/Replace",
             "Git/DiscardAllChanges",
+            // S10 batch 3 (new rows; the converted ones keep their original ids above)
+            "File/ManageIDESettings",
+            "File/ExportSettings",
+            "File/ImportSettings",
+            "Edit/ColumnSelectionMode",
+            "Edit/ToggleBookmark",
+            "Edit/ShowBookmarks",
+            "View/EnterPresentation",
+            "View/ExitPresentation",
+            "View/ActiveToolWindow",
+            "View/Toolbar",
+            "View/StatusBar",
+            "Navigate/Symbol",
+            "Navigate/File",
+            "Navigate/LastEditLocation",
+            "Navigate/NextEditLocation",
+            "Navigate/NextMethod",
+            "Navigate/PrevMethod",
+            "Navigate/ToggleBookmark",
+            "Navigate/SearchEverywhere",
+            "Code/Uncomment",
+            "Code/DuplicateLine",
+            "Code/DeleteLine",
+            "Code/MoveLineUp",
+            "Code/MoveLineDown",
+            "Code/SelectNextOccurrence",
+            "Code/ShrinkSelection",
+            "Git/History",
+            "Git/ShowHistoryFile",
+            "Tools/GitConsole",
+            "Help/KeymapReference",
+            "Help/LatestChanges",
         ] {
             assert!(leaf_ids.contains(&want), "missing {want}: {leaf_ids:?}");
         }
@@ -827,7 +1095,7 @@ mod tests {
             assert_eq!(s.last_menu_action, item.item_id(), "action records its own id");
             fired += 1;
         }
-        assert_eq!(fired, 111, "enabled leaf count changed — update the floor test too");
+        assert_eq!(fired, 157, "enabled leaf count changed — update the floor test too");
         println!("[T-201] fired {fired} enabled actions of {} leaves, last={}", leaf_items.len(), s.last_menu_action);
     }
 
@@ -854,9 +1122,18 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(enabled >= 111, "enabled menu actions {enabled} < floor 111 (V4 S9)");
+        assert!(enabled >= 157, "enabled menu actions {enabled} < floor 157 (V4 S10; 178 = 60% line)");
         assert_eq!(groups.len(), 10, "ten app-defined top-level groups");
+        // Per-group enabled histogram (top-level id prefix; the Log submenu rows count under Log).
+        let mut per_group: std::collections::BTreeMap<&str, usize> = Default::default();
+        for item in &leaf_items {
+            if item.is_enabled() {
+                let g = item.item_id().split('/').next().unwrap_or("?");
+                *per_group.entry(g).or_default() += 1;
+            }
+        }
         println!("[S3b] floor ok: enabled={enabled} disabled={disabled} groups={}", groups.len());
+        println!("[S10] per-group enabled: {per_group:?}");
     }
 
     #[test]
