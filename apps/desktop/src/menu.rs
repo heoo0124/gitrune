@@ -2,9 +2,10 @@
 //! aligned with the reference app's groups — File, Edit, View, Navigate, Code, Refactor, Git,
 //! Tools, Window, Help — each action a closure over [`App`] and `&mut Tx` with a stable id
 //! (`View/ToggleSidebar`, `Git/Commit`, …). S3b filled the groups; S8b re-bound four placeholders
-//! (Git Merge…/Rebase…/Rollback…, Navigate Jump to Line…) to app.rs handlers: 108 enabled
+//! (Git Merge…/Rebase…/Rollback…, Navigate Jump to Line…) to app.rs handlers; S9 re-bound three
+//! more (Window Reopen Closed Tab, Edit Replace…, new Git Discard All Changes…) — 111 enabled
 //! actions (every one bound to an existing app.rs / engine.rs handler or a rune-native `Tx`
-//! call) plus 43 disabled placeholders that mirror old-app rows without a handler yet (Code /
+//! call) plus 41 disabled placeholders that mirror old-app rows without a handler yet (Code /
 //! Refactor are placeholders only; Build / Run stay unbuilt — no bindable handler exists).
 //!
 //! Installed pre-launch in `main.rs`: `App::new(spec).with_state(state)` then
@@ -221,8 +222,19 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             act("Edit/FindInFiles", "Find in Files…", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
             "shift+mod+f",
         ),
-        // placeholder: needs app::replace (the find bar has no replace row yet)
-        keyed(act("Edit/Replace", "Replace…", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false), "mod+alt+r"),
+        // V4 S9-2: bound to the factored-out replace path (app::open_replace + the same
+        // replace-field focus the ⌘⇧F branch of on_key performs). The key stays mod+alt+r;
+        // ⌘⇧F keeps working through the window key handler.
+        keyed(
+            act("Edit/Replace", "Replace…", "Edit", |s: &mut App, tx: &mut Tx| {
+                crate::app::open_replace(s);
+                if s.find_open && s.current().is_some() {
+                    tx.focus("replace-field", false);
+                }
+            }),
+            "mod+alt+r",
+        )
+        .keys_first(),
         // placeholder: needs app::find_usages / app::copy_reference / app::sort_lines
         act("Edit/CopyPath", "Copy Path", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         act("Edit/CopyReference", "Copy Reference", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
@@ -529,8 +541,13 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         act("Git/RefreshChanges", "Refresh Changes", "Git", |s: &mut App, _tx: &mut Tx| crate::app::refresh_changes(s)),
         act("Git/StageAll", "Stage All", "Git", |s: &mut App, _tx: &mut Tx| crate::app::stage_all(s)),
         // placeholder: needs app::unstage_selected (engine.unstage exists; no app.rs wrapper —
-        // "Discard Edits" semantics also want a checkout-file path)
+        // the single-file "Discard Edits" still wants an unstage + checkout path)
         act("Git/DiscardEdits", "Discard Edits", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S9-3: bound to the new app::discard_all_changes (old app "Discard All Changes…":
+        // engine.discard over every App::changes rel path + refresh + console/notify).
+        act("Git/DiscardAllChanges", "Discard All Changes…", "Git", |s: &mut App, _tx: &mut Tx| {
+            crate::app::discard_all_changes(s);
+        }),
         // V4 S8b: bindable — same handler as the Local Changes toolbar's Rollback… button
         // (rollback_selected discards `selected_change` through the new Engine::discard).
         act("Git/Rollback", "Rollback…", "Git", |s: &mut App, _tx: &mut Tx| crate::app::rollback_selected(s)),
@@ -633,8 +650,17 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
                 crate::app::close_doc(s, index);
             }
         }),
-        // placeholder: needs app::reopen_closed_tab (no closed-tab history)
-        act("Window/ReopenClosedTab", "Reopen Closed Tab", "Window", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S9-1: bound to app::reopen_closed_tab (S2-2's closure stack; the Tab Actions popup
+        // carries the same handler under key `tab-reopen`). ⇧⌘T is free — menu.rs only has mod+t
+        // (Git/UpdateProject) and no other 't' chord, and app.rs handle_command_key does not
+        // consume it.
+        keyed(
+            act("Window/ReopenClosedTab", "Reopen Closed Tab", "Window", |s: &mut App, _tx: &mut Tx| {
+                crate::app::reopen_closed_tab(s);
+            }),
+            "shift+mod+t",
+        )
+        .keys_first(),
         // ---- Help ----
         act("Help/About", "About GitRune", "Help", |_s: &mut App, _tx: &mut Tx| {
             let _ = rune::AboutPanel::new().name("GitRune").version(crate::version()).show();
@@ -705,8 +731,9 @@ mod tests {
             tops_ref,
             ["File", "Edit", "View", "Navigate", "Code", "Refactor", "Git", "Tools", "Window", "Help"]
         );
-        // 36 original actions + the S3b additions, all top-level entries (submenus count once).
-        assert_eq!(actions.len(), 115, "{actions:?}");
+        // 36 original actions + the S3b additions + Git/DiscardAllChanges (S9), all top-level
+        // entries (submenus count once).
+        assert_eq!(actions.len(), 116, "{actions:?}");
         let mut leaf_ids: Vec<&str> = Vec::new();
         let mut leaf_items: Vec<&MenuItem<App>> = Vec::new();
         leaves(&items, &mut leaf_items);
@@ -773,6 +800,10 @@ mod tests {
             "Code/Comment",
             "Refactor/Rename",
             "Help/Website",
+            // S9 re-binds + the new Git row
+            "Window/ReopenClosedTab",
+            "Edit/Replace",
+            "Git/DiscardAllChanges",
         ] {
             assert!(leaf_ids.contains(&want), "missing {want}: {leaf_ids:?}");
         }
@@ -796,7 +827,7 @@ mod tests {
             assert_eq!(s.last_menu_action, item.item_id(), "action records its own id");
             fired += 1;
         }
-        assert_eq!(fired, 108, "enabled leaf count changed — update the floor test too");
+        assert_eq!(fired, 111, "enabled leaf count changed — update the floor test too");
         println!("[T-201] fired {fired} enabled actions of {} leaves, last={}", leaf_items.len(), s.last_menu_action);
     }
 
@@ -823,7 +854,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(enabled >= 108, "enabled menu actions {enabled} < floor 108 (V4 S8b)");
+        assert!(enabled >= 111, "enabled menu actions {enabled} < floor 111 (V4 S9)");
         assert_eq!(groups.len(), 10, "ten app-defined top-level groups");
         println!("[S3b] floor ok: enabled={enabled} disabled={disabled} groups={}", groups.len());
     }

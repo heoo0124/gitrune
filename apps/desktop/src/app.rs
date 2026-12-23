@@ -278,6 +278,11 @@ pub struct App {
     pub recent_menu: MenuState,
     /// Index into `recents` of the row whose `⋮` menu is the `MenuState`'s trigger.
     pub recent_menu_index: usize,
+    /// V4 S9-7 (old app "Remove from Recent Projects…"): the recent-project index whose Remove
+    /// row is armed for confirmation. The first click only arms it (the popup row turns into
+    /// `Confirm Remove`); a click while armed performs the removal and clears it. Any other
+    /// row's Remove arms itself instead, and [`remove_recent`]'s success path clears it.
+    pub recent_remove_pending: Option<usize>,
     // —— Settings window state (T-203; the T-007 probe page bound to the real app) ——
     /// Selected settings category id (`appearance`, `editor`, …).
     pub settings_selected: &'static str,
@@ -324,8 +329,9 @@ pub struct App {
     /// Whether the bottom-right notification popover is open (S6-2).
     pub notifications_open: bool,
     // —— Bottom panel: Console + Worktrees tabs (V4 gap §2.4 / S8a) ——
-    /// Git console lines (S8a): `(HH:MM, text)` oldest first, capped at [`CONSOLE_CAP`] by
-    /// [`console_log`] (old app's `AXApplicationLog "Git console"`, old-06 AX [269]-[273]).
+    /// Git console lines (S8a): `(HH:MM:SS, text)` oldest first, capped at [`CONSOLE_CAP`] by
+    /// [`console_log`] (old app's `AXApplicationLog "Git console"`, old-06 AX [269]-[273]; the
+    /// `HH:MM:SS` stamp width is S9-4).
     pub console_lines: Vec<(String, String)>,
     /// Worktrees listed by the Worktrees tab (S8a): `(path, short branch or None, is_current)`
     /// from [`Engine::worktrees`] via [`refresh_worktrees`] (old app `old-05` AX [268]-[277]).
@@ -436,6 +442,7 @@ impl App {
             clone_running: false,
             recent_menu: MenuState::new(),
             recent_menu_index: 0,
+            recent_remove_pending: None,
             settings_selected: "appearance",
             settings_font_size: 13.0,
             settings_tab_size: 4,
@@ -1724,6 +1731,23 @@ fn log_commit_list(s: &App, k: &Kit) -> El {
                 .color(lane_color(cell.lane)),
             );
         }
+        // Ref badges (V4 S9-5, S1b self-reported gap): the old app's `origin` / `rune-v3` style
+        // chips between the short hash and the summary. One rounded pill per `commit.refs`
+        // entry, coloured through the lane palette (`lane_color` variants by ref index).
+        let mut refs_row = row().key(format!("log-row-{i}-refs")).gap(4.0).items_center();
+        for (j, reference) in commit.refs.iter().enumerate() {
+            let color = lane_color(j);
+            refs_row = refs_row.child(
+                row()
+                    .key(format!("log-row-{i}-ref-{j}"))
+                    .h(16.0)
+                    .px(5.0)
+                    .radius(4.0)
+                    .fill(color.alpha(0.18))
+                    .items_center()
+                    .child(text(reference.clone()).font(k.ty.small).color(color)),
+            );
+        }
         list = list.child(
             row()
                 .key(format!("log-row-{i}"))
@@ -1738,6 +1762,7 @@ fn log_commit_list(s: &App, k: &Kit) -> El {
                 .child(
                     text(commit.short_id.clone()).key(format!("log-row-{i}-id")).font(k.ty.mono).color(k.c.text_muted),
                 )
+                .child(refs_row)
                 .child(
                     text(commit.summary.clone())
                         .key(format!("log-row-{i}-summary"))
@@ -1846,6 +1871,11 @@ fn log_detail_pane(s: &App, k: &Kit) -> El {
                 .gap(8.0)
                 .items_center()
                 .child(
+                    // V4 S9-6 (decision): the hash copy stays a `status_message` report. Rune's
+                    // clipboard is a request/complete model (the app answers a paste *request*,
+                    // there is no direct write API), and `Tx` at handler time offers no
+                    // clipboard-write call — so a real ⌘C hand-off here is not achievable
+                    // without a framework-side request path; recorded as a residual gap.
                     Button::new(commit.short_id.clone())
                         .variant(ButtonVariant::Ghost)
                         .on_press(move |s: &mut App| s.status_message = format!("Copied {}", commit.id))
@@ -3018,6 +3048,14 @@ pub fn open_find(s: &mut App) {
     refind(s);
 }
 
+/// Edit → Replace… (V4 S9-2): the S2-3 replace path, factored out of `on_key`'s ⌘⇧F branch so
+/// the native menu can bind it too. Opens the find bar (its Replace row is part of it); the
+/// caller parks the caret with `tx.focus("replace-field", false)` because `&mut Tx` lives at
+/// the call site (menu closure / key handler), exactly like the ⌘⇧F branch in [`on_key`].
+pub fn open_replace(s: &mut App) {
+    open_find(s);
+}
+
 /// Closes the find bar and clears its matches (Escape / Close button).
 pub fn close_find(s: &mut App) {
     s.find_open = false;
@@ -3315,6 +3353,44 @@ pub fn rollback_selected(s: &mut App) {
         Err(error) => {
             s.status_message = format!("Rollback failed: {error}");
             console_log(s, &format!("Rollback failed: {error}"));
+        }
+    }
+}
+
+/// Git → `Discard All Changes…` (V4 S9-3, the old app's "Discard Edits" semantics applied to
+/// the whole Local Changes list): feeds every `App::changes` rel path to `Engine::discard`
+/// (tracked files restored from the index/HEAD, untracked ones deleted), then refreshes.
+/// Guards: no project and an empty change list both report through `status_message` without
+/// touching the tree; a failure logs to the console like the other engine paths.
+pub fn discard_all_changes(s: &mut App) {
+    if s.engine.root().is_none() {
+        s.status_message = "No project open".into();
+        return;
+    }
+    if s.changes.is_empty() {
+        s.status_message = "No changes to discard".into();
+        return;
+    }
+    let root = s.engine.root().map(|p| p.to_path_buf()).unwrap_or_default();
+    let paths: Vec<PathBuf> = s.changes.iter().map(|c| root.join(&c.rel_path)).collect();
+    let count = paths.len();
+    match s.engine.discard(&paths) {
+        Ok(()) => {
+            refresh_changes(s);
+            // Same preview reset a single rollback takes (S4/S8b): the discarded rows' diffs
+            // are gone, so drop back to the list/editor state.
+            s.preview_change = None;
+            s.diff_preview = DiffState::default();
+            s.preview_empty = true;
+            if s.selected_change.is_none() && s.centre == CentreView::Diff {
+                s.centre = CentreView::Editor;
+            }
+            notify(s, &format!("Discarded {count} change(s)"));
+            s.status_message = format!("Discarded {count} change(s)");
+        }
+        Err(error) => {
+            s.status_message = format!("Discard failed: {error}");
+            console_log(s, &format!("Discard failed: {error}"));
         }
     }
 }
@@ -4120,9 +4196,27 @@ fn welcome(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                             .on_select(move |s: &mut App| reveal_recent(s, i)),
                     )
                     .item(
-                        MenuItem::new("Remove from Recent Projects…")
-                            .key(format!("recent-menu-{i}-remove"))
-                            .on_select(move |s: &mut App| remove_recent(s, i)),
+                        // V4 S9-7 (old app's confirm): the first click ARMS the removal — the row
+                        // re-renders as `Confirm Remove` (popup closes like any pick) — and the
+                        // next click on this row performs it. A different row's Remove arms that
+                        // row instead (only one pending index at a time).
+                        MenuItem::new(if s.recent_remove_pending == Some(i) {
+                            "Confirm Remove"
+                        } else {
+                            "Remove from Recent Projects…"
+                        })
+                        .key(format!("recent-menu-{i}-remove"))
+                        .on_select(move |s: &mut App| {
+                            if s.recent_remove_pending == Some(i) {
+                                s.recent_remove_pending = None;
+                                remove_recent(s, i);
+                            } else {
+                                s.recent_remove_pending = Some(i);
+                                if let Some(r) = s.recents.get(i) {
+                                    s.status_message = format!("Press Remove again to confirm removing {}", r.name);
+                                }
+                            }
+                        }),
                     )
                     .min_width(240.0)
                     .build(k, layer)
@@ -4183,15 +4277,15 @@ pub const NOTIFY_CAP: usize = 20;
 /// Cap on [`App::console_lines`] (V4 S8a): the oldest line is dropped when it overflows.
 pub const CONSOLE_CAP: usize = 200;
 
-/// Appends one Git-console line (V4 S8a): `(clock_hhmm(), msg)` with the same `HH:MM` stamp the
-/// old app's console rows carry (`19:50:31 Create branch rune-v4` — the reference prints seconds,
-/// [`clock_hhmm`] the app already has prints `HH:MM`, recorded as a residual gap). Capped at
-/// [`CONSOLE_CAP`], oldest dropped.
+/// Appends one Git-console line (V4 S8a): `(clock_hhmmss(), msg)`. V4 S9-4 upgraded the stamp
+/// to `HH:MM:SS` to match the old app's console rows (`19:50:31 Create branch rune-v4` — S8a
+/// had recorded the seconds as a residual gap; [`clock_hhmm`] itself stays `HH:MM` for the
+/// status bar). Capped at [`CONSOLE_CAP`], oldest dropped.
 pub fn console_log(s: &mut App, msg: &str) {
     if s.console_lines.len() >= CONSOLE_CAP {
         s.console_lines.remove(0);
     }
-    s.console_lines.push((clock_hhmm(), msg.to_string()));
+    s.console_lines.push((clock_hhmmss(), msg.to_string()));
 }
 
 /// `Clear All` (V4 S8a, old-06 AX [268]): empties the Git console.
@@ -4272,6 +4366,16 @@ pub fn clock_hhmm() -> String {
             + 8 * 3600;
     let tod = secs.rem_euclid(86_400);
     format!("{:02}:{:02}", tod / 3600, (tod % 3600) / 60)
+}
+
+/// `HH:MM:SS` from the same +08:00 wall-clock convention as [`clock_hhmm`] (V4 S9-4): the
+/// Git-console stamps match the old app's `19:50:31 …` rows; the status bar keeps `HH:MM`.
+pub fn clock_hhmmss() -> String {
+    let secs =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+            + 8 * 3600;
+    let tod = secs.rem_euclid(86_400);
+    format!("{:02}:{:02}:{:02}", tod / 3600, (tod % 3600) / 60, tod % 60)
 }
 
 /// The status bar row at the very bottom of the workbench (V4 gap §2.6 / S6-1), the old app's
@@ -8540,9 +8644,21 @@ mod tests {
         assert!(reveal.iter().any(|t| t.contains("Show in Finder")), "Show in Finder label: {reveal:?}");
 
         // Remove 项绑到 RecentProjects::remove：删后列表剩 1，磁盘 recent.json 同步。
+        // V4 S9-7: two-phase confirm — the first pick only ARMS (`Confirm Remove` re-labels the
+        // row), nothing is deleted; the second pick (menu reopened) performs the removal.
         let recent_json = rt.state.engine.recents_dir().join("recent.json");
-        rt.try_click("recent-menu-0-remove").expect("pick remove");
+        rt.try_click("recent-menu-0-remove").expect("pick remove (arm)");
         settle(&mut rt);
+        assert_eq!(rt.state.recent_remove_pending, Some(0), "first click arms row 0");
+        assert_eq!(rt.state.recents.len(), 2, "arming deletes nothing");
+        assert!(rt.state.status_message.contains("Press Remove again to confirm"), "{:?}", rt.state.status_message);
+        rt.try_click("recent-menu-0").expect("reopen the menu");
+        settle(&mut rt);
+        let armed = texts_under(&live_elements(&rt), "recent-menu-0-remove");
+        assert!(armed.iter().any(|t| t.contains("Confirm Remove")), "armed row re-labels: {armed:?}");
+        rt.try_click("recent-menu-0-remove").expect("pick remove (confirm)");
+        settle(&mut rt);
+        assert_eq!(rt.state.recent_remove_pending, None, "confirming clears the arm");
         assert_eq!(rt.state.recents.len(), 1, "one recent removed");
         assert_eq!(rt.state.recents[0].name, "alpha-kit", "the survivor is the other row");
         let on_disk = std::fs::read_to_string(&recent_json).unwrap();
@@ -8994,5 +9110,178 @@ mod tests {
         assert!(s.jump_line_open, "the action toggles the row open");
         assert!(fire_menu(&mut s, "Navigate/JumpToLine"), "and back");
         assert!(!s.jump_line_open);
+    }
+
+    // ---- V4 S9: white-pick polish ----
+
+    /// S9 test 1: `Window/ReopenClosedTab` and `Edit/Replace` became enabled bindings (S9-1 /
+    /// S9-2). Firing records the id; the reopen restores a closed tab's buffer and the replace
+    /// row opens the find bar for the active document.
+    #[test]
+    fn menu_reopen_and_replace_fire() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s9-menu");
+        open_file(&mut rt.state, &src);
+        settle(&mut rt);
+        // S9-2: Edit → Replace… opens the bar (the menu-side tx.focus of replace-field is a
+        // headless no-op; the state half is what is observable here).
+        assert!(fire_menu(&mut rt.state, "Edit/Replace"), "Edit/Replace is enabled since S9");
+        assert_eq!(rt.state.last_menu_action, "Edit/Replace", "the action records its id");
+        assert!(rt.state.find_open, "Replace… opened the find bar");
+
+        // S9-1: close the tab, then Reopen Closed Tab restores it from the closure stack.
+        rt.state.find_open = false;
+        let rel = rt.state.open_docs[0].rel.clone();
+        close_doc(&mut rt.state, 0);
+        assert!(rt.state.open_docs.is_empty(), "tab closed");
+        assert!(fire_menu(&mut rt.state, "Window/ReopenClosedTab"), "Window/ReopenClosedTab is enabled");
+        assert_eq!(rt.state.last_menu_action, "Window/ReopenClosedTab");
+        assert_eq!(rt.state.open_docs.len(), 1, "the tab reopened");
+        assert_eq!(rt.state.open_docs[0].rel, rel, "same document");
+        assert_eq!(rt.state.status_message, format!("Reopened {rel}"));
+
+        // Empty closure stack reports instead of failing.
+        rt.state.last_closed_docs.clear();
+        assert!(fire_menu(&mut rt.state, "Window/ReopenClosedTab"), "still invokable");
+        assert_eq!(rt.state.status_message, "No recently closed tab");
+    }
+
+    /// S9 test 2: `discard_all_changes` restores every Local Changes entry through
+    /// `Engine::discard` (modified file back to disk-HEAD content, untracked file deleted),
+    /// refreshes, notifies, and guards the empty / no-project states.
+    #[test]
+    fn discard_all_restores_tree() {
+        let (_tmp, repo, mut rt) = changes_runtime("s9-discard");
+        refresh_changes(&mut rt.state);
+        let listed: Vec<String> = rt.state.changes.iter().map(|c| c.rel_path.clone()).collect();
+        assert_eq!(listed, vec!["a.txt".to_owned(), "new.txt".to_owned()], "fixture changes: {listed:?}");
+
+        discard_all_changes(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "one\n", "modified file restored");
+        assert!(!repo.join("new.txt").exists(), "untracked file removed");
+        assert!(rt.state.changes.is_empty(), "tree clean after discard: {:?}", rt.state.changes);
+        assert_eq!(rt.state.status_message, "Discarded 2 change(s)", "{:?}", rt.state.status_message);
+        assert!(
+            rt.state.console_lines.iter().any(|(_, m)| m == "Discarded 2 change(s)"),
+            "console logged it: {:?}",
+            rt.state.console_lines
+        );
+
+        // Empty list: report, do not touch anything.
+        discard_all_changes(&mut rt.state);
+        assert_eq!(rt.state.status_message, "No changes to discard");
+
+        // No project: guarded before the engine call.
+        let mut bare = App::new(std::env::temp_dir().join("gitrune-s9-discard-bare"));
+        discard_all_changes(&mut bare);
+        assert_eq!(bare.status_message, "No project open");
+
+        // The menu row is bound to the same handler.
+        std::fs::write(repo.join("a.txt"), "dirty again\n").unwrap();
+        refresh_changes(&mut rt.state);
+        assert!(fire_menu(&mut rt.state, "Git/DiscardAllChanges"), "Git/DiscardAllChanges is enabled");
+        assert_eq!(rt.state.status_message, "Discarded 1 change(s)", "{:?}", rt.state.status_message);
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "one\n", "restored again");
+    }
+
+    /// S9 test 3: Log rows render one badge per `commit.refs` entry (S1b self-reported gap):
+    /// keys `log-row-<i>-ref-<j>` before the summary, texts carrying `main` / `tag: …` / `HEAD`
+    /// like the old app's `origin & rune-v3` chips.
+    #[test]
+    fn log_rows_show_ref_badges() {
+        let (_tmp, repo, mut rt) = changes_runtime("s9-refs");
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "ref head"]);
+        git(&repo, &["tag", "v9-badge"]);
+        rt.try_click("t-log").unwrap();
+        settle(&mut rt);
+        assert_eq!(rt.state.log.len(), 2, "two commits: {:?}", rt.state.log.len());
+        let refs0 = rt.state.log[0].refs.clone();
+        assert!(refs0.iter().any(|r| r == "HEAD"), "HEAD decoration present: {refs0:?}");
+        assert!(refs0.iter().any(|r| r == "main"), "branch decoration present: {refs0:?}");
+        assert!(refs0.iter().any(|r| r == "tag: v9-badge"), "tag decoration present: {refs0:?}");
+
+        let els = live_elements(&rt);
+        let ks = keys(&els);
+        for j in 0..refs0.len() {
+            let key = format!("log-row-0-ref-{j}");
+            assert!(ks.iter().any(|k| k == &key), "missing badge key {key}: {ks:?}");
+        }
+        // No badges on the older row (no refs point at it).
+        assert!(!ks.iter().any(|k| k == "log-row-1-ref-0"), "row 1 has no refs: {:?}", rt.state.log[1].refs);
+        let row_texts = texts_under(&els, "log-row-0");
+        for want in ["HEAD", "main", "tag: v9-badge"] {
+            assert!(row_texts.iter().any(|t| t.contains(want)), "badge text {want:?} missing: {row_texts:?}");
+        }
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    /// S9 test 4: console stamps print seconds (`19:50:31` width, old-06 AX rows); the status
+    /// bar clock stays `HH:MM`.
+    #[test]
+    fn console_lines_have_seconds() {
+        let mut s = App::new(std::env::temp_dir().join("gitrune-s9-console-seconds"));
+        console_log(&mut s, "Create branch rune-v4");
+        let stamp = &s.console_lines[0].0;
+        let bytes = stamp.as_bytes();
+        assert_eq!(bytes.len(), 8, "HH:MM:SS width: {stamp:?}");
+        assert!(
+            bytes[..2].iter().all(|b| b.is_ascii_digit())
+                && bytes[2] == b':'
+                && bytes[3..5].iter().all(|b| b.is_ascii_digit())
+                && bytes[5] == b':'
+                && bytes[6..].iter().all(|b| b.is_ascii_digit()),
+            "HH:MM:SS shape: {stamp:?}"
+        );
+        let hour: u32 = stamp[..2].parse().unwrap();
+        let min: u32 = stamp[3..5].parse().unwrap();
+        let sec: u32 = stamp[6..].parse().unwrap();
+        assert!(hour < 24 && min < 60 && sec < 60, "plausible clock: {stamp}");
+        // The status-clock formatter is untouched (S6-1): HH:MM.
+        assert_eq!(clock_hhmm().len(), 5, "status clock stays HH:MM");
+    }
+
+    /// S9 test 5: the welcome row's Remove is two-phase (old app "Remove from Recent
+    /// Projects…" confirm): the first pick arms `recent_remove_pending` and deletes nothing,
+    /// the row re-labels `Confirm Remove`, a re-arm moves to the clicked row, and the second
+    /// pick on the armed row performs the removal.
+    #[test]
+    fn welcome_remove_needs_confirm() {
+        let (_tmp, app) = welcome_fixture("confirm");
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        settle(&mut rt);
+        assert_eq!(rt.state.recent_remove_pending, None, "nothing armed initially");
+
+        // Phase 1: arm row 0 — nothing is deleted, the list and disk stay intact.
+        rt.try_click("recent-menu-0").expect("open row 0 menu");
+        settle(&mut rt);
+        rt.try_click("recent-menu-0-remove").expect("pick remove (arm)");
+        settle(&mut rt);
+        assert_eq!(rt.state.recent_remove_pending, Some(0), "row 0 armed");
+        assert_eq!(rt.state.recents.len(), 2, "arming deletes nothing");
+        assert!(rt.state.status_message.contains("Press Remove again to confirm"), "{:?}", rt.state.status_message);
+
+        // A different row arms itself instead — the pending slot is single.
+        rt.try_click("recent-menu-1").expect("open row 1 menu");
+        settle(&mut rt);
+        rt.try_click("recent-menu-1-remove").expect("pick remove (arm row 1)");
+        settle(&mut rt);
+        assert_eq!(rt.state.recent_remove_pending, Some(1), "arm moved to row 1");
+        assert_eq!(rt.state.recents.len(), 2, "still nothing deleted");
+
+        // Phase 2: the armed row's second pick removes it (row 1 = alpha-kit).
+        let recent_json = rt.state.engine.recents_dir().join("recent.json");
+        rt.try_click("recent-menu-1").expect("reopen row 1 menu");
+        settle(&mut rt);
+        let armed = texts_under(&live_elements(&rt), "recent-menu-1-remove");
+        assert!(armed.iter().any(|t| t.contains("Confirm Remove")), "armed re-label: {armed:?}");
+        rt.try_click("recent-menu-1-remove").expect("pick Confirm Remove");
+        settle(&mut rt);
+        assert_eq!(rt.state.recent_remove_pending, None, "confirm clears the arm");
+        assert_eq!(rt.state.recents.len(), 1, "row 1 removed");
+        assert_eq!(rt.state.recents[0].name, "shop-backend", "the armed row was the survivor's pair");
+        let on_disk = std::fs::read_to_string(&recent_json).unwrap();
+        assert!(!on_disk.contains("alpha-kit"), "recent.json updated: {on_disk}");
+        assert!(rt.state.status_message.contains("Removed"), "{:?}", rt.state.status_message);
     }
 }
