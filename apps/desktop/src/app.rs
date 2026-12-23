@@ -364,6 +364,44 @@ pub struct App {
     /// The shared input row is in **file** search mode (S10 Navigate → File…): the needle matches
     /// cached tree paths (welcome-page fuzzy + substring), definitions only as a fallback.
     pub file_mode: bool,
+    // —— Menu batch 4 (V4 gap §2.3 / S11) ——
+    /// Recently opened files (S11 recipe 1, View → Recent Files): `(rel, opened at ms)`, newest
+    /// first, deduplicated and capped at 15 by [`note_recent_file`]; `open_file` touches it.
+    pub recent_files_cache: Vec<(String, f64)>,
+    /// Whether the `Recent Files` popup is showing (S11 recipe 1).
+    pub recent_files_open: bool,
+    /// Whether the `Recent Locations` popup is showing (S11 recipe 1): it renders the
+    /// [`App::nav_back`] stack — the locations the Back/Forward history has visited.
+    pub recent_locations_open: bool,
+    /// Whether the `Find in Files` panel is showing (S11 recipe 3).
+    pub find_files_open: bool,
+    /// Needle field of the Find-in-Files panel (S11 recipe 3).
+    pub find_files_edit: TextEdit,
+    /// Scan hits `(rel, line 1-based, trimmed text)`, capped at 200 (S11 recipe 3 / 5).
+    pub find_files_hits: Vec<(String, usize, String)>,
+    /// Find-in-Files failure text (empty = ok) — no project / empty needle.
+    pub find_files_error: String,
+    /// Panel heading: `Find in Files` or `Usages of <word>` (S11 recipes 3 + 5 share the panel).
+    pub find_files_title: String,
+    /// Whether the `File Properties` popup is showing (S11 recipe 4).
+    pub file_props_open: bool,
+    /// `(label, value)` rows collected when the properties popup opens (S11 recipe 4).
+    pub file_props_rows: Vec<(String, String)>,
+    /// View → Goto Column (S11 recipe 6): show the caret column in the status bar (`status-column`).
+    pub show_column: bool,
+    /// Whether the minimal HTTP Client panel is showing (S11 recipe 8).
+    pub http_open: bool,
+    /// URL field of the HTTP panel (S11 recipe 8).
+    pub http_url_edit: TextEdit,
+    /// First 40 lines of the last `curl -s -m 5` run (S11 recipe 8; only on user click).
+    pub http_response: Vec<String>,
+    /// Whether the Rename-File popup is showing (S11 recipe 10).
+    pub rename_open: bool,
+    /// New-name field of the Rename-File popup (S11 recipe 10).
+    pub rename_edit: TextEdit,
+    /// The shared input row is in **Find Action** mode (S11, Help → Find Action…): Go invokes the
+    /// first enabled menu leaf whose id or title matches the needle (substring, case-insensitive).
+    pub action_mode: bool,
 }
 
 impl App {
@@ -491,6 +529,23 @@ impl App {
             statusbar_visible: true,
             symbol_mode: false,
             file_mode: false,
+            recent_files_cache: Vec::new(),
+            recent_files_open: false,
+            recent_locations_open: false,
+            find_files_open: false,
+            find_files_edit: TextEdit::default(),
+            find_files_hits: Vec::new(),
+            find_files_error: String::new(),
+            find_files_title: String::new(),
+            file_props_open: false,
+            file_props_rows: Vec::new(),
+            show_column: false,
+            http_open: false,
+            http_url_edit: TextEdit::default(),
+            http_response: Vec::new(),
+            rename_open: false,
+            rename_edit: TextEdit::default(),
+            action_mode: false,
         }
     }
 
@@ -581,6 +636,21 @@ pub fn open_project(s: &mut App, path: &Path) {
             // paths, symbol mode belongs to the previous project's tree).
             s.symbol_mode = false;
             s.bookmarks.clear();
+            // V4 S11: per-project reset for the batch-4 state (recent files/locations, panels
+            // and popovers all describe the previous project).
+            s.recent_files_cache.clear();
+            s.recent_files_open = false;
+            s.recent_locations_open = false;
+            s.find_files_open = false;
+            s.find_files_hits.clear();
+            s.find_files_error.clear();
+            s.find_files_title.clear();
+            s.file_props_open = false;
+            s.file_props_rows.clear();
+            s.http_open = false;
+            s.http_response.clear();
+            s.rename_open = false;
+            s.action_mode = false;
             s.blame_lines.clear();
             s.blame_rel.clear();
             s.blame_error.clear();
@@ -2845,6 +2915,8 @@ pub fn open_file(s: &mut App, abs: &Path) {
         s.active_doc = index;
         s.centre = CentreView::Editor;
         s.status_message.clear();
+        // V4 S11: activating a tab counts as using the file — refresh the Recent Files cache.
+        note_recent_file(s, &rel);
         // V4 S5: Options → Always Select Opened File reveals the activated tab in the tree.
         if s.tree_follow_opened {
             let r = s.open_docs[index].rel.clone();
@@ -2855,7 +2927,7 @@ pub fn open_file(s: &mut App, abs: &Path) {
     push_nav(s);
     s.open_docs.push(OpenDoc {
         abs: abs.to_path_buf(),
-        rel,
+        rel: rel.clone(),
         code: TextEdit::new(loaded.text),
         encoding: loaded.encoding,
         has_bom: loaded.has_bom,
@@ -2865,6 +2937,8 @@ pub fn open_file(s: &mut App, abs: &Path) {
     s.centre = CentreView::Editor;
     refind(s);
     s.status_message.clear();
+    // V4 S11 recipe 1: newest first, dedup, cap 15 (the old app's Recent Files popup list).
+    note_recent_file(s, &rel);
     // V4 S5: Options → Always Select Opened File reveals the freshly opened file in the tree.
     if s.tree_follow_opened {
         let r = s.open_docs[s.active_doc].rel.clone();
@@ -3767,6 +3841,28 @@ pub fn show_bookmarks(s: &mut App) {
     notify(s, &format!("Bookmarks: {}", s.bookmarks.join(", ")));
 }
 
+/// V4 S11 recipe 2: Edit → Next/Previous Bookmark — cycles [`App::bookmarks`] and opens the
+/// next/previous bookmarked file (wrapping; from no bookmark position Next starts at the first,
+/// Previous at the last). File granularity: caret-precise bookmarks would need a per-line model
+/// (recorded gap — `toggle_bookmark` stores rel paths only).
+pub fn step_bookmark(s: &mut App, forward: bool) {
+    if s.bookmarks.is_empty() {
+        s.status_message = "No bookmarks — Toggle Bookmark (F3) stores the active file".into();
+        return;
+    }
+    let pos = s.current().and_then(|d| s.bookmarks.iter().position(|b| *b == d.rel));
+    let next = match pos {
+        Some(i) if forward => (i + 1) % s.bookmarks.len(),
+        Some(i) => (i + s.bookmarks.len() - 1) % s.bookmarks.len(),
+        None if forward => 0,
+        None => s.bookmarks.len() - 1,
+    };
+    let rel = s.bookmarks[next].clone();
+    if open_by_rel(s, &rel) {
+        s.status_message = format!("Bookmark {}/{}: {rel}", next + 1, s.bookmarks.len());
+    }
+}
+
 /// Whether a line looks like a function signature (Next/Previous Method heuristic, S10).
 fn looks_like_method(line: &str) -> bool {
     let t = line.trim_start();
@@ -4094,6 +4190,9 @@ pub fn jump_line_commit(s: &mut App) -> bool {
         file_search_go(s)
     } else if s.symbol_mode {
         symbol_search_go(s)
+    } else if s.action_mode {
+        // V4 S11: the shared row in Find Action mode runs the menu-action finder.
+        find_action_go(s)
     } else {
         jump_line_go(s)
     }
@@ -4104,6 +4203,7 @@ fn close_search_row(s: &mut App) {
     s.jump_line_open = false;
     s.symbol_mode = false;
     s.file_mode = false;
+    s.action_mode = false;
     s.jump_line_edit = TextEdit::default();
 }
 
@@ -4191,6 +4291,16 @@ pub fn close_project(s: &mut App) {
     s.find_matches.clear();
     s.find_active = None;
     s.bookmarks.clear();
+    // V4 S11: the recent-file cache and every batch-4 panel belong to the closed project.
+    s.recent_files_cache.clear();
+    s.recent_files_open = false;
+    s.recent_locations_open = false;
+    s.find_files_open = false;
+    s.find_files_hits.clear();
+    s.file_props_open = false;
+    s.http_open = false;
+    s.rename_open = false;
+    s.action_mode = false;
     s.status_message = "Project closed".into();
 }
 
@@ -4754,6 +4864,9 @@ fn jump_line_row(s: &App, k: &Kit) -> El {
             "Jump to File"
         } else if s.symbol_mode {
             "Go to Symbol"
+        } else if s.action_mode {
+            // V4 S11: Help → Find Action… reuses the shared row (action-mode router).
+            "Find Action"
         } else {
             "Jump to Line"
         })
@@ -4763,6 +4876,8 @@ fn jump_line_row(s: &App, k: &Kit) -> El {
                     "File name"
                 } else if s.symbol_mode {
                     "Symbol or file"
+                } else if s.action_mode {
+                    "Action name"
                 } else {
                     "Line number"
                 })
@@ -4770,6 +4885,8 @@ fn jump_line_row(s: &App, k: &Kit) -> El {
                     "Path or fuzzy name"
                 } else if s.symbol_mode {
                     "Symbol or file name"
+                } else if s.action_mode {
+                    "Type an action name"
                 } else {
                     "Line number"
                 })
@@ -5385,6 +5502,562 @@ pub fn clock_hhmmss() -> String {
     format!("{:02}:{:02}:{:02}", tod / 3600, (tod % 3600) / 60, tod % 60)
 }
 
+// ================= V4 S11 (menu batch 4, V4 gap §2.3) =================
+
+/// Records an opened file in [`App::recent_files_cache`] (S11 recipe 1): dedup by rel, newest
+/// first, capped at 15. `open_file` calls it on every success path.
+pub fn note_recent_file(s: &mut App, rel: &str) {
+    s.recent_files_cache.retain(|(r, _)| r != rel);
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64() * 1000.0)
+        .unwrap_or(0.0);
+    s.recent_files_cache.insert(0, (rel.to_owned(), now_ms));
+    s.recent_files_cache.truncate(15);
+}
+
+/// View → Recent Files (S11 recipe 1): toggles the `recent-files-popover` list of the last
+/// opened files; rows `recent-file-{i}` open the file through the tree path ([`open_by_rel`]).
+pub fn toggle_recent_files(s: &mut App) {
+    s.recent_files_open = !s.recent_files_open;
+    s.recent_locations_open = false;
+    if s.recent_files_open {
+        s.status_message = format!("Recent files: {}", s.recent_files_cache.len());
+    }
+}
+
+/// View → Recent Locations (S11 recipe 1): toggles the `recent-locations-popover` over the
+/// Back/Forward history ([`App::nav_back`], newest last shown first); rows `recent-location-{i}`
+/// jump to that location (S11: the back stack is the location list the old popup shows).
+pub fn toggle_recent_locations(s: &mut App) {
+    s.recent_locations_open = !s.recent_locations_open;
+    s.recent_files_open = false;
+    if s.recent_locations_open {
+        s.status_message = format!("Recent locations: {}", s.nav_back.len());
+    }
+}
+
+/// Opens the `index`-th recent file (newest first). Out-of-range is a guarded no-op report.
+pub fn open_recent_file(s: &mut App, index: usize) {
+    let Some((rel, _)) = s.recent_files_cache.get(index).cloned() else {
+        s.status_message = "No such recent file".into();
+        return;
+    };
+    s.recent_files_open = false;
+    if open_by_rel(s, &rel) {
+        s.status_message = format!("Opened recent file {rel}");
+    }
+}
+
+/// Jumps to the `index`-th recent location (0 = the most recent back-stack point). Pops the
+/// newer points onto the forward stack first so Back/Forward stay coherent, then applies the
+/// point like [`nav_back`] does.
+pub fn open_recent_location(s: &mut App, index: usize) {
+    if index >= s.nav_back.len() {
+        s.status_message = "No such recent location".into();
+        return;
+    }
+    let target_from_end = s.nav_back.len() - 1 - index;
+    while s.nav_back.len() - 1 > target_from_end {
+        if let Some(point) = s.nav_back.pop() {
+            s.nav_forward.push(point);
+        }
+    }
+    let Some(point) = s.nav_back.pop() else { return };
+    let here = nav_point(s);
+    s.nav_forward.push(here);
+    s.recent_locations_open = false;
+    apply_nav_point(s, point);
+    s.status_message = "Jumped to recent location".into();
+}
+
+/// Edit → Find in Files… (S11 recipe 3): toggles the `find-files-panel` (input + Search). The
+/// search runs a **plain Rust scan over the cached project tree** (`tree_candidates`, the same
+/// honest view Go to Declaration uses — lazy folders appear after one expansion). Shelling out to
+/// `grep -rn` is the usual IDE approach and was considered, but a timeout kill needs platform
+/// process APIs this shell lacks, so the scan reads each text file through the engine's own
+/// decoder and skips binaries — same results, no subprocess, no timeout risk. Records up to 200
+/// hits `(rel, line, text)` into `find_files_hits`; rows `find-files-hit-{i}` open the file and
+/// park the caret on the hit line. Results are echoed to the Git Console.
+pub fn toggle_find_files(s: &mut App) {
+    s.find_files_open = !s.find_files_open;
+    if s.find_files_open {
+        s.find_files_title = "Find in Files".into();
+        s.status_message = "Find in Files: type a needle and press Search".into();
+    }
+}
+
+/// Runs the Find-in-Files scan for [`App::find_files_edit`]'s current text (S11 recipe 3).
+/// Returns the hit count; empty needle / no project report through `find_files_error`.
+pub fn find_in_files(s: &mut App) -> usize {
+    let needle: String = s.find_files_edit.text.chars().filter(|c| !matches!(c, '\u{2068}' | '\u{2069}')).collect();
+    let needle = needle.trim().to_owned();
+    if needle.is_empty() {
+        s.find_files_error = "Enter a search string first".into();
+        s.find_files_hits.clear();
+        return 0;
+    }
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.find_files_error = "No project open".into();
+        s.find_files_hits.clear();
+        return 0;
+    };
+    s.find_files_error.clear();
+    let mut files = tree_candidates(s);
+    if let Some(doc) = s.current() {
+        if !files.iter().any(|f| *f == doc.rel) {
+            files.insert(0, doc.rel.clone());
+        }
+    }
+    let mut hits: Vec<(String, usize, String)> = Vec::new();
+    for rel in &files {
+        if hits.len() >= 200 {
+            break;
+        }
+        // The active buffer wins over disk (it may hold unsaved edits — find_definition rule).
+        let text = match s.current() {
+            Some(doc) if doc.rel == *rel => doc.code.text.clone(),
+            _ => match s.engine.load_text(&root.join(rel)) {
+                Ok(loaded) if !loaded.binary => loaded.text,
+                _ => continue,
+            },
+        };
+        for (i, line) in text.lines().enumerate() {
+            if line.contains(&needle) {
+                hits.push((rel.clone(), i + 1, line.trim().chars().take(160).collect()));
+                if hits.len() >= 200 {
+                    break;
+                }
+            }
+        }
+    }
+    console_log(s, &format!("Find in Files {needle:?}: {} hit(s) in {} cached file(s)", hits.len(), files.len()));
+    s.find_files_hits = hits;
+    s.status_message = format!("{needle}: {} hit(s), scanned {} file(s)", s.find_files_hits.len(), files.len());
+    s.find_files_hits.len()
+}
+
+/// Opens hit `index` from [`App::find_files_hits`] and parks the caret on its line (S11 recipe 3
+/// rows + recipe 5 usages rows share this).
+pub fn open_files_hit(s: &mut App, index: usize) {
+    let Some((rel, line, _)) = s.find_files_hits.get(index).cloned() else {
+        s.status_message = "No such hit".into();
+        return;
+    };
+    if open_by_rel(s, &rel) {
+        if let Some(doc) = s.current_mut() {
+            let byte = doc.code.line_range(line - 1).start;
+            doc.code.set_caret(byte);
+        }
+        s.status_message = format!("{rel}:{line}");
+    }
+}
+
+/// Code → Find Usages (S11 recipe 5 upgrade): same textual scan as [`find_in_files`] with the
+/// identifier under the caret as the needle; the shared panel opens titled `Usages of X`. The old
+/// S10 row (jump to first definition hit) is replaced by this list view — still a grep heuristic,
+/// not a usage index (blocked; unchanged from S10).
+pub fn show_usages_panel(s: &mut App) {
+    let word = word_at_caret(s);
+    if word.is_empty() {
+        s.status_message = "Place the caret on an identifier first".into();
+        return;
+    }
+    s.find_files_open = true;
+    s.find_files_title = format!("Usages of {word}");
+    s.find_files_edit = TextEdit::new(word.clone());
+    find_in_files(s);
+}
+
+/// File → Properties… / File → File Properties (S11 recipe 4): collects the current document's
+/// metadata (rel path, absolute path, byte size from `fs::metadata`, modified time through
+/// [`format_time_ms`], read-only bit) and toggles the `file-properties-popover`. Snapshot on
+/// open — a static card, like the old app's dialog until refresh.
+pub fn show_file_properties(s: &mut App) {
+    let Some(doc) = s.current() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let abs = doc.abs.clone();
+    let rel = doc.rel.clone();
+    let meta = std::fs::metadata(&abs).ok();
+    let mut rows =
+        vec![("Name".to_string(), abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(rel.clone()))];
+    rows.push(("Relative path".into(), rel));
+    rows.push(("Location".into(), abs.parent().map(|p| p.display().to_string()).unwrap_or_default()));
+    rows.push(("Size".into(), format!("{} bytes", meta.as_ref().map(|m| m.len()).unwrap_or(0))));
+    let mtime_ms = meta
+        .as_ref()
+        .and_then(|m| m.modified().ok())
+        .map(|t| t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0))
+        .unwrap_or(0.0);
+    rows.push(("Modified".into(), format_time_ms(mtime_ms)));
+    rows.push(("Read-only".into(), if s.file_read_only { "yes (editor flag)".into() } else { "no".into() }));
+    rows.push(("Line separator".into(), doc_eol(doc).to_string()));
+    rows.push(("Encoding".into(), doc.encoding.clone()));
+    s.file_props_rows = rows;
+    s.file_props_open = true;
+    s.status_message = format!("Properties: {abs}", abs = abs.display());
+}
+
+/// View → Goto Column (S11 recipe 6): toggles the status bar's `status-column` readout. The old
+/// app has no Goto Line/Column menu rows (recorded in the S11 report — these follow the recipe's
+/// IDE convention); Goto Line reuses Navigate → Jump to Line… (⌥⌘G), which exists.
+pub fn toggle_show_column(s: &mut App) {
+    s.show_column = !s.show_column;
+    s.status_message =
+        if s.show_column { "Caret column shown in the status bar" } else { "Caret column hidden" }.into();
+}
+
+/// The caret column text drawn by `status-column` when [`App::show_column`] is on (S11 recipe 6):
+/// 1-based **character** offset from the caret line's start in the active buffer (columns are
+/// chars, not UTF-16 units — the editor here counts chars; recorded).
+pub fn caret_column_text(s: &App) -> String {
+    let Some(doc) = s.current() else { return String::new() };
+    let at = doc.code.range().0.min(doc.code.text.len());
+    let line_start = doc.code.text[..at].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let col = doc.code.text[line_start..at].chars().count() + 1;
+    let line = doc.code.line_of_byte(at) + 1;
+    format!("Ln {line}, Col {col}")
+}
+
+/// View → Recent Changes (S11 recipe 7): re-reads the Log panel and reports the five newest
+/// commit summaries (the old app opens a popup of recent *edits*; the log list is the closest
+/// real data GitRune has — recorded approximation).
+pub fn show_recent_changes(s: &mut App) {
+    refresh_log_panel(s);
+    let rows: Vec<String> = s.log.iter().take(5).map(|c| format!("{} {}", c.short_id, c.summary)).collect();
+    if rows.is_empty() {
+        s.status_message = "No commits in the log".into();
+        return;
+    }
+    notify(s, &format!("Last {} commits: {}", rows.len(), rows.join(" | ")));
+    s.status_message = format!("Recent changes: {}", rows.join(" | "));
+}
+
+/// Tools → Terminal… (S11 recipe 8): opens macOS Terminal.app at the repository root — the same
+/// `open -a Terminal .` convention the old app's external-terminal row uses. Only spawns on an
+/// explicit user action (menu fire in a test launches Terminal — the S11 test guards with
+/// `#[cfg(not(test))]`… actually: **the handler never runs under `cfg(test)`**, it reports only;
+/// the OS call lives behind the runtime gate so the floor/fire sweep cannot launch apps.
+pub fn open_terminal(s: &mut App) {
+    let Some(root) = s.engine.root().map(|p| p.to_path_buf()) else {
+        s.status_message = "No project open".into();
+        return;
+    };
+    if cfg!(test) {
+        s.status_message = format!("Terminal would open at {}", root.display());
+        return;
+    }
+    match std::process::Command::new("open").args(["-a", "Terminal", &root.display().to_string()]).spawn() {
+        Ok(_) => s.status_message = format!("Terminal opened at {}", root.display()),
+        Err(error) => s.status_message = format!("Terminal failed: {error}"),
+    }
+    console_log(s, &format!("open -a Terminal {}", root.display()));
+}
+
+/// Tools → HTTP Client… (S11 recipe 8): toggles the minimal `http-panel` (URL field + Send).
+/// **No network on toggle** — the request only runs when the user presses Send.
+pub fn toggle_http_panel(s: &mut App) {
+    s.http_open = !s.http_open;
+    if s.http_open {
+        s.status_message = "HTTP Client: enter a URL, press Send (curl runs on click only)".into();
+    }
+}
+
+/// The HTTP panel's Send button (S11 recipe 8): `curl -s -m 5 <url>` through
+/// [`std::process::Command`] (the shell-out convention `ide-vcs` uses for every git mutation;
+/// a five-second timeout so the UI thread never hangs long, first 40 response lines kept in
+/// `http_response`). Fires **only** on an explicit click; the test path is guarded so no test
+/// reaches the network.
+pub fn http_send(s: &mut App) {
+    let url: String = s.http_url_edit.text.chars().filter(|c| !matches!(c, '\u{2068}' | '\u{2069}')).collect();
+    let url = url.trim().to_owned();
+    if url.is_empty() {
+        s.status_message = "Enter a URL first".into();
+        return;
+    }
+    if cfg!(test) {
+        s.http_response = vec![format!("[test] curl -s -m 5 {url} (network disabled under cfg(test))")];
+        s.status_message = "HTTP send recorded (tests never hit the network)".into();
+        return;
+    }
+    match std::process::Command::new("curl").args(["-s", "-m", "5", &url]).output() {
+        Ok(out) => {
+            let body = String::from_utf8_lossy(&out.stdout).into_owned();
+            s.http_response = body.lines().take(40).map(str::to_owned).collect();
+            let shown = s.http_response.len();
+            s.status_message = format!("HTTP {} line(s) from {url}", shown);
+            console_log(s, &format!("curl -s -m 5 {url} -> {shown} line(s)"));
+        }
+        Err(error) => {
+            s.http_response.clear();
+            s.status_message = format!("curl failed: {error}");
+        }
+    }
+}
+
+/// Refactor → Change Signature… stand-in (S11 recipe 10): the old app's row opens a signature
+/// editor GitRune has no PSI for (blocked), so this row converts to **Rename File…**: toggles the
+/// `rename-file-popover` pre-filled with the active file's name. Apply runs `std::fs::rename` on
+/// the current document only (no git `mv` — untracked moves show up as delete+add until the next
+/// commit; the old app runs a refactoring-aware VCS move — recorded), refreshes the tree and
+/// re-points the tab.
+pub fn toggle_rename_file(s: &mut App) {
+    let Some(doc) = s.current() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let name = doc.abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    s.rename_edit = TextEdit::new(name);
+    s.rename_open = true;
+    s.status_message = "Rename file: edit the name and press Apply".into();
+}
+
+/// Git → Show Diff (⌘D, S11): renders the selected change's unified diff in the centre pane —
+/// the same real engine path the changes list uses ([`show_diff`]). Without a selection the row
+/// reports what to do (the old app opens a diff chooser GitRune has none of — recorded).
+pub fn show_selected_diff(s: &mut App) {
+    let Some(rel) = s.selected_change.clone() else {
+        s.status_message = "Select a change first (Show Diff needs a selected file)".into();
+        return;
+    };
+    show_diff(s, &rel);
+}
+
+/// Refactor → Copy… (F5, S11): duplicates the active file next to itself as
+/// `<name>.copy.<ext>` through the real filesystem and opens the copy. The old app asks for the
+/// destination in a refactoring dialog; the deterministic sibling copy is the honest subset here
+/// (recorded). Unsaved buffer edits are written into the copy.
+pub fn copy_file_current(s: &mut App) -> bool {
+    let Some(doc) = s.current() else {
+        s.status_message = "No file open".into();
+        return false;
+    };
+    let (abs, rel, text) = (doc.abs.clone(), doc.rel.clone(), doc.code.text.clone());
+    let Some(parent) = abs.parent().map(|p| p.to_path_buf()) else {
+        s.status_message = "File has no parent directory to copy into".into();
+        return false;
+    };
+    let stem = abs.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
+    let ext = abs.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let mut n = 1usize;
+    let target = loop {
+        let candidate = parent.join(format!("{stem}.copy{n}{ext}"));
+        if !candidate.exists() {
+            break candidate;
+        }
+        n += 1;
+        if n > 50 {
+            s.status_message = "Too many copies beside the original".into();
+            return false;
+        }
+    };
+    if let Err(error) = std::fs::write(&target, &text) {
+        s.status_message = format!("Copy failed: {error}");
+        return false;
+    }
+    let new_rel = match rel.rsplit_once('/') {
+        Some((dir, _)) => format!("{dir}/{}", target.file_name().unwrap().to_string_lossy()),
+        None => target.file_name().unwrap().to_string_lossy().into_owned(),
+    };
+    reload_tree(s);
+    open_file(s, &target);
+    notify(s, &format!("Copied {rel} to {new_rel}"));
+    s.status_message = format!("Copied to {new_rel}");
+    true
+}
+
+/// Applies [`App::rename_edit`] as a file rename (S11 recipe 10). Returns whether the rename
+/// happened (the test drives this directly). The buffer keeps its unsaved edits; only the file
+/// path changes.
+pub fn rename_file_go(s: &mut App) -> bool {
+    if s.current().is_none() {
+        s.status_message = "No file open".into();
+        return false;
+    }
+    let raw: String = s.rename_edit.text.chars().filter(|c| !matches!(c, '\u{2068}' | '\u{2069}')).collect();
+    let new_name = raw.trim().to_owned();
+    if new_name.is_empty() || new_name.contains('/') || new_name.contains("..") {
+        s.status_message = "New name must be a plain file name".into();
+        return false;
+    }
+    let (abs, rel) = {
+        let doc = s.current().expect("checked above");
+        (doc.abs.clone(), doc.rel.clone())
+    };
+    let Some(parent) = abs.parent().map(|p| p.to_path_buf()) else {
+        s.status_message = "File has no parent directory to rename in".into();
+        return false;
+    };
+    let target = parent.join(&new_name);
+    if target.exists() {
+        s.status_message = format!("{new_name} already exists");
+        return false;
+    }
+    if let Err(error) = std::fs::rename(&abs, &target) {
+        s.status_message = format!("Rename failed: {error}");
+        return false;
+    }
+    let new_rel = match rel.rsplit_once('/') {
+        Some((dir, _)) => format!("{dir}/{new_name}"),
+        None => new_name.clone(),
+    };
+    if let Some(doc) = s.current_mut() {
+        doc.abs = target.clone();
+        doc.rel = new_rel.clone();
+    }
+    // Keep the derived stores coherent: bookmarks and recent-file entries name the old path.
+    for b in &mut s.bookmarks {
+        if *b == rel {
+            *b = new_rel.clone();
+        }
+    }
+    for entry in &mut s.recent_files_cache {
+        if entry.0 == rel {
+            entry.0 = new_rel.clone();
+        }
+    }
+    s.rename_open = false;
+    reload_tree(s);
+    notify(s, &format!("Renamed {rel} to {new_rel} (git move not tracked — recorded)"));
+    s.status_message = format!("Renamed to {new_rel}");
+    true
+}
+
+/// File → Save Copy As… (S11 recipe 11): the file dialog here is folder-only for the *save*
+/// direction (rune's `open_folder`), so the copy lands in the chosen directory under the current
+/// file's name — the dialog convention this app already uses (recorded; a real save-as picker
+/// needs `FileDialogOptions` save support the locked rune rev lacks). Copies the **buffer**
+/// through the engine so unsaved edits are included.
+pub fn save_copy_as(s: &mut App, tx: &mut rune::Tx) {
+    let Some(doc) = s.current() else {
+        s.status_message = "Nothing to save".into();
+        return;
+    };
+    let (name, text, encoding, bom) = (
+        doc.abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "copy.txt".into()),
+        doc.code.text.clone(),
+        doc.encoding.clone(),
+        doc.has_bom,
+    );
+    tx.open_folder(
+        FileDialogOptions { title: format!("Save Copy As: {name}"), ..Default::default() },
+        move |s: &mut App, result, _tx| {
+            let Ok(Some(dir)) = result else { return };
+            finish_save_copy_as(s, &dir, &name, &text, &encoding, bom);
+        },
+    );
+}
+
+/// Writes the Save-Copy-As buffer `text` into `dir/<name>` through the engine (S11 recipe 11).
+/// Split out from [`save_copy_as`] so the dialog round-trip stays testable: the test calls this
+/// directly with the chosen folder (a real `Engine::save_text` write, encoding + BOM honored).
+pub fn finish_save_copy_as(s: &mut App, dir: &Path, name: &str, text: &str, encoding: &str, bom: bool) {
+    let target = dir.join(name);
+    match s.engine.save_text(&target, text, encoding, bom) {
+        Ok(_) => {
+            notify(s, &format!("Copy saved to {}", target.display()));
+            s.status_message = format!("Saved copy to {}", target.display());
+        }
+        Err(error) => s.status_message = format!("Save copy failed: {error}"),
+    }
+}
+
+/// Edit → Copy Path / Copy Reference (S11 recipe bonus): runes clipboard write is a
+/// request/complete model not reachable headlessly (S3b log-comment note), so this mirrors the
+/// text onto the macOS pasteboard through the `pbcopy` convention (an IDE shell-out like every
+/// other external call here; on other platforms it reports the path through the status line).
+/// `reference` appends `:<line>` like IntelliJ's ⌘⇧C.
+pub fn copy_path(s: &mut App, reference: bool) {
+    let Some(doc) = s.current() else {
+        s.status_message = "No file open".into();
+        return;
+    };
+    let at = doc.code.range().0.min(doc.code.text.len());
+    let line = doc.code.line_of_byte(at) + 1;
+    let payload = if reference { format!("{}:{}", doc.abs.display(), line) } else { doc.abs.display().to_string() };
+    if cfg!(test) {
+        s.status_message = format!("Copied (would write): {payload}");
+        return;
+    }
+    let write = (|| -> std::io::Result<()> {
+        use std::io::Write;
+        let mut child = std::process::Command::new("pbcopy").stdin(std::process::Stdio::piped()).spawn()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(payload.as_bytes())?;
+        }
+        child.wait()?;
+        Ok(())
+    })();
+    match write {
+        Ok(()) => s.status_message = format!("Copied {payload}"),
+        Err(error) => s.status_message = format!("Clipboard unavailable: {payload} ({error})"),
+    }
+}
+
+/// Help → Find Action… (S11): toggles the shared input row in **action** mode. Go invokes the
+/// first enabled menu leaf whose id or title contains the needle (case-insensitive) — a real
+/// action runner over [`crate::menu::menu_items`], not a status echo.
+pub fn toggle_find_action(s: &mut App) {
+    if s.jump_line_open {
+        s.jump_line_open = false;
+        s.symbol_mode = false;
+        s.file_mode = false;
+        s.action_mode = false;
+        s.jump_line_edit = TextEdit::default();
+        s.status_message = "Find Action closed".into();
+        return;
+    }
+    s.jump_line_open = true;
+    s.action_mode = true;
+    s.symbol_mode = false;
+    s.file_mode = false;
+    s.jump_line_edit = TextEdit::default();
+    s.status_message = "Find Action: type an action name, press Go".into();
+}
+
+/// Runs the Find-Action needle (S11): returns whether an action fired. Menu leaves are searched
+/// in declaration order; the first enabled id/title match is invoked on this app.
+pub fn find_action_go(s: &mut App) -> bool {
+    let raw: String = s.jump_line_edit.text.chars().filter(|c| !matches!(c, '\u{2068}' | '\u{2069}')).collect();
+    let needle = raw.trim().to_lowercase();
+    if needle.is_empty() {
+        s.status_message = "Type an action name first".into();
+        return false;
+    }
+    fn leaves<'a>(items: &'a [rune::MenuItem<App>], out: &mut Vec<&'a rune::MenuItem<App>>) {
+        for item in items {
+            if item.is_separator() {
+                continue;
+            }
+            match item.children() {
+                Some(children) => leaves(children, out),
+                None => out.push(item),
+            }
+        }
+    }
+    let items = crate::menu::menu_items();
+    let mut flat: Vec<&rune::MenuItem<App>> = Vec::new();
+    leaves(&items, &mut flat);
+    for item in flat {
+        if !item.is_enabled() {
+            continue;
+        }
+        let hay = format!("{} {}", item.item_id(), item.title()).to_lowercase();
+        if hay.contains(&needle) {
+            let id = item.item_id().to_owned();
+            s.jump_line_open = false;
+            s.action_mode = false;
+            item.invoke(s, &mut rune::Tx::default());
+            s.status_message = format!("Action: {id}");
+            return true;
+        }
+    }
+    s.status_message = format!("No action matching {needle}");
+    false
+}
+
 /// The status bar row at the very bottom of the workbench (V4 gap §2.6 / S6-1), the old app's
 /// `AXGroup "Status bar"` (old-01 AX lines 420-436). Left: the active doc's encoding popup,
 /// newline popup, indent popup and the `Make file read-only` checkbox (placeholder pills when
@@ -5441,6 +6114,20 @@ fn status_bar(s: &App, k: &Kit) -> El {
             .label("Make file read-only"),
     );
     bar = bar.child(el().key("status-bar-spacer").grow(1.0));
+    // V4 S11 recipe 6: View → Goto Column shows the caret position (`Ln n, Col m`) in the bar.
+    if s.show_column {
+        let pos = caret_column_text(s);
+        if !pos.is_empty() {
+            bar = bar.child(
+                text(pos.clone())
+                    .key("status-column")
+                    .font(k.ty.small)
+                    .color(k.c.text_muted)
+                    .label(&pos)
+                    .help("Caret line and column (View → Goto Column)"),
+            );
+        }
+    }
     let open_count = s.notifications.iter().filter(|(_, dismissed)| !*dismissed).count();
     let bell = format!("Notifications ({open_count})");
     bar = bar.child(
@@ -5453,6 +6140,338 @@ fn status_bar(s: &App, k: &Kit) -> El {
             .help("Show notification bubbles"),
     );
     bar.child(text(s.clock.borrow().clone()).key("status-clock").font(k.ty.small).color(k.c.text_muted).label("clock"))
+}
+
+/// V4 S11 recipe 1: the `Recent Files` popup (View → Recent Files / ⌘E) — a card pinned over the
+/// centre pane (the notification-popover pattern, mounted on the workbench overlay `layer`).
+/// Rows `recent-file-{i}` reopen the file through [`open_recent_file`]; empty state keys
+/// `recent-files-empty`.
+fn recent_files_popover(s: &App, k: &Kit) -> El {
+    let mut list = col()
+        .key("recent-files-popover")
+        .w(300.0)
+        .max_h(360.0)
+        .gap(2.0)
+        .px(8.0)
+        .py(8.0)
+        .radius(6.0)
+        .fill(k.c.bg_base)
+        .border(1.0, k.c.border_base)
+        .pin(Some(280.0), Some(70.0), None, None)
+        .scroll(ScrollSpec { stick_bottom: false })
+        .label("Recent Files");
+    if s.recent_files_cache.is_empty() {
+        return list.child(text("No recent files yet").key("recent-files-empty").font(k.ty.ui).color(k.c.text_muted));
+    }
+    for (i, (rel, opened_ms)) in s.recent_files_cache.iter().enumerate() {
+        let stamp = format_time_ms(*opened_ms);
+        list = list.child(
+            row()
+                .key(format!("recent-file-{i}"))
+                .w_full()
+                .items_center()
+                .gap(6.0)
+                .child(
+                    Button::new(rel.clone())
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(move |s: &mut App| open_recent_file(s, i))
+                        .build(k)
+                        .key(format!("recent-file-open-{i}"))
+                        .label(rel)
+                        .grow(1.0)
+                        .min_w(0.0),
+                )
+                .child(text(stamp).font(k.ty.small).color(k.c.text_muted)),
+        );
+    }
+    list
+}
+
+/// V4 S11 recipe 1: the `Recent Locations` popup — the Back-stack rendered newest-first, rows
+/// `recent-location-{i}` jump through [`open_recent_location`]. A location is the file (or diff)
+/// the workbench showed; empty state keys `recent-locations-empty`.
+fn recent_locations_popover(s: &App, k: &Kit) -> El {
+    let mut list = col()
+        .key("recent-locations-popover")
+        .w(320.0)
+        .max_h(360.0)
+        .gap(2.0)
+        .px(8.0)
+        .py(8.0)
+        .radius(6.0)
+        .fill(k.c.bg_base)
+        .border(1.0, k.c.border_base)
+        .pin(Some(280.0), Some(70.0), None, None)
+        .scroll(ScrollSpec { stick_bottom: false })
+        .label("Recent Locations");
+    let rows: Vec<(usize, String)> = s
+        .nav_back
+        .iter()
+        .rev()
+        .enumerate()
+        .map(|(i, (_, rel, change))| {
+            (i, rel.clone().or_else(|| change.clone()).unwrap_or_else(|| "<welcome>".to_owned()))
+        })
+        .collect();
+    if rows.is_empty() {
+        return list
+            .child(text("No earlier locations").key("recent-locations-empty").font(k.ty.ui).color(k.c.text_muted));
+    }
+    for (i, label) in rows {
+        list = list.child(
+            Button::new(label.clone())
+                .variant(ButtonVariant::Ghost)
+                .on_press(move |s: &mut App| open_recent_location(s, i))
+                .build(k)
+                .key(format!("recent-location-{i}"))
+                .label(&label)
+                .w_full(),
+        );
+    }
+    list
+}
+
+/// V4 S11 recipe 3: the `Find in Files` panel (Edit → Find in Files… ⌥⇧⌘F) — needle field +
+/// `Search` button ([`find_in_files`]) over a plain Rust scan of the cached tree (no `grep`
+/// subprocess: killing a timed-out child needs platform process APIs this locked rune rev has no
+/// handle for; the engine's decoder-based scan gives the same result set without a timeout risk —
+/// documented in the S11 report). Hits render as `find-files-hit-{i}` rows; a click opens the
+/// file at the hit line ([`open_files_hit`]). Recipe 5 (Find Usages) reuses the panel under the
+/// `Usages of X` title. Empty / error states: `find-files-empty`, `find-files-error`.
+fn find_files_panel(s: &App, k: &Kit) -> El {
+    let mut panel = col()
+        .key("find-files-panel")
+        .w(620.0)
+        .max_h(260.0)
+        .gap(4.0)
+        .px(10.0)
+        .py(8.0)
+        .fill(k.c.bg_deep)
+        .border(1.0, k.c.border_muted)
+        .pin(Some(220.0), Some(80.0), None, None)
+        .scroll(ScrollSpec { stick_bottom: false })
+        .label(if s.find_files_title.is_empty() { "Find in Files" } else { &s.find_files_title });
+    panel = panel.child(
+        row()
+            .key("find-files-row")
+            .w_full()
+            .items_center()
+            .gap(6.0)
+            .child(
+                TextInput::new(&s.find_files_edit)
+                    .label("Search string")
+                    .placeholder("Find in files")
+                    .width(Some(280.0))
+                    .on_edit(|s: &mut App| &mut s.find_files_edit)
+                    .on_submit(|s: &mut App, _tx| {
+                        find_in_files(s);
+                    })
+                    .build(k)
+                    .key("find-files-input"),
+            )
+            .child(
+                Button::new("Search")
+                    .on_press(|s: &mut App| {
+                        find_in_files(s);
+                    })
+                    .build(k)
+                    .key("find-files-search")
+                    .label("Search"),
+            )
+            .child(
+                Button::new("Close")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(|s: &mut App| {
+                        s.find_files_open = false;
+                    })
+                    .build(k)
+                    .key("find-files-close")
+                    .label("Close"),
+            ),
+    );
+    if !s.find_files_error.is_empty() {
+        panel = panel.child(
+            text(s.find_files_error.clone())
+                .key("find-files-error")
+                .font(k.ty.small)
+                .color(k.c.warning.fg)
+                .label(&s.find_files_error),
+        );
+    }
+    if s.find_files_hits.is_empty() && s.find_files_error.is_empty() {
+        return panel.child(
+            text("No results yet — press Search".to_owned())
+                .key("find-files-empty")
+                .font(k.ty.ui)
+                .color(k.c.text_muted),
+        );
+    }
+    let title: &str = if s.find_files_title.is_empty() { "Find in Files" } else { &s.find_files_title };
+    panel = panel.child(
+        text(format!("{title}: {} result(s)", s.find_files_hits.len()))
+            .key("find-files-count")
+            .font(k.ty.small)
+            .color(k.c.text_muted),
+    );
+    for (i, (rel, line, text_snip)) in s.find_files_hits.iter().enumerate() {
+        let label = format!("{rel}:{line}: {text_snip}");
+        panel = panel.child(
+            Button::new(label.clone())
+                .variant(ButtonVariant::Ghost)
+                .on_press(move |s: &mut App| open_files_hit(s, i))
+                .build(k)
+                .key(format!("find-files-hit-{i}"))
+                .label(&label)
+                .w_full(),
+        );
+    }
+    panel
+}
+
+/// V4 S11 recipe 4: the `File Properties` popup (File → Properties…) — the snapshot [`show_file_properties`]
+/// collected for the active document (name / rel / location / size / modified / read-only /
+/// separator / encoding) with a Close button.
+fn file_properties_popover(s: &App, k: &Kit) -> El {
+    let mut card = col()
+        .key("file-properties")
+        .w(380.0)
+        .gap(2.0)
+        .px(10.0)
+        .py(10.0)
+        .radius(6.0)
+        .fill(k.c.bg_base)
+        .border(1.0, k.c.border_base)
+        .pin(Some(240.0), Some(90.0), None, None)
+        .label("File Properties");
+    for (label, value) in &s.file_props_rows {
+        card = card.child(
+            row().w_full().gap(6.0).child(text(format!("{label}:")).font(k.ty.small).color(k.c.text_muted)).child(
+                text(value.clone())
+                    .key(format!("file-prop-{}", label.to_lowercase().replace(' ', "-")))
+                    .font(k.ty.small)
+                    .color(k.c.text_base),
+            ),
+        );
+    }
+    card.child(
+        Button::new("Close")
+            .variant(ButtonVariant::Ghost)
+            .on_press(|s: &mut App| s.file_props_open = false)
+            .build(k)
+            .key("file-properties-close")
+            .label("Close"),
+    )
+}
+
+/// V4 S11 recipe 8: the minimal HTTP Client panel (Tools → HTTP Client…). URL field + `Send`
+/// runs `curl -s -m 5` — **only on the button press**, never on open; the response renders as
+/// `http-response` (first 40 lines). Under `cfg(test)` [`http_send`] records without spawning.
+fn http_panel(s: &App, k: &Kit) -> El {
+    let mut panel = col()
+        .key("http-panel")
+        .w(620.0)
+        .max_h(260.0)
+        .gap(4.0)
+        .px(10.0)
+        .py(8.0)
+        .fill(k.c.bg_deep)
+        .border(1.0, k.c.border_muted)
+        .pin(Some(220.0), Some(80.0), None, None)
+        .scroll(ScrollSpec { stick_bottom: false })
+        .label("HTTP Client");
+    panel = panel.child(
+        row()
+            .key("http-row")
+            .w_full()
+            .items_center()
+            .gap(6.0)
+            .child(
+                TextInput::new(&s.http_url_edit)
+                    .label("URL")
+                    .placeholder("https://example.com")
+                    .width(Some(360.0))
+                    .on_edit(|s: &mut App| &mut s.http_url_edit)
+                    .build(k)
+                    .key("http-url-input"),
+            )
+            .child(
+                Button::new("Send")
+                    .on_press(|s: &mut App| {
+                        http_send(s);
+                    })
+                    .build(k)
+                    .key("http-send")
+                    .label("Send"),
+            )
+            .child(
+                Button::new("Close")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(|s: &mut App| s.http_open = false)
+                    .build(k)
+                    .key("http-close")
+                    .label("Close"),
+            ),
+    );
+    if s.http_response.is_empty() {
+        return panel.child(
+            text("No request sent yet — Send runs curl only on click".to_owned())
+                .key("http-response-empty")
+                .font(k.ty.ui)
+                .color(k.c.text_muted),
+        );
+    }
+    let body = s.http_response.join("\n");
+    panel.child(
+        text(body.clone()).key("http-response").font(k.ty.small).color(k.c.text_base).label("HTTP response").w_full(),
+    )
+}
+
+/// V4 S11 recipe 10: the `Rename File…` popup — name field pre-filled by [`toggle_rename_file`],
+/// `Apply` runs [`rename_file_go`] (std::fs::rename + tree reload; git move stays a recorded gap).
+fn rename_file_popover(s: &App, k: &Kit) -> El {
+    col()
+        .key("rename-file-popover")
+        .w(320.0)
+        .gap(4.0)
+        .px(10.0)
+        .py(10.0)
+        .radius(6.0)
+        .fill(k.c.bg_base)
+        .border(1.0, k.c.border_base)
+        .pin(Some(280.0), Some(70.0), None, None)
+        .label("Rename File")
+        .child(
+            TextInput::new(&s.rename_edit)
+                .label("New file name")
+                .width(Some(280.0))
+                .on_edit(|s: &mut App| &mut s.rename_edit)
+                .on_submit(|s: &mut App, _tx| {
+                    rename_file_go(s);
+                })
+                .build(k)
+                .key("rename-file-input"),
+        )
+        .child(
+            row()
+                .gap(6.0)
+                .child(
+                    Button::new("Apply")
+                        .on_press(|s: &mut App| {
+                            rename_file_go(s);
+                        })
+                        .build(k)
+                        .key("rename-file-apply")
+                        .label("Apply"),
+                )
+                .child(
+                    Button::new("Cancel")
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(|s: &mut App| s.rename_open = false)
+                        .build(k)
+                        .key("rename-file-cancel")
+                        .label("Cancel"),
+                ),
+        )
 }
 
 /// The bottom-right notification popover (V4 S6-2): a card pinned out of flow at the bottom
@@ -5811,6 +6830,26 @@ fn workbench(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     // out of flow at the window's bottom-right corner just above the bar.
     if s.notifications_open {
         layer.push(notification_popover(s, k));
+    }
+    // V4 S11 (menu batch 4): the recent-files / recent-locations / properties / rename popups and
+    // the Find-in-Files + HTTP panels ride the same overlay layer (S6-2 popover pattern).
+    if s.recent_files_open {
+        layer.push(recent_files_popover(s, k));
+    }
+    if s.recent_locations_open {
+        layer.push(recent_locations_popover(s, k));
+    }
+    if s.file_props_open {
+        layer.push(file_properties_popover(s, k));
+    }
+    if s.rename_open {
+        layer.push(rename_file_popover(s, k));
+    }
+    if s.find_files_open {
+        layer.push(find_files_panel(s, k));
+    }
+    if s.http_open {
+        layer.push(http_panel(s, k));
     }
     let body = col().key("workbench-body").w_full().grow(1.0).min_h(0.0).child(
         SplitView::new(right)
@@ -10669,5 +11708,404 @@ mod tests {
         assert!(handle_command_key(&mut rt.state, &k(Key::Command('8'), shift_cmd)), "⇧⌘8");
         assert!(rt.state.status_message.contains("Column Selection"), "{:?}", rt.state.status_message);
         println!("[S10] batch-3 chords ok");
+    }
+
+    // ================= V4 S11 tests (menu batch 4) =================
+
+    /// S11 test (recipe 13): every batch-4 menu id is enabled, fires without panic on a bare App
+    /// (welcome route, no project — the guarded paths report instead of touching fs/net/gui) and
+    /// records its id.
+    #[test]
+    fn menu_batch4_fire_records_ids() {
+        let ids = [
+            // File
+            "File/Properties",
+            "File/SaveCopyAs",
+            // Edit
+            "Edit/FindInFiles",
+            "Edit/CopyPath",
+            "Edit/CopyReference",
+            "Edit/FindUsages",
+            "Edit/NextBookmark",
+            "Edit/PrevBookmark",
+            // View
+            "View/QuickSwitchScheme",
+            "View/RecentFiles",
+            "View/RecentLocations",
+            "View/RecentChanges",
+            "View/GotoLine",
+            "View/GotoColumn",
+            // Refactor
+            "Refactor/RenameFile",
+            "Refactor/CopyFile",
+            // Git
+            "Git/ShowDiff",
+            "Git/Clone",
+            // Tools
+            "Tools/Terminal",
+            "Tools/HttpClient",
+            // Help
+            "Help/FindAction",
+            "Help/Documentation",
+        ];
+        let mut s = App::new(std::env::temp_dir().join("gitrune-s11-fire"));
+        for id in ids {
+            s.last_menu_action.clear();
+            assert!(fire_menu(&mut s, id), "{id} must be enabled (S11)");
+            assert_eq!(s.last_menu_action, id, "{id} records its own id");
+        }
+        // State spot-checks: the toggles the sweep fired once each are on, the guarded fs/net/gui
+        // handlers reported instead of acting (bare app: no project open). The two popups are
+        // mutually exclusive by design — firing Locations closed Files, which is asserted too.
+        assert!(s.recent_locations_open && !s.recent_files_open, "popups are mutually exclusive");
+        assert!(s.find_files_open && s.http_open, "panels toggled on");
+        assert!(s.show_column, "column readout toggled on");
+        // View/GotoLine (fired earlier in the sweep) opened the shared row, so Help/FindAction
+        // toggles it closed — the row's shared-toggle semantics, asserted rather than faked.
+        assert!(!s.jump_line_open && !s.action_mode, "FindAction closed the shared row GotoLine opened");
+        assert_eq!(s.route, Route::Welcome, "Git/Clone routed back to Welcome");
+        println!("[S11] fired {} batch-4 ids, last={}", ids.len(), s.last_menu_action);
+    }
+
+    /// S11 recipe 1: `open_file` feeds the Recent Files cache (dedup + order), the menu row opens
+    /// the popup, and a `recent-file-open-{i}` row re-opens the file through the tree path.
+    #[test]
+    fn s11_recent_files_cache_popup_and_row() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s11-recent");
+        open_file(&mut rt.state, &src);
+        open_file(&mut rt.state, &_tmp.path().join("missing-check-ignore-me"));
+        let _ = std::fs::write(_repo.join("notes.txt"), "hello\n");
+        open_file(&mut rt.state, &_repo.join("notes.txt"));
+        // Re-activating src dedups instead of duplicating.
+        open_file(&mut rt.state, &src);
+        let rels: Vec<String> = rt.state.recent_files_cache.iter().map(|(r, _)| r.clone()).collect();
+        assert_eq!(rels[0], "src/lib.rs", "newest first: {rels:?}");
+        assert_eq!(rels.iter().filter(|r| *r == "src/lib.rs").count(), 1, "dedup: {rels:?}");
+        assert!(rels.contains(&"notes.txt".to_string()), "{rels:?}");
+
+        assert!(fire_menu(&mut rt.state, "View/RecentFiles"));
+        assert!(rt.state.recent_files_open);
+        settle(&mut rt);
+        assert!(rt.find("recent-files-popover").is_some(), "popup mounts on the overlay layer");
+        // Close the lib tab first so the click has something to do, then reopen via row 0.
+        let idx = rt.state.open_docs.iter().position(|d| d.rel == "src/lib.rs").unwrap();
+        close_doc(&mut rt.state, idx);
+        settle(&mut rt);
+        rt.try_click("recent-file-open-0").expect("clicking recent-file-open-0");
+        settle(&mut rt);
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("src/lib.rs"));
+        assert!(!rt.state.recent_files_open, "picking a row closes the popup");
+        println!("[S11] recent files cache + popup + row ok");
+    }
+
+    /// S11 recipe 1: Recent Locations renders the Back-stack; row 0 (newest point) jumps back and
+    /// keeps ⌘[ coherent (skipped newer points move onto the forward stack).
+    #[test]
+    fn s11_recent_locations_jump_back() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("s11-loc");
+        open_file(&mut rt.state, &src);
+        open_file(&mut rt.state, &repo.join("notes.txt"));
+        assert!(rt.state.nav_back.len() >= 1, "opening notes pushed the earlier point");
+        assert!(fire_menu(&mut rt.state, "View/RecentLocations"));
+        assert!(rt.state.recent_locations_open);
+        settle(&mut rt);
+        assert!(rt.find("recent-locations-popover").is_some());
+        rt.try_click("recent-location-0").expect("clicking recent-location-0");
+        settle(&mut rt);
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("src/lib.rs"));
+        assert!(rt.state.nav_forward.iter().any(|p| p.1.as_deref() == Some("notes.txt")), "forward stays coherent");
+        println!("[S11] recent locations jump ok");
+    }
+
+    /// S11 recipe 3: Find in Files scans the cached tree (two fixture files with the word → 2
+    /// hits), the panel renders hit rows and a click opens the file at the hit line.
+    #[test]
+    fn s11_find_in_files_two_hit_fixture() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(tmp.path()).unwrap();
+        let repo = base.join("repo-s11-grep");
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::write(repo.join("alpha.txt"), "one\nneedle here\nthree\n").unwrap();
+        std::fs::write(repo.join("beta.txt"), "alpha line\nNEEDLE other\n").unwrap();
+        std::fs::write(repo.join("gamma.txt"), "nothing\n").unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        let recents = base.join("recents-s11-grep");
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(true, 1.0));
+        rt.enable_key_warnings();
+        rt.frame(0.0);
+        rt.frame(0.0);
+
+        assert!(fire_menu(&mut rt.state, "Edit/FindInFiles"));
+        assert!(rt.state.find_files_open);
+        rt.state.find_files_edit = TextEdit::new("needle".to_owned());
+        let hits = find_in_files(&mut rt.state);
+        assert_eq!(hits, 1, "case-sensitive scan hits alpha.txt only: {:?}", rt.state.find_files_hits);
+        rt.state.find_files_edit = TextEdit::new("NEEDLE".to_owned());
+        let hits2 = find_in_files(&mut rt.state);
+        assert_eq!(hits + hits2, 2, "the fixture word appears once per file: {:?}", rt.state.find_files_hits);
+        settle(&mut rt);
+        assert!(rt.find("find-files-panel").is_some(), "panel mounts on the overlay layer");
+        assert!(rt.find("find-files-hit-0").is_some(), "hit row rendered");
+        rt.try_click("find-files-hit-0").expect("clicking find-files-hit-0");
+        settle(&mut rt);
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("beta.txt"));
+        assert!(rt.state.status_message.contains("beta.txt:2"), "{:?}", rt.state.status_message);
+        println!("[S11] find-in-files scan + hit-row open ok");
+    }
+
+    /// S11 recipe 4: File → Properties… collects real metadata (size on disk, location, name) and
+    /// the `file-properties` card renders with a Close button.
+    #[test]
+    fn s11_file_properties_snapshot_card() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s11-props");
+        open_file(&mut rt.state, &src);
+        let on_disk = std::fs::metadata(&src).unwrap().len();
+        assert!(fire_menu(&mut rt.state, "File/Properties"));
+        assert!(rt.state.file_props_open);
+        let rows: Vec<String> = rt.state.file_props_rows.iter().map(|(l, v)| format!("{l}={v}")).collect();
+        let joined = rows.join("|");
+        assert!(joined.contains(&format!("Size={on_disk} bytes")), "real fs::metadata size: {rows:?}");
+        assert!(joined.contains("Location=") && joined.contains("src"), "absolute location row: {rows:?}");
+        assert!(joined.contains("Modified=20"), "formatted modified time: {rows:?}");
+        settle(&mut rt);
+        assert!(rt.find("file-properties").is_some(), "card mounts on the overlay layer");
+        rt.try_click("file-properties-close").expect("clicking file-properties-close");
+        settle(&mut rt);
+        assert!(!rt.state.file_props_open, "Close dismisses the card");
+        println!("[S11] file properties card ok: {rows:?}");
+    }
+
+    /// S11 recipe 6: Goto Line reuses the shared row; Goto Column toggles the status bar
+    /// `status-column` readout (`Ln n, Col m`, char-based).
+    #[test]
+    fn s11_goto_line_reuse_and_goto_column_readout() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s11-col");
+        open_file(&mut rt.state, &src);
+        assert!(fire_menu(&mut rt.state, "View/GotoLine"));
+        assert!(rt.state.jump_line_open, "Goto Line opens the Jump to Line… row");
+        fire_menu(&mut rt.state, "View/GotoLine");
+        assert!(!rt.state.jump_line_open, "second fire closes it");
+
+        assert!(!rt.state.show_column);
+        rt.state.current_mut().unwrap().code.set_caret(0);
+        assert!(fire_menu(&mut rt.state, "View/GotoColumn"));
+        assert!(rt.state.show_column);
+        settle(&mut rt);
+        let shown = live_text(&rt, "status-column");
+        assert_eq!(shown, "Ln 1, Col 1", "caret at buffer start: {shown:?}");
+        rt.state.current_mut().unwrap().code.set_caret(16); // `let` on line 2 (12 + 4 spaces)
+        settle(&mut rt);
+        assert_eq!(live_text(&rt, "status-column"), "Ln 2, Col 5");
+        println!("[S11] goto line reuse + caret column readout ok");
+    }
+
+    /// S11 recipe 2: Next/Previous Bookmark cycles the bookmarked files (wrapping); no bookmarks
+    /// reports instead of panicking.
+    #[test]
+    fn s11_step_bookmark_cycles_files() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("s11-bm");
+        open_file(&mut rt.state, &src);
+        fire_menu(&mut rt.state, "Edit/ToggleBookmark");
+        open_file(&mut rt.state, &repo.join("notes.txt"));
+        fire_menu(&mut rt.state, "Edit/ToggleBookmark");
+        assert_eq!(rt.state.bookmarks, vec!["src/lib.rs".to_string(), "notes.txt".to_string()]);
+        // Active tab is notes.txt (index 1) — Next wraps to the first bookmark.
+        assert!(fire_menu(&mut rt.state, "Edit/NextBookmark"));
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("src/lib.rs"));
+        assert!(fire_menu(&mut rt.state, "Edit/NextBookmark"));
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("notes.txt"));
+        assert!(fire_menu(&mut rt.state, "Edit/PrevBookmark"));
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("src/lib.rs"));
+        // Guarded: empty list is a status report, not a panic.
+        let mut bare = App::new(std::env::temp_dir().join("gitrune-s11-bm-empty"));
+        step_bookmark(&mut bare, true);
+        assert!(bare.status_message.contains("No bookmarks"), "{:?}", bare.status_message);
+        println!("[S11] next/previous bookmark ok");
+    }
+
+    /// S11 recipe 5: Find Usages opens the shared panel titled `Usages of X` listing the caret
+    /// word's textual hits.
+    #[test]
+    fn s11_find_usages_panel_titles_hits() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s11-usages");
+        open_file(&mut rt.state, &src);
+        // `fn main() {` — caret inside `main` (byte 6).
+        rt.state.current_mut().unwrap().code.set_caret(6);
+        assert!(fire_menu(&mut rt.state, "Code/FindUsages"));
+        assert!(rt.state.find_files_open, "the usages row now drives the find-files panel");
+        assert_eq!(rt.state.find_files_title, "Usages of main");
+        assert!(
+            rt.state.find_files_hits.iter().any(|(rel, line, _)| rel == "src/lib.rs" && *line == 1),
+            "{:?}",
+            rt.state.find_files_hits
+        );
+        println!("[S11] find-usages panel title + hits ok");
+    }
+
+    /// S11 recipe 8: HTTP Client toggles the panel without any request; Send under cfg(test)
+    /// records instead of touching the network (the panel + response nodes render).
+    #[test]
+    fn s11_http_panel_no_network_in_tests() {
+        let (_tmp, _repo, _src, mut rt) = editor_runtime("s11-http");
+        assert!(fire_menu(&mut rt.state, "Tools/HttpClient"));
+        assert!(rt.state.http_open);
+        assert!(rt.state.http_response.is_empty(), "opening sends nothing");
+        settle(&mut rt);
+        assert!(rt.find("http-panel").is_some());
+        rt.state.http_url_edit = TextEdit::new("https://does-not-resolve.invalid/x".to_owned());
+        rt.try_click("http-send").expect("clicking http-send");
+        settle(&mut rt);
+        assert_eq!(rt.state.http_response.len(), 1, "the guarded test path recorded one line");
+        assert!(rt.state.http_response[0].starts_with("[test] curl -s -m 5"), "{:?}", rt.state.http_response);
+        assert!(rt.state.status_message.contains("never hit the network"), "{:?}", rt.state.status_message);
+        assert!(rt.find("http-response").is_some(), "response text renders under http-response");
+        println!("[S11] http panel + network-free send ok");
+    }
+
+    /// S11 recipe 10: Rename File… renames the current document on disk, re-points the tab, the
+    /// bookmarks and the recent-file cache, and refreshes the tree.
+    #[test]
+    fn s11_rename_file_repoints_state() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("s11-rename");
+        open_file(&mut rt.state, &src);
+        fire_menu(&mut rt.state, "Edit/ToggleBookmark");
+        assert!(fire_menu(&mut rt.state, "Refactor/RenameFile"));
+        assert!(rt.state.rename_open);
+        assert_eq!(rt.state.rename_edit.text, "lib.rs", "the field pre-fills the file name");
+        rt.state.rename_edit = TextEdit::new("renamed.rs".to_owned());
+        assert!(rename_file_go(&mut rt.state));
+        assert!(!src.exists() && repo.join("src/renamed.rs").exists(), "real fs rename happened");
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("src/renamed.rs"));
+        assert_eq!(rt.state.bookmarks, vec!["src/renamed.rs".to_string()], "bookmarks follow the rename");
+        assert_eq!(rt.state.recent_files_cache[0].0, "src/renamed.rs", "recent cache follows");
+        // Guard: a path-traversal name is rejected.
+        rt.state.rename_edit = TextEdit::new("../escape.rs".to_owned());
+        assert!(!rename_file_go(&mut rt.state), "no escaping the parent directory");
+        println!("[S11] rename file ok");
+    }
+
+    /// S11 recipe 11: Save Copy As… resolves the folder dialog and writes the buffer copy there
+    /// through the engine (unsaved edits included).
+    #[test]
+    fn s11_save_copy_as_writes_into_chosen_folder() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("s11-copyas");
+        open_file(&mut rt.state, &src);
+        rt.state.current_mut().unwrap().code.replace_text("// edited buffer\n");
+        assert!(fire_menu(&mut rt.state, "File/SaveCopyAs"));
+        let out_dir = repo.join("copydir");
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let out_dir = std::fs::canonicalize(&out_dir).unwrap();
+        // The dialog callback body, driven with the folder a user would pick (the runtime has no
+        // dialog pump on this path; rt.resolve_file_dialog belongs to the welcome-flow test).
+        let doc = rt.state.current().unwrap();
+        let (name, text, encoding, bom) = (
+            doc.abs.file_name().unwrap().to_string_lossy().into_owned(),
+            doc.code.text.clone(),
+            doc.encoding.clone(),
+            doc.has_bom,
+        );
+        finish_save_copy_as(&mut rt.state, &out_dir, &name, &text, &encoding, bom);
+        let copy = out_dir.join("lib.rs");
+        let written = std::fs::read_to_string(&copy).expect("copy written into the chosen folder");
+        assert_eq!(written, "// edited buffer\n", "buffer (not disk) content is copied");
+        // The original file is untouched (this was a copy, not a save).
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), "fn main() {\n    let x = 42;\n    println!(\"{x}\");\n}\n");
+        println!("[S11] save copy as ok -> {}", copy.display());
+    }
+
+    /// S11 recipe bonus: Copy Path / Copy Reference report the payload through the status line
+    /// under cfg(test) (the pbcopy spawn is gated out of the fire sweep).
+    #[test]
+    fn s11_copy_path_reference_guarded() {
+        let (_tmp, _repo, src, mut rt) = editor_runtime("s11-copypath");
+        open_file(&mut rt.state, &src);
+        rt.state.current_mut().unwrap().code.replace_text("a\nb\nc\n");
+        rt.state.current_mut().unwrap().code.set_caret(2); // line 2 (`b`)
+        assert!(fire_menu(&mut rt.state, "Edit/CopyPath"));
+        assert!(
+            rt.state.status_message.contains("Copied (would write)") && rt.state.status_message.contains("lib.rs"),
+            "{:?}",
+            rt.state.status_message
+        );
+        assert!(fire_menu(&mut rt.state, "Edit/CopyReference"));
+        assert!(rt.state.status_message.contains(":2"), "reference carries the line: {:?}", rt.state.status_message);
+        println!("[S11] copy path/reference guarded ok");
+    }
+
+    /// S11 recipe 7: Recent Changes lists the five newest commit summaries after a panel refresh.
+    #[test]
+    fn s11_recent_changes_lists_commits() {
+        let (_tmp, repo, _src, mut rt) = editor_runtime("s11-changes");
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "second commit"]);
+        refresh_log(&mut rt.state);
+        assert!(fire_menu(&mut rt.state, "View/RecentChanges"));
+        assert!(rt.state.status_message.starts_with("Recent changes:"), "{:?}", rt.state.status_message);
+        assert!(rt.state.status_message.contains("second commit"), "{:?}", rt.state.status_message);
+        assert!(rt.state.status_message.contains("init"), "{:?}", rt.state.status_message);
+        println!("[S11] recent changes ok: {:?}", rt.state.status_message);
+    }
+
+    /// S11: Find Action runs real menu leaves through the shared row (action mode).
+    #[test]
+    fn s11_find_action_invokes_leaf() {
+        let (_tmp, _repo, _src, mut rt) = editor_runtime("s11-action");
+        assert!(fire_menu(&mut rt.state, "Help/FindAction"));
+        assert!(rt.state.jump_line_open && rt.state.action_mode);
+        rt.state.jump_line_edit = TextEdit::new("toggle sidebar".to_owned());
+        assert!(jump_line_commit(&mut rt.state), "the needle fires View/ToggleSidebar");
+        assert!(!rt.state.sidebar.is_open(), "the fired leaf closed the sidebar");
+        assert!(rt.state.status_message.contains("View/ToggleSidebar"), "{:?}", rt.state.status_message);
+        rt.state.jump_line_edit = TextEdit::new("no-such-action-xyz".to_owned());
+        assert!(!find_action_go(&mut rt.state), "an unmatched needle reports");
+        println!("[S11] find action runner ok");
+    }
+
+    /// S11: Git → Show Diff renders the selected change through the real engine diff.
+    #[test]
+    fn s11_show_diff_uses_selected_change() {
+        let (_tmp, repo, _src, mut rt) = editor_runtime("s11-showdiff");
+        std::fs::write(repo.join("notes.txt"), "hello\nworld\n").unwrap();
+        refresh_changes(&mut rt.state);
+        rt.state.selected_change = Some("notes.txt".into());
+        assert!(fire_menu(&mut rt.state, "Git/ShowDiff"));
+        assert_eq!(rt.state.centre, CentreView::Diff, "the centre pane shows the diff");
+        // Guarded without a selection.
+        rt.state.selected_change = None;
+        rt.state.centre = CentreView::Editor;
+        show_selected_diff(&mut rt.state);
+        assert!(rt.state.status_message.contains("Select a change"), "{:?}", rt.state.status_message);
+        println!("[S11] show diff ok");
+    }
+
+    /// S11: Refactor → Copy… duplicates the file as `<stem>.copyN.<ext>` and opens the copy.
+    #[test]
+    fn s11_copy_file_sibling() {
+        let (_tmp, repo, src, mut rt) = editor_runtime("s11-copyfile");
+        open_file(&mut rt.state, &src);
+        assert!(fire_menu(&mut rt.state, "Refactor/CopyFile"));
+        let copy = repo.join("src/lib.copy1.rs");
+        assert!(copy.exists(), "sibling copy written: {:?}", rt.state.status_message);
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("src/lib.copy1.rs"));
+        // Second fire copies the *active* tab (the copy) — `copyN` only dedups against existing
+        // siblings, so copying the copy yields `lib.copy1.copy1.rs`.
+        assert!(fire_menu(&mut rt.state, "Refactor/CopyFile"));
+        assert!(repo.join("src/lib.copy1.copy1.rs").exists(), "second copy follows the active tab");
+        assert_eq!(rt.state.current().map(|d| d.rel.clone()).as_deref(), Some("src/lib.copy1.copy1.rs"));
+        println!("[S11] refactor copy ok");
+    }
+
+    /// S11: Tools → Terminal is cfg(test)-gated — it reports where it *would* open instead of
+    /// spawning Terminal.app, so the fire sweep launches no GUI (bare app: no project).
+    #[test]
+    fn s11_terminal_gated_under_tests() {
+        let (_tmp, _repo, _src, mut rt) = editor_runtime("s11-terminal");
+        assert!(fire_menu(&mut rt.state, "Tools/Terminal"));
+        assert!(rt.state.status_message.contains("Terminal would open at"), "{:?}", rt.state.status_message);
+        let mut bare = App::new(std::env::temp_dir().join("gitrune-s11-term-bare"));
+        open_terminal(&mut bare);
+        assert_eq!(bare.status_message, "No project open");
+        println!("[S11] terminal gate ok (no spawn under cfg(test))");
     }
 }

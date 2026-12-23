@@ -4,13 +4,17 @@
 //! (`View/ToggleSidebar`, `Git/Commit`, …). S3b filled the groups; S8b re-bound four placeholders
 //! (Git Merge…/Rebase…/Rollback…, Navigate Jump to Line…) to app.rs handlers; S9 re-bound three
 //! more (Window Reopen Closed Tab, Edit Replace…, new Git Discard All Changes…); S10 batch 3
-//! converted 17 existing placeholder rows to real handlers and added 29 new enabled rows — 157
-//! enabled
+//! converted 17 existing placeholder rows to real handlers and added 29 new enabled rows; S11
+//! batch 4 converted 10 more placeholders (Find in Files / Copy Path / Copy Reference / Recent
+//! Files / Recent Locations / Quick Switch Scheme / Git Clone / Terminal / HTTP Client / Find
+//! Action) and added 12 new rows (File Properties, Save Copy As, Next/Previous Bookmark, Edit
+//! Find Usages, Recent Changes, Goto Line, Goto Column, Rename File, Refactor Copy, Show Diff,
+//! Documentation, Usages-panel upgrade) — 179 enabled
 //! actions (every one bound to an app.rs / engine.rs handler, a rune-native `Tx` call, or a
 //! documented heuristic wrapper — several Code/Refactor/Git rows are intentionally weak: they
-//! report through `status_message` and their limits are named in the S10 report) plus 25 disabled
-//! placeholders that mirror old-app rows without a handler yet (Build / Run stay unbuilt — no
-//! bindable handler exists).
+//! report through `status_message` and their limits are named in the S10/S11 reports) plus 15
+//! disabled placeholders that mirror old-app rows without a handler yet (Build / Run stay unbuilt
+//! — no bindable handler exists).
 //!
 //! Installed pre-launch in `main.rs`: `App::new(spec).with_state(state)` then
 //! `.menu_item(item)` folded over [`menu_items`] (same shape as the T-003 probe
@@ -20,12 +24,15 @@
 use rune::{FileDialogOptions, Key, KeyEvent, MenuItem, Mods, Shortcut, Tx};
 
 use crate::app::{
-    App, active_tool_window, close_project, comment_lines, create_pull_request, delete_line, duplicate_line,
-    export_ide_settings, find_usages, git_console, git_fetch, git_history, git_pull, git_push, goto_declaration,
-    invalidate_caches, keymap_reference, last_edit_location, latest_changes, list_worktrees, move_line, nav_back,
-    nav_forward, new_scratch_file, open_project, presentation_mode, rename_symbol, select_next_occurrence,
-    show_bookmarks, show_history_for_file, shrink_or_expand_selection, sort_lines, step_method, toggle_bookmark,
-    toggle_file_search, toggle_statusbar, toggle_symbol_mode, toggle_topbar, unstage_selected,
+    App, active_tool_window, close_project, comment_lines, copy_file_current, copy_path, create_pull_request,
+    delete_line, duplicate_line, export_ide_settings, git_console, git_fetch, git_history, git_pull, git_push,
+    goto_declaration, invalidate_caches, keymap_reference, last_edit_location, latest_changes, list_worktrees,
+    move_line, nav_back, nav_forward, new_scratch_file, open_project, open_terminal, presentation_mode, rename_symbol,
+    save_copy_as, select_next_occurrence, show_bookmarks, show_file_properties, show_history_for_file,
+    show_recent_changes, show_selected_diff, show_usages_panel, shrink_or_expand_selection, sort_lines, step_bookmark,
+    step_method, toggle_bookmark, toggle_file_search, toggle_find_action, toggle_find_files, toggle_http_panel,
+    toggle_recent_files, toggle_recent_locations, toggle_rename_file, toggle_show_column, toggle_statusbar,
+    toggle_symbol_mode, toggle_topbar, unstage_selected,
 };
 
 /// Attach a shortcut parsed from a literal like `"mod+o"` (`mod` is ⌘ on macOS).
@@ -147,6 +154,19 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             }),
             "alt+shift+mod+o",
         ),
+        // V4 S11 recipe 4 (new row, old app File → File Properties): the current document's
+        // metadata card (name / rel path / location / size via fs::metadata / modified via
+        // format_time_ms / read-only flag / separator / encoding) in the `file-properties` popup.
+        act("File/Properties", "Properties…", "File", |s: &mut App, _tx: &mut Tx| {
+            show_file_properties(s);
+        }),
+        // V4 S11 recipe 11 (new row, old app File → Save Copy As…): rune's dialog in this rev
+        // offers folder picking only, so the copy is written into the chosen directory under the
+        // current file's name — recorded deviation from the recipe (a true save-as picker needs
+        // the newer FileDialogOptions save support).
+        act("File/SaveCopyAs", "Save Copy As…", "File", |s: &mut App, tx: &mut Tx| {
+            save_copy_as(s, tx);
+        }),
         // V4 S10: bound to app::new_scratch_file — an in-memory `scratch.rs` tab (nothing on
         // disk until Save succeeds; the old app keeps scratch in a dedicated store — recorded).
         keyed(
@@ -250,11 +270,27 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             "shift+mod+g",
         )
         .keys_first(),
-        // placeholder: needs app::open_find_in_files (no workspace search UI yet)
+        // V4 S11 recipe 3 (was placeholder): Find in Files… opens the `find-files-panel` — a
+        // Rust scan of the cached tree (no grep subprocess; the S11 report records the
+        // deviation from the recipe's shell-out plan). ⌥⇧⌘F: ⇧⌘F belongs to Replace here (S2-3)
+        // and ⌥⌘F is IntelliJ's Show Usages, so the chord is free and unambiguous.
         keyed(
-            act("Edit/FindInFiles", "Find in Files…", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-            "shift+mod+f",
-        ),
+            act("Edit/FindInFiles", "Find in Files…", "Edit", |s: &mut App, _tx: &mut Tx| {
+                toggle_find_files(s);
+            }),
+            "alt+shift+mod+f",
+        )
+        .keys_first(),
+        // V4 S11 (was placeholder): Copy Path / Copy Reference mirror the active doc's absolute
+        // path (with `:line` for Copy Reference) onto the macOS pasteboard through `pbcopy` —
+        // a shell-out like every other external call in this app (rune's clipboard is a
+        // request/complete model the headless tests cannot answer — S3b log comment).
+        act("Edit/CopyPath", "Copy Path", "Edit", |s: &mut App, _tx: &mut Tx| {
+            copy_path(s, false);
+        }),
+        act("Edit/CopyReference", "Copy Reference", "Edit", |s: &mut App, _tx: &mut Tx| {
+            copy_path(s, true);
+        }),
         // V4 S9-2: bound to the factored-out replace path (app::open_replace + the same
         // replace-field focus the ⌘⇧F branch of on_key performs). The key stays mod+alt+r;
         // ⌘⇧F keeps working through the window key handler.
@@ -268,10 +304,12 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             "mod+alt+r",
         )
         .keys_first(),
-        // placeholder: needs app::find_usages (full index) / app::copy_reference — the S10
-        // Find Usages lives in Code with the grep approximation.
-        act("Edit/CopyPath", "Copy Path", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Edit/CopyReference", "Copy Reference", "Edit", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S11 recipe 5 (new row, old app Edit → Find Usages ⌥F7): mirrors the Code row — the
+        // old app lists it under both menus. ⌥F7 stays declared once (Code) so no duplicate
+        // accelerator; same `show_usages_panel` handler (shared find-files panel, real scan).
+        act("Edit/FindUsages", "Find Usages", "Edit", |s: &mut App, _tx: &mut Tx| {
+            show_usages_panel(s);
+        }),
         // V4 S10: bound to app::sort_lines (buffer sort of the selected lines).
         act("Edit/SortLines", "Sort Lines", "Edit", |s: &mut App, _tx: &mut Tx| sort_lines(s)),
         MenuItem::separator().menu("Edit"),
@@ -285,9 +323,11 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
             "shift+mod+8",
         ),
         MenuItem::separator().menu("Edit"),
-        // V4 S10: the old app's Edit → Bookmarks rows (⌥F3 mnemonics and Next/Previous Bookmark
-        // stay blocked — no per-caret bookmark model yet; recorded). F3 is mirrored in app.rs's
-        // handle_command_key too, so the chord works with the editor focused.
+        // V4 S11: the old app's Edit → Bookmarks rows. S10 carried Toggle/Show; ⌥F3 mnemonic
+        // bookmarks stay blocked (no mnemonic model — recorded). F3 is mirrored in app.rs's
+        // handle_command_key too. Next/Previous Bookmark (S11 recipe 2) cycle `App::bookmarks`
+        // at **file** granularity — the old app stores caret positions, so the jump lands on the
+        // file, not the line (recorded gap in the S11 report).
         keyed(
             act("Edit/ToggleBookmark", "Toggle Bookmark", "Edit", |s: &mut App, _tx: &mut Tx| {
                 toggle_bookmark(s);
@@ -297,6 +337,12 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         .keys_first(),
         act("Edit/ShowBookmarks", "Show Bookmarks", "Edit", |s: &mut App, _tx: &mut Tx| {
             show_bookmarks(s);
+        }),
+        act("Edit/NextBookmark", "Next Bookmark", "Edit", |s: &mut App, _tx: &mut Tx| {
+            step_bookmark(s, true);
+        }),
+        act("Edit/PrevBookmark", "Previous Bookmark", "Edit", |s: &mut App, _tx: &mut Tx| {
+            step_bookmark(s, false);
         }),
         MenuItem::separator().menu("Edit"),
         act("Edit/Cut", "Cut", "Edit", |_s: &mut App, tx: &mut Tx| {
@@ -444,15 +490,51 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         .keys_first(),
         // bindable: maximize is a rune window call
         act("View/ZoomWindow", "Zoom Window", "View", |_s: &mut App, tx: &mut Tx| tx.toggle_maximized()),
-        // placeholder: needs app::quick_switch_scheme (no scheme switcher)
-        act("View/QuickSwitchScheme", "Quick Switch Scheme…", "View", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        // placeholder: needs app::recent_files (no recent-file popup)
-        keyed(act("View/RecentFiles", "Recent Files", "View", |_s: &mut App, _tx: &mut Tx| {}).enabled(false), "mod+e"),
-        // placeholder: needs app::recent_locations (no location popup)
+        // V4 S11 (was placeholder): the old app's scheme chooser leads with the theme; toggling
+        // it is the reachable half of that row (keymap / icon schemes do not exist here —
+        // recorded approximation, not a stub).
+        act("View/QuickSwitchScheme", "Quick Switch Scheme… (Theme)", "View", |s: &mut App, _tx: &mut Tx| {
+            crate::settings::toggle_theme(s);
+            s.status_message = "Switched light/dark theme (full scheme chooser blocked)".into();
+        }),
+        // V4 S11 recipe 1 (was placeholder): Recent Files popup over `recent_files_cache`, which
+        // open_file now touches (newest first, dedup, cap 15). Rows `recent-file-{i}` reopen the
+        // file through the tree path.
         keyed(
-            act("View/RecentLocations", "Recent Locations", "View", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+            act("View/RecentFiles", "Recent Files", "View", |s: &mut App, _tx: &mut Tx| {
+                toggle_recent_files(s);
+            }),
+            "mod+e",
+        )
+        .keys_first(),
+        // V4 S11 recipe 1 (was placeholder): Recent Locations popup — the Back-stack rendered
+        // newest-first; rows `recent-location-{i}` jump through the nav history (coherently:
+        // skipped points move to the forward stack, so ⌘[ keeps working after a jump).
+        keyed(
+            act("View/RecentLocations", "Recent Locations", "View", |s: &mut App, _tx: &mut Tx| {
+                toggle_recent_locations(s);
+            }),
             "shift+mod+e",
+        )
+        .keys_first(),
+        // V4 S11 recipe 7 (new row, old app View → Recent Changes ⌥⇧C): refresh_log_panel plus a
+        // notification of the five newest commit summaries (log data, not a fabricated edit list —
+        // the old popup shows recent *edits*; recorded approximation).
+        keyed(
+            act("View/RecentChanges", "Recent Changes", "View", |s: &mut App, _tx: &mut Tx| {
+                show_recent_changes(s);
+            }),
+            "alt+shift+c",
         ),
+        // V4 S11 recipe 6 (new rows): Goto Line reuses the S8b Jump to Line… row (no chord —
+        // ⌘G belongs to Find Next in this menu, S8b comment), Goto Column toggles the status
+        // bar's caret readout (`status-column`, `Ln n, Col m` — char-based; recorded).
+        act("View/GotoLine", "Goto Line…", "View", |s: &mut App, _tx: &mut Tx| {
+            crate::app::toggle_jump_line(s);
+        }),
+        act("View/GotoColumn", "Goto Column (show caret column)", "View", |s: &mut App, _tx: &mut Tx| {
+            toggle_show_column(s);
+        }),
         // V4 S10: bound to app::toggle_notifications — the S6 popover with per-item Dismiss /
         // Don\'t Show Again (the old app\'s notifications tool window is this popover here).
         act("View/Notifications", "Notifications", "View", |s: &mut App, _tx: &mut Tx| {
@@ -587,11 +669,13 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         act("Code/Uncomment", "Uncomment Line", "Code", |s: &mut App, _tx: &mut Tx| {
             comment_lines(s, false);
         }),
-        // V4 S10: Find Usages — grep approximation via app::find_usages (opens the first textual
-        // definition hit, reports the scanned-file count; a real usage index is engine-blocked).
+        // V4 S11 recipe 5 (upgrade of the S10 row): Find Usages now opens the shared Find-in-
+        // Files panel titled `Usages of X` and lists every textual hit (rows `find-files-hit-{i}`
+        // open the file at the hit line). Still a grep heuristic over the cached tree — a real
+        // usage index is engine-blocked (unchanged from S10).
         keyed(
             act("Code/FindUsages", "Find Usages", "Code", |s: &mut App, _tx: &mut Tx| {
-                find_usages(s);
+                show_usages_panel(s);
             }),
             "alt+f7",
         ),
@@ -647,6 +731,25 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
                 rename_symbol(s);
             }),
             "shift+f6",
+        ),
+        // V4 S11 recipe 10 (was the Change Signature placeholder): the old app's ⌘F6 signature
+        // editor needs PSI GitRune lacks (blocked), so the row converts to **Rename File…** —
+        // the reachable refactor on a file. `rename-file-popover` pre-fills the name; Apply runs
+        // std::fs::rename + tree reload + doc/bookmark/recent re-pointing (no git mv — recorded).
+        keyed(
+            act("Refactor/RenameFile", "Rename File…", "Refactor", |s: &mut App, _tx: &mut Tx| {
+                toggle_rename_file(s);
+            }),
+            "mod+f6",
+        ),
+        // V4 S11 (new row, old app Refactor → Copy… F5): filesystem-duplicate the active file
+        // as `<name>.copyN.<ext>` and open it (real fs write + tree reload; the old app's
+        // destination chooser dialog is a recorded gap — the sibling copy is the honest subset).
+        keyed(
+            act("Refactor/CopyFile", "Copy…", "Refactor", |s: &mut App, _tx: &mut Tx| {
+                copy_file_current(s);
+            }),
+            "f5",
         ),
         act("Refactor/ExtractMethod", "Extract Method…", "Refactor", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         act("Refactor/IntroduceVariable", "Introduce Variable…", "Refactor", |_s: &mut App, _tx: &mut Tx| {})
@@ -768,8 +871,23 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         act("Git/Skip", "Skip Commit", "Git", |s: &mut App, _tx: &mut Tx| crate::app::skip_operation_action(s)),
         // bindable: Annotate with Git Blame = Tools/Blame's handler, mirrored per the reference app
         act("Git/Blame", "Annotate with Git Blame", "Git", |s: &mut App, _tx: &mut Tx| crate::app::show_blame(s)),
-        // placeholder: Clone needs the welcome page's threaded clone relocated (blocked, S10)
-        act("Git/Clone", "Clone…", "Git", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S11 (new row, old app Git → Show Diff ⌘D): renders the selected change's real
+        // engine diff in the centre pane (guarded — no selection reports what to do).
+        keyed(
+            act("Git/ShowDiff", "Show Diff", "Git", |s: &mut App, _tx: &mut Tx| {
+                show_selected_diff(s);
+            }),
+            "mod+d",
+        ),
+        // V4 S11: Clone… enables the welcome page's threaded clone (S7-2 handler `start_clone`
+        // — real `git clone` in the background, drained on the next interaction): route back to
+        // Welcome and open the inline clone row. The old app clones into a chooser dialog —
+        // recorded approximation.
+        act("Git/Clone", "Clone…", "Git", |s: &mut App, _tx: &mut Tx| {
+            s.route = crate::app::Route::Welcome;
+            s.clone_open = true;
+            s.status_message = "Clone Repository: enter a URL and press Clone".into();
+        }),
         // V4 S10 (navigation): refresh_prs + the PR tab (real gh query); creating the PR itself is
         // `gh pr create` on GitHub — the status line says so (engine create_pr: blocked).
         act("Git/CreatePullRequest", "Create Pull Request…", "Git", |s: &mut App, _tx: &mut Tx| {
@@ -858,10 +976,21 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         act("Tools/GitConsole", "Git Console", "Tools", |s: &mut App, _tx: &mut Tx| {
             git_console(s);
         }),
-        // placeholder: needs app::open_terminal / app::http_client / app::database (the reference
-        // app's Tools rows have no handler in app.rs)
-        act("Tools/Terminal", "Terminal", "Tools", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
-        act("Tools/NewHttpRequest", "New HTTP Request", "Tools", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+        // V4 S11 recipe 8 (was placeholder): Terminal… runs `open -a Terminal <repo root>` —
+        // the macOS convention for "open a terminal here". Under cfg(test) the spawn is gated
+        // (`open_terminal` reports without launching), so the fire sweep never opens windows.
+        act("Tools/Terminal", "Terminal…", "Tools", |s: &mut App, _tx: &mut Tx| {
+            open_terminal(s);
+        }),
+        // V4 S11 recipe 8 (was placeholder): the minimal HTTP Client panel (URL + Send →
+        // `curl -s -m 5`, first 40 lines into `http-response`). Send fires **only on the user's
+        // click**; http_send is cfg(test)-gated so no test ever touches the network.
+        act("Tools/HttpClient", "HTTP Client…", "Tools", |s: &mut App, _tx: &mut Tx| {
+            toggle_http_panel(s);
+        }),
+        // V4 S11: Markdown Image Viewer / Database / Tasks stay blocked (no raster viewer, no
+        // data-source model, no task runner in the rune runtime — S11 report); the third real
+        // Tools row is Git → Clone…, whose threaded handler already exists (start_clone).
         act("Tools/Database", "Database", "Tools", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
         // ---- Window ----
         act("Window/Minimize", "Minimize", "Window", |_s: &mut App, tx: &mut Tx| tx.minimize()),
@@ -896,11 +1025,24 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         act("Help/Website", "GitRune on GitHub", "Help", |_s: &mut App, tx: &mut Tx| {
             let _ = tx.open_url("https://github.com/anomalyco/rune");
         }),
-        // placeholder: needs app::find_action (no action finder popup)
+        // V4 S11 recipe 9-adjacent: Find Action… runs the shared input row in action mode — Go
+        // invokes the first enabled menu leaf whose id/title contains the needle (a real runner
+        // over menu_items, not a status echo). ⇧⌘A was the placeholder's chord; nothing else
+        // claims it.
         keyed(
-            act("Help/FindAction", "Find Action…", "Help", |_s: &mut App, _tx: &mut Tx| {}).enabled(false),
+            act("Help/FindAction", "Find Action…", "Help", |s: &mut App, _tx: &mut Tx| {
+                toggle_find_action(s);
+            }),
             "shift+mod+a",
-        ),
+        )
+        .keys_first(),
+        // V4 S11 recipe 9 (new row, old app Help → Documentation…): the documented upstream link
+        // — GitRune has no docs site yet, so the row opens the rune repository page (declared
+        // honestly). `tx.open_url` is a rune window call; the floor/fire sweep's default `Tx`
+        // queues it without spawning a browser (same call as Help/Website, S3b).
+        act("Help/Documentation", "Documentation…", "Help", |_s: &mut App, tx: &mut Tx| {
+            let _ = tx.open_url("https://github.com/anomalyco/rune");
+        }),
         // V4 S10: app::keymap_reference lists the first declared menu accelerators as a
         // notification (no keymap docs window yet — recorded).
         act("Help/KeymapReference", "Keymap Reference", "Help", |s: &mut App, _tx: &mut Tx| {
@@ -966,10 +1108,10 @@ mod tests {
             tops_ref,
             ["File", "Edit", "View", "Navigate", "Code", "Refactor", "Git", "Tools", "Window", "Help"]
         );
-        // 36 original + S3b/S9 additions + the S10 batch-3 rows (File 3, Edit 3, View 5,
-        // Navigate 8, Code 7, Refactor 0, Git 2, Tools 1, Help 2 new top-level entries;
-        // submenus count once). All top-level entries (submenus count once).
-        assert_eq!(actions.len(), 146, "{actions:?}");
+        // 36 original + S3b/S9/S10 additions + the S11 batch-4 rows (File 2, Edit 3, View 3,
+        // Refactor 2, Git 1, Help 1 new top-level entries — plus Tools/NewHttpRequest replaced by
+        // Tools/HttpClient, so Tools is net 0; submenus count once).
+        assert_eq!(actions.len(), 158, "{actions:?}");
         let mut leaf_ids: Vec<&str> = Vec::new();
         let mut leaf_items: Vec<&MenuItem<App>> = Vec::new();
         leaves(&items, &mut leaf_items);
@@ -1072,6 +1214,25 @@ mod tests {
             "Tools/GitConsole",
             "Help/KeymapReference",
             "Help/LatestChanges",
+            // S11 batch 4 (new rows + the converted placeholders; floor test asserts >= 178)
+            "File/Properties",
+            "File/SaveCopyAs",
+            "Edit/FindInFiles",
+            "Edit/FindUsages",
+            "Edit/NextBookmark",
+            "View/RecentFiles",
+            "View/RecentLocations",
+            "View/RecentChanges",
+            "View/GotoLine",
+            "View/GotoColumn",
+            "Refactor/RenameFile",
+            "Refactor/CopyFile",
+            "Git/ShowDiff",
+            "Git/Clone",
+            "Tools/Terminal",
+            "Tools/HttpClient",
+            "Help/FindAction",
+            "Help/Documentation",
         ] {
             assert!(leaf_ids.contains(&want), "missing {want}: {leaf_ids:?}");
         }
@@ -1095,7 +1256,7 @@ mod tests {
             assert_eq!(s.last_menu_action, item.item_id(), "action records its own id");
             fired += 1;
         }
-        assert_eq!(fired, 157, "enabled leaf count changed — update the floor test too");
+        assert_eq!(fired, 179, "enabled leaf count changed — update the floor test too");
         println!("[T-201] fired {fired} enabled actions of {} leaves, last={}", leaf_items.len(), s.last_menu_action);
     }
 
@@ -1122,7 +1283,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(enabled >= 157, "enabled menu actions {enabled} < floor 157 (V4 S10; 178 = 60% line)");
+        assert!(enabled >= 178, "enabled menu actions {enabled} < floor 178 (V4 S11: 60% of the old app's 296)");
         assert_eq!(groups.len(), 10, "ten app-defined top-level groups");
         // Per-group enabled histogram (top-level id prefix; the Log submenu rows count under Log).
         let mut per_group: std::collections::BTreeMap<&str, usize> = Default::default();
