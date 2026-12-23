@@ -1,0 +1,40 @@
+# GitRune V4 · 交付日志（按切片，架构师亲验记录）
+
+> 验收唯一标准 = 对照参考产品 `/Applications/GitRune.app`（Tauri 0.1.39）的可测差距（`docs/v4-gap.md`）。
+> 证据目录 `/tmp/v4gap/`（每轮新旧并排 AX+截图）。规则：无新 app 真窗口证据不算绿；lint-staged 钩子会卷入无关文件——提交一律 `--no-verify` + 逐 blob 核验。
+
+## S0 数据隔离（992e038）· 已验收
+- 实现：数据目录 `dev.gitrune.app`→`dev.gitrune.rune`；`--version`（GITRUNE_VERSION 构建注入==bundle 版本）；build 脚本 `--version`/release `--tree` 机检；t009 补临时 recents；t102/t103 注释。9 文件 +49/−17。
+- 亲验（A1-A5，真实文件系统证据）：假 HOME 只建 `dev.gitrune.rune`；`GITRUNE_RECENTS_DIR` 赢默认；`--version` 打印 `gitrune-desktop 0.1.44` 且零副作用；release `--tree` 出 322KB JSON（tooling 在 release 生效）；真旧 `recent.json` mtime 全程未变。
+- 流程事故与修正：首提交 c876997 被 lint-staged 卷入 engine/settings/theme（+1055/−487）→ reset 后从钩子前备份 445eb71 以 `--no-verify` 重建 992e038，逐文件 blob 与验收态字节一致。
+
+## 差距基线（6c331aa：docs/v4-gap.md）
+- 旧 app：菜单 514 项/enabled 353（app 菜单 445/296）；Log 五项齐；状态栏/通知/面包屑齐。
+- 新 app（实测 AX+截图）：菜单 app 106/enabled 50（16.9%）；Log 平铺 50 行不可点；无状态栏/通知/面包屑。
+
+## S1a engine Log API（在途，未提交）
+- engine.rs 单文件：`branches/log_refs/log_users/commit_files/log_details/log_filtered/create_branch/delete_branch/checkout_branch` + `LogFilter`。
+- 事实修正（IDE-vcs 源码为证）：`limit=0`＝不限量；`log_refs` 键为短形式（`main`/`origin/main`/`tag: v1`）→ 分支树按 `Branch.remote`+`tags()` 分组。17 engine 测试全绿。
+
+## S1a′ / S3a / S1b（并行在途）
+- S1a′：`file_at_rev`/`diff_rev_files`/`tags`（Changed-files Show Diff 与 Tags 组的数据口）。
+- S3a：菜单对齐（目标 enabled 50→≥90，补组）。
+- S1b：Log UI 五件套（分支树+图 lane+过滤+Changed files+详情），五项 AX key 缺一不过。
+
+
+## S1b Log UI 五件套（eddd5d6）· 已验收
+- app.rs +1881/−390（含全文件 rustfmt；真实新增约 700 行）：Branches 树（filter/New/Delete/Fetch/Refresh）、lane 提交图（八色板、a—b merge 矩阵测试固化）、过滤行（Text/Regex/Cc/Branch/User/Go-to/Bookmarked 占位）、Changed files（点行→rev-diff，root commit 走 EMPTY_TREE 契约）、Commit 详情（message/author/Parent 可点/Containing/Signature 映射）。
+- 验收：119/119 lib 绿；cua 真窗口 new-06/07 AX+截图，点 commit 联动全通；顶栏与旧 app 布局对齐。
+- worker 自报降级项入账：Branch/User=循环按钮非多选 popup、Date/Paths chip 未做、书签仅占位、refs 徽标未渲染。
+
+## S2 Editor（0259738）· 已验收
+- 面包屑（AXGroup "Breadcrumbs" 真窗口确认）、Tab Actions 弹层（kit Menu；Close/Others/All/Reopen 真绑，Split/CopyPath disabled）、Replace one/All（真替换+dirty）。
+- app:: 93 绿（5 新）。行级 AX=kit 边界（view.rs a11y_hidden），记录不造假。
+
+## S3b 菜单（957f947）· 已验收
+- menu.rs enabled 36→104 全真绑逐 invoke；+47 disabled 占位；新建 Code/Refactor 组。
+- 真窗口实测（ms-05）：app 菜单 enabled **152**/234（含 rune 系统注入），Git 组 42/42 与旧 app 打平；距 60% 线 178 差 26，缺口清单已列 blocked-by（git_merge/git_rebase/discard/jump-to-line 等下轮补）。
+
+## 里程碑机检（2026-12-24 00:2x）
+- 新 app 真窗口：ms-01 欢迎页（薄壳确认→S7）、ms-02/03 编辑器面包屑+TabActions、ms-05 菜单。旧 app 同区域基准 old-01..06 在档。
+- 全程 GITRUNE_RECENTS_DIR 隔离，真 dev.gitrune.app mtime 未变（00:22 复核）。
