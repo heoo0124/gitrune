@@ -38,3 +38,10 @@
 ## 里程碑机检（2026-12-24 00:2x）
 - 新 app 真窗口：ms-01 欢迎页（薄壳确认→S7）、ms-02/03 编辑器面包屑+TabActions、ms-05 菜单。旧 app 同区域基准 old-01..06 在档。
 - 全程 GITRUNE_RECENTS_DIR 隔离，真 dev.gitrune.app mtime 未变（00:22 复核）。
+
+
+## S4+S5（977be77）/ S7（5854020）· 已验收
+- S45：changes-toolbar 六钮 + Split 分栏预览（x 偏移断言实证）、tree-toolbar 五钮（expand/collapse 行数差断言）。Rollback=disabled（blocked-by: engine.discard 包装）。129/129。
+- S7：搜索（子序列 fuzzy 实测 `sopk`→shop-backend）、Open/Clone（thread+inbox 消费式，无定时器已注明）、色块徽标+分支、三点菜单（Remove 真删 recent.json）。135/135。
+- 里程碑②用户路径真窗口全程（ms-06..09）：欢迎页→点 gitrune→树展开→点开 docs/v4-gap.md→面包屑/Tab Actions→点 commit→Log 联动→⌘路径到 fixture 仓：setValue 编辑（dirty •）→ **原生菜单 File/Save → 盘上 demo.txt 落盘（01:31:00）+ "Saved demo.txt" + dirty 清除**→ 全菜单 10 组 dump。隔离 fixture 用后已删。
+- 事故记录：s7 首 worker 零写入停摆被撤；重派任务单加"第 2 轮起每轮必须含写入"后 45 分钟交付。recent.json schema（顶层数组 camelCase）已核，机检 fixture 按真格式造。
