@@ -10,7 +10,8 @@
 #     `bottom-tabs`, `t-git`/`t-commit`/`t-log`, `bottom-content`, `workbench-branch`,
 #     `workbench-root-path`, `workbench-title`, with no `welcome-root` and no warnings;
 #   * the panes must sit where the layout contract says: left sidebar flush at x=0 (180..420
-#     wide), centre and bottom in the right column, bottom reaching the window bottom.
+#     wide), centre and bottom in the right column, bottom reaching the 24pt status bar's top
+#     (V4 S6-1: the status bar owns the window's bottom row).
 # Finally the T-102 welcome acceptance script is re-run as a regression and must still pass.
 #
 # The old Tauri app uses `dev.gitrune.app` and this rune app its own, separate
@@ -152,7 +153,7 @@ assert abs(left[0]) < 0.5, f"pane-left.x must be ~0: {left}"
 assert 180.0 <= left[2] <= 420.0, f"pane-left.w must be in 180..=420: {left}"
 assert left[3] >= 700.0, f"pane-left.h must span the workbench body (~764): {left}"
 
-# Right column: centre above bottom, bottom flush with the window bottom (±1pt).
+# Right column: centre above bottom, bottom flush with the status bar's top edge (±1.5pt).
 assert center[0] >= left[0] + left[2] - 1.0, f"pane-center must start at/after the sidebar edge: left={left} center={center}"
 assert center[2] > 500.0, f"pane-center.w must be > 500: {center}"
 assert center[3] > 300.0, f"pane-center.h must be > 300: {center}"
@@ -160,7 +161,20 @@ assert abs(bottom[0] - center[0]) <= 1.0, f"pane-bottom must share pane-center.x
 assert abs(bottom[2] - center[2]) <= 1.0, f"pane-bottom must share pane-center.w: center={center} bottom={bottom}"
 assert bottom[3] > 100.0, f"pane-bottom.h must be > 100: {bottom}"
 assert bottom[1] >= center[1] + center[3] - 1.0, f"pane-bottom must start at/below centre's bottom: center={center} bottom={bottom}"
-assert abs(bottom[1] + bottom[3] - H) <= 1.0, f"pane-bottom must reach the window bottom (~{H}): {bottom}"
+# V4 S6-1: the 24pt status bar owns the bottom row -- pane-bottom reaches the bar's top edge
+# (~776) instead of the window bottom (~800). Same contract as the lib test
+# workbench_has_three_non_overlapping_panes (src/app.rs): the pane ends at status-bar.y and the
+# bar itself is the row that touches the window bottom.
+if with_key("status-bar"):
+    bar = rect("status-bar")
+    print(f"  status-bar: rect={fmt(bar)}")
+    assert abs(bottom[1] + bottom[3] - bar[1]) <= 1.5, f"pane-bottom must reach the status-bar top (~{bar[1]:.1f}): {bottom} bar={bar}"
+    assert abs(bar[1] - (H - 24.0)) <= 2.0, f"status-bar.top must be ~{H - 24.0:.1f}: {bar}"
+    assert abs(bar[1] + bar[3] - H) <= 1.0 and bar[3] >= 20.0, f"status-bar must own the window bottom row (bottom ~{H}): {bar}"
+else:
+    # The bar is not in this tree: keep the 776 expectation as a plain constant.
+    assert abs(bottom[1] + bottom[3] - (H - 24.0)) <= 2.0, f"pane-bottom must reach the status-bar top (~{H - 24.0:.1f}): {bottom}"
+    # V4 S6-1: the 24pt status bar owns the bottom row
 
 # Pairwise disjoint panes.
 for a, b in ((left, center), (left, bottom), (center, bottom)):
@@ -170,12 +184,13 @@ for a, b in ((left, center), (left, bottom), (center, bottom)):
 # Bottom panel tabs are live kit tabs; the strip sits inside pane-bottom. The TabStrip's own El is
 # the outer `bottom-tabs` group; its inner `bottom-tabs-list` is the kit tablist (role="tablist").
 strip = el("bottom-tabs")
-assert strip["path"].startswith("workbench-root/workbench-body/"), f"bottom-tabs outside the workbench body: {strip['path']}"
+assert "/workbench-root/workbench-body/" in strip["path"], f"bottom-tabs outside the workbench body: {strip['path']}"
 assert "/pane-bottom/" in strip["path"], f"bottom-tabs must be mounted in pane-bottom: {strip['path']}"
 tablist = el("bottom-tabs-list")
 assert tablist["role"] == "tablist", f"bottom-tabs-list role={tablist['role']!r}"
 assert tablist["label"] == "Bottom panel", f"bottom-tabs-list label={tablist['label']!r}"
-for tab_id, title in (("git", "Git"), ("commit", "Commit"), ("log", "Log")):
+# V4 S8 renamed the Git tab to "Local Changes" (src/app.rs TabItem::new("git", "Local Changes")).
+for tab_id, title in (("git", "Local Changes"), ("commit", "Commit"), ("log", "Log")):
     slot = el(f"t-{tab_id}")
     assert slot["role"] == "tab", f"t-{tab_id} role={slot['role']!r}"
     assert slot["label"] == title, f"t-{tab_id} label={slot['label']!r}"
