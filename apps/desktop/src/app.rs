@@ -16,12 +16,12 @@
 //!
 //! # Configuration directory
 //!
-//! [`recents_dir_from_env`] resolves the real configuration directory: a non-empty
-//! `GITRUNE_RECENTS_DIR` environment variable wins (tests and acceptance scripts point it
-//! at a temporary directory so the user's real file is never touched); otherwise
-//! `dirs::data_dir().join("dev.gitrune.app")` is used — on macOS
-//! `~/Library/Application Support/dev.gitrune.app`, the identifier 0.1.39 used, so the app
-//! reads the existing real `recent.json` directly.
+//! [`recents_dir_from_env`] resolves the rune app's own configuration directory, isolated
+//! from the Tauri product: a non-empty `GITRUNE_RECENTS_DIR` environment variable wins
+//! (tests and acceptance scripts point it at a temporary directory so the user's real file
+//! is never touched); otherwise `dirs::data_dir().join("dev.gitrune.rune")` is used — on
+//! macOS `~/Library/Application Support/dev.gitrune.rune`, the bundle identifier this app
+//! ships with, so the two products never read or write the same `recent.json`.
 //!
 //! # Launch arguments
 //!
@@ -311,9 +311,9 @@ impl App {
     }
 }
 
-/// Real configuration directory: a non-empty `GITRUNE_RECENTS_DIR` wins; otherwise
-/// `dirs::data_dir().join("dev.gitrune.app")` (the 0.1.39 tauri identifier, so the real
-/// `recent.json` is read directly).
+/// The rune app's own configuration directory: a non-empty `GITRUNE_RECENTS_DIR` wins;
+/// otherwise `dirs::data_dir().join("dev.gitrune.rune")` (the bundle identifier, so the app
+/// never shares `recent.json` with the Tauri product — V3 §1.2 isolation defect).
 pub fn recents_dir_from_env() -> PathBuf {
     if let Some(dir) = std::env::var_os("GITRUNE_RECENTS_DIR") {
         if !dir.is_empty() {
@@ -321,8 +321,8 @@ pub fn recents_dir_from_env() -> PathBuf {
         }
     }
     dirs::data_dir()
-        .map(|data| data.join("dev.gitrune.app"))
-        .unwrap_or_else(|| PathBuf::from("dev.gitrune.app"))
+        .map(|data| data.join("dev.gitrune.rune"))
+        .unwrap_or_else(|| PathBuf::from("dev.gitrune.rune"))
 }
 
 /// Parses `--open <path>` (also `--open=<path>`) out of the app arguments Rune left after

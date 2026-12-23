@@ -18,6 +18,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 BIN=./target/debug/gitrune-desktop
+RECENTS="$(mktemp -d /tmp/t009-recents.XXXXXX)"
+export GITRUNE_RECENTS_DIR="$RECENTS"
 PID=""
 
 cleanup() {
@@ -25,6 +27,7 @@ cleanup() {
         kill "$PID" 2>/dev/null || true
         wait "$PID" 2>/dev/null || true
     fi
+    rm -rf "$RECENTS" 2>/dev/null || true
 }
 trap cleanup EXIT
 

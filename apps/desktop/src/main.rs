@@ -7,6 +7,14 @@ use gitrune_desktop::app;
 use rune::{App, AppSpec};
 
 fn main() {
+    // `--version` prints the bundle version and exits before any GPU warm-up, window or
+    // recents access. Checked off `std::env::args()` directly, not `rune::extra_args()`: Rune's
+    // flag table (rev 0519b5b) has no `--version`, and a release build without `tooling` parses
+    // no process flags — the env-args scan works in every feature/profile combination.
+    if std::env::args().any(|a| a == "--version") {
+        println!("gitrune-desktop {}", gitrune_desktop::version());
+        return;
+    }
     // 预热 Metal/渲染管线（M0 T-009 已验证）。
     rune::prewarm_gpu();
     let mut state = app::App::new(app::recents_dir_from_env());

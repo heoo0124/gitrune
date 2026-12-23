@@ -21,7 +21,7 @@ if [ "${1:-}" != "--no-build" ]; then
   if [ -n "${GITRUNE_RELEASE_BIN:-}" ]; then
     cp "$GITRUNE_RELEASE_BIN" "$BIN" || exit 1
   else
-    cargo build --release --bin gitrune-desktop 2>&1 | tail -2 || exit 1
+    GITRUNE_VERSION="$VERSION" cargo build --release --bin gitrune-desktop 2>&1 | tail -2 || exit 1
   fi
 fi
 [ -f "$BIN" ] || { echo "missing $BIN (run without --no-build)"; exit 1; }
@@ -85,5 +85,13 @@ PLIST
 codesign --force --deep --sign - "$APP" 2>&1 | sed 's/^/codesign: /'
 codesign --verify --verbose=1 "$APP" 2>&1 | sed 's/^/verify: /'
 echo "app: $APP ($(du -sh "$APP" | cut -f1))"
-# Note: the rune app has no --version flag; it ignores unknown args and opens a window, so the
-# bundle is verified by running a real --open/--tree session instead (see docs/v3-m4-delivery.md).
+# V4 §3.5 guards: the bundle binary must answer --version with the bundle version, and the
+# release build must carry rune's `tooling` (so --tree runs headless). Both run under a temp
+# GITRUNE_RECENTS_DIR so they never touch the real data dir (V3 §1.4 lesson).
+VOUT="$("$APP/Contents/MacOS/gitrune-rune" --version 2>/dev/null)" || { echo "FAIL: --version exited non-zero"; exit 1; }
+[ "$VOUT" = "gitrune-desktop $VERSION" ] || { echo "FAIL: version mismatch '$VOUT' != 'gitrune-desktop $VERSION'"; exit 1; }
+RT="$(mktemp -d)"
+GITRUNE_RECENTS_DIR="$RT/rc" "$APP/Contents/MacOS/gitrune-rune" --open "$ROOT" --tree "$RT/tree.json" --size 800x600 >"$RT/tree.log" 2>&1 || { echo "FAIL: release --tree exited non-zero (tooling lost?)"; tail -8 "$RT/tree.log"; rm -rf "$RT"; exit 1; }
+[ -s "$RT/tree.json" ] || { echo "FAIL: release --tree produced no file (tooling feature lost?)"; rm -rf "$RT"; exit 1; }
+rm -rf "$RT"
+echo "guards: --version=$VOUT; release --tree OK"

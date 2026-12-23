@@ -11,7 +11,8 @@
 #   * a launch with `--open <repo-alpha>` renders the workbench placeholder: `workbench-root`
 #     showing the opened path, and no `welcome-root`.
 #
-# Nothing here touches the user's real `~/Library/Application Support/dev.gitrune.app/recent.json`:
+# The old Tauri app uses `dev.gitrune.app` and this rune app its own, separate
+# `dev.gitrune.rune` data dir; nothing here touches either real one:
 # every run points `GITRUNE_RECENTS_DIR` at a fresh temporary directory.
 set -uo pipefail
 

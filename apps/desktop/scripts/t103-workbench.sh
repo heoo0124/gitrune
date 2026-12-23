@@ -13,7 +13,8 @@
 #     wide), centre and bottom in the right column, bottom reaching the window bottom.
 # Finally the T-102 welcome acceptance script is re-run as a regression and must still pass.
 #
-# Nothing here touches the user's real `~/Library/Application Support/dev.gitrune.app/recent.json`:
+# The old Tauri app uses `dev.gitrune.app` and this rune app its own, separate
+# `dev.gitrune.rune` data dir; nothing here touches either real one:
 # every run points `GITRUNE_RECENTS_DIR` at a fresh temporary directory.
 set -uo pipefail
 

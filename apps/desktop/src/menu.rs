@@ -145,7 +145,7 @@ pub fn menu_items() -> Vec<MenuItem<App>> {
         keyed(act("Window/ToggleFullScreen", "Toggle Full Screen", "Window", |_s: &mut App, tx: &mut Tx| tx.toggle_full_screen()), "ctrl+mod+f").keys_first(),
         // ---- Help ----
         act("Help/About", "About GitRune", "Help", |_s: &mut App, _tx: &mut Tx| {
-            let _ = rune::AboutPanel::new().name("GitRune").version(env!("CARGO_PKG_VERSION")).show();
+            let _ = rune::AboutPanel::new().name("GitRune").version(crate::version()).show();
         }),
     ]
 }

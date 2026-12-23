@@ -13,3 +13,10 @@ pub mod engine;
 pub mod menu;
 pub mod settings;
 pub mod theme;
+
+/// Version reported by `--version` and the About panel: `GITRUNE_VERSION` injected at build
+/// time (set by `scripts/build-macos-app.sh` from the same value it writes into Info.plist, so
+/// the binary output equals the bundle version by construction), else `CARGO_PKG_VERSION`.
+pub fn version() -> &'static str {
+    option_env!("GITRUNE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+}
