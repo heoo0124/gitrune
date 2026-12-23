@@ -110,7 +110,7 @@
 | §区域 | 出口标准 | 终账 |
 |---|---|---|
 | 1 欢迎页 | 搜索/图标/Open+Clone/三点/空态 | ✅ 全闭合（recent-remove 带二段确认；Remove 真写盘）；长尾：分组拖放、Customize/Plugins 页、命中高亮——v4-gap 未列硬项 |
-| 2 Project 树 | 5 工具钮+右键 | ✅ 5 钮闭合（Select Opened/Expand/Collapse/Options/Hide）；右键菜单 ⬜（13 组属独立大项，未列硬出口） |
+| 2 Project 树 | 5 工具钮+右键 | ✅ 5 钮 + A-TREE-1..5 全闭合（键盘内建实证 / 真右键：New▸Directory…、Git▸Add to .gitignore 双目标真写盘、Compare With… ⌘D 注明占位；13 组全量复刻属长尾非硬出口） |
 | 3 Editor | 逐行着色AX/面包屑/多tab/查找 | 🟡 面包屑✅ 多tab+TabActions✅ Replace one/All✅；逐行 AX=rune-kit 边界（view.rs a11y_hidden，不造假，S2 记录） |
 | 4 Local Changes | 9钮+两栏预览 | ✅ 8/9 钮在 toolbar（New Changelist 位移至 chips 行、动作真实）+ Split 分栏（x 偏移实证） |
 | 5 Log | 五项缺一不过 | ✅ 5/5（分支树+图 lane+过滤[Text/Regex/Cc/Branch/User/Date/Go-to]+Changed files+rev-diff+详情六件）；Date/Branch/User 为循环钮近似已注；控件 9/12，长尾 3 钮+Graph Options 非硬项 |
