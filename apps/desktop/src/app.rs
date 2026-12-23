@@ -148,6 +148,9 @@ pub struct App {
     pub stashes: Vec<ide_vcs::Stash>,
     /// A stash list read error, shown in place of the list.
     pub stash_error: String,
+    /// The selected stash row index (S12, gap §2.8): the toolbar's Apply/Pop/Drop act on this
+    /// entry; `None` renders them disabled, exactly like the old app's Stashes toolbar.
+    pub stash_selected: Option<usize>,
     /// IDE-side change lists of the project (`<repo>/.gitrune/changelists.json`; T-304).
     pub changelists: ide_vcs::ChangelistState,
     /// Change-list UI error (shown in the Git tab's chip row when non-empty).
@@ -441,6 +444,7 @@ impl App {
             log_error: String::new(),
             stashes: Vec::new(),
             stash_error: String::new(),
+            stash_selected: None,
             changelists: ide_vcs::ChangelistState::initial(),
             changelist_error: String::new(),
             operation: String::new(),
@@ -656,6 +660,7 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.blame_error.clear();
             s.stashes.clear();
             s.stash_error.clear();
+            s.stash_selected = None;
             s.changelists = s.engine.changelists().unwrap_or_else(|_| ide_vcs::ChangelistState::initial());
             s.active_changelist = s.changelists.active.clone();
             s.changelist_error.clear();
@@ -1434,6 +1439,17 @@ pub fn refresh_stash(s: &mut App) {
             s.stash_error = error;
         }
     }
+    // S12 (gap §2.8): the toolbar acts on the selected row; a list refresh can remove it, so
+    // clamp the selection to the surviving rows (`stash_selected` only indexes `s.stashes`).
+    s.stash_selected = s.stash_selected.filter(|i| *i < s.stashes.len());
+}
+
+/// Points the Stash panel at row `i` (S12, gap §2.8): with a selection the toolbar's
+/// Apply/Pop/Drop turn enabled, like the old app once an entry is highlighted.
+pub fn stash_select_row(s: &mut App, i: usize) {
+    if i < s.stashes.len() {
+        s.stash_selected = Some(i);
+    }
 }
 
 /// Tools → Pull Requests… (T-306): runs `gh pr list --json number,title,state,headRefName
@@ -1503,6 +1519,9 @@ pub fn stash_push_action(s: &mut App) {
             let count = s.changes.len();
             refresh_changes(s);
             refresh_stash(s);
+            // S12: a push renumbers every `stash@{n}`, so the selected row no longer names the
+            // same entry (refresh_stash's clamp only covers an out-of-range index).
+            s.stash_selected = None;
             s.status_message = format!("Stashed {count} file(s)");
         }
         Err(error) => {
@@ -1518,6 +1537,7 @@ pub fn stash_pop_action(s: &mut App) {
         Ok(()) => {
             refresh_changes(s);
             refresh_stash(s);
+            s.stash_selected = None;
             s.status_message = "Popped the newest stash".into();
         }
         Err(error) => {
@@ -1534,6 +1554,8 @@ pub fn stash_apply_entry(s: &mut App, index: u32, pop: bool) {
         Ok(()) => {
             refresh_changes(s);
             refresh_stash(s);
+            // S12: the entry list was rebuilt — drop the selection instead of guessing.
+            s.stash_selected = None;
             s.status_message = format!("{verb} stash@{{{index}}}");
         }
         Err(error) => s.status_message = format!("Stash apply failed: {error}"),
@@ -1545,6 +1567,7 @@ pub fn stash_drop_entry(s: &mut App, index: u32) {
     match s.engine.stash_drop(index) {
         Ok(()) => {
             refresh_stash(s);
+            s.stash_selected = None;
             s.status_message = format!("Dropped stash@{{{index}}}");
         }
         Err(error) => s.status_message = format!("Stash drop failed: {error}"),
@@ -2063,20 +2086,104 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// The Stash tab (T-303): one row per stash entry with Apply / Pop / Drop buttons, or a
-/// placeholder when there are none.
+/// Height of the Stash toolbar row (S12), the same 26pt as `console-toolbar` / `wt-toolbar`.
+const STASH_TOOLBAR_H: f32 = 26.0;
+
+/// The Stash tab (T-303; toolbar S12, gap §2.8): the old app's `AXToolbar "Stashes"` with
+/// `Refresh` / `Stash Changes…` / `Apply Stash` / `Pop Stash (Apply and Drop)` / `Drop Stash`
+/// (old-06 AX [268]-[276]) above one row per stash entry with its own inline Apply / Pop / Drop
+/// buttons, or a placeholder when there are none. The toolbar's last three buttons are enabled
+/// only while a row is selected (`stash_selected`) — disabled with an empty list exactly like
+/// the reference; clicking a row selects it and highlights it like the Log rows.
 fn stash_panel(s: &App, k: &Kit) -> El {
+    let mut panel = col().key("stash-panel").w_full().h_full().min_h(0.0).gap(2.0);
+    // Toolbar (S12): old-06 AX [268] `AXToolbar "Stashes"` — five buttons, the entry actions
+    // hard-disabled while no stash row is selected. `.disabled(b)` on the kit Button drops the
+    // press handler and reports the state on ElementInfo.disabled (what the S8 wt-new test
+    // asserts), mirroring the reference's `AXButton disabled`.
+    let no_sel = s.stash_selected.is_none();
+    panel = panel.child(
+        row()
+            .key("stash-toolbar")
+            .w_full()
+            .h(STASH_TOOLBAR_H)
+            .items_center()
+            .gap(2.0)
+            .label("Stashes")
+            .child(
+                Button::new("Refresh")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(|s: &mut App| refresh_stash(s))
+                    .build(k)
+                    .key("stash-tb-refresh")
+                    .label("Refresh")
+                    .help("Refresh"),
+            )
+            .child(
+                Button::new("Stash Changes…")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(|s: &mut App| stash_push_action(s))
+                    .build(k)
+                    .key("stash-tb-stash")
+                    .label("Stash Changes…")
+                    .help("Stash Changes… (message \"GitRune stash\"; the old app asks for one in a dialog)"),
+            )
+            .child(
+                Button::new("Apply Stash")
+                    .variant(ButtonVariant::Ghost)
+                    .disabled(no_sel)
+                    .on_press(move |s: &mut App| {
+                        if let Some(i) = s.stash_selected.and_then(|i| s.stashes.get(i).map(|e| e.index)) {
+                            stash_apply_entry(s, i, false);
+                        }
+                    })
+                    .build(k)
+                    .key("stash-tb-apply")
+                    .label("Apply Stash")
+                    .help("Apply Stash"),
+            )
+            .child(
+                Button::new("Pop Stash (Apply and Drop)")
+                    .variant(ButtonVariant::Ghost)
+                    .disabled(no_sel)
+                    .on_press(move |s: &mut App| {
+                        if let Some(i) = s.stash_selected.and_then(|i| s.stashes.get(i).map(|e| e.index)) {
+                            stash_apply_entry(s, i, true);
+                        }
+                    })
+                    .build(k)
+                    .key("stash-tb-pop")
+                    .label("Pop Stash (Apply and Drop)")
+                    .help("Pop Stash (Apply and Drop)"),
+            )
+            .child(
+                Button::new("Drop Stash")
+                    .variant(ButtonVariant::Ghost)
+                    .disabled(no_sel)
+                    .on_press(move |s: &mut App| {
+                        if let Some(i) = s.stash_selected.and_then(|i| s.stashes.get(i).map(|e| e.index)) {
+                            stash_drop_entry(s, i);
+                        }
+                    })
+                    .build(k)
+                    .key("stash-tb-drop")
+                    .label("Drop Stash")
+                    .help("Drop Stash"),
+            ),
+    );
+    // A failed list read keeps the toolbar (Refresh can retry) and shows the error in place
+    // of the list; the entry actions stay disabled because nothing is (or can be) selected.
     if !s.stash_error.is_empty() {
-        return col().key("stash-panel").w_full().h_full().min_h(0.0).child(
+        return panel.child(
             text(format!("Stash list failed: {}", s.stash_error)).key("stash-error").font(k.ty.ui).color(k.c.danger.fg),
         );
     }
-    let mut panel = col().key("stash-panel").w_full().h_full().min_h(0.0).gap(2.0);
     if s.stashes.is_empty() {
         return panel.child(text("No stashes").key("stash-empty").font(k.ty.ui).color(k.c.text_muted));
     }
     for (i, entry) in s.stashes.iter().enumerate() {
         let index = entry.index;
+        let selected = s.stash_selected == Some(i);
         panel = panel.child(
             row()
                 .key(format!("stash-row-{i}"))
@@ -2085,7 +2192,8 @@ fn stash_panel(s: &App, k: &Kit) -> El {
                 .px(8.0)
                 .gap(8.0)
                 .items_center()
-                .fill(k.c.bg_deep)
+                .fill(if selected { k.c.hover } else { k.c.bg_deep })
+                .on_press(move |s: &mut App| stash_select_row(s, i))
                 .child(
                     text(format!("stash@{{{index}}}"))
                         .key(format!("stash-row-{i}-id"))
@@ -9604,6 +9712,139 @@ mod tests {
         assert!(rt.state.stashes.is_empty(), "the entry was dropped");
         assert_eq!(rt.state.status_message, "Dropped stash@{0}");
         assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "t103\n", "drop does not restore the edit");
+    }
+
+    /// S12 (gap §2.8): the Stash tab opens with the old app's `AXToolbar "Stashes"` — five
+    /// buttons (old-06 AX [268]-[276]) whose Apply / Pop / Drop are disabled while no entry is
+    /// selected, exactly like the reference's `AXButton disabled`. Creating a stash and clicking
+    /// its row enables the three; Apply then Pop run through the existing entry handlers and
+    /// clear the selection (the toolbar goes back to its disabled shape with an empty list).
+    #[test]
+    fn stash_toolbar_matches_reference() {
+        let (_tmp, repo, mut rt) = workbench_runtime("s12-stash-toolbar");
+        rt.try_click("t-stash").expect("click t-stash");
+        settle(&mut rt);
+        assert_eq!(rt.state.active_bottom, "stash");
+        assert!(rt.state.stashes.is_empty(), "the throwaway repo starts without stashes");
+
+        // Toolbar shape: key, label, and the five buttons (old-06 AX [268]-[270]).
+        let ks: Vec<String> = keys(&live_elements(&rt));
+        for key in [
+            "stash-toolbar",
+            "stash-tb-refresh",
+            "stash-tb-stash",
+            "stash-tb-apply",
+            "stash-tb-pop",
+            "stash-tb-drop",
+            "stash-empty",
+        ] {
+            assert!(ks.iter().any(|k| k == key), "stash toolbar element {key} missing: {ks:?}");
+        }
+        assert_eq!(live_info(&rt, "stash-toolbar").label.as_deref(), Some("Stashes"), "AXToolbar name");
+        // Verbatim reference labels — ASCII parens on Pop, U+2026 on Stash Changes… (same
+        // ellipsis byte the wt-new label uses; old-06 AX lines 270-276).
+        assert_eq!(live_info(&rt, "stash-tb-refresh").label.as_deref(), Some("Refresh"));
+        assert_eq!(live_info(&rt, "stash-tb-stash").label.as_deref(), Some("Stash Changes\u{2026}"));
+        assert_eq!(live_info(&rt, "stash-tb-apply").label.as_deref(), Some("Apply Stash"));
+        assert_eq!(live_info(&rt, "stash-tb-pop").label.as_deref(), Some("Pop Stash (Apply and Drop)"));
+        assert_eq!(live_info(&rt, "stash-tb-drop").label.as_deref(), Some("Drop Stash"));
+
+        // Empty list (no selection): Refresh / Stash Changes… bound, the three entry actions
+        // disabled — asserted through ElementInfo.disabled, the same mechanism as S8's wt-new.
+        assert!(!live_info(&rt, "stash-tb-refresh").disabled, "Refresh is bound");
+        assert!(!live_info(&rt, "stash-tb-stash").disabled, "Stash Changes… is bound");
+        for key in ["stash-tb-apply", "stash-tb-pop", "stash-tb-drop"] {
+            assert!(live_info(&rt, key).disabled, "{key} must be disabled with no stash selected");
+        }
+        // A disabled button drops its press handler: pressing it cannot act (the state stays
+        // exactly as before the click).
+        let before = (rt.state.status_message.clone(), rt.state.stashes.len(), rt.state.stash_selected);
+        let _ = rt.try_click("stash-tb-apply");
+        settle(&mut rt);
+        assert_eq!(
+            (rt.state.status_message.as_str(), rt.state.stashes.len(), rt.state.stash_selected),
+            (before.0.as_str(), before.1, before.2),
+            "pressing the disabled Apply Stash does nothing"
+        );
+
+        // Create one stash through the toolbar's own Stash Changes… button.
+        std::fs::write(repo.join("a.txt"), "changed\n").unwrap();
+        refresh_changes(&mut rt.state);
+        rt.try_click("stash-tb-stash").expect("click Stash Changes…");
+        settle(&mut rt);
+        assert_eq!(rt.state.stashes.len(), 1, "stash created: {:?}", rt.state.stashes);
+        assert!(rt.state.stash_selected.is_none(), "a push clears the selection");
+        assert_eq!(
+            live_info(&rt, "stash-tb-apply").disabled,
+            rt.state.stash_selected.is_none(),
+            "toolbar tracks the selection with no manual sync"
+        );
+
+        // Select the row: the three entry actions become enabled, and the row highlights.
+        rt.try_click("stash-row-0").expect("click the stash row");
+        settle(&mut rt);
+        assert_eq!(rt.state.stash_selected, Some(0), "clicking the row selects it");
+        for key in ["stash-tb-apply", "stash-tb-pop", "stash-tb-drop"] {
+            assert!(!live_info(&rt, key).disabled, "{key} must be enabled with a selection");
+        }
+
+        // Apply leaves the entry but clears the stale selection (toolbar disabled again).
+        rt.try_click("stash-tb-apply").expect("click toolbar Apply Stash");
+        settle(&mut rt);
+        assert_eq!(rt.state.status_message, "Applied stash@{0}", "{:?}", rt.state.status_message);
+        assert_eq!(rt.state.stashes.len(), 1, "apply does not remove the entry");
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "changed\n", "apply restored the edit");
+        assert_eq!(rt.state.stash_selected, None, "the selection is cleared after the action");
+        assert!(live_info(&rt, "stash-tb-apply").disabled, "disabled again without a selection");
+
+        // Refresh re-reads the list: wipe it out-of-band, the toolbar button puts it back.
+        rt.state.stashes.clear();
+        rt.try_click("stash-tb-refresh").expect("click toolbar Refresh");
+        settle(&mut rt);
+        assert_eq!(rt.state.stashes.len(), 1, "Refresh re-read the entry");
+
+        // Pop from the toolbar applies and drops the selected entry. The tree carries "changed"
+        // again after Apply, so stash a second, different edit first — identical stash commits
+        // pushed in the same second collapse into one entry, distinct content keeps 2 rows —
+        // select the newest, Pop: 2 → 1 entries and the newest edit comes back.
+        std::fs::write(repo.join("a.txt"), "changed-again\n").unwrap();
+        refresh_changes(&mut rt.state);
+        rt.try_click("stash-tb-stash").expect("stash the second edit");
+        settle(&mut rt);
+        assert_eq!(
+            rt.state.stashes.len(),
+            2,
+            "second stash pushed: {:?} status={:?}",
+            rt.state.stashes,
+            rt.state.status_message
+        );
+        rt.try_click("stash-row-0").expect("select the newest row");
+        settle(&mut rt);
+        rt.try_click("stash-tb-pop").expect("click toolbar Pop Stash");
+        settle(&mut rt);
+        assert_eq!(rt.state.status_message, "Popped stash@{0}", "{:?}", rt.state.status_message);
+        assert_eq!(rt.state.stashes.len(), 1, "pop removed only the newest entry");
+        assert_eq!(rt.state.stash_selected, None, "no dangling selection");
+        assert_eq!(std::fs::read_to_string(repo.join("a.txt")).unwrap(), "changed-again\n", "pop restored the edit");
+
+        // Drop removes the last entry without applying it: the panel falls back to the empty
+        // placeholder and the toolbar re-disables — the reference shape from old-06 again.
+        rt.try_click("stash-row-0").expect("select the row to drop");
+        settle(&mut rt);
+        rt.try_click("stash-tb-drop").expect("click toolbar Drop Stash");
+        settle(&mut rt);
+        assert_eq!(rt.state.status_message, "Dropped stash@{0}", "{:?}", rt.state.status_message);
+        assert!(rt.state.stashes.is_empty(), "drop removed the entry");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("a.txt")).unwrap(),
+            "changed-again\n",
+            "drop leaves the tree alone"
+        );
+        assert!(keys(&live_elements(&rt)).iter().any(|k| k == "stash-empty"), "the placeholder is back");
+        for key in ["stash-tb-apply", "stash-tb-pop", "stash-tb-drop"] {
+            assert!(live_info(&rt, key).disabled, "{key} disabled again with an empty list");
+        }
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
     }
 
     #[test]
