@@ -1204,6 +1204,22 @@ pub fn log_cycle_user_filter(s: &mut App) {
     refresh_log_panel(s);
 }
 
+/// Cycles the `Date` dropdown: Any time → Today → Last 7 days → Last 30 days → Any time
+/// (the reference product's popup is reduced to a cycling button here — recorded as a gap).
+/// Only the lower bound `since_days` ("not older than N days ago") is installed; `until_days`
+/// stays `None` so the visible window has no upper bound and a system clock running slightly
+/// ahead of the newest commit's (whole-second) timestamp can never drop rows.
+pub fn log_cycle_date_filter(s: &mut App) {
+    const OPTIONS: [Option<i64>; 4] = [None, Some(1), Some(7), Some(30)];
+    let at = OPTIONS.iter().position(|d| *d == s.log_filter.since_days).unwrap_or(0);
+    let next = OPTIONS[(at + 1) % OPTIONS.len()];
+    s.log_filter.since_days = next;
+    s.log_filter.until_days = None;
+    s.log_selected = None;
+    clear_log_selection(s);
+    refresh_log_panel(s);
+}
+
 /// `Go to Hash/Branch/Tag`: selects the first row whose short/full id starts with the needle.
 pub fn log_goto_seek(s: &mut App) {
     let needle = s.log_seek_edit.text.trim().to_owned();
@@ -1754,6 +1770,17 @@ fn log_branches_col(s: &App, k: &Kit) -> El {
         .child(tree)
 }
 
+/// Label of the current `Date` dropdown state (old-01 AX [322] popup entries).
+fn log_date_label(since_days: Option<i64>) -> &'static str {
+    match since_days {
+        None => "Any time",
+        Some(1) => "Today",
+        Some(7) => "Last 7 days",
+        Some(30) => "Last 30 days",
+        Some(_) => "Custom",
+    }
+}
+
 /// Centre top (S1b): the `Log filters` toolbar — text needle with `Regex` / `Match Case`
 /// toggles, cycling `Branch` / `User` popups, `Refresh`, `Go to Hash/Branch/Tag` and the
 /// placeholder `Bookmarked Commits` (disabled: bookmarks are not stored yet — recorded gap).
@@ -1801,6 +1828,15 @@ fn log_filters_row(s: &App, k: &Kit) -> El {
         )
         .child(Button::new("User").on_press(|s: &mut App| log_cycle_user_filter(s)).build(k).key("log-user-dd"))
         .child(text(user_short).key("log-user-dd-value").font(k.ty.small).color(k.c.text_muted))
+        // V4 S13: the `Date` dropdown (old-01 AX [322]) — same cycling-button reduction as
+        // Branch/User.
+        .child(Button::new("Date").on_press(|s: &mut App| log_cycle_date_filter(s)).build(k).key("log-date-dd"))
+        .child(
+            text(format!("{} \u{21b3}", log_date_label(s.log_filter.since_days)))
+                .key("log-date-dd-value")
+                .font(k.ty.small)
+                .color(k.c.text_muted),
+        )
         .child(Button::new("Refresh").on_press(|s: &mut App| log_refresh_filters(s)).build(k).key("log-refresh"))
         .child(
             TextInput::new(&s.log_seek_edit)
@@ -2469,6 +2505,19 @@ fn changes_list(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                 .key("chg-update")
                 .label("Update Project…")
                 .help("Update Project…"),
+        )
+        // V4 S13: the old app's Changes-toolbar `Commit…` (old-03 AX [270]) opens its commit
+        // dialog; the closest equivalent in this shell is selecting the Commit tab (same
+        // assignment path as the TabStrip `on_select` / View→Tool Windows→Commit), so the button
+        // does that — approximation recorded in the S13 report.
+        .child(
+            Button::new("✓")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut App| open_commit_tab_from_changes(s))
+                .build(k)
+                .key("chg-commit")
+                .label("Commit…")
+                .help("Commit…"),
         )
         .child(
             Button::new("◎")
@@ -3568,6 +3617,16 @@ pub fn select_opened_change(s: &mut App) {
 pub fn update_project(s: &mut App) {
     git_pull(s);
     s.status_message = s.status_message.replace("Pulled", "Project updated");
+}
+
+/// Changes toolbar `Commit…` (V4 S13, old-03 AX [270]): opens the commit surface. The reference
+/// product pops a commit dialog; this shell's equivalent is the bottom bar's Commit tab, so the
+/// button performs the same state change its `TabStrip::on_select` would (`active_bottom =
+/// "commit"`, panel expanded) — recorded as an approximation, not a dialog.
+pub fn open_commit_tab_from_changes(s: &mut App) {
+    s.active_bottom = "commit".into();
+    s.bottom_collapsed = false;
+    s.status_message = "Type the commit message in the Commit tab".into();
 }
 
 /// Changes toolbar / Git menu `Rollback…` (V4 gap §2.3 / S8b): discards the working-tree
@@ -10301,6 +10360,8 @@ mod tests {
             "log-match-case",
             "log-branch-dd",
             "log-user-dd",
+            // V4 S13: the `Date` dropdown (old-01 AX [322]) joins the named-control list.
+            "log-date-dd",
             "log-refresh",
             "log-goto",
             "log-bookmarked",
@@ -10402,6 +10463,96 @@ mod tests {
         assert!(rt.state.log_filter.match_case, "toggle sets match_case");
         log_toggle_regex(&mut rt.state);
         assert!(!rt.state.log_filter.regex, "toggle clears regex");
+    }
+
+    /// V4 S13 (gap §2.1, old-01 AX [322]): the `Date` cycling dropdown. The fixture repo's commits
+    /// were made seconds ago, so every "last N days" window must keep all rows; what is asserted is
+    /// the control → state mapping (labels + `log_filter.since_days`), that switching triggers a
+    /// real re-query (`Any time` vs `Last 30 days` give equal row counts, `Today` gives all of
+    /// them), and that the button + value readout are live AX keys. The saturated engine bounds
+    /// (`since_days = 0` → 0 rows, `100_000` → all rows) are asserted in
+    /// `engine::tests::log_filtered_date_bounds`, never here off fixture timestamps.
+    #[test]
+    fn log_date_filter_cycles() {
+        let (_tmp, repo, mut rt) = changes_runtime("s13-date");
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "second on main"]);
+        rt.try_click("t-log").unwrap();
+        settle(&mut rt);
+        let ks = keys(&live_elements(&rt));
+        for k in ["log-date-dd", "log-date-dd-value"] {
+            assert!(ks.iter().any(|x| x == k), "date control {k} missing: {ks:?}");
+        }
+
+        // Entry state: Any time, no bound, every commit visible.
+        assert_eq!(rt.state.log_filter.since_days, None, "starts at Any time");
+        assert_eq!(live_text(&rt, "log-date-dd-value"), "Any time \u{21b3}");
+        let any_rows = rt.state.log.len();
+        assert_eq!(any_rows, 2, "two commits visible: {any_rows}");
+
+        // click 1 → Today.
+        rt.try_click("log-date-dd").expect("clicking log-date-dd");
+        settle(&mut rt);
+        assert_eq!(rt.state.log_filter.since_days, Some(1), "Today sets since_days=1");
+        assert_eq!(rt.state.log_filter.until_days, None, "no upper bound installed");
+        assert_eq!(live_text(&rt, "log-date-dd-value"), "Today \u{21b3}");
+        let today_rows = rt.state.log.len();
+        assert_eq!(today_rows, any_rows, "fresh fixture commits all fall inside Today: {today_rows}");
+
+        // click 2 → Last 7 days.
+        rt.try_click("log-date-dd").unwrap();
+        settle(&mut rt);
+        assert_eq!(rt.state.log_filter.since_days, Some(7), "Last 7 days sets since_days=7");
+        assert_eq!(live_text(&rt, "log-date-dd-value"), "Last 7 days \u{21b3}");
+        assert_eq!(rt.state.log.len(), any_rows, "the 7-day window keeps every fresh commit");
+
+        // click 3 → Last 30 days: same rows as Any time (both windows cover the fixture).
+        rt.try_click("log-date-dd").unwrap();
+        settle(&mut rt);
+        assert_eq!(rt.state.log_filter.since_days, Some(30), "Last 30 days sets since_days=30");
+        assert_eq!(live_text(&rt, "log-date-dd-value"), "Last 30 days \u{21b3}");
+        assert_eq!(rt.state.log.len(), any_rows, "Any time and Last 30 days agree on row count");
+
+        // click 4 → wraps back to Any time and clears the bound.
+        rt.try_click("log-date-dd").unwrap();
+        settle(&mut rt);
+        assert_eq!(rt.state.log_filter.since_days, None, "the cycle wraps to Any time");
+        assert_eq!(live_text(&rt, "log-date-dd-value"), "Any time \u{21b3}");
+        assert_eq!(rt.state.log.len(), any_rows, "rows survive the full cycle");
+
+        // A Date filter that excludes everything is still a working query, not a hang/crash.
+        rt.state.log_filter.since_days = Some(0);
+        refresh_log_panel(&mut rt.state);
+        settle(&mut rt);
+        assert!(rt.state.log.is_empty(), "since_days=0 (since now) has no rows: {:?}", rt.state.log);
+        rt.state.log_filter.since_days = None;
+        refresh_log_panel(&mut rt.state);
+        settle(&mut rt);
+        assert_eq!(rt.state.log.len(), any_rows, "clearing the date bound restores the rows");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    /// V4 S13 (gap §2.4, old-03 AX [270]): the Changes toolbar's `Commit…` button selects the
+    /// Commit tab — the shell's approximation of the reference product's commit dialog.
+    #[test]
+    fn chg_commit_button_opens_commit_tab() {
+        let (_tmp, _repo, mut rt) = changes_runtime("s13-chg-commit");
+        // Local Changes tab, as `changes_runtime` starts it.
+        assert_eq!(rt.state.active_bottom, "git", "starts on Local Changes");
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "chg-commit"), "chg-commit missing: {ks:?}");
+        let t = texts_under(&live_elements(&rt), "chg-commit");
+        assert!(t.iter().any(|x| x == "Commit…"), "chg-commit must read \"Commit…\": {t:?}");
+
+        rt.try_click("chg-commit").expect("clicking chg-commit");
+        settle(&mut rt);
+        assert_eq!(rt.state.active_bottom, "commit", "Commit… switches the bottom tab");
+        assert!(!rt.state.bottom_collapsed, "the bottom panel is shown");
+        assert_eq!(rt.state.status_message, "Type the commit message in the Commit tab");
+        // The Commit panel is actually rendered, and its message field is reachable.
+        let ks = keys(&live_elements(&rt));
+        assert!(ks.iter().any(|k| k == "commit-panel"), "commit-panel missing: {ks:?}");
+        assert!(ks.iter().any(|k| k == "commit-message"), "commit-message missing: {ks:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
     }
 
     #[test]
@@ -10630,8 +10781,10 @@ mod tests {
     // ---- V4 S4/S5: Local Changes toolbar + split preview, Project tree toolbar ----
 
     /// S4 test 1: the changes toolbar is keyed `changes-toolbar` and carries the old app's
-    /// buttons (Refresh / Rollback… / Update Project… / Expand All / Collapse All / Select
-    /// Opened File / View Options) alongside the existing chips; labels match verbatim.
+    /// buttons (Refresh / Commit… / Rollback… / Update Project… / Expand All / Collapse All /
+    /// Select Opened File / View Options) alongside the existing chips; labels match verbatim.
+    /// `Commit…` (old-03 AX [270]) landed in V4 S13, closing the toolbar to the old app's nine
+    /// entries.
     #[test]
     fn changes_toolbar_buttons_present() {
         let (_tmp, _repo, mut rt) = changes_runtime("s4-toolbar");
@@ -10643,6 +10796,7 @@ mod tests {
         assert!(ks.iter().any(|k| k == "changes-toolbar"), "changes-toolbar missing: {ks:?}");
         for key in [
             "chg-refresh",
+            "chg-commit",
             "chg-rollback",
             "chg-update",
             "chg-expand-all",
@@ -10655,6 +10809,7 @@ mod tests {
         // AX labels verbatim-aligned with the old app (old-03-localchanges-ax.txt [269]-[277]).
         for (key, label) in [
             ("chg-refresh", "Refresh"),
+            ("chg-commit", "Commit…"),
             ("chg-rollback", "Rollback…"),
             ("chg-update", "Update Project…"),
             ("chg-expand-all", "Expand All"),

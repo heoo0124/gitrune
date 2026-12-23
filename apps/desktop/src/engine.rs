@@ -9,6 +9,15 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Current wall clock in epoch milliseconds, used as the anchor for the `Date` log filter's
+/// relative "last N days" bounds. Not injectable on purpose: the tests only use the two
+/// saturated ends of the range (`since_days` far in the past / far larger than the repo's age),
+/// so they never depend on a fixture's exact commit timestamps.
+fn now_epoch_ms() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0)
+}
 
 /// Result of an engine call; the error is the engine's message rendered as a `String`.
 pub type EngineResult<T> = Result<T, String>;
@@ -32,6 +41,13 @@ pub struct LogFilter {
     pub branch: String,
     /// Selected author in the `User` dropdown; empty = everyone.
     pub author: String,
+    /// `Date` dropdown, lower bound: keep commits whose committer time is at least
+    /// `now - since_days * 86400s` ("last N days"). `None` = `Any time`.
+    pub since_days: Option<i64>,
+    /// `Date` dropdown, upper bound: keep commits whose committer time is older than
+    /// `now - until_days * 86400s`. `Some(0)` therefore means "everything up to now"
+    /// (i.e. today and earlier); `None` = no upper bound.
+    pub until_days: Option<i64>,
     /// Rows to skip (paging).
     pub skip: u32,
     /// Row cap; `0` means "no limit", matching `ide_vcs::LogQuery`'s own semantics.
@@ -162,6 +178,13 @@ impl Engine {
         q.text_match_case = filter.match_case;
         q.branch = (!filter.branch.is_empty()).then(|| filter.branch.clone());
         q.author = (!filter.author.is_empty()).then(|| filter.author.clone());
+        // `Date` dropdown: "last N days" bounds, computed from the wall clock here so the UI can
+        // stay unit-free. `since_ms`/`until_ms` are epoch milliseconds and `ide_vcs` filters with
+        // `time >= since && time < until`; the `Date` button installs only `since_days`, and
+        // `until_days = Some(0)` is available as the "up to now" upper bound.
+        let now_ms = now_epoch_ms();
+        q.since_ms = filter.since_days.map(|d| now_ms - d as f64 * 86_400_000.0);
+        q.until_ms = filter.until_days.map(|d| now_ms - d as f64 * 86_400_000.0);
         q.skip = filter.skip;
         q.limit = filter.limit;
         p.repo.log(&q).map_err(|e| e.to_string())
@@ -1086,6 +1109,60 @@ mod tests {
         println!("[S1a] branch=feature: {:?}", on_feature.iter().map(|c| c.summary.clone()).collect::<Vec<_>>());
         assert_eq!(on_feature.len(), 3, "feature sees its own commit plus history: {on_feature:?}");
         assert_eq!(on_feature[0].summary, "gamma commit");
+    }
+
+    /// V4 S13: the `Date` dropdown's two bounds. Only saturated values are asserted so the test
+    /// never depends on the fixture's commit timestamps (`now` is read inside `log_filtered`).
+    #[test]
+    fn log_filtered_date_bounds() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base_dir = base(&tmp);
+        let repo_dir = base_dir.join("repo");
+        two_commit_repo(&repo_dir);
+        let mut engine = Engine::new(base_dir.join("recents"));
+        engine.open(&repo_dir).unwrap();
+        let all = engine.log_filtered(&LogFilter::default()).unwrap();
+        assert_eq!(all.len(), 2, "fixture has two commits: {all:?}");
+
+        // Lower bound "last 0 days" == since now: the commits were made seconds earlier, so
+        // `time >= now_ms` keeps nothing.
+        let f = LogFilter { since_days: Some(0), ..Default::default() };
+        let hits = engine.log_filtered(&f).unwrap();
+        println!("[S13] since_days=0: {hits:?}");
+        assert!(hits.is_empty(), "since=now keeps nothing: {hits:?}");
+
+        // Lower bound far in the past keeps the whole history.
+        let f = LogFilter { since_days: Some(100_000), ..Default::default() };
+        let hits = engine.log_filtered(&f).unwrap();
+        println!("[S13] since_days=100000: {:?}", hits.iter().map(|c| c.summary.clone()).collect::<Vec<_>>());
+        assert_eq!(hits.len(), 2, "since=1992 keeps every commit: {hits:?}");
+
+        // Upper bound "until 0 days ago" == up to now: still the whole history (`time < now`).
+        let f = LogFilter { until_days: Some(0), ..Default::default() };
+        let hits = engine.log_filtered(&f).unwrap();
+        assert_eq!(hits.len(), 2, "until=now keeps every commit: {hits:?}");
+
+        // Upper bound far in the past keeps nothing, and the two bounds intersect as an empty
+        // window (`time >= now && time < now`) — airtight regardless of clock resolution.
+        let f = LogFilter { until_days: Some(100_000), ..Default::default() };
+        let hits = engine.log_filtered(&f).unwrap();
+        assert!(hits.is_empty(), "until=1992 keeps nothing: {hits:?}");
+        let f = LogFilter { since_days: Some(0), until_days: Some(0), ..Default::default() };
+        assert!(engine.log_filtered(&f).unwrap().is_empty(), "an empty window has no rows");
+
+        // The window the UI actually installs for "Today"/"Last 30 days" keeps the fresh rows.
+        let f = LogFilter { since_days: Some(1), until_days: Some(0), ..Default::default() };
+        assert_eq!(engine.log_filtered(&f).unwrap().len(), 2, "last day keeps the fresh commits");
+
+        // A date bound combines with the other filters instead of replacing them.
+        let f = LogFilter { since_days: Some(100_000), text: "beta".into(), ..Default::default() };
+        let hits = engine.log_filtered(&f).unwrap();
+        assert_eq!(hits.len(), 1, "date + text intersect: {hits:?}");
+        assert_eq!(hits[0].summary, "beta commit");
+
+        // Neither bound set is the untouched behaviour.
+        let f = LogFilter { since_days: None, until_days: None, ..Default::default() };
+        assert_eq!(engine.log_filtered(&f).unwrap().len(), 2, "None bounds are no bounds");
     }
 
     #[test]
