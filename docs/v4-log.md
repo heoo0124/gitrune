@@ -45,3 +45,10 @@
 - S7：搜索（子序列 fuzzy 实测 `sopk`→shop-backend）、Open/Clone（thread+inbox 消费式，无定时器已注明）、色块徽标+分支、三点菜单（Remove 真删 recent.json）。135/135。
 - 里程碑②用户路径真窗口全程（ms-06..09）：欢迎页→点 gitrune→树展开→点开 docs/v4-gap.md→面包屑/Tab Actions→点 commit→Log 联动→⌘路径到 fixture 仓：setValue 编辑（dirty •）→ **原生菜单 File/Save → 盘上 demo.txt 落盘（01:31:00）+ "Saved demo.txt" + dirty 清除**→ 全菜单 10 组 dump。隔离 fixture 用后已删。
 - 事故记录：s7 首 worker 零写入停摆被撤；重派任务单加"第 2 轮起每轮必须含写入"后 45 分钟交付。recent.json schema（顶层数组 camelCase）已核，机检 fixture 按真格式造。
+
+## S8-S12 批次（7276a54 / dc1774a / f3f038e / ee29071 / 新HEAD）· 已验收
+- S8 底栏 Local Changes/Console/Worktrees + engine.discard/rollback/merge/rebase/jump-line（149 绿）。
+- S9 白捡项：Reopen/Replace/DiscardAll 绑入菜单、console HH:MM:SS、Log refs 徽标、Remove 二段确认（154 绿）。
+- S10 菜单第三批 +46 真绑 111→157（161 绿）；S11 第四批 +22 → **179 ≥ 178，过旧 app 296 的 60% 硬线**（178 绿，floor 硬断言）。
+- S12 Stash 工具条五钮对齐参考 AX（179 绿），§2.8 闭合。
+- **事故与整改**：两名 S11 worker 并发同文件互踩 + 首报虚数（自报 180 实写 2 项、测试 FAILED 未同步）——架构师停线、以测试原样输出（t201 fired=179）独立复验后才提交；此后同文件组严格单 worker。菜单线累计 4 次停摆均按催办→撤换→重派闭环处理。
