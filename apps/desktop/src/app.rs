@@ -1665,17 +1665,24 @@ fn log_branches_col(s: &App, k: &Kit) -> El {
                 .items_center()
                 .fill(if selected { k.c.hover } else { k.c.bg_deep })
                 .on_press(move |s: &mut App| log_select_branch(s, &filter))
+                // S14: names up to git's 255-char limit must not escape the fixed 220pt
+                // column; short names (`feature-x`, every fixture) pass through unchanged.
                 .child(
-                    text(rowdata.label.clone())
+                    text(ellipsize_chars(&rowdata.label, 24))
                         .key(format!("log-branch-{member_i}-name"))
                         .font(k.ty.small)
-                        .color(k.c.text_base),
+                        .color(k.c.text_base)
+                        .min_w(0.0)
+                        .truncate(),
                 )
                 .child(
                     text(rowdata.detail.clone())
                         .key(format!("log-branch-{member_i}-detail"))
                         .font(k.ty.small)
-                        .color(k.c.text_muted),
+                        .color(k.c.text_muted)
+                        .shrink()
+                        .min_w(0.0)
+                        .truncate(),
                 ),
         );
         member_i += 1;
@@ -1824,7 +1831,11 @@ fn log_filters_row(s: &App, k: &Kit) -> El {
         )
         .child(Button::new("Branch").on_press(|s: &mut App| log_cycle_branch_filter(s)).build(k).key("log-branch-dd"))
         .child(
-            text(format!("{branch_value} \u{21b3}")).key("log-branch-dd-value").font(k.ty.small).color(k.c.text_muted),
+            // S14: cap the selected-branch echo to the User dd's width (same take(24) idiom).
+            text(format!("{} \u{21b3}", branch_value.chars().take(24).collect::<String>()))
+                .key("log-branch-dd-value")
+                .font(k.ty.small)
+                .color(k.c.text_muted),
         )
         .child(Button::new("User").on_press(|s: &mut App| log_cycle_user_filter(s)).build(k).key("log-user-dd"))
         .child(text(user_short).key("log-user-dd-value").font(k.ty.small).color(k.c.text_muted))
@@ -1852,9 +1863,24 @@ fn log_filters_row(s: &App, k: &Kit) -> El {
         .child(Button::new("Bookmarked Commits").disabled(true).build(k).key("log-bookmarked"))
 }
 
+/// S14: cap a string to `max` chars with a trailing `…`. Short strings (the common case and
+/// every existing test fixture) pass through byte-identical; only over-length ones are cut.
+fn ellipsize_chars(text: &str, max: usize) -> String {
+    let mut it = text.chars();
+    let head: String = it.by_ref().take(max).collect();
+    if it.next().is_none() { head } else { format!("{head}…") }
+}
+
 /// Centre body (S1b): one row per commit (`log-row-<i>`), newest first. The lane algorithm
 /// ([`log_graph_cells`]) paints the graph column; pressing a row selects it and loads the
 /// right-hand panes ([`select_log_commit`]).
+///
+/// S14 (终审取证): real repos carry 300+ char summaries. A row is one fixed 22pt line inside a
+/// ~450pt column, so the summary/author text is capped before render ([`ellipsize_chars`]) and
+/// additionally given `min_w(0)` + `truncate` so Rune's flex can shave the box further with its
+/// own "…" instead of letting the node escape its parent (the `overflow: …/split-panes` warning).
+/// The element keys are untouched — `log-row-<i>-summary` is still the hit key — and short
+/// summaries render byte-identically, so the old-app AX comparison is unaffected.
 fn log_commit_list(s: &App, k: &Kit) -> El {
     let mut list =
         col().key("log-list").w_full().grow(1.0).min_h(0.0).gap(1.0).scroll(ScrollSpec { stick_bottom: false });
@@ -1889,7 +1915,11 @@ fn log_commit_list(s: &App, k: &Kit) -> El {
         // Ref badges (V4 S9-5, S1b self-reported gap): the old app's `origin` / `rune-v3` style
         // chips between the short hash and the summary. One rounded pill per `commit.refs`
         // entry, coloured through the lane palette (`lane_color` variants by ref index).
-        let mut refs_row = row().key(format!("log-row-{i}-refs")).gap(4.0).items_center();
+        // S14: a decoration can be 100+ chars (`tag: v…` on a long name, `HEAD -> origin/…`);
+        // the pill text is capped and shrinkable so the badges can never push the summary
+        // past the row edge. Decorations the tests name (`HEAD`, `main`, `tag: v9-badge`)
+        // stay byte-identical under the cap.
+        let mut refs_row = row().key(format!("log-row-{i}-refs")).gap(4.0).items_center().min_w(0.0);
         for (j, reference) in commit.refs.iter().enumerate() {
             let color = lane_color(j);
             refs_row = refs_row.child(
@@ -1900,7 +1930,8 @@ fn log_commit_list(s: &App, k: &Kit) -> El {
                     .radius(4.0)
                     .fill(color.alpha(0.18))
                     .items_center()
-                    .child(text(reference.clone()).font(k.ty.small).color(color)),
+                    .min_w(0.0)
+                    .child(text(ellipsize_chars(reference, 28)).font(k.ty.small).color(color).min_w(0.0).truncate()),
             );
         }
         list = list.child(
@@ -1919,16 +1950,20 @@ fn log_commit_list(s: &App, k: &Kit) -> El {
                 )
                 .child(refs_row)
                 .child(
-                    text(commit.summary.clone())
+                    text(ellipsize_chars(&commit.summary, 64))
                         .key(format!("log-row-{i}-summary"))
                         .font(k.ty.small)
-                        .color(k.c.text_base),
+                        .color(k.c.text_base)
+                        .min_w(0.0)
+                        .truncate(),
                 )
                 .child(
-                    text(commit.author.clone())
+                    text(ellipsize_chars(&commit.author, 24))
                         .key(format!("log-row-{i}-author"))
                         .font(k.ty.small)
-                        .color(k.c.text_muted),
+                        .color(k.c.text_muted)
+                        .min_w(0.0)
+                        .truncate(),
                 ),
         );
     }
@@ -1975,7 +2010,7 @@ fn log_right_col(s: &App, k: &Kit) -> El {
                         .color(k.c.text_base)
                         .grow(1.0)
                         .min_w(0.0)
-                        .wrap(),
+                        .wrap_anywhere(),
                 ),
         );
     }
@@ -2011,6 +2046,10 @@ fn log_detail_pane(s: &App, k: &Kit) -> El {
     };
     let detail = s.log_detail.as_ref().filter(|(id, _)| *id == commit.id).map(|(_, d)| d.clone());
     let message = detail.as_ref().map(|d| d.message.clone()).unwrap_or_else(|| commit.message.clone());
+    // S14: the raw message can carry 300+ char subject/body lines (the 终审 saw 511pt unwrapped
+    // text here). `wrap_anywhere` breaks long runs inside words and lowers the text's
+    // min-content width so the node can never escape the column; the string itself stays
+    // byte-identical (the old app's detail is multi-line wrapped text, so the semantics match).
     let mut pane = col()
         .key("log-detail")
         .w_full()
@@ -2018,7 +2057,7 @@ fn log_detail_pane(s: &App, k: &Kit) -> El {
         .min_h(0.0)
         .gap(4.0)
         .scroll(ScrollSpec { stick_bottom: false })
-        .child(text(message).key("log-detail-message").font(k.ty.ui).color(k.c.text_base))
+        .child(text(message).key("log-detail-message").font(k.ty.ui).color(k.c.text_base).min_w(0.0).wrap_anywhere())
         .child(
             row()
                 .key("log-detail-line")
@@ -2038,13 +2077,16 @@ fn log_detail_pane(s: &App, k: &Kit) -> El {
                         .key("log-detail-hash"),
                 )
                 .child(
+                    // S14: an author can be a single 60+ char token and the e-mail a 100+ char
+                    // one; `wrap` only breaks at spaces, so use `wrap_anywhere` (the probe saw
+                    // a 628pt UnbreakableWord on `log-detail-author` with plain `wrap`).
                     text(format!("{} <{}> on {}", commit.author, commit.email, format_time_ms(commit.time_ms)))
                         .key("log-detail-author")
                         .font(k.ty.small)
                         .color(k.c.text_muted)
                         .grow(1.0)
                         .min_w(0.0)
-                        .wrap(),
+                        .wrap_anywhere(),
                 ),
         );
     for (pi, parent) in commit.parents.iter().enumerate() {
@@ -2075,7 +2117,9 @@ fn log_detail_pane(s: &App, k: &Kit) -> El {
         text(format!("Containing branches: {}", if containing.is_empty() { "None" } else { &containing }))
             .key("log-detail-branches")
             .font(k.ty.small)
-            .color(k.c.text_muted),
+            .color(k.c.text_muted)
+            .min_w(0.0)
+            .wrap_anywhere(),
     );
     let signature = detail.map(|d| log_signature_label(&d.signature)).unwrap_or("Unsigned");
     pane.child(
@@ -11664,6 +11708,119 @@ mod tests {
         for want in ["HEAD", "main", "tag: v9-badge"] {
             assert!(row_texts.iter().any(|t| t.contains(want)), "badge text {want:?} missing: {row_texts:?}");
         }
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    // ---- S14: Log panel horizontal overflow (real-repo long summaries) ----
+
+    /// S14 (终审取证): a 300+ char summary + 60+ char author (the real repo's `-m` payloads)
+    /// must not trip `overflow_warnings()` at 1200×800 — the lib fixtures' short summaries
+    /// never covered this path. Two shapes are exercised: a long *spaced* subject (Escape past
+    /// the row) and a single 300-char unbreakable token (UnbreakableWord in the detail pane,
+    /// the 511pt `log-detail-message` finding). Row keys and short-summary text stay
+    /// byte-identical, so the 终审 AX comparison (`log-row-{i}-summary`) is unaffected.
+    #[test]
+    fn log_long_summary_does_not_overflow() {
+        let (_tmp, repo, mut rt) = changes_runtime("s14-longsum");
+        let long_author = "author-person-with-a-fairly-long-display-name-9"; // 46 chars
+        let spaced = "S14 ".repeat(80); // 320 chars, word-breakable
+        let token = "x".repeat(300); // 300 chars, one unbreakable word
+        git(&repo, &["-c", &format!("user.name={long_author}"), "commit", "-q", "--allow-empty", "-m", &spaced]);
+        git(&repo, &["-c", &format!("user.name={long_author}"), "commit", "-q", "--allow-empty", "-m", &token]);
+        let spaced = spaced.trim_end(); // git strips the trailing space of a subject
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        // changes_runtime's fixture commit `init` is the third row.
+        assert_eq!(rt.state.log.len(), 3, "both long commits loaded: {:?}", rt.state.log.len());
+        assert_eq!(rt.state.log[0].summary, token, "state keeps the full summary");
+        assert_eq!(rt.state.log[1].summary, spaced);
+        // First proof: the row keys must exist (they do — the defect is the warnings).
+        let ks = keys(&live_elements(&rt));
+        for k in ["log-row-0", "log-row-0-id", "log-row-0-summary", "log-row-0-author"] {
+            assert!(ks.iter().any(|x| x == k), "missing row key {k}: {ks:?}");
+        }
+        assert!(rt.overflow_warnings().is_empty(), "row overflow: {:?}", rt.overflow_warnings());
+        // The rendered summary is width-constrained: truncated with an ellipsis at the cap.
+        let shown = live_text(&rt, "log-row-0-summary");
+        assert!(shown.chars().count() <= 65, "summary capped to 64 chars + '…': {shown:?}");
+        assert!(shown.ends_with('…'), "truncation is visible: {shown:?}");
+        let stem: String = shown.chars().take(shown.chars().count() - 1).collect();
+        assert!(token.starts_with(&stem), "shown text is a prefix");
+        assert_eq!(live_text(&rt, "log-row-1-summary").chars().count(), 65, "spaced subject capped");
+        let shown_author = live_text(&rt, "log-row-0-author");
+        assert!(shown_author.chars().count() <= 25, "author capped to 24 chars + '…': {shown_author:?}");
+        assert_eq!(shown_author, "author-person-with-a-fai…");
+        // Select the long commit: the detail pane must render the unbreakable message without
+        // overflowing the 320pt column (the 终审's 511pt log-detail-message).
+        rt.try_click("log-row-0").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let detail = live_text(&rt, "log-detail-message");
+        assert_eq!(detail, token, "the detail keeps the full message text");
+        let msg = live_info(&rt, "log-detail-message");
+        assert!(msg.rect[2] - msg.rect[0] <= 320.0 + 1.0, "detail box stays in the column: {:?}", msg.rect);
+        assert!(rt.overflow_warnings().is_empty(), "detail overflow: {:?}", rt.overflow_warnings());
+    }
+
+    /// S14 companion: the Log panel's *other* long-text paths — 200-char branch names, a
+    /// 120-char tag decoration (the ref pill) — must also render overflow-free. Before the
+    /// fix this probe reported 10 Escape warnings (`log-branch-*-name/-detail` 1150pt,
+    /// `log-row-*-refs/summary/author` up to 1105pt past their parents).
+    #[test]
+    fn log_long_branch_and_ref_names_do_not_overflow() {
+        let (_tmp, repo, mut rt) = changes_runtime("s14-longnames");
+        let long_branch = "b".repeat(200);
+        git(&repo, &["branch", &long_branch]);
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "x"]);
+        let long_tag = "t".repeat(120);
+        git(&repo, &["tag", &long_tag]);
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        // The decorations exist and the pill text is capped (short ones stay byte-identical).
+        let els = live_elements(&rt);
+        assert!(keys(&els).iter().any(|k| k == "log-row-0-ref-0"), "badge on the tagged row");
+        let pills = texts_under(&els, "log-row-0-refs");
+        assert!(!pills.is_empty(), "badge texts: {pills:?}");
+        assert!(pills.iter().all(|t| t.chars().count() <= 29), "every ref pill capped to 28 + '…': {pills:?}");
+        assert!(pills.iter().any(|t| t.ends_with('…')), "the long tag is cut: {pills:?}");
+        let name = live_text(&rt, "log-branch-2-name");
+        assert!(name.chars().count() <= 25, "branch name capped to 24 + '…': {name:?}");
+        assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
+    }
+
+    /// S14 companion: `log-detail-author` composes `name <email> on date`; a 120-char
+    /// unbreakable name/email token is a 628pt UnbreakableWord with plain `wrap` (probed)
+    /// and must stay overflow-free. The string stays byte-identical (the existing
+    /// ` on ` assertion keeps holding).
+    #[test]
+    fn log_detail_author_long_token_does_not_overflow() {
+        let (_tmp, repo, mut rt) = changes_runtime("s14-dauthor");
+        let long_author = "a".repeat(120);
+        let long_email = format!("{}@example.com", "e".repeat(120));
+        git(
+            &repo,
+            &[
+                "-c",
+                &format!("user.name={long_author}"),
+                "-c",
+                &format!("user.email={long_email}"),
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "da",
+            ],
+        );
+        rt.try_click("t-log").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt.try_click("log-row-0").unwrap();
+        rt.frame(0.0);
+        rt.frame(0.0);
+        let author = live_text(&rt, "log-detail-author");
+        assert!(author.contains(" on "), "full author line kept: {author:?}");
         assert!(rt.overflow_warnings().is_empty(), "overflow: {:?}", rt.overflow_warnings());
     }
 
