@@ -6604,7 +6604,15 @@ fn status_bar(s: &App, k: &Kit) -> El {
             .label(&bell)
             .help("Show notification bubbles"),
     );
-    bar.child(text(s.clock.borrow().clone()).key("status-clock").font(k.ty.small).color(k.c.text_muted).label("clock"))
+    // V4 S16 (real-window gap, /tmp/v4gap/ms-27b-notify-ax.txt:106): `El::label` is the *author*
+    // accessible name (rune `el/a11y/properties.rs:22` → `a11y/node.rs:505 set_label`), and a
+    // `text()` element resolves to `Role::Label` (`a11y/roles/catalog.rs:112`), for which the macOS
+    // bridge exposes the label **as AXValue** instead of the text (`rune-a11y`
+    // `macos/roles.rs:186 label_is_exposed_in_value`, `:289 value() = self.0.label()`). So the
+    // static `.label("clock")` overwrote the visible `HH:MM` and VoiceOver read the word "clock".
+    // The name is now the time string itself, like every other status-bar control above.
+    let clock = s.clock.borrow().clone();
+    bar.child(text(clock.clone()).key("status-clock").font(k.ty.small).color(k.c.text_muted).label(clock))
 }
 
 /// V4 S11 recipe 1: the `Recent Files` popup (View → Recent Files / ⌘E) — a card pinned over the
@@ -11937,6 +11945,13 @@ mod tests {
                 && clock[3..].bytes().all(|b| b.is_ascii_digit()),
             "status-clock must read HH:MM, got {clock:?}"
         );
+        // V4 S16: the *author label* — what the macOS bridge hands VoiceOver for a `text()` node —
+        // must be the time string itself, never a static word. The real-window dump read
+        // `AXStaticText … = "clock"` (ms-27b-notify-ax.txt:106) because `.label("clock")` overrode
+        // it; the old app names its clock `AXButton "16:11"` (old-01-workbench-ax.txt:427).
+        let clock_name = live_info(&rt, "status-clock").label.unwrap_or_default();
+        assert_eq!(clock_name, clock, "status-clock accessible name must be the time (S16)");
+        assert_ne!(clock_name, "clock", "S16: the literal 'clock' must no longer name the widget");
         println!("[S6] status bar texts: {bar_texts:?} clock={clock}");
     }
 
