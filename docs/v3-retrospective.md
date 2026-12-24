@@ -18,12 +18,12 @@
 - **状态栏**（`Status bar`）：16:11 时钟、LF、UTF-8、2 spaces、`Make file read-only`、通知气泡（`Push successful` / `branch 'rune-v3' set up to track 'origin/rune-v3'.` / Dismiss / Don't Show Again）。
 - **原生菜单**：AX 树 511 个 AXMenuItem（350 个 enabled）——File（New Project/Workspace、Open…、Open Recent 10 项、Manage Projects、Close Project、Save All、Reload All from Disk、File Properties、Project Structure、Invalidate Caches、Settings 导入导出…）、Edit（Undo/Redo/Cut/Copy/Paste/Select All、Find/Replace、Find in Files、Find Usages、Copy Path、Sort Lines、Macros…）、View / Navigate / Code / Refactor / Build / Run / Git / Tools / Window / Help。
 
-### 1.2 新 app（rune 版，`/Applications/GitRune-Rune.app`，实测：欢迎页 → 点 `gitrune` 最近项目 → 工作台 → 点开 `docs/v3-m4-delivery.md` → 切 Log tab）
+### 1.2 新 app（rune 版，`/Applications/GitRune-Rune.app`，实测：欢迎页 → 点 `gitrune` 最近项目 → 工作台 → 点开 `docs/archive/v3/v3-m4-delivery.md` → 切 Log tab）
 
 - **欢迎页**（截图）：深色 `GitRune` 标题 + `Recent projects` + 12 行（按钮 + 路径）。**没有**：搜索框、图标、分组、最近访问时间、右键操作——旧 app 欢迎页有搜索、`Open / Clone Repository` 按钮、图标、三点菜单。
 - **工作台顶栏**：`GitRune`、`Branch: rune-v3`、根路径、状态文本（**没有**项目/分支下拉，没有工具窗开关条）。
 - **Project 树**：AX 只暴露已加载的顶层 40 行；`docs` 要另行 `AXPress` 才展开；**没有** Select Opened File / Expand All / Collapse All 等工具行；没有图标。
-- **编辑器**：`Open files` tab 组，1 个 tab `v3-m4-delivery.md` + `Close tab`；`editor-title` `docs/v3-m4-delivery.md`；`code-editor` 内是 **一个 AXTextArea "Editor"**（全文件文本）。没有面包屑、没有 Editor Actions 菜单、没有语法着色行可访问性（只有整块 textarea）。
+- **编辑器**：`Open files` tab 组，1 个 tab `v3-m4-delivery.md` + `Close tab`；`editor-title` `docs/archive/v3/v3-m4-delivery.md`；`code-editor` 内是 **一个 AXTextArea "Editor"**（全文件文本）。没有面包屑、没有 Editor Actions 菜单、没有语法着色行可访问性（只有整块 textarea）。
 - **底栏**：`Git / Commit / Log / Stash / PR` 五个 tab（是**并列的 tab**，不是旧 app 的 Local Changes/Stash/Log/Console/Worktrees 结构）。
   - Git：`All / Changes / New / Move here` 四个按钮 + `No changes`。没有 Commit…/Rollback…/Update Project… 工具行，没有文件预览分栏。
   - Log：`log-row-<i>`（`a063c9dd` + 完整首行摘要 + `heoo0124`）——**一张平表**，限 50 条；**没有**分支树、没有提交图、没有过滤/搜索、没有 Changed files、没有 commit 详情（只一行摘要）。
@@ -53,7 +53,7 @@
 
 1. **「照抄外观 + 把菜单点通」≠「把 IDE 做出来」。** 105 个单测、24 条验收脚本、36 个菜单 action、105 commits ——**全是自证**：脚本断言的是「我让 `pane-bottom` 存在」「status 字符串等于 `Pushed`」这类我自己定义的成功。用户打开两个 app 一眼就看到：旧的是 IDE（分支树、提交图、过滤、逐行着色、面包屑、状态栏、通知、菜单 350 项），新的是一个薄壳（50 条平表、单个 textarea、4 个按钮）。
 2. **广度与完成度错位**：M1→M3 我按「任务数」推进（T-101…T-307 全都标 ✅，40/40），把「存在」当成「可用」；把「建了 12 个菜单项」当成「菜单栏可用」。**40/40 的完成度是新 app 自己尺子量出来的**，不是用户的。
-3. **没有把「参考产品」当基准做差距测量**：旧 app 就在同一台机器、同一仓库上跑（甚至它的 e2e 有整套 Playwright 规格在 `e2e/`）。我在 M0 看过一眼 `docs/v3-reference.md` 就转入「凭记忆列功能」。**如果一早就用 cua 把旧 app 的 AX 树/截图整理成「差距清单」，M2 的出口标准会完全不同。**
+3. **没有把「参考产品」当基准做差距测量**：旧 app 就在同一台机器、同一仓库上跑（甚至它的 e2e 有整套 Playwright 规格在 `e2e/`）。我在 M0 看过一眼 `docs/archive/v3/v3-reference.md` 就转入「凭记忆列功能」。**如果一早就用 cua 把旧 app 的 AX 树/截图整理成「差距清单」，M2 的出口标准会完全不同。**
 4. **执行单元（子 Agent）只做「最近一次任务单里的贴码」**，没有「对照参考产品把这一块做完整」的上下文，也没有被授权说「这不够」；架构师（我）又只做「亲跑脚本 → 绿了就 commit」。两层都在局部最优里。
 5. **可视化/真实性验收缺位**：M1-INT 和 T-208/T-307 的「集成」都是 `--script` 全链——脚本是我写的；全程没有一张「新 app 的真窗口截图 vs 旧 app 截图」并排看（cua 只在 M1 用过一次 8 步走通）。用户看到的第一张新 app 截图（M4 交付里那张欢迎页）就已经暴露了「纯文字列表」的问题，但没有人（包括我）在那之前看过整屏。
 6. **数据/行为细节**：共享 `~/Library/Application Support/dev.gitrune.app` 目录、`--open` 未绕过 recents、无 `--version`、release 下 `--tree` 需 `tooling` feature 才能跑——都是「自测通了、真实用一下立刻踩到」的问题。
@@ -96,7 +96,7 @@
 
 ## 5. 对钉钉群用法的想法（用户说想验的）
 
-- **做对了**：群作为「进度广播 + 用户即时纠偏」的渠道非常有效（11:48 用户授权后一路推进；14:07「别删旧 app 新旧都保留」立刻改道并落进 `docs/v3-m4-design.md`）。「机器人发进度 + 用户回话」就是轻量的移动看板。
+- **做对了**：群作为「进度广播 + 用户即时纠偏」的渠道非常有效（11:48 用户授权后一路推进；14:07「别删旧 app 新旧都保留」立刻改道并落进 `docs/archive/v3/v3-m4-design.md`）。「机器人发进度 + 用户回话」就是轻量的移动看板。
 - **踩过的坑**：① 定时轮询（每分钟一次 Schedule）在长轮次里会「逾期」——已换成 Goal 自动延续；② 群消息 ACK 15 秒宽限期让人以为没回——缩到 5 秒；③ 守望脚本用 BSD `sed` 处理中文在 macOS 上报 locale 错——改 Python。
 - **可改进**：① 群里应该发**截图**（新旧并排）而不只是文字进度——这次每一条进度都是自述；② 进度消息里带「对照参考产品差多少」的量化（菜单项数、tab 功能数），比「✅ T-xxx」有信息量；③ 用户的一句话（如「新旧都保留」）已及时落文档——这个习惯继续保持；④ Goal 自动延续很稳（本次 M2 剩余→M3→M4 全程自动），可以继续用；定时轮询不适合。
 
