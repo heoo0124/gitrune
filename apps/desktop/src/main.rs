@@ -1,10 +1,9 @@
-//! GitRune V5 desktop entry point (scaffold): hosts the app in [`gitrune_desktop::app`].
-//! Keep this file thin: state and view live in the library.
+//! GitRune V5 desktop entry point. Keep this file thin: state and view live in the library.
 
 #![forbid(unsafe_code)]
 
 use gitrune_desktop::app;
-use rune::{App, AppSpec};
+use rune::{App, AppSpec, Titlebar};
 
 fn main() {
     // `--version` prints the bundle version and exits BEFORE any GPU warm-up, window or
@@ -23,10 +22,14 @@ fn main() {
     if let Some(path) = app::open_arg(rune::extra_args()) {
         app::open_project(&mut state, &path);
     }
-    // No native menu in the scaffold (V4 M2 added it; V5 adds it with the real UI slices).
+    // g01-1: default 1440×900, minimum 800×500, and on Windows the window is frameless with
+    // the app drawing the 40px title bar (`decorations:false`, tauri.windows.conf.json:7-13).
+    // `Titlebar::new(40.0).controls(false)` = Rune's custom Windows frame (resize edges, Aero
+    // Snap, window menu) while the APP draws the caption buttons (welcome/title-bar-*).
     let spec = AppSpec {
-        min_size: Some((900.0, 600.0)),
-        ..AppSpec::without_init("GitRune", (1200.0, 800.0), app::view)
+        min_size: Some((800.0, 500.0)),
+        poll: Some(|s: &mut app::App, _t: f64, _tx: &mut rune::Tx| app::clone_poll(s)),
+        ..AppSpec::without_init("GitRune", (1440.0, 900.0), app::view)
     };
-    App::new(spec).with_state(state).run();
+    App::new(spec).titlebar(Titlebar::new(40.0).controls(false)).with_state(state).run();
 }

@@ -130,6 +130,60 @@ impl Engine {
     pub fn remove_recent_project(&self, path: &Path) -> EngineResult<()> {
         self.recents.remove(path).map_err(err)
     }
+
+    /// Mirrors `recent_project_groups` (crates/ide-workspace/src/recent.rs; groups live beside
+    /// recents in this shell's own config dir — never `dev.gitrune.app`, lessons §4.13).
+    pub fn recent_project_groups(&self) -> Vec<ide_workspace::RecentProjectGroup> {
+        self.recents.groups()
+    }
+
+    /// Mirrors `set_recent_project_groups`; returns the backend's normalised copy (trimmed
+    /// unique names, one group per path), which the UI adopts (recent.ts:201-207).
+    pub fn set_recent_project_groups(
+        &self,
+        groups: Vec<ide_workspace::RecentProjectGroup>,
+    ) -> EngineResult<Vec<ide_workspace::RecentProjectGroup>> {
+        self.recents.set_groups(groups).map_err(err)
+    }
+
+    /// Mirrors `app_info`'s home directory (the reference asks Tauri's `homeDir()`; recent.ts:52).
+    pub fn home_dir(&self) -> Option<PathBuf> {
+        dirs::home_dir()
+    }
+
+    /// The directory the log file lives in — the target of the gear menu's
+    /// "Show Log in Explorer" (`app_log_location`, commands/window.rs:298). The reference's
+    /// `tracing_appender` writes under the app log dir; this shell mirrors the location as
+    /// `<config dir>/logs` (created lazily so Explorer always has something to open).
+    pub fn app_log_dir(&self) -> PathBuf {
+        self.config_dir.join("logs")
+    }
+
+    /// Mirrors `settings_set("global", key, value)` (crates/ide-workspace SettingsStore), and
+    /// returns the new effective settings.
+    pub fn settings_set(&self, key: &str, value: serde_json::Value) -> EngineResult<ide_core::settings::Settings> {
+        let store = ide_workspace::SettingsStore::load(&self.config_dir, self.repo.as_ref().map(|r| r.root()));
+        store.set(ide_workspace::SettingsScope::Global, key, value).map_err(err)
+    }
+
+    /// The effective global settings (Customize page initial values).
+    pub fn settings_get_global(&self) -> ide_core::settings::Settings {
+        ide_workspace::SettingsStore::load(&self.config_dir, self.repo.as_ref().map(|r| r.root())).effective()
+    }
+
+    /// Mirrors `vcs_clone`: runs git clone for `url` into `dest` (depth = shallow). Blocking —
+    /// call it off the UI thread (the welcome clone row spawns a thread and parks the outcome).
+    /// Progress lines arrive at `on_output` verbatim from git.
+    pub fn vcs_clone(
+        &self,
+        url: &str,
+        dest: &Path,
+        depth: Option<u32>,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        let cancel = ide_core::CancellationToken::new();
+        ide_vcs::clone(url, dest, depth, &cancel, on_output).map_err(err)
+    }
 }
 
 /// Resolves the shell's config directory: a non-empty `GITRUNE_RECENTS_DIR` wins (tests /

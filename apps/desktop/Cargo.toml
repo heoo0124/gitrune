@@ -32,8 +32,10 @@ rune = { workspace = true, features = [
     "tooling",
 ] }
 # `code-editor` pulls the kit's CodeEditor in; `syntax` is its lexer set. Kept from V4 so the
-# real UI later does not need a dependency change.
-rune-kit = { workspace = true, features = ["syntax", "code-editor"] }
+# real UI later does not need a dependency change. `menu` (W1 addition, forced by the compile
+# boundary: the kit gates `Menu`/`MenuItem`/`MenuState` behind it) enables the recent-row and
+# gear context menus the Welcome screen needs.
+rune-kit = { workspace = true, features = ["syntax", "code-editor", "menu"] }
 
 # Engine crates: read-only path deps (H8: never modified from here).
 ide-vcs = { path = "../../crates/ide-vcs" }
