@@ -1,0 +1,4 @@
+[net]
+# Fetch git dependencies with the git CLI: the built-in libgit2 fetch stalls behind this
+# machine's HTTP proxy, the CLI completes the pinned rev in seconds.
+git-fetch-with-cli = true

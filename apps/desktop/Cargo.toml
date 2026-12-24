@@ -1,0 +1,52 @@
+[package]
+name = "gitrune-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# V5's own workspace: this shell pins a Rune revision the Tauri product does not use, and the
+# two dependency graphs must not be resolved together.
+[workspace]
+members = []
+
+[workspace.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
+rune-kit = { package = "rune-kit-core", git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
+
+[dependencies]
+# Lean set per the V5 directive: no metal-backend / metal-wgsl-compiler (macOS-only no-ops here)
+# and no hunspell. Windows painting goes through wgpu/DX12 with cpu-boot as the software fallback.
+rune = { workspace = true, features = [
+    "cpu-boot",
+    "desktop-shell",
+    "devtools",
+    "json",
+    "media",
+    "text-edit",
+    "png",
+    "svg",
+    "accessibility",
+    # `--tree` / `--script` / `--snap` headless tooling (V4 lesson: without `tooling` a build
+    # ignores --tree/--script and opens a normal window).
+    "tooling",
+] }
+# `code-editor` pulls the kit's CodeEditor in; `syntax` is its lexer set. Kept from V4 so the
+# real UI later does not need a dependency change.
+rune-kit = { workspace = true, features = ["syntax", "code-editor"] }
+
+# Engine crates: read-only path deps (H8: never modified from here).
+ide-vcs = { path = "../../crates/ide-vcs" }
+ide-vfs = { path = "../../crates/ide-vfs" }
+ide-workspace = { path = "../../crates/ide-workspace" }
+ide-core = { path = "../../crates/ide-core" }
+dirs = "6"
+encoding_rs = "0.8"
+serde_json = "1"
+
+[[bin]]
+name = "gitrune-desktop"
+path = "src/main.rs"
+
+[dev-dependencies]
+tempfile = "3"
