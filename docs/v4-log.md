@@ -72,3 +72,9 @@
 - 12 条 acceptance 脚本（t102/103/104/105/107/108/109/110/204/205/303/304）全部 `EXIT=0` 且自身 `acceptance: PASS`，内嵌回归链同样全 0。
 - 证实 S14（Log 溢出截断）+ S15（树键盘/右键/.gitignore 写盘）未破坏任何端到端链路：tree 展开点击、changes、editor、⌘S 落盘、commit、log 平铺行、tabs、find、stash roundtrip、changelist。
 - lib 级：190 passed / 0 failed。
+
+## S16 时钟 AX 修复（新 HEAD）+ 里程碑③终审补拍 · 已验收
+- 终审抓到：状态栏时钟 `.label("clock")` 经 kit author-name→AXValue 链遮住时间（ms-27b:106 `= "clock"`，旧 app 是 `AXButton "16:11"`）。修复=label=时间串本体；lib 增断言（label==HH:MM、≠"clock"），190/190。
+- **真窗口复拍确认**：ms-29-clock-fixed（AX+截图）`AXStaticText = "09:54"` 时间正常暴露。
+- 里程碑③终审汇总已写 /tmp/v4gap/FINAL.md：9 区域真窗口全过；菜单双口径过线（静态 179=60.5%，真窗口 196=66%）；UI 提交盘上落库 6410858；隔离终查 OLD recent.json mtime 未变、旧 app Nov 12 未动、fixture 全删。
+- 观察项：实例长闲置会自入 Dock（终审中 3 次，重启即拍可规避）；时钟为 AXStaticText value 而旧 app 是 AXButton name——信息等效、控件语义不同，记录不强行改型。
