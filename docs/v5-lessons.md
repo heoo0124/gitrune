@@ -80,3 +80,7 @@
 2. **V5 的新 app 只做 Rune 原生**、main 的 Tauri/React 侧（`src/` + `src-tauri/`）就此冻结为参照实现——对吗？
 3. **Windows 交付形态**：只要裸 exe + 临时目录跑通取证，还是要 NSIS 安装包 / 开始菜单项？
 4. **rune 跟版节奏**：固定一个 rev 后按需 bump（§6），还是每里程碑 bump 一次？
+
+## 9. 用户最高指令（2026-12-24 18:46，覆盖一切默认）
+- **V5 的 Rune 壳必须"最大还原" Tauri 版的壳与界面操作**：布局、面板结构、工具条按钮、原生菜单、快捷键、文案、配色全部以 Tauri 版为准。**规格来源不止截图/AX——`main` 分支上就有参照产品的完整前端源码**：`src/workbench/`（布局与贡献点）、`src/ui/`（设计原语）、`src/features/vcs/` + `src/features/github/`（Git/GitHub UI）、`src/styles/tokens.css`（配色与度量唯一权威）、`src/platform/locales/text/{en,zh}.json`（文案表，逐条对齐）、`src/platform/keymaps/`（默认键位）。写任何一屏 UI 前先读对应源码，把字段集/动作 id/快捷键原样搬进 rune 实现；差距清单的"参照见"列直接引源码 + 实机双证。
+- 这条同时收紧 §1-7：以后所有"近似/占位"必须注明 Tauri 源码位置与差距，能被源码验证的不许靠记忆。
