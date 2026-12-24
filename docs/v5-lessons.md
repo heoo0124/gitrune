@@ -52,7 +52,7 @@
    `git --git-dir=%USERPROFILE%\.cargo\git\db\rune-<hash> fetch E:/AIProjects/rune <rev>:refs/commit/<rev>`。
 10. **工具链**：默认 `stable-x86_64-pc-windows-msvc`（另装 1.99.1 msvc 与 stable gnu）。`~/.cargo/config.toml` 给 windows-gnu 钉了 self-contained 链接器，因为系统 PATH 里 `D:\app-tools\mingw64` 是 2018 年 MinGW 8.1，会产出运行期 `0xC0000139` 的 exe ⇒ **V5 一律用 msvc，别切 gnu target**。VS 2022 BuildTools 已装。
 11. **rune 的 Windows GPU 后端**：`metal-backend` / `metal-wgsl-compiler` 在 Windows 是 no-op；实际走 wgpu/DX12（本机日志 `rune: GPU "Intel(R) UHD Graphics 630" (wgpu; Dx12, IntegratedGpu)`），`cpu-boot` 提供软栅格回退与无 GPU 兜底。`direct-dx12` 是 opt-in、V4 没开，**别顺手开**。rune 自带集成测试的 `--snap` 一律配 `--scale 1`，可照抄该口径。
-12. **cua（桌面自动化）在 Windows 可用但 API 形状不同**：`getCapabilities()` → `accessibility:true, screenRecording:true, systemInput:true, sessionLocked:false`；顶层**没有** `launchApp`；app 对象方法是 **`getWindows()`**（不是 macOS 的 `listWindows()`）。本轮在 `getApp()` 上出现过 30s 超时 ⇒ **并排截图优先用 rune 自带 `--snap`（栈修好后 rc=0 出真图），cua 作补充手段**。
+12. **Windows 版 cua（桌面自动化）= 只能观察**（2026-12-24 19:25 实测推翻上一条"可作补充截图"的说法）：运行时无 `launchApp`/`screenshot`/`listWindows`（`getCapabilities().methods` 是跨平台清单，不可信）；`getApp().getWindows()` 返回的窗口对象只有元数据（`windowId/appName/title/bounds/isOnScreen/onCurrentSpace`）；app 级无障碍报 `Application-level accessibility is not supported on current platform; observe a window instead`。⇒ **新 app 侧证据一律用 rune 自带 `--snap` + `--tree`**（栈修复后 rc=0、出 2400×1600 真图，且确定性、不被遮挡/锁屏影响）；**参照（Tauri）侧证据 = `main` 源码（`src/` 字段集、`locales/text/{en,zh}.json` 文案、`platform/keymaps/` 键位、`styles/tokens.css` 配色）+ 用户提供的实机截图**；不要指望用 cua 截参照窗口。
 13. **数据隔离**：Rune 壳自己的目录是 `%APPDATA%\dev.gitrune.rune\`，**绝不共用参照的 `dev.gitrune.app`**（V3 因共用被用户判为缺陷）。所有运行/测试一律带 `GITRUNE_RECENTS_DIR=<临时目录>`，事后核对参照 `recent.json` 的 mtime 未变。
 14. **git**：本机 `2.38.1.windows.1`；`git rev-parse --short` 一次只能接一个 rev。
 
@@ -71,7 +71,7 @@
 ## 7. V5 开工顺序（第一步仍然只做清单，不写业务代码）
 1. 读本文件（经验面）+ main 的 `AGENTS.md`（参照侧架构）；`docs/v4-*` 与 `docs/archive/v3/` 只作参考。
 2. 敲定参照 app（§8-1）。
-3. 做**屏幕级清单 v2**：逐屏枚举参照 app 的**可见字段集**（欢迎页 / 工作台 / 项目树 / 编辑器 / Local Changes / Log 选中与 diff / Stash / Console / Worktrees / 原生菜单 / 状态栏 / 通知，预计 20±5 屏），每屏三列「参照见 / 新 app 见 / 差」，证据落 `%TEMP%\v5gap\`（tree dump + PNG）。产出 `docs/v5-gap.md`。
+3. 做**屏幕级清单 v2**（取证口径按 §4.12/§9：参照侧=源码字段集+文案+键位，配用户实机截图核对；新 app 侧=`--snap` PNG + `--tree` JSON）：逐屏枚举参照 app 的**可见字段集**（欢迎页 / 工作台 / 项目树 / 编辑器 / Local Changes / Log 选中与 diff / Stash / Console / Worktrees / 原生菜单 / 状态栏 / 通知，预计 20±5 屏），每屏三列「参照见 / 新 app 见 / 差」，证据落 `%TEMP%\v5gap\`。产出 `docs/v5-gap.md`。
 4. 清单交用户确认后才切片实现；首批候选 = V4 已知 9 项漏项（Log 日期列 / 真折线图 / Paths 过滤 / diff 折叠「N unchanged lines」/「N differences」计数 / 顶栏三下拉 / 树图标体系 / 编辑器工具行 / refs 徽标位），但**必须按新清单口径重核，不当免测清单**。
 5. 每里程碑走"用户 10 分钟动线"并逐屏存档；blocked 登记强制三问（§1-5）。
 
