@@ -1,0 +1,455 @@
+{
+ "screen": "modal dialogs (welcome + vcs) — GitRune rune-v5 (PARTIAL: extraction aborted)",
+ "note": "Only items whose cited file:line was actually read are included. Paths are relative to E:/AIProjects/gitrune. Texts quoted verbatim from source; tx`...` = i18n template, tx(...) = catalog lookup.",
+ "items": [
+  {
+   "area": "Clone Repository dialog (Get from VCS)",
+   "item": "title: 'Clone Repository' + app logo img (src-tauri/icons/128x128.png)",
+   "kind": "title",
+   "shortcut": "none bound (vcs.clone has no keymap entry)",
+   "ipc": "vcs_clone(request, url, dest, depth, on_output Channel<String>) | cancel_request",
+   "source": "src/features/vcs/clone.tsx:218-224; src-tauri/src/commands/vcs.rs:495",
+   "notes": "action id vcs.clone title 'Get from Version Control…' (src/features/vcs/actions.tsx:211-216). width=min(920px, calc(100vw - 48px)); resizable=both; height min(660px,100vh-48px) (clone.module.css:1-4). aria-label 'Clone Repository'."
+  },
+  {
+   "area": "Clone Repository dialog",
+   "item": "sidebar source buttons: 'Repository URL' (icon branch) + contributed sources (GitHub, icon github)",
+   "kind": "field",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/features/vcs/clone.tsx:235-251; src/features/github/index.ts:262-267; src/ui/icons.tsx:454",
+   "notes": "sidebar aria-label tx('Clone source'); flex-basis 224px, 172px below 720px (clone.module.css:27-33,136-139). source items disabled while busy (clone.tsx:243)."
+  },
+  {
+   "area": "Clone Repository dialog",
+   "item": "'Version control:' label + Select value 'git' option label 'Git'",
+   "kind": "field",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/features/vcs/clone.tsx:267-279",
+   "notes": "only option 'git'; onChange no-op; disabled={busy}. grid 112px label column (clone.module.css:64-66)."
+  },
+  {
+   "area": "Clone Repository dialog",
+   "item": "'URL:' label + Input placeholder 'https://github.com/user/repository.git' + chevron-down history button",
+   "kind": "field",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/features/vcs/clone.tsx:282-304",
+   "notes": "data-autofocus; variant bare; aria-label via htmlFor vcs-clone-url. history button title 'Recent repository URLs' | 'No recent repository URLs', disabled when busy or no recents (clone.tsx:300-301); max 10 recents key openidea.vcs.cloneRecentUrls (clone.tsx:15-16,75-93). Field hidden when a contributed source is selected (clone.tsx:261-307)."
+  },
+  {
+   "area": "Clone Repository dialog",
+   "item": "'Directory:' label + Input + folder-open 'Browse…' button",
+   "kind": "field",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/features/vcs/clone.tsx:309-331",
+   "notes": "dir = customDir ?? joinPath(parent, cloneDirName(url)) (clone.tsx:145). Browse opens native dialog title 'Directory to Clone Into' (clone.tsx:160-165). Parent remembered under localStorage openidea.vcs.cloneParent (clone.tsx:14,59-73)."
+  },
+  {
+   "area": "Clone Repository dialog",
+   "item": "Checkbox 'Shallow clone with a history truncated to' + number Input (min 1 step 1, default '1') + 'commits'",
+   "kind": "field",
+   "shortcut": "",
+   "ipc": "vcs_clone depth arg",
+   "source": "src/features/vcs/clone.tsx:333-353",
+   "notes": "depth input disabled unless shallow && !busy; invalid={shallow && depth===null}; aria-label 'Clone depth'; width 84px (clone.module.css:108-110)."
+  },
+  {
+   "area": "Clone Repository dialog",
+   "item": "validation errors: 'Enter a repository URL' / 'The URL must not contain spaces' / 'Invalid repository URL' / 'Choose a directory' / 'The directory must be an absolute path' / 'Enter a positive number of commits'",
+   "kind": "error",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/features/vcs/clone.tsx:40-57 and 147",
+   "notes": "shown as .hint (not .error) only when !busy && !error && url.trim() && invalid (clone.tsx:363-367); Clone button disabled={!!invalid||busy} (clone.tsx:230). path absolute test: startsWith('/') or /^[a-zA-Z]:[\\\\/]/. depth valid: /^\\d+$/ and 1..4294967295."
+  },
+  {
+   "area": "Clone Repository dialog",
+   "item": "progress row: ProgressBar aria-label 'Clone progress' + live line text, fallback 'Cloning…'",
+   "kind": "field",
+   "shortcut": "",
+   "ipc": "Channel<String> lines from vcs_clone",
+   "source": "src/features/vcs/clone.tsx:356-361",
+   "notes": "aria-live=polite; fraction via progressFraction(line)."
+  },
+  {
+   "area": "Clone Repository dialog",
+   "item": "buttons: 'Clone' (default) / 'Cancel'",
+   "kind": "button",
+   "shortcut": "Enter=Clone",
+   "ipc": "",
+   "source": "src/features/vcs/clone.tsx:229-232",
+   "notes": "non-Tauri: no dialog, notification 'Cloning requires the desktop app' (clone.tsx:110-113). Errors inline: 'Clone cancelled' on cancel (clone.tsx:206). Post-success notification 'Cloned, but the project could not be opened' (clone.tsx:201)."
+  },
+  {
+   "area": "Open… (file.openProject)",
+   "item": "native folder picker, title 'Open Folder'",
+   "kind": "dialog",
+   "shortcut": "macOS Meta+Shift+Alt+O; Windows/Linux: unbound",
+   "ipc": "window_open_project",
+   "source": "src/workbench/shellActions.ts:14-39,57-63; src/platform/keymaps/intellij-macos.ts:181; src/platform/keymaps/intellij-windows.ts:182",
+   "notes": "action title 'Open…' icon folder-open. Non-Tauri: warning 'Opening folders requires the desktop app' + body 'Run `pnpm tauri dev` to use the file system.' defaultPath = settings general.defaultProjectDirectory. Welcome buttons labelled 'Open' (ProjectsPage.tsx:32-38) with tooltip tx('Open (${openKey})') (ProjectsPage.tsx:35)."
+  },
+  {
+   "area": "Open Project window-choice dialog",
+   "item": "title 'Open Project'; body 'Projects can be opened in a new window, replace the current project, or be attached to the already opened projects.\\nHow would you like to open \"{name}\"?'",
+   "kind": "dialog",
+   "shortcut": "",
+   "ipc": "settings_set (general.openProjectIn)",
+   "source": "src/workbench/projectWindow.ts:27-49; src/platform/locales/en.json:90-95",
+   "notes": "keys app.window.askTitle/askBody/askThis('This Window',primary)/askNew('New Window')/askAttach('Attach')/askRemember(\"Don't ask again\"); Cancel label common.cancel 'Cancel'. width 640 when attach allowed else default 460. Shown only when this window already has a project/LightEdit and policy general.openProjectIn==='ask'."
+  },
+  {
+   "area": "New Project dialog",
+   "item": "title 'New Project'; 'Name:' Input (initial 'untitled'); 'Location:' Input + 'Browse…' Button; hint; Checkbox 'Create Git repository'",
+   "kind": "field",
+   "shortcut": "",
+   "ipc": "fs_read_dir | fs_create_dir | vcs_init",
+   "source": "src/features/app/NewProject.tsx:111-155",
+   "notes": "width 520. Browse disabled when !isTauri; native picker title 'Project Location' (NewProject.tsx:86-91). Hint text: nameError, else txTemplate(`Project will be created in: ${path}`) (NewProject.tsx:150-152)."
+  },
+  {
+   "area": "New Project dialog",
+   "item": "validation: 'Enter a project name' / 'The name contains characters a folder name cannot have'; runtime error `${path} already exists and is not empty`",
+   "kind": "error",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/features/app/NewProject.tsx:24-30 and 49; invalid rule NewProject.tsx:79-81",
+   "notes": "invalid = nameError || !location.trim() → Create disabled (NewProject.tsx:118). Name test /[/\\\\:*?\"<>|]/ or '.' or '..'."
+  },
+  {
+   "area": "Create New Branch dialog (promptText)",
+   "item": "title 'Create New Branch' | tx`Create New Branch from ${from}`; label 'New branch name:'; mono Input; checkbox 'Checkout branch' (checked) + 'Overwrite existing branch'; buttons 'Create' / 'Cancel'",
+   "kind": "dialog",
+   "shortcut": "vcs.newBranch macOS Meta+Alt+N, Windows Ctrl+Alt+N",
+   "ipc": "vcs_create_branch(repo, name, start, checkout, overwrite)",
+   "source": "src/features/vcs/branchOps.ts:173-185; src/features/vcs/dialogs.tsx:88-131; src-tauri/src/commands/vcs.rs:264-274",
+   "notes": "width 420. initial suggestion: from ? (includes('/') ? shortRemoteName(from) : `${from}-copy`) : current head (branchOps.ts:172). validateInitial=true so prefilled dup shows error before edit (dialogs.tsx:81). 'Overwrite existing branch' checkbox appears only when a local branch with that exact name exists (dialogs.tsx:82,128). Typing sanitized by cleanUpBranchNameOnTyping (src/platform/gitRefName.ts:20-31: drops ^.|^-|^/|[~:^?*\"[\\\\]|@{ |// |.. |/. , whitespace/control -> '-')."
+  },
+  {
+   "area": "Create New Branch dialog",
+   "item": "validation errors: 'Branch name must not be empty' / 'Branch name contains invalid characters' / 'Invalid branch name' / tx`Branch '${n}' already exists`",
+   "kind": "error",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/features/vcs/branchOps.ts:39-52",
+   "notes": "catalog entry exists: text/en.json:46 \"Branch '{n}' already exists\". invalid chars regex /[\\s~^:?*[\\\\\\p{Cc}]/u; also rejects leading '-' or '/', trailing '/', '.', '.lock', contains '..','//','@{', or name '@'. Error text rendered only when touched && error && value (dialogs.tsx:126); OK/Create disabled while error (dialogs.tsx:95). Fallback empty-field error when no validate: 'Value must not be empty' (dialogs.tsx:83)."
+  },
+  {
+   "area": "Create New Branch (multi-repository)",
+   "item": "label tx`New branch name (in ${roots.length} repositories):`, same title/buttons; no Overwrite checkbox",
+   "kind": "dialog",
+   "shortcut": "",
+   "ipc": "vcs_create_branch per repo",
+   "source": "src/features/vcs/branchOps.ts:601-611",
+   "notes": "validate=validateBranchName (overwrite always false). Rollback ask: title 'Rollback', body tx`The operation failed in ${failedName}, but succeeded in ${succeeded}. Roll those back (${rollback.undo}) so the repositories don't diverge?` buttons 'Rollback'(primary)/\"Don't Rollback\" (branchOps.ts:550-558)."
+  },
+  {
+   "area": "Checkout Tag or Revision dialog",
+   "item": "title 'Checkout Tag or Revision'; label 'Enter a tag, branch or commit hash:'; mono Input; buttons 'Checkout' / 'Cancel'",
+   "kind": "dialog",
+   "shortcut": "unbound",
+   "ipc": "vcs_checkout(repo, branch, create=false, options)",
+   "source": "src/features/vcs/branchOps.ts:199-209; src/features/vcs/actions.tsx:458-464; src-tauri/src/commands/vcs.rs:250-259",
+   "notes": "validate error 'Enter a revision'. width 420 via PromptDialog."
+  },
+  {
+   "area": "Rename Branch dialog",
+   "item": "title tx`Rename Branch ${name}`; label 'New branch name:'; initial=name; buttons 'Rename' / 'Cancel'",
+   "kind": "dialog",
+   "shortcut": "",
+   "ipc": "vcs_rename_branch(repo, from, to)",
+   "source": "src/features/vcs/branchOps.ts:258-268",
+   "notes": "error 'Enter a new name' when unchanged, else validateBranchName. Not offered for remote branches (branchMenu.ts:114)."
+  },
+  {
+   "area": "Delete Branch (single local)",
+   "item": "NO confirmation dialog; result is a notification",
+   "kind": "behavior",
+   "shortcut": "",
+   "ipc": "vcs_delete_branch(repo, branch)",
+   "source": "src/features/vcs/branchOps.ts:332-335",
+   "notes": "notification title `Deleted branch ${name}`, body 'Unmerged commits were discarded' when unmerged; actions 'Restore', 'View Commits' (only if unmerged), 'Delete Tracked Branch' (only if upstream and no other branch tracks it) (branchOps.ts:342-373)."
+  },
+  {
+   "area": "Delete Branch — worktree-held confirm",
+   "item": "title 'Delete Branch'; message tx`Branch '${name}' is checked out in the worktree at ${path}.\\nDelete the worktree and the branch? Its folder is deleted.`; okLabel 'Delete'; danger",
+   "kind": "confirm",
+   "shortcut": "",
+   "ipc": "vcs_worktrees | vcs_remove_worktree(repo, path, force)",
+   "source": "src/features/vcs/branchOps.ts:301-309; catalog src/platform/locales/text/en.json:105",
+   "notes": "danger → icon 'warning' (dialogs.tsx:141-148). Skipped when the holding worktree contains this window's project (branchOps.ts:298-300). On failure: second confirm title 'Delete Branch', message tx`${error}\\n\\nRemove it anyway, discarding its changes?`, okLabel 'Force Remove' (branchOps.ts:311-316)."
+  },
+  {
+   "area": "Delete Remote Branch confirm",
+   "item": "title 'Delete Remote Branch'; message tx`Delete branch '${short}' on the remote? The remote-tracking branch '${name}' is removed as well.`; okLabel 'Delete'",
+   "kind": "confirm",
+   "shortcut": "",
+   "ipc": "vcs_remote {op:'deleteBranch',branch}",
+   "source": "src/features/vcs/branchOps.ts:437-444 and 452-461",
+   "notes": "Multi-select: title 'Delete Remote Branch' / plural title 'Delete Remote Branches' (catalog text/en.json:30) with message tx`Delete the ${length} branches '${names}' on the remote? The remote-tracking branches are removed as well.` (catalog text/en.json:31). Whole batch aborts if not confirmed (branchOps.ts:477)."
+  },
+  {
+   "area": "Delete Branch in N repositories confirm",
+   "item": "title 'Delete Branch'; message tx`Delete branch '${name}' in ${roots.length} repositories? Unmerged commits are discarded.`; okLabel 'Delete'",
+   "kind": "confirm",
+   "shortcut": "",
+   "ipc": "vcs_delete_branch per repo",
+   "source": "src/features/vcs/branchOps.ts:670-676",
+   "notes": "Delete offered only for non-current branches: canDeleteBranch = !!t?.branch && !t.branch.current (branchOps.ts:448-450)."
+  },
+  {
+   "area": "Force Push warning (Push dialog)",
+   "item": "title 'Force Push'; body tx`You're going to force push to '${target}'. It may overwrite commits at the remote. Are you sure you want to proceed?`; icon warning; checkbox \"Don't warn about this target\"; buttons: 'Force Push'(primary) + auto 'Cancel'",
+   "kind": "confirm",
+   "shortcut": "",
+   "ipc": "vcs_remote {op:'push'|'pushBranch', force_with_lease:true}",
+   "source": "src/features/vcs/remoteUi.tsx:723-741 (catalog src/platform/locales/text/zh.json:1920 proves the exact English key)",
+   "notes": "Only in single-repo PushDialog.push (remoteUi.tsx:516). Skipped when target is a protected branch (checkbox disabled, tooltip \"Force push to protected branch '${target}' is prohibited\" remoteUi.tsx:589-596). Multi-repo push never calls confirmForcePush (remoteUi.tsx:288-299). Silently allowed for targets remembered in localStorage openidea.vcs.silentForcePushTargets (remoteUi.tsx:711-720). ask() default width 460 (workbench/messages.tsx:151)."
+  },
+  {
+   "area": "Protected-branch rule",
+   "item": "isProtectedBranch(branch): ';' ',' or whitespace separated globs, '*'->'.*', '?'->'.', other regex chars escaped; patterns from settings vcs.git.protectedBranches",
+   "kind": "behavior",
+   "shortcut": "",
+   "ipc": "settings_get",
+   "source": "src/features/vcs/remoteUi.tsx:744-756",
+   "notes": "Settings text: 'Force push is not allowed to these branches. Separate patterns with ; (wildcards * and ? are supported).' (text/zh.json:1751)."
+  },
+  {
+   "area": "Push Rejected dialog",
+   "item": "title 'Push Rejected'; body tx`Push of the current branch \"${branch}\" was rejected.` (multi-repo: `... in repository \"${name}\" was rejected.`) + blank line + 'Remote changes need to be merged before pushing.' or the long merge-commits variant; icon warning; checkbox 'Remember the update method and update silently in the future. Change this later in Settings | Version Control.'; buttons 'Merge' / 'Rebase' (or 'Rebase Anyway') / 'Cancel'",
+   "kind": "dialog",
+   "shortcut": "",
+   "ipc": "vcs_remote {op:'pull',rebase}",
+   "source": "src/features/vcs/remoteUi.tsx:827-859",
+   "notes": "width 520. Long variant: 'Remote changes need to be merged before pushing.\\n\\nIn this case merge is highly recommended, because there are non-pushed merge commits. Rebasing them can lead to problems.' (remoteUi.tsx:836-839). Primary=Rebase when no outgoing merge commits and updateMethod==='rebase'. Skipped when settings vcs.git.autoUpdateOnPushRejected. MAX_PUSH_ATTEMPTS=10 then notification 'Push rejected' (remoteUi.tsx:779,808). isPushRejected regex at remoteUi.tsx:762-766; '(stale info)' lease rejection -> notification 'Push rejected' + action 'Force push anyway' (remoteUi.tsx:862-878)."
+  },
+  {
+   "area": "Update Project dialog (Pull variant 1)",
+   "item": "title 'Update Project'; hint `Update ${head} from ${upstream} (${behind} incoming)` else 'The current branch has no tracked branch; git pull may fail.'; label 'Update type:'; radios 'Merge incoming changes into the current branch' (hint 'git pull --no-rebase --ff') / 'Rebase the current branch on top of incoming changes' (hint 'git pull --rebase'); hint 'Uncommitted changes are stashed before the update and restored afterwards.'; footerStart button 'Reset to the Remote Branch' + checkbox \"Don't show again\"; buttons 'OK'(default,autoFocus)/'Cancel'",
+   "kind": "dialog",
+   "shortcut": "vcs.update macOS Meta+T / Windows Ctrl+T",
+   "ipc": "vcs_remote {op:'pull',rebase} | settings_set",
+   "source": "src/features/vcs/remoteUi.tsx:79-151; src/features/vcs/actions.tsx:227-234; keymaps intellij-macos.ts:302, intellij-windows.ts:296",
+   "notes": "width 540 single repo else 420. 'Reset to the Remote Branch' only when roots.length<=1 (remoteUi.tsx:81,100-109). OK persists vcs.git.updateMethod and optionally vcs.confirmation.showUpdateOptions=false. With showUpdateOptions off the dialog is skipped entirely (remoteUi.tsx:32-36). radiogroup aria-label tx('Update type')."
+  },
+  {
+   "area": "Reset to the Remote Branch confirm",
+   "item": "title 'Reset to the Remote Branch'; body tx`Do you want to reset local branch ${local} to ${remote}? Local commits will be dropped`; icon warning; buttons 'OK'(primary)/'Cancel'",
+   "kind": "confirm",
+   "shortcut": "",
+   "ipc": "vcs_remote {op:'resetToUpstream'}",
+   "source": "src/features/vcs/remoteUi.tsx:59-77",
+   "notes": "Asked only when branch.head && branch.upstream; otherwise the reset runs with no dialog."
+  },
+  {
+   "area": "Pull to <branch> dialog (Pull variant 2)",
+   "item": "title tx`Pull to ${head ?? 'HEAD'}`; Select aria-label 'Remote' (option detail=url); Select aria-label 'Remote branch' placeholder 'Branch' (icon branch); label 'Options:'; Checkbox '--rebase'; flags '--no-ff','--ff-only','--squash','--no-commit'; hint 'Uncommitted changes are stashed before the pull and restored afterwards.'; empty state 'No remotes are configured. Add one with Git › Manage Remotes….'; buttons 'Pull'(default)/'Cancel'",
+   "kind": "dialog",
+   "shortcut": "vcs.pull unbound; menu key menu.vcs.pull='Pull…'",
+   "ipc": "vcs_branches | vcs_remotes | vcs_remote {op:'pullFrom',remote,branches,rebase,options}",
+   "source": "src/features/vcs/gitMenuDialogs.tsx:126-228; src-tauri/src/commands/vcs.rs:191,611,438; src/platform/locales/en.json:305",
+   "notes": "width 460. Pull disabled when no remote. Flag exclusivity noFf<->[ffOnly,squash], ffOnly<->[noFf,squash,noCommit], squash<->[noFf,ffOnly], noCommit<->[ffOnly]; with --rebase all four are disabled (gitMenuDialogs.tsx:37-50,86). Options group aria-label tx('Merge options'); grid 2 cols. Default branch = upstream branch else current head else first remote branch (gitMenuDialogs.tsx:156-164). '*/HEAD' entries filtered out (gitMenuDialogs.tsx:114,117-122)."
+  },
+  {
+   "area": "Merge into <head> dialog",
+   "item": "title tx`Merge into ${head ?? 'HEAD'}`; label 'Branch to merge:'; Select aria-label 'Branch to merge' placeholder 'Select branch' (icon branch); label 'Options:' + 4 flags; Checkbox '-m (commit message)'; conditional Input aria-label 'Commit message' placeholder tx`Merge branch '${branch}' into ${head}`",
+   "kind": "dialog",
+   "shortcut": "menu.vcs.merge='Merge…'",
+   "ipc": "vcs_branches | vcs_merge_with(repo,[branch],MergeOptions)",
+   "source": "src/features/vcs/gitMenuDialogs.tsx:232-300; src-tauri/src/commands/vcs.rs:586; src/platform/locales/en.json:306",
+   "notes": "width 460. Merge disabled until a branch is chosen. Options = local non-current then remote branches (gitMenuDialogs.tsx:244-247). MergeOptions fields noFf/ffOnly/squash/noCommit/message (gitMenuDialogs.tsx:52-60; message null when blank). Conflicts open the Conflicts dialog instead of an error balloon (branchOps.ts:211-230)."
+  },
+  {
+   "area": "Rebase dialog",
+   "item": "title 'Rebase'; label tx`Rebase commits of ${head} not on:` when --onto else `Rebase ${head} onto:`; Select aria-label 'Upstream' placeholder 'Select branch'; Checkbox '--onto'; conditional Select aria-label 'New base' placeholder 'New base'; Checkbox '--rebase-merges'; Checkbox '--keep-empty'; hint 'Uncommitted changes are stashed before the rebase and restored afterwards.'; buttons 'Rebase'(default)/'Cancel'",
+   "kind": "dialog",
+   "shortcut": "menu.vcs.rebase='Rebase…'",
+   "ipc": "vcs_branches | vcs_rebase_with(repo,upstream,{onto,rebaseMerges,keepEmpty})",
+   "source": "src/features/vcs/gitMenuDialogs.tsx:304-378; src-tauri/src/commands/vcs.rs:599; src/platform/locales/en.json:307",
+   "notes": "width 460. ready = !!upstream && (!useOnto || !!onto)."
+  },
+  {
+   "area": "Git Reset dialog (Reset To Revision: soft/mixed/hard/keep)",
+   "item": "title 'Git Reset'; radios: 'Soft' - \"Files won't change, differences will be staged for commit.\"; 'Mixed' - \"Files won't change, differences won't be staged.\"; 'Hard' - 'Files will be reverted to the state of the selected commit. Warning: any local changes will be lost.'; 'Keep' - 'Files will be reverted to the state of the selected commit, but local changes will be kept intact.'; buttons 'Reset'(default)/'Cancel'",
+   "kind": "dialog",
+   "shortcut": "unbound; menu.vcs.resetHead='Reset HEAD…'",
+   "ipc": "vcs_operation {op:'reset',commit,mode}",
+   "source": "src/features/vcs/operations.tsx:313-326,352-400; src-tauri/src/commands/vcs.rs:544; src/platform/locales/en.json:335; src/bindings.ts:2923",
+   "notes": "width 520; radiogroup aria-label tx('Reset type'); default mode 'mixed' (operations.tsx:336); Reset disabled when target empty; autoFocus only in the commit variant. Variant A (Git Log commit menu 'Reset Current Branch to Here…', action vcs.log.resetToHere historyActions.tsx:331-336, menu entry GitLog.tsx:1206): hint 'This will reset the current branch head to the selected commit, and update the working tree and the index according to the selected mode:' + mono `${shortId} ${summary}`. Variant B (Git > Reset HEAD…, vcs.resetHead historyActions.tsx:239-245): label 'To commit:' id openidea-reset-to, initial 'HEAD'. Notification tx`Reset ${head} to ${short|rev} (${mode})`, failure 'Reset failed'; console cmd `reset --<mode> <id8>` (ops.ts:466-467)."
+  },
+  {
+   "area": "Smart Checkout dialog (checkout blocked by local changes)",
+   "item": "title 'Git Checkout Problem'; body tx`Your local changes to the following files would be overwritten by checkout:\\n${list}\\n\\nSmart Checkout can stash the changes, checkout and unstash them after that.`; icon warning; buttons 'Smart Checkout'(primary)/'Force Checkout'/\"Don't Checkout\"",
+   "kind": "dialog",
+   "shortcut": "",
+   "ipc": "vcs_checkout(repo,rev,false,{mode:'smart'|'force'})",
+   "source": "src/features/vcs/branchOps.ts:55-69",
+   "notes": "width 520; list = first 20 files + '…' (branchOps.ts:56). Untracked-file blocker is a notification, not a dialog: 'Untracked files prevent checkout' body tx`The following untracked working tree files would be overwritten by checkout:\\n${files}\\nPlease move or remove them before you switch branches.` (branchOps.ts:105-114). Diverged branch ask title tx`Checkout ${remote}` body tx`Local branch '${local}' has commits that do not exist in '${remote}'. Rebase '${local}' onto '${remote}', or drop local commits?` buttons 'Rebase onto Remote'(primary)/'Drop Local Commits' (branchOps.ts:123-130)."
+  },
+  {
+   "area": "Remove Recent Project confirm",
+   "item": "title 'Remove Recent Project'; message tx`Remove '${name}' from the list of recent projects?`; ok label 'Remove'",
+   "kind": "confirm",
+   "shortcut": "Delete, or Backspace+Cmd, on a recent row",
+   "ipc": "remove_recent_project",
+   "source": "src/features/welcome/RecentList.tsx:41-49; src/features/welcome/ProjectsPage.tsx:303; src/features/welcome/ProjectPopup.tsx:98-104; src-tauri/src/commands/app.rs:47",
+   "notes": "confirm() -> icon 'question', buttons OK('Remove', primary)+auto 'Cancel', width 460 (workbench/messages.tsx:108-110,143-153). Menu label 'Remove from Recent Projects…' icon close danger (RecentList.tsx:156-162). Popup closes before the confirm opens (RecentList.tsx:37-42)."
+  },
+  {
+   "area": "Project folder not found (open recent)",
+   "item": "title tx`Project folder not found: ${name}`; message = the path; ok 'Remove from Recent Projects'",
+   "kind": "confirm",
+   "shortcut": "",
+   "ipc": "remove_recent_project",
+   "source": "src/features/welcome/recent.ts:116-124",
+   "notes": "Trigger: failure kind 'notFound' or /not found|no such/i. Other failures -> notification 'Cannot open ${name}' + action 'Remove from Recent Projects' (recent.ts:126-132). Browser (non-Tauri): notification 'Opening projects requires the desktop app' body 'Run `pnpm tauri dev` to use the file system.' (recent.ts:95-100)."
+  },
+  {
+   "area": "Trust and Open Project dialog",
+   "item": "title 'Trust and Open Project?'; icon 'app'; body = project path line + 'If you don't trust the source, preview the project in Restricted Mode, where project commands and tools can't run.' + 'Loading, running or building a project may execute potentially malicious code from its build scripts.'; footerStart checkbox 'Trust projects in' + parent path",
+   "kind": "dialog",
+   "shortcut": "",
+   "ipc": "project_trust_status | project_trust_set(path,trusted,folder) | project_current",
+   "source": "src/features/project-trust/index.tsx:36-84,170-183; src-tauri/src/commands/app.rs:289-320",
+   "notes": "width 560; Dialog with icon renders as an alert: no title bar, 32px glyph/app icon, bold title above selectable body (src/ui/Dialog.tsx:431-455). Buttons declaration order: 'Preview in Restricted Mode' (autoFocus), \"Don't Open\", 'Trust Project' (role default); platform re-order via orderDialogButtons (Dialog.tsx:51-63). Esc/close = \"Don't Open\" (index.tsx:44). Overlay id 'project.trustDialog'. 'Trust projects in' checkbox only sticks when trusting (index.tsx:174). Banner 'Restricted Mode: project commands and tools are disabled.' + 'Trust Project' (index.tsx:86-98). Declining throws IpcError kind 'cancelled' message 'Project opening cancelled' (src/platform/projectTrust.ts:16-19)."
+  },
+  {
+   "area": "Git Remotes dialog (Manage Remotes)",
+   "item": "title 'Git Remotes'; toolbar plus 'Add Remote…', minus 'Remove Remote', edit 'Edit Remote…'; rows name + mono url; empty 'No remotes'; button 'OK'(default,autoFocus)",
+   "kind": "dialog",
+   "shortcut": "menu.vcs.manageRemotes='Manage Remotes…'",
+   "ipc": "vcs_remotes | vcs_edit_remote | vcs_branches",
+   "source": "src/features/vcs/gitMenuDialogs.tsx:391-494; src-tauri/src/commands/vcs.rs:611-626; src/platform/locales/en.json:310",
+   "notes": "width 560; minus+edit disabled with no selection; double-click row = Edit. Remove confirm title 'Remove Remote' message tx`Remove remote '${selected}'? Its remote-tracking branches are deleted.` okLabel 'Remove' danger (gitMenuDialogs.tsx:439-444). toolbar aria-label tx('Remotes')."
+  },
+  {
+   "area": "Define Remote / Edit Remote dialog",
+   "item": "title 'Define Remote' (new) | 'Edit Remote'; label 'Name:' + Input data-autofocus; label 'URL:' + mono Input; buttons 'OK'(default)/'Cancel'",
+   "kind": "dialog",
+   "shortcut": "",
+   "ipc": "vcs_edit_remote {op:'add'|'edit',name,new_name,url}",
+   "source": "src/features/vcs/gitMenuDialogs.tsx:496-541",
+   "notes": "width 460. New remote prefills 'origin' unless taken (gitMenuDialogs.tsx:505). validateRemoteName (383-389): 'Enter a remote name' / 'Invalid remote name' (space, leading '-', /[~^:?*[\\\\]/, '..') / tx`Remote '${n}' already exists`; plus 'Enter the remote URL'. Error line rendered only once name or url non-empty (537). OK disabled while error."
+  },
+  {
+   "area": "Worktrees dialog",
+   "item": "title 'Worktrees'; toolbar refresh 'Refresh', plus 'New Worktree…', minus 'Remove Worktree', folder 'Open in New Window'; tree repo->worktrees; button 'Close'(default,autoFocus)",
+   "kind": "dialog",
+   "shortcut": "menu.vcs.worktrees='Worktrees…'",
+   "ipc": "vcs_worktrees | vcs_remove_worktree | vcs_branches | action file.openProjectPath",
+   "source": "src/features/vcs/gitMenuDialogs.tsx:556-748; src/platform/locales/en.json:309",
+   "notes": "width 620; tree height 340px (common.module.css:326-329). Row label = branch, else head[:8], else tx('(bare)'); detail = [current|main|locked|prunable] + path joined by two spaces (gitMenuDialogs.tsx:650-659). Icons current-branch/branch/folder (gitMenuDialogs.tsx:648-649; icons.tsx:450,422,35). Remove disabled for main worktree, for one containing the project (title 'Cannot remove a worktree containing the open project.', catalog text/en.json:29), or with no selection. Confirm title 'Remove Worktree' message tx`Remove the worktree at ${path}? Its folder is deleted.` okLabel 'Remove' danger; failure -> 2nd confirm 'Remove Worktree' message tx`${error}\\n\\nRemove it anyway, discarding its changes?` okLabel 'Force Remove' (gitMenuDialogs.tsx:663-678)."
+  },
+  {
+   "area": "New Worktree dialog",
+   "item": "title 'New Worktree'; label 'Check out:' + Select placeholder 'Select branch'; Checkbox 'Create a new branch' (checked); conditional mono Input aria-label 'New branch name' (placeholder=suggestion); label 'Folder:' + mono Input; buttons 'Create'(default)/'Cancel'",
+   "kind": "dialog",
+   "shortcut": "menu.vcs.newWorktree='New Worktree…'",
+   "ipc": "vcs_branches | vcs_add_worktree(repo,path,source,branch)",
+   "source": "src/features/vcs/gitMenuDialogs.tsx:750-838; src-tauri/src/commands/vcs.rs:638; src/platform/locales/en.json:308",
+   "notes": "width 520. Suggestion: remote 'origin/x' -> 'x'; local -> `${source}-wt` (gitMenuDialogs.tsx:771-775). Default folder sibling `<repo>-<branch>` (546-554). Validation: 'Choose what to check out' / validateBranchName / 'Enter a folder'; error line = error ?? invalid once source chosen (777-783,834). Success notification `Created worktree at ${path}` (789)."
+  },
+  {
+   "area": "PromptDialog (shared vcs prompt primitive)",
+   "item": "title, optional label, mono Input, optional checkbox, optional 'Overwrite existing branch', buttons `${okLabel|'OK'}`(default)/'Cancel'",
+   "kind": "behavior",
+   "shortcut": "Enter submits",
+   "ipc": "",
+   "source": "src/features/vcs/dialogs.tsx:61-132",
+   "notes": "width 420. Default error 'Value must not be empty' when no validate (83). Returns {value trimmed, checked, overwrite?}. Error line only after touched and value non-empty (126); OK disabled while error (95). 'Overwrite existing branch' shown only when overwriteBranch(value) is true (82,128); overwrite flag is reset when the trimmed value changes (122). Catalog: text/en.json:45."
+  },
+  {
+   "area": "confirmDialog + ask (shared primitives)",
+   "item": "confirmDialog({title,message,okLabel='OK',danger}) ; ask({title,body,buttons,checkbox,icon,width})",
+   "kind": "behavior",
+   "shortcut": "Enter=primary, Esc='cancel'",
+   "ipc": "",
+   "source": "src/features/vcs/dialogs.tsx:134-148; src/workbench/messages.tsx:23-47,93-121,134-158",
+   "notes": "icon 'warning' when danger else 'question'; alert Dialog (no title bar; 32px circle/triangle glyph with the inline paths at src/ui/Dialog.tsx:153-188); default width 460; Cancel auto-appended unless cancel:false and labelled from catalog key common.cancel='Cancel' (src/platform/locales/en.json:96); primary gets autoFocus; showError() = icon error, cancel:false, single 'OK' (messages.tsx:113-121)."
+  },
+  {
+   "area": "promptInput / chooseItem / pickItems (workbench primitives)",
+   "item": "promptInput width 420 (label, Input or 5-row textarea, error line, optional hint); chooseItem width 360 list rows 24px empty 'Nothing to choose from'; pickItems width 420 (checkboxes when multiple)",
+   "kind": "behavior",
+   "shortcut": "Enter submits; Cmd/Ctrl+Enter for multiline",
+   "ipc": "",
+   "source": "src/workbench/inputDialogs.tsx:119-230,232-266,268-330",
+   "notes": "Default validation notBlank error 'Value must not be empty' (119). Call sites verified: 'New Project Group'/'Group name:'/'Create' and 'Rename Project Group'/'Rename' (src/features/welcome/RecentList.tsx:61-69,98-104) with errors tx('Enter a group name') and tx`A group named '${name}' already exists` (src/features/welcome/recent.ts:212-216); 'Rename Project'/'New project name:'/'Rename' + hint tx`Leave empty to use the folder name (${folder}).` (src/features/app/projectActions.ts:121-128); 'Put Label'/'Label name:'/'OK' + 'Enter a label name' (src/features/vcs/localHistoryActions.ts:11-15)."
+  }
+ ],
+ "behaviors": [
+  {
+   "topic": "Dialog shell (all centred dialogs)",
+   "detail": "Portal to document.body with role=dialog aria-modal=true; platform chrome: macOS traffic lights (close enabled, minimize+zoom disabled) with title centred, else title + 'Close' IconButton on the right; draggable by [data-dialog-drag] (title bar / whole alert). Escape and the close affordance call onClose (cancel). Enter runs the role:'default' button unless the focus target matches ENTER_OWNERS (textarea, button, a[href], select, form, contenteditable, role=listbox|tree|grid|menu, open combobox) or Shift/Meta/Ctrl is held. Focus order: [data-autofocus] element, else first focusable in [data-dialog-body], else the enabled [data-dialog-default] footer button, else first focusable in footer; focus restored on close. Tab is trapped. Non-modal centred dialogs never dim the backdrop.",
+   "source": "src/ui/Dialog.tsx:195-304,377-478",
+   "notes": ""
+  },
+  {
+   "topic": "Button order per platform",
+   "detail": "mac: cancel (-10) < extra (0) < default (100), stable by declaration index -> Cancel first, default last. Windows/Linux: declaration order with the default action moved first (OK · Cancel · …).",
+   "source": "src/ui/Dialog.tsx:44-63",
+   "notes": "Test hook: Dialog prop platform."
+  },
+  {
+   "topic": "Alert-style dialogs (ask/confirm)",
+   "detail": "When `icon` is set there is NO title bar: 32px glyph on the left (circle for question/info/error, triangle for warning; inline SVG paths), bold title above the body, footerStart rendered under the text, buttons right-aligned; body is user-selectable. icon:'app' uses src-tauri/icons/128x128.png instead of a glyph. Message text/labels pass through tx unless request.verbatim (VerbatimTextContext).",
+   "source": "src/ui/Dialog.tsx:148-188,431-455; src/workbench/messages.tsx:134-158",
+   "notes": ""
+  },
+  {
+   "topic": "Stacking / hosts",
+   "detail": "VCS feature dialogs render through VcsDialogHost (openDialog pushes onto a zustand stack, newest on top; openDialog returns its closer). Message dialogs and promptInput/chooseItem/pickItems have their own stacks (MessagesHost, InputDialogsHost) mounted by OverlayHost. Trust dialog + Recent Projects popup + New Project are overlays keyed by ids 'project.trustDialog', 'welcome.recentProjects' (registerOverlay) with local zustand open flags.",
+   "source": "src/features/vcs/dialogs.tsx:13-35; src/workbench/messages.tsx:56-75,123-132; src/workbench/inputDialogs.tsx:62-117; src/features/project-trust/index.tsx:206; src/features/welcome/index.ts:14; src/features/app/NewProject.tsx:15-21",
+   "notes": ""
+  },
+  {
+   "topic": "Field sanitization + validation split",
+   "detail": "Branch inputs sanitize on typing/paste (cleanUpBranchNameOnTyping) so a space never reaches the validator; validators run on the raw trimmed value and return the error string or null. Errors render as a separate line in .error (color var(--danger), font-size var(--fs-small)) below the field, and the default button is disabled while an error exists.",
+   "source": "src/platform/gitRefName.ts:1-32; src/features/vcs/dialogs.tsx:77-128; src/features/vcs/common.module.css:7-19",
+   "notes": "PromptDialog also passes invalid to Input -> aria-invalid + .invalid styling."
+  },
+  {
+   "topic": "Text catalog keys actually verified",
+   "detail": "src/platform/locales/text/en.json (source-text -> translation map, 116 lines) contains for these dialogs: 'Cannot remove a worktree containing the open project.' (:29), 'Delete Remote Branches' (:30), \"Delete the {length} branches '{names}' on the remote? The remote-tracking branches are removed as well.\" (:31), 'Overwrite existing branch' (:45), \"Branch '{n}' already exists\" (:46), \"Branch '{name}' is checked out in the worktree at {path}.\\nDelete the worktree and the branch? Its folder is deleted.\" (:105), 'Name:' (:75), 'URL:' (:76), \"Branch '{name}'\" (:63). All other dialog strings are English literals at the call site (translated only via the per-locale text catalogs, e.g. text/zh.json), NOT catalog keys.",
+   "source": "src/platform/locales/text/en.json; src/platform/i18n.ts:16-25,178-183",
+   "notes": "Keyed catalog (locales/en.json) supplies menu labels: menu.vcs.pull 'Pull…' (:305), menu.vcs.merge 'Merge…' (:306), menu.vcs.rebase 'Rebase…' (:307), menu.vcs.newWorktree 'New Worktree…' (:308), menu.vcs.worktrees 'Worktrees…' (:309), menu.vcs.manageRemotes 'Manage Remotes…' (:310), menu.vcs.clone 'Clone…' (:311), menu.vcs.newTag 'New Tag…' (:334), menu.vcs.resetHead 'Reset HEAD…' (:335), menu.file.openProject 'Open…' (:182), common.cancel 'Cancel' (:96), app.window.* (:90-95)."
+  },
+  {
+   "topic": "IconName -> glyph file (resolved)",
+   "detail": "folder & folder-open -> 'nodes/folder'; branch -> 'general/vcs'; current-branch -> 'openidea/vcs/currentBranch'; git-pull -> 'vcs/update'; git-push -> 'vcs/push'; git-fetch -> 'vcs/fetch'; commit -> 'vcs/commit'; diff -> 'vcs/diff'; revert -> 'vcs/revert'; tag -> 'openidea/vcs/tag'; changelist -> 'vcs/changelist'; shelve -> 'vcs/shelve'; unshelve -> 'vcs/unshelve'; star -> 'openidea/vcs/favorite'; plus -> 'general/add'; minus -> 'general/remove'; close -> 'general/close'; edit -> 'general/edit'; refresh -> 'general/refresh'; trash -> 'general/delete'; copy -> 'general/copy'; history -> 'general/history'; more -> 'general/moreVertical'; search -> 'general/search'; settings -> 'general/settings'; chevron-right -> 'general/chevronRight'; chevron-down -> 'general/chevronDown'; external-link -> 'ide/externalLink'; lock -> 'general/locked'; warning -> 'status/warning'; info -> 'status/info'; error -> 'status/error'; github -> 'vcs/vendors/github'; file-patch -> 'fileTypes/patch'; undo -> 'general/undo'; star-outline -> 'openidea/vcs/notFavorite'.",
+   "source": "src/ui/icons.tsx:33-455 (ICONS map)",
+   "notes": "Dialog alert glyphs (question/info/warning/error) are separate inline SVG paths inside Dialog.tsx:153-166, not icons.tsx entries."
+  },
+  {
+   "topic": "IPC naming",
+   "detail": "Frontend calls commands.<snake_case> which are the #[tauri::command] fn names in src-tauri/src/commands/*.rs: vcs_clone (vcs.rs:495), vcs_init (:509), vcs_checkout (:250), vcs_create_branch (:264), vcs_delete_branch (:318), vcs_restore_branch (:354), vcs_rename_branch (:365), vcs_merge (:377), vcs_rebase (:388), vcs_merge_with (:586), vcs_rebase_with (:599), vcs_remote (:438), vcs_branches (:191), vcs_remotes (:611), vcs_edit_remote (:617), vcs_worktrees (:628), vcs_add_worktree (:638), vcs_remove_worktree (:651), vcs_operation (:544), vcs_tags (:579), vcs_create_tag (:565), vcs_has_hook (:704), vcs_log (:82), vcs_branch_info (:27), vcs_compare_paths (:872); app.rs: recent_projects (:40), remove_recent_project (:47), recent_project_groups (:56), set_recent_project_groups (:64), open_project (:73), project_rename (:118), settings_set (:165), project_trust_status (:289), project_trust_list (:295), project_trust_set (:301), project_trust_add_location (:313), project_trust_remove_location (:320), cancel_request (:254).",
+   "source": "src-tauri/src/commands/vcs.rs; src-tauri/src/commands/app.rs",
+   "notes": "Every command returns IdeResult<T>. Network/long ops take a UI-allocated RequestId + a Channel<String> for streamed lines and are cancellable via cancel_request."
+  },
+  {
+   "topic": "Remote operation progress/notification vocabulary",
+   "detail": "REMOTE_TITLE map gives (progress,done) pairs: fetch 'Fetching'/'Fetch'; pull & resetToUpstream 'Updating project'/'Update'; pullFrom 'Pulling'/'Pull'; push, pushBranch, pushTag 'Pushing'/'Push'; deleteBranch 'Deleting remote branch'/'Delete remote branch'; updateBranch 'Updating branch'/'Update'; deleteRemoteTag 'Deleting remote tag'/'Delete remote tag'. Sticky balloon title `${progress}…` with action 'Cancel'; result titles `${doneTitle} successful` / `${doneTitle} failed` / 'All files are up-to-date' / `${n} files updated in ${m} commits` (action 'View Commits').",
+   "source": "src/features/vcs/ops.ts:117-128,155-184,229-264,310-361",
+   "notes": "Concurrency guard: 'Another remote operation is in progress' / 'Another Git operation is in progress' (ops.ts:163,391). Local runOp failure title = tx`${title} failed` (ops.ts:94)."
+  }
+ ],
+ "gaps_uncertain": [
+  "Not exhaustive: Pull/Push/Merge/Rebase conflict & Merge/Rebase-conflict dialog src/features/vcs/conflictsUi.tsx (Dialog at :95) not read",
+  "Not exhaustive: Commit dialog family (src/features/vcs/CommitDialog.tsx, CommitOptions.tsx, CommitChooser.tsx, CommitView.tsx:48KB) — only their existence and action ids vcs.commit/Commit… (actions.tsx:171-177) verified",
+  "Not exhaustive: Shelf dialogs (src/features/vcs/shelf.tsx Shelve/Unshelve/Delete/Rename, texts skimmed at :159-290 but bodies not line-read for citation)",
+  "Not exhaustive: Change-list dialogs (src/features/vcs/changelistsUi.tsx :94-314) — titles/labels skimmed only, validation text validateListName not read",
+  "Not exhaustive: Interactive Rebase dialog + Undo Commit / Drop / Squash confirms (src/features/vcs/rebase.tsx :59-458) — skimmed via grep only",
+  "Not exhaustive: Tag dialog + New Tag prompt, Compare-with-Branch chooser (src/features/vcs/operations.tsx:433-503 read, but compare.tsx/CompareBranches.tsx/PathFilterDialog.tsx only skimmed)",
+  "Not exhaustive: Patches dialogs (src/features/vcs/patches.tsx Create/Apply Patch, skimmed), DirectoryCompare.tsx, LocalHistory.tsx, bookmarks popups (src/features/vcs/bookmarks/BookmarkPopups.tsx)",
+  "Not exhaustive: BranchWidget popup (src/features/vcs/BranchWidget.tsx 33KB) — action rows and options read at :128-255, popup tree/menu rendering beyond :259 not read",
+  "Not exhaustive: GitHub PR dialogs (src/features/github/ui/dialogs.tsx, create/RemoteBranchDialog.tsx, details/SubmitReviewPopup.tsx, CommitPicker.tsx) outside the FOCUS list",
+  "Not exhaustive: welcome CustomizePage.tsx + welcome session.ts reopen flow, and workbench MainToolbarDialog.tsx / WorkspaceDialog.tsx / AboutDialog.tsx / InvalidateCaches.tsx (not requested)",
+  "Not read: src-tauri Rust validation messages returned to these dialogs (clone/checkout/reset backend error strings live in crates/ide-vcs, not src-tauri)",
+  "Not read: keymaps eclipse-*/vscode-* bindings (only intellij-macos.ts and intellij-windows.ts sampled) — shortcut column is the IntelliJ keymap",
+  "Uncertain: vcs.pull / vcs.merge / vcs.rebase / vcs.clone / vcs.newTag / vcs.resetHead / vcs.log.resetToHere have NO entry in the intellij-* keymap files sampled (treated as unbound); not verified against keymap defaults in src/platform/keymap.ts"
+ ]
+}

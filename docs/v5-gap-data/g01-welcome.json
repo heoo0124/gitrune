@@ -1,0 +1,444 @@
+{
+ "screen": "GitRune Welcome window (Tauri window \"main\" with no project open; feature src/features/welcome, branch rune-v5 @ E:/AIProjects/gitrune)",
+ "items": [
+  {
+   "area": "window frame",
+   "item": "Tauri window: label \"main\", title \"GitRune\", 1440×900 default, min 800×500, titleBarStyle Overlay, hiddenTitle, backgroundColor #E9EAEE, dragDropEnabled true; secondary windows created with same config (cascade +24 offset)",
+   "kind": "window",
+   "source": "src-tauri/tauri.conf.json:14-26; src-tauri/src/windows.rs:36,658-684",
+   "notes": "Windows/Linux builds use decorations:false (tauri.windows.conf.json:7-13, tauri.linux.conf.json:7-12, title still \"OpenIDEA\" there). Welcome content = provided by feature (src/workbench/Workbench.tsx:95 renders <Welcome/> when no project; src/workbench/Welcome.tsx:53-68)"
+  },
+  {
+   "area": "title bar",
+   "item": "Centered window title \"Welcome to GitRune\" (tx key: literal \"Welcome to GitRune\"; text/zh.json:1377 → \"欢迎使用 GitRune\")",
+   "kind": "label",
+   "source": "src/workbench/Welcome.tsx:57; src/features/welcome/ProjectsPage.tsx:56 (same string in landing)",
+   "notes": "TitleBar minimal mode: no MainMenu, no toolbar widgets, no gear — only title + drag region + window controls; height var(--h-titlebar)=40px (src/styles/tokens.css:254), background var(--bg-elev) with inset bottom hairline var(--border) (src/workbench/TitleBar.module.css:24-27, src/workbench/TitleBar.tsx:321-333)"
+  },
+  {
+   "area": "sidebar (left pane)",
+   "item": "Sidebar container: fixed 240px wide, background var(--bg-elev), inset -1px right border var(--border), padding 28px 12px 14px",
+   "kind": "style",
+   "source": "src/features/welcome/Welcome.module.css:9-17"
+  },
+  {
+   "area": "sidebar/brand",
+   "item": "App logo image 32×32 (src-tauri/icons/128x128.png), alt=\"\", not draggable; gap 12px to text block",
+   "kind": "image",
+   "source": "src/features/welcome/WelcomeView.tsx:16,173; Welcome.module.css:31-36"
+  },
+  {
+   "area": "sidebar/brand",
+   "item": "App name \"GitRune\" (tx key \"GitRune\"; text/zh.json has no entry → stays English), color var(--fg-strong), line-height 18px",
+   "kind": "label",
+   "source": "src/features/welcome/WelcomeView.tsx:175-177; Welcome.module.css:43-45",
+   "notes": "Visible strings go through the source-text catalog tx()/T (src/platform/i18n.ts:13-16; src/ui/T.tsx:4-6); src/platform/locales/text/en.json is an EN→EN identity catalog that only lists a small set of strings (6965 B vs zh 168 KB), so quoted English IS the visible text and the catalog key is the same literal"
+  },
+  {
+   "area": "sidebar/brand",
+   "item": "Version string (e.g. \"0.1.0\", \"0.1.0-dev\" in browser dev), from appInfo IPC; hidden when null; color var(--fg-muted)",
+   "kind": "label",
+   "source": "src/features/welcome/WelcomeView.tsx:150,178; src/features/welcome/recent.ts:17,58; src-tauri/src/commands/app.rs:25-36",
+   "ipc": "app_info (version=env!(CARGO_PKG_VERSION)) → bindings.ts:10"
+  },
+  {
+   "area": "sidebar",
+   "item": "Tagline \"A Git client with pull requests and an IntelliJ-style workbench\" — catalog key app.about.tagline (src/platform/locales/en.json:12)",
+   "kind": "label",
+   "source": "src/features/welcome/WelcomeView.tsx:181 uses t(\"app.about.tagline\")",
+   "notes": "The only sidebar text using the namespaced key catalog (locales/en.json), not the text catalog. Font var(--fs-tiny)=11px, muted, line-height 15px (Welcome.module.css:24-30; tokens.css:248)"
+  },
+  {
+   "area": "sidebar/nav",
+   "item": "Nav group aria-label tx(\"Welcome\") (text/zh.json:1376 \"欢迎\"); 3 items, gap 2px",
+   "kind": "field",
+   "source": "src/features/welcome/WelcomeView.tsx:182-186; Welcome.module.css:49-53"
+  },
+  {
+   "area": "sidebar/nav",
+   "item": "Nav item \"Projects\" (tx key \"Projects\"; text/zh.json:953) — <button>, aria-current=\"page\" when selected, height 34px, padding 0 24px, radius var(--radius-selection)=5px, selected bg var(--bg-tree-selected), hover var(--bg-tree-hover), color var(--fg-strong), cursor default",
+   "kind": "button",
+   "source": "src/features/welcome/WelcomeView.tsx:67-88,183; Welcome.module.css:54-77"
+  },
+  {
+   "area": "sidebar/nav",
+   "item": "Nav item \"Customize\" (tx key \"Customize\"; text/zh.json:423)",
+   "kind": "button",
+   "source": "src/features/welcome/WelcomeView.tsx:184"
+  },
+  {
+   "area": "sidebar/nav",
+   "item": "Nav item \"Plugins\" (tx key \"Plugins\"; text/zh.json:910) — only when a settings page with id \"plugins\" is contributed",
+   "kind": "button",
+   "source": "src/features/welcome/WelcomeView.tsx:26,157,160,185",
+   "notes": "Hidden in GitRune: no feature registers a \"plugins\" settings page (only test files do; grep registerSettingsPage id:\"plugins\" → welcome.test.tsx:146). If selected but page vanishes, content falls back to Projects (WelcomeView.tsx:160)"
+  },
+  {
+   "area": "sidebar/gear",
+   "item": "Gear IconButton: icon=\"settings\" → src/ui/icons.tsx:232 = expui/general/settings.svg; tooltip/aria-label tx(\"Manage\") (text/zh.json:738 \"管理\"); iconSize 16; aria-haspopup=menu; color var(--fg-secondary)",
+   "kind": "button",
+   "shortcut": "—",
+   "source": "src/features/welcome/WelcomeView.tsx:40-64; Welcome.module.css:81-87; src/ui/icons.tsx:232",
+   "notes": "Bottom of sidebar (sidebarFooter, padding 0 4px). Menu opens placement=\"top-start\", aria-label \"Manage\""
+  },
+  {
+   "area": "gear menu",
+   "item": "1. \"Settings…\" (action file.settings; title literal \"Settings…\" at src/features/settings/index.ts:57; icon settings)",
+   "kind": "menuitem",
+   "shortcut": "macOS: ⌘, (Meta+, intellij-macos.ts:179); Windows/Linux: Ctrl+Alt+S (intellij-windows.ts:180); VS Code mac: ⌘, (vscode-macos.ts:185)",
+   "source": "src/features/welcome/WelcomeView.tsx:29",
+   "ipc": "window_open_settings (page arg) → commands/window.rs:67-75, bindings.ts:365",
+   "notes": "Menu label for kind:\"action\" items = action title, with shortcut column = shortcutLabel(action) (src/ui/Menu.tsx:80-93). Disabled if !isActionEnabled; hidden if action unregistered (Menu.tsx:82)"
+  },
+  {
+   "area": "gear menu",
+   "item": "2. \"Keymap…\" (action settings.keymap, title literal at src/features/settings/index.ts:73, icon keyboard → general/keyboard.svg)",
+   "kind": "menuitem",
+   "source": "src/features/welcome/WelcomeView.tsx:30",
+   "ipc": "window_open_settings(page=\"keymap\") → commands/window.rs:67",
+   "notes": "No default binding in any keymap (grep settings.keymap in src/platform/keymaps → none)"
+  },
+  {
+   "area": "gear menu",
+   "item": "3. plugins.installFromDisk — declared but NEVER visible: the action is not registered anywhere in GitRune (only reference is the menu itself)",
+   "kind": "menuitem",
+   "source": "src/features/welcome/WelcomeView.tsx:31; grep 'plugins\\.installFromDisk' → only WelcomeView.tsx:31 + src/platform/ipc.ts:14-19 comment (commands dropped)",
+   "notes": "resolveMenuItems skips kind:\"action\" entries whose id is unregistered (src/ui/Menu.tsx:82). The following separator then collapses (leading separators between collapsed items are deduped, Menu.tsx:72)"
+  },
+  {
+   "area": "gear menu",
+   "item": "separator (between Keymap… and Keymap Reference)",
+   "kind": "separator",
+   "source": "src/features/welcome/WelcomeView.tsx:32"
+  },
+  {
+   "area": "gear menu",
+   "item": "4. \"Keymap Reference\" (action help.keymapReference; title = key catalog app.action.keymapReference = \"Keymap Reference\" at src/platform/locales/en.json:20; icon keyboard)",
+   "kind": "menuitem",
+   "source": "src/features/welcome/WelcomeView.tsx:33; src/features/app/appActions.ts:84-91"
+  },
+  {
+   "area": "gear menu",
+   "item": "5. \"Show Log in Explorer\" / \"Show Log in Finder\" / \"Show Log in Files\" (action help.showLog; ICU select on {os}: macos→Finder, windows→Explorer, other→Files; key catalog app.action.showLog src/platform/locales/en.json:32; dynamic label format: {os, select, ...})",
+   "kind": "menuitem",
+   "source": "src/features/welcome/WelcomeView.tsx:34; src/features/app/appActions.ts:92-98",
+   "ipc": "app_log_location → commands/window.rs:298, bindings.ts:444; then platform reveal (Tauri opener plugin)"
+  },
+  {
+   "area": "gear menu",
+   "item": "6. \"Check for Updates…\" (action app.checkForUpdates; key catalog app.action.checkForUpdates = \"Check for Updates…\" src/platform/locales/en.json:17)",
+   "kind": "menuitem",
+   "source": "src/features/welcome/WelcomeView.tsx:35; src/features/app/appActions.ts:60-70",
+   "notes": "Hidden unless BuildInfo.updates is true in the build (src/features/app/index.ts:61-62 registers updateActions only then)"
+  },
+  {
+   "area": "recent list",
+   "item": "Listbox: role=listbox, aria-label tx(\"Recent projects\") (text/zh.json:984), tabIndex -1, scrollable, padding 14px 16px 14px 24px",
+   "kind": "field",
+   "source": "src/features/welcome/ProjectsPage.tsx:332-339; Welcome.module.css:143-149"
+  },
+  {
+   "area": "recent row",
+   "item": "Badge: rounded-square project avatar 20×20, radius var(--radius-small)=4px, gradient(135deg) from a stable 9-slot project colour (hash of name: (|h| % 9)+1, h = fold name.charCodeAt *31), 1-2 initials (camel caps → first+next capital; else first letters of first+last word split on ' , - _ . `'\"); aria-hidden, text var(--fg-button-primary), font-size var(--fs-tiny) 11px, weight 600",
+   "kind": "row-field",
+   "source": "src/features/welcome/ProjectsPage.tsx:196; RecentList.tsx:52-58 (ProjectBadge); src/workbench/projectColor.ts:7-39,46-64; Welcome.module.css:244-257"
+  },
+  {
+   "area": "recent row",
+   "item": "Project name: HighlightedText of project.name, tone=\"strong\" (matched chars <mark> brightened; matched via fuzzy camel-hump/word-start, case-insensitive); ellipsis on overflow; color var(--fg-strong); line-height 20px",
+   "kind": "row-field",
+   "source": "src/features/welcome/ProjectsPage.tsx:198; src/ui/HighlightedText.tsx:17-41; recent.ts:174-177; Welcome.module.css:202-207",
+   "notes": "Row hover bg var(--bg-tree-hover); keyboard-selected row bg color-mix(--bg-list-selected 70%, --bg-island) — deliberately lighter than nav selection (Welcome.module.css:167-171)"
+  },
+  {
+   "area": "recent row",
+   "item": "Path: second line, displayPath = path with home dir replaced by '~' (tildify; whole path '~' when equal); HighlightedText tone default; muted color var(--fg-muted); ellipsized; row tooltip (title attr) = full untrimmed path",
+   "kind": "row-field",
+   "source": "src/features/welcome/ProjectsPage.tsx:183,204; recent.ts:143-148,169; Welcome.module.css:208-213",
+   "notes": "Path matches only accepted when not scattered: last-first index < length*6 (recent.ts:187-190). Name matches sort before path matches"
+  },
+  {
+   "area": "recent row",
+   "item": "Branch pill: 3rd line, Icon branch size 14 → general/vcs.svg, then branch name (ellipsized), gap 6px, color var(--fg-muted)",
+   "kind": "row-field",
+   "source": "src/features/welcome/ProjectsPage.tsx:206-211; Welcome.module.css:214-226; src/ui/icons.tsx:422",
+   "notes": "Hidden entirely when project.branch === null (recent projects store branch = current git branch at last open, Rust Option<String>, crates/ide-workspace/src/recent.rs:13-14)"
+  },
+  {
+   "area": "recent row",
+   "item": "NO timestamp on Welcome rows — only the popup/RecentList rows show one (see 'Recent projects popup' below)",
+   "kind": "row-field",
+   "source": "src/features/welcome/ProjectsPage.tsx:177-232 (ProjectRow has badge/name/path/branch + more-button only)",
+   "notes": "Contrast with RecentList.tsx:216 which renders the relative time when !compact"
+  },
+  {
+   "area": "recent row",
+   "item": "Trailing IconButton: icon=\"more\" (→ general/moreVertical.svg), iconSize 16, title tx(\"Project actions\") (text/zh.json:950), aria-haspopup=menu, tabIndex -1; opens recentMenu below-left of the button",
+   "kind": "button",
+   "source": "src/features/welcome/ProjectsPage.tsx:216-229; src/ui/icons.tsx:217",
+   "notes": "visibility:hidden until row hover / row selected / button focus-visible (Welcome.module.css:227-236). Replaced by Spinner size 14 (class projectSpinner, margin-right 6px) while this row's path is opening (ProjectsPage.tsx:213-214)"
+  },
+  {
+   "area": "group row",
+   "item": "Project group row: chevron (expanded → chevron-down / collapsed → chevron-right, icons general/chevronDown|chevronRight.svg) 16, folder icon 16 (nodes/folder.svg), group name (ellipsis, var(--fg-strong)), member count number (var(--fg-faint)), trailing IconButton \"Group actions\" (tx key; text/zh.json:28, icon more 16). Row: align center, gap 6px, icons tinted var(--fg-muted)",
+   "kind": "row-field",
+   "source": "src/features/welcome/ProjectsPage.tsx:95-152; Welcome.module.css:175-194",
+   "notes": "Groups render only when query is empty AND groups exist (recent.ts:266). A collapsed group hides its members; projects under a group get padding-left 32px (.projectNested). Click or Enter toggles fold; ArrowRight expands, ArrowLeft collapses (ProjectsPage.tsx:272-276)"
+  },
+  {
+   "area": "row context menu",
+   "item": "Item 1: \"Open\" icon folder-open (nodes/folder.svg) → openRecent(project)",
+   "kind": "menuitem",
+   "source": "src/features/welcome/RecentList.tsx:121-126; ProjectsPage.tsx:190-194 (right-click on row opens the same menu after selecting the row)",
+   "notes": "Menu is a Popup with placement bottom-start, offset 2 (src/ui/Menu.tsx:444-456); items render icon 14px + label + optional shortcut column; first selectable auto-focused; typeahead selects by first letter (Menu.tsx:288-300); separators dedup at ends (Menu.tsx:72,102)"
+  },
+  {
+   "area": "row context menu",
+   "item": "Item 2: \"Open in New Window\" (kind:action file.openInNewWindow with explicit label overriding title; icon from action = folder-open) → window_open_project(path, newWindow=true)",
+   "kind": "menuitem",
+   "shortcut": "unbound by default",
+   "source": "src/features/welcome/RecentList.tsx:140; src/features/app/windows.ts:377-387",
+   "notes": "Remote variant (calls window_open_remote) is dead code: GitRune's parseRemoteLocation always returns null (src/platform/remote.ts:51-53), so the action variant is always used and 'Show in Finder' is never filtered (RecentList.tsx:127-139,164)"
+  },
+  {
+   "area": "row context menu",
+   "item": "Item 3: \"Show in Finder\" icon external-link (ide/externalLink.svg) → revealInFileManager(path) (Tauri plugin-opener revealItemInDir). Label is \"Show in Finder\" on ALL OSes — no platform variant",
+   "kind": "menuitem",
+   "source": "src/features/welcome/RecentList.tsx:141-146; src/platform/fileManager.ts:34-40",
+   "notes": "Confirmed visible on Windows by welcome.test.tsx:129"
+  },
+  {
+   "area": "row context menu",
+   "item": "Item 4: \"Copy Path\" icon copy (general/copy.svg) → navigator.clipboard.writeText(path)",
+   "kind": "menuitem",
+   "source": "src/features/welcome/RecentList.tsx:147-152"
+  },
+  {
+   "area": "row context menu",
+   "item": "separator",
+   "kind": "separator",
+   "source": "src/features/welcome/RecentList.tsx:153"
+  },
+  {
+   "area": "row context menu",
+   "item": "Item 5: \"Move to Group\" submenu (icon folder, chevron-right arrow): each OTHER group's name (verbatim, no icon; direct move), separator when ≥1, \"New Group…\" (no icon; opens New Project Group dialog for this project), and when the project is in group X: \"Remove from 'X'\" (verbatim template \"Remove from '{current}'\", text/zh.json:32)",
+   "kind": "menuitem",
+   "source": "src/features/welcome/RecentList.tsx:72-89,155; text/zh.json:31-33",
+   "notes": "Submenu opens placement right-start offset 2 (src/ui/Menu.tsx:360-368). Group membership: each project in ≤1 group (crates/ide-workspace/src/recent.rs:64-70 normalize)"
+  },
+  {
+   "area": "row context menu",
+   "item": "separator",
+   "kind": "separator",
+   "source": "src/features/welcome/RecentList.tsx:155 (second separator after Move to Group)"
+  },
+  {
+   "area": "row context menu",
+   "item": "Item 6: \"Remove from Recent Projects…\" icon close (general/close.svg), DANGER styling (red text class styles.danger)",
+   "kind": "menuitem",
+   "source": "src/features/welcome/RecentList.tsx:156-162",
+   "notes": "Opens the confirm dialog below; danger items keep submenu arrow area but no shortcut column"
+  },
+  {
+   "area": "group context menu",
+   "item": "1. \"Rename Group…\" icon edit (general/edit.svg) 2. \"New Project Group…\" icon plus (general/add.svg) 3. separator 4. \"Remove Group\" icon close, danger",
+   "kind": "menuitem",
+   "source": "src/features/welcome/RecentList.tsx:92-115; text/zh.json:34-37",
+   "notes": "Opened on group-row right-click or its 'Group actions' button; also from keyboard ContextMenu/Shift+F10 on a group row"
+  },
+  {
+   "area": "dialog",
+   "item": "Remove confirm: title tx(\"Remove Recent Project\") (text/zh.json:1411); body template tx`Remove '${name}' from the list of recent projects?` → key \"Remove '{name}' from the list of recent projects?\" (text/zh.json:1923); buttons: \"Remove\" (default) + \"Cancel\" (key catalog common.cancel = \"Cancel\" locales/en.json:96); icon \"question\" (32×32 circle + ? glyph), width 460",
+   "kind": "dialog",
+   "source": "src/features/welcome/RecentList.tsx:41-49; src/workbench/messages.tsx:134-158; src/ui/Dialog.tsx:151-188",
+   "ipc": "remove_recent_project(path) on confirm → commands/app.rs:47-51, bindings.ts:12",
+   "notes": "Also triggers from Delete key in list (caret at end) or ⌘Backspace. Cancelled via Escape/backdrop → dialog onClose → 'cancel'"
+  },
+  {
+   "area": "dialog",
+   "item": "New/Rename group prompt: promptInput Dialog width 420; New: title tx(\"New Project Group\") (text/zh.json:29), label \"Group name:\" (text/zh.json:30), OK label \"Create\" (text/en.json:38 identity + text/zh.json:408), Cancel \"Cancel\"; Rename: title \"Rename Project Group\" (text/zh.json:35), initial=group.name, OK \"Rename\" (text/zh.json:1014); inline error: \"Enter a group name\" (blank) / \"A group named '{name}' already exists\" (text/zh.json:39-40; case-sensitive exact-name check vs existing groups, trimmed)",
+   "kind": "dialog",
+   "source": "src/features/welcome/RecentList.tsx:61-69,96-104; recent.ts:212-216; src/workbench/inputDialogs.tsx:121-170",
+   "ipc": "set_recent_project_groups(groups) → commands/app.rs:64-69, bindings.ts:19",
+   "notes": "OK disabled until valid; result trimmed. createGroup rejects duplicates silently (recent.ts:219-224). Remove Group keeps projects, ungrouped (recent.ts:233-235)"
+  },
+  {
+   "area": "dialog",
+   "item": "Native folder picker for Open: Tauri plugin-dialog open({directory:true, multiple:false, title:\"Open Folder\", defaultPath: settings.general.defaultProjectDirectory})",
+   "kind": "dialog",
+   "source": "src/workbench/shellActions.ts:14-39",
+   "ipc": "then file.openProjectPath → window_open_project(path, policyNewWindow, []) → commands/window.rs:19-26",
+   "notes": "In non-Tauri dev browser: warning notification 'Opening folders requires the desktop app' / 'Run `pnpm tauri dev` to use the file system.' (shellActions.ts:16-20)"
+  },
+  {
+   "area": "dialog",
+   "item": "Clone dialog shell: title row = app logo img 20×20 + \"Clone Repository\" (tx; text/zh.json:307); aria-label \"Clone Repository\"; width min(920px, 100vw-48px), height min(660px, 100vh-48px), resizable both; footer buttons \"Clone\" (default; disabled while invalid or busy) + \"Cancel\"; footer top hairline",
+   "kind": "dialog",
+   "source": "src/features/vcs/clone.tsx:215-232; src/features/vcs/clone.module.css:1-20",
+   "notes": "Opened by vcs.clone action (src/features/vcs/actions.tsx:211-217; action title is \"Get from Version Control…\" but the dialog title literal is \"Clone Repository\"). Rendered via openDialog overlay stack (src/features/vcs/dialogs.tsx:17-22). Non-Tauri: notification \"Cloning requires the desktop app\" instead (clone.tsx:109-115)"
+  },
+  {
+   "area": "dialog/clone",
+   "item": "Left 'source' sidebar (aria-label tx(\"Clone source\") text/zh.json:310), width 224px (172px <720px), right divider var(--border): item \"Repository URL\" (icon branch→general/vcs.svg, size 22, min-height 44px rows, name weight 600); contributed plugin sources appended — none exist in GitRune",
+   "kind": "field",
+   "source": "src/features/vcs/clone.tsx:235-252; clone.module.css:27-48",
+   "notes": "cloneSourceList(useCloneSources) — no clone sources registered (plugins were dropped; src/platform/ipc.ts:14-19). Source items disabled while busy"
+  },
+  {
+   "area": "dialog/clone",
+   "item": "\"Version control:\" label (right-aligned, 112px column) + Select fixed value \"git\" with single option \"Git\" — effectively read-only (onChange no-op); disabled while busy",
+   "kind": "field",
+   "source": "src/features/vcs/clone.tsx:267-279; clone.module.css:57-74",
+   "notes": "'Git' option label is a bare string, not passed through T (fidelity: render literally)"
+  },
+  {
+   "area": "dialog/clone",
+   "item": "\"URL:\" label + bare Input (autofocus field) placeholder \"https://github.com/user/repository.git\" + trailing IconButton chevron-down (34×26, left divider) titled \"Recent repository URLs\" (text/zh.json:985) when history exists else \"No recent repository URLs\" (text/zh.json:805); disabled while busy or when history empty; opens a flat context menu listing up to 10 remembered URLs (verbatim labels)",
+   "kind": "field",
+   "source": "src/features/vcs/clone.tsx:281-305,133,149-156; clone.module.css:95-100",
+   "notes": "URL history persisted localStorage key 'openidea.vcs.cloneRecentUrls' (clone.tsx:15-16,86-93)"
+  },
+  {
+   "area": "dialog/clone",
+   "item": "\"Directory:\" label + Input; value auto-derived = joinPath(parent, cloneDirName(url)) (git's folder-name rules: strip ?#, trailing /, .git; last segment split on / \\ :; sanitize [^\\w.-]→-, strip leading [.-]) until hand-edited (then customDir wins); trailing IconButton folder-open titled \"Browse…\" → native picker title \"Directory to Clone Into\" (text/zh.json:465)",
+   "kind": "field",
+   "source": "src/features/vcs/clone.tsx:18-37,145,309-331,158-170",
+   "notes": "Parent remembered under localStorage 'openidea.vcs.cloneParent'; default parent = saved, else parent of most recent project (commands.recentProjects), else empty (clone.tsx:97-107,137-143)"
+  },
+  {
+   "area": "dialog/clone",
+   "item": "Shallow clone row: Checkbox label tx(\"Shallow clone with a history truncated to\") (text/zh.json:1142) + number Input aria-label \"Clone depth\" (width 84px, min 1 step 1, default \"1\") + literal \"commits\" (text/zh.json:362); checkbox disables depth field; invalid depth marked aria-invalid (integer 1…4294967295)",
+   "kind": "field",
+   "source": "src/features/vcs/clone.tsx:333-353,52-57,146-147",
+   "notes": "depth → vcs_clone IPC arg 4"
+  },
+  {
+   "area": "dialog/clone",
+   "item": "Validation hint line (shown only when URL non-empty and not busy/errored): \"Enter a repository URL\" | \"The URL must not contain spaces\" | \"Invalid repository URL\" (URL starts with '-') | \"Choose a directory\" | \"The directory must be an absolute path\" (no leading '/' and no C:\\ …) | \"Enter a positive number of commits\"; error line in danger colour on failure: \"Clone cancelled\" or backend message; progress line = live git clone output line (fallback \"Cloning…\" text/zh.json:2057) with ProgressBar",
+   "kind": "field",
+   "source": "src/features/vcs/clone.tsx:40-49,147,186-189,355-368",
+   "ipc": "vcs_clone(request, url, dest, depth, channel) → commands/vcs.rs:495-504, bindings.ts:276; cancel via cancel_request(id) commands/app.rs:254",
+   "notes": "On success: remembers URL+parent, closes dialog, openProject(target); failure-to-open after clone → notification \"Cloned, but the project could not be opened\" (clone.tsx:196-204). Enter submits (form onSubmit)"
+  },
+  {
+   "area": "empty state (landing)",
+   "item": "No recent projects → centered landing: H-style title 18px/600 tx(\"Welcome to GitRune\") (text/zh.json:1377); text line 1 conditional: with vcs.clone → \"Open a folder from disk or clone a repository from version control.\" (text/zh.json:2016) else \"Open a folder from disk.\" (text/zh.json:2017); <br> line 2 \"You can also drop a folder onto this window.\" (text/zh.json:1387), muted color, line-height 20px",
+   "kind": "state",
+   "source": "src/features/welcome/ProjectsPage.tsx:48-93; Welcome.module.css:336-357",
+   "notes": "Grid of 2 equal columns (grid-auto-columns 1fr, gap 24px), each a borderless vertical button: 48×48 icon tile (radius var(--radius-popup-large)=10px, bg var(--bg-elev), inset border var(--border-button), hover var(--bg-hover)) + label; Open tile icon folder-open 20 (disabled while opening → label colour var(--fg-faint)), Clone tile icon branch 20 (hidden without vcs.clone action). Bottom hint: \"Open a folder\" (text/zh.json:857) + <Kbd> of shortcut — HIDDEN when file.openProject is unbound (i.e. on the default Windows/Linux keymap). Landing replaces the whole Projects page incl. search (welcome.test.tsx:138 asserts no search field). While recent list not yet loaded: renders nothing (blank pane) (ProjectsPage.tsx:261)"
+  },
+  {
+   "area": "empty state (search)",
+   "item": "Query with no matches → single muted line inside the listbox: \"No matching projects\" (tx; text/zh.json:823), color var(--fg-faint), padding 8px 10px",
+   "kind": "state",
+   "source": "src/features/welcome/ProjectsPage.tsx:362-366; Welcome.module.css:150-153"
+  },
+  {
+   "area": "state (reopening)",
+   "item": "Startup reopen replaces the whole view: role=status centered column — Spinner 16 + tx`Opening ${name}…` (template key \"Opening {name}…\", text/zh.json:1962; name = path after last '/'), optional stage row (320px column: stage text + Math.round(fraction*100)% + ProgressBar) — unreachable in GitRune because useRemoteProgress is permanently null (src/platform/remote.ts:23-28) — plus small \"Cancel\" Button (text/zh.json:253)",
+   "kind": "state",
+   "source": "src/features/welcome/WelcomeView.tsx:124-146,166-167; src/features/welcome/session.ts:88-99,131-165",
+   "notes": "Cancel clears localStorage 'openidea.session.openProject' + 'openidea.window.project' and returns to Welcome. Reopen respects settings general.reopenLastProject else pref key 'openidea.welcome.reopenLastProject' (session.ts:14,57-60); only for window label 'main' (session.ts:116); failure → warning notification \"Cannot reopen {name}\" (text/zh.json:1785) key welcome.reopen"
+  },
+  {
+   "area": "state (open failure)",
+   "item": "Clicking a recent whose folder vanished: confirm dialog title \"Project folder not found: {name}\" (text/zh.json:1784), message = the path, OK \"Remove from Recent Projects\" (text/zh.json:1008) + Cancel; any other open failure: error notification title \"Cannot open {name}\"-style (literal `Cannot open ${project.name}`; text catalog only has template \"Cannot open {path}\" zh:1730 so this stays English in zh) with action button \"Remove from Recent Projects\"",
+   "kind": "dialog",
+   "source": "src/features/welcome/recent.ts:110-136",
+   "ipc": "open_project(path) → commands/app.rs:73-90, bindings.ts:20 (via platform/project.ts:56-74; sets useProject.opening which drives row Spinner + header Open disabled)",
+   "notes": "kind==='notFound' or message /not found|no such/i selects the confirm path. When another project is already open, opens go through file.openRecentProject → 'Open project in' policy dialog: title key app.window.askTitle=\"Open Project\" (locales/en.json:90), body app.window.askBody with {name} (en.json:91), buttons Cancel / Attach (if project open) / New Window / This Window (default) + checkbox \"Don't ask again\" (en.json:92-95) → persists general.openProjectIn via settings_set (src/workbench/projectWindow.ts:20-50)"
+  },
+  {
+   "area": "behavior/keyboard",
+   "item": "List keys (search field keeps focus): ↑ ↓ ← →(group fold) Home End PageUp PageDown via listNavigate(pageSize 8); Enter = open selected; Delete (only when caret at end of query) or ⌘Backspace = remove (confirm); ContextMenu key or Shift+F10 = open row menu anchored at (row.right−40, row.top+24); any plain character typed while list focused appends to query and focuses the field; click = select+open in one click; mousedown preventDefault keeps focus",
+   "kind": "behavior",
+   "source": "src/features/welcome/ProjectsPage.tsx:236-308; src/ui/List.tsx:65-105"
+  },
+  {
+   "area": "behavior/drag-drop",
+   "item": "OS drag-over paints an overlay inside the content pane: inset 8px, 2px dashed var(--accent), radius 10px, bg color-mix(--bg-island 88%, transparent), icon folder-open 20 + text \"Drop a folder to open it as a project, or files to edit them\" (text/zh.json:487); drop → file.openPaths(paths): first directory opened as project, files as loose LightEdit files",
+   "kind": "behavior",
+   "source": "src/features/welcome/WelcomeView.tsx:94-121,204-209; Welcome.module.css:102-114; src/features/app/windows.ts:401-408,115-124",
+   "ipc": "fs_read_dir(path) per dropped path to decide dir-vs-file (commands/fs.rs:42); Tauri webview onDragDropEvent"
+  },
+  {
+   "area": "content/customize page",
+   "item": "Welcome › Customize sections: \"Color theme\" (Field label \"Theme\" + Select of built-ins: Islands Light/Islands Dark/High Contrast/Solarized Light/Solarized Dark/One Light/One Dark — labels src/platform/themes.ts:4-11, aria-label \"Color theme\" text/zh.json:340; disabled while Sync with OS; Checkbox \"Sync with OS\" text/zh.json:1246; Field \"Accent color\" text/zh.json:161 = 4 radio swatches 20px circles: Blue #3871e1, Teal #24a394, Purple #955ae0, Orange #e08855, selected = double ring box-shadow) | \"Accessibility\" (text/zh.json:168) (Field \"IDE font\" text/zh.json:628, Select sizes 10–18, default 13, writes appearance.uiFontSize + appearance.useCustomFont) | \"Keymap\" (text/zh.json:687) (Select presets: macOS/Windows/VS Code (macOS)/VS Code (Windows)/Eclipse (macOS)/Eclipse + custom keymaps, link \"Configure…\" text/zh.json:377 → settings.keymap) | \"Startup\" (text/zh.json:1227) (Checkbox \"Reopen last project on startup\" text/zh.json:1022) | bottom link \"All settings…\" text/zh.json:189 → file.settings",
+   "kind": "field",
+   "source": "src/features/welcome/CustomizePage.tsx:21-23,108-202; src/workbench/theme.ts:25-31; src/platform/keymap.ts:46-53; Welcome.module.css:259-334",
+   "ipc": "settings_set(\"global\", key, JSON value) → commands/app.rs:165, bindings.ts:68; keys: appearance.theme, appearance.syncWithOs, appearance.accent, appearance.uiFontSize, appearance.useCustomFont, keymap, general.reopenLastProject; failure → notification \"Cannot save setting\"",
+   "notes": "Sections use <section aria-label=title>, h2 title var(--fs-ui) 13px/600; field label column 96px; min control height var(--h-field)=28px; page padding 28px 32px, gap 24px; links color var(--link) underline on hover. Values optimistic while write in flight"
+  },
+  {
+   "area": "content/plugins page",
+   "item": "Welcome › Plugins page (when contributed): content wrapper gets .contentPlugins padding 16px 20px 12px, page rendered in ErrorBoundary named 'welcome plugins page', aria-label \"Plugins\" on section",
+   "kind": "state",
+   "source": "src/features/welcome/WelcomeView.tsx:193-203; Welcome.module.css:99-101",
+   "notes": "Unreachable in GitRune — no plugins feature (src/features/index.ts:21-31)"
+  },
+  {
+   "area": "data model",
+   "item": "RecentProject { path: string(POSIX-style), name: string, openedAtMs: number|null (epoch ms), branch: string|null } — Rust struct recent.rs:9-15 (opened_at_ms f64 serialized camelCase; branch doc: \"Current git branch when last opened, shown on the welcome screen\"); max 30 entries (recent.rs:17), persisted newest-first at <app-config>/recent.json; groups at <app-config>/recent-groups.json",
+   "kind": "ipc",
+   "source": "crates/ide-workspace/src/recent.rs:7-40; src-tauri/src/commands/app.rs:40,47,56,64",
+   "ipc": "recent_projects / recent_project_groups / set_recent_project_groups / remove_recent_project / app_info",
+   "notes": "RecentProjectGroup { name, paths[], expanded(default true) } — recent.rs:20-32. Backend normalizes groups: trimmed unique names, each path in first group only, only recent projects (app.rs:60-62 comment). All four loaded in ONE parallel batch on mount + appInfo + Tauri path.homeDir (recent.ts:43-61); order = backend recency order (newest first), preserved inside name/path match buckets (recent.ts:159-184)"
+  },
+  {
+   "area": "recent list",
+   "item": "List order rule: groups first in stored order (their member projects directly under them when expanded, most recent first), then ungrouped projects; while the search box has any non-blank text: flat match list only, groups hidden entirely (recentRows)",
+   "kind": "behavior",
+   "source": "src/features/welcome/recent.ts:255-277; ProjectsPage.tsx:258; recent.test.ts:98-108",
+   "notes": "Row ids `${useId}-p${index}` feed aria-activedescendant"
+  },
+  {
+   "area": "popup (File › Open Recent)",
+   "item": "Recent Projects popup (overlay id welcome.recentProjects, actions \"Recent Projects…\" / \"Open Recent…\" icon history→general/history.svg, both unbound): Dialog position=top width=560 transparentBackdrop, height min(460px,70vh), aria-label \"Recent Projects\" (text/zh.json:981), header line \"Recent Projects\", then RecentList: search placeholder \"Search projects\"/aria \"Search recent projects\" (text/zh.json:1111), virtual List rowHeight 40 (compact) pageSize 6; rows here DO show timestamp: \"just now\" (<1h) → \"{n}h ago\" (<24h) → \"{n}d ago\" (<30d) → toLocaleDateString; catalog has \"just now\" (text/zh.json:2046) but NOT the h/d templates → those render English in zh; hidden when openedAtMs null; the current project is excluded; empty: \"No matching projects\" when query else \"No recent projects\" (text/zh.json:2033); row .rowMore IconButton (icon more size 14, opacity 0 → 1 on row hover) with the SAME recentMenu",
+   "kind": "state",
+   "source": "src/features/welcome/RecentProjectsPopup.tsx:18-39; src/features/welcome/RecentList.tsx:167-177,179-235,249-327; Welcome.module.css:440-531; src/features/welcome/index.ts:15-31",
+   "notes": "position:'top' makes it an IDEA-style popup that closes on window deactivate (src/ui/Dialog.tsx:231,258-262). Not the default Welcome content — this is the same-window chooser; included because it reuses the welcome row design"
+  },
+  {
+   "area": "a11y/i18n",
+   "item": "Text plumbing rules: every literal above is simultaneously the source key (visible English = key; unknown keys stay English); sidebar tagline + action titles use namespaced keys (app.action.* in src/platform/locales/en.json); menu item labels for static items run through tx unless verbatim:true; IconButton exposes aria-label + aria-keyshortcuts + tooltip (title, shortcut)",
+   "kind": "behavior",
+   "source": "src/platform/i18n.ts:13-26,178-197; src/ui/Menu.tsx:80-101; src/ui/Button.tsx:74-89; src/ui/Input.tsx:226-227 (placeholder/aria-label via tx)",
+   "notes": "AGENTS.md requires every user-visible string present in locales/text/en.json AND zh.json; src/platform/locales/text/en.json is sparse identity-map (e.g. :38 \"Create\", :81 \"Clear\") — quoted EN strings are canonical"
+  },
+  {
+   "area": "misc",
+   "item": "aria: content section aria-label = page name (\"Projects\"|\"Customize\"|\"Plugins\"), aria-busy while opening; each row role=option aria-selected; group row also aria-expanded; row mousedown preventDefault (keeps search focus); section colours: content bg var(--bg-island)",
+   "kind": "behavior",
+   "source": "src/features/welcome/WelcomeView.tsx:192-196; ProjectsPage.tsx:114-121,179-185,213"
+  }
+ ],
+ "behaviors": [
+  "Welcome shows whenever no project is open in the window (src/workbench/Workbench.tsx:95 renders Welcome which wraps the feature-provided WelcomeView via provideWelcomeView slot, src/workbench/Welcome.tsx:53-67; src/features/welcome/index.ts:12). If WelcomeView itself throws, an inline fallback renders brand 'GitRune' + version + a primary Button 'Open…' (icon folder-open) + hint 'Open a folder' + shortcut + Spinner (src/workbench/Welcome.tsx:12-50, Welcome.module.css(workbench):13-56)",
+  "On mount loadRecent() fetches recent_projects, recent_project_groups, app_info and Tauri homeDir() in parallel; failures fall back to empty lists / null (src/features/welcome/recent.ts:43-61). Non-Tauri (browser dev) shows a SAMPLE list (acme-api/openidea/tokio/py-notes, home '/Users/dev', version '0.1.0-dev') (recent.ts:31-46)",
+  "Startup auto-reopen of last project runs after feature activation (reopenLastProject, src/features/welcome/session.ts:102-129): per-window sessionStorage key + localStorage session key; explicit launch wins; non-main windows skipped; while reopening the whole Welcome is replaced by the Reopening status view",
+  "Clicking a recent row (or Enter on the selected row) calls openRecent → openProject(path) after project-trust check; same-path current project is a no-op; row shows a Spinner via useRecent.opening while it opens and the Open button becomes disabled via useProject.opening (ProjectsPage.tsx:28-34,170,213; recent.ts:93-137)",
+  "Groups persist through set_recent_project_groups; expansion state is part of the saved group and toggled by row click/Enter/←/→ (projectsPage.tsx:122-126,272-276; recent.ts:247-249)",
+  "Search: query trims for filtering; empty query shows all; rows rebuild via recentRows; active index resets to 0 on every query change; active index clamped to items.length-1 (ProjectsPage.tsx:254-259,317-320)",
+  "Typing while the list (not the input) has focus inserts the character into the query, resets selection and focuses the search field (ProjectsPage.tsx:279-285)",
+  "Right-click selects the row first, then shows the context menu at the pointer; the per-row '…' button shows the same menu anchored below-left of the button ({x: rect.left, y: rect.bottom+2}) and stopPropagation prevents row open (ProjectsPage.tsx:190-194,223-229)",
+  "Context menu items resolve action state lazily at open: unknown action → item hidden; action disabled by 'when'/projectOpening → item greyed (aria-disabled) (src/ui/Menu.tsx:80-106,335). While a project is opening ALL actions except app.quit/window.next/window.previous/window.toggleFullScreen are disabled (src/platform/actions.ts:126-133)",
+  "Removal is optimistic: list state updates immediately, remove_recent_project persists, error → notification 'Cannot remove recent project' (recent.ts:73-82)",
+  "Copy Path uses navigator.clipboard and silently swallows failure; Show in Finder also swallows failure (RecentList.tsx:145-152)",
+  "Drag-and-drop only registers inside Tauri; drop is ignored while a project or LightEdit session is already present (WelcomeView.tsx:107)",
+  "Gear menu toggles open/closed on repeated gear clicks and closes via Popup outside-click; Menu placement top-start (WelcomeView.tsx:41-63)",
+  "Clone flow: Clone button disabled while validateClone returns a message or a busy clone runs; Escape/backdrop during busy sends cancel_request first (clone.tsx:172-180); after success the dialog closes and openProject(target) runs in this window",
+  "vcs.clone button/landing-tile visibility is keyed on action registration, not on a project (ProjectsPage.tsx:27,50; always true in GitRune)",
+  "Non-Tauri guard notifications: openRecent → warning 'Opening projects requires the desktop app' + body 'Run `pnpm tauri dev` to use the file system.' (recent.ts:94-101); open dialog → 'Opening folders requires the desktop app' (shellActions.ts:15-21); clone → 'Cloning requires the desktop app' (clone.tsx:110-113)",
+  "Feature registers actions welcome.recentProjects 'Recent Projects…' and file.openRecent 'Open Recent…' (both icon history, unbound) that open the Recent Projects popup (src/features/welcome/index.ts:15-31)"
+ ],
+ "gaps_uncertain": [
+  "plugins.installFromDisk (gear) and the Plugins nav/page are inert references inherited from OpenIDEA: the action/page is never registered in this repo (grep confirms src/features/welcome/WelcomeView.tsx:31,185 as the only live mentions), so a rune rebuild should omit them until a plugins feature exists",
+  "app.checkForUpdates visibility depends on BuildInfo.updates from the app_build_info command (src/features/app/index.ts:61-62); the dev build here has updates:false (host.test.ts:14), so it typically does not appear",
+  "Remote- project branches in recentMenu ('Open in New Window' remote variant, 'Show in Finder' removal) are dead paths: src/platform/remote.ts:51-53 always returns null, and commands.windowOpenRemote / remoteDisconnect are undefined in bindings (grep bindings.ts windowOpenRemote → no match) — guarded with optional calls in RecentList.tsx:134 and session.ts:97",
+  "The '{n}h ago' / '{n}d ago' timestamp templates exist only as runtime-built strings and have no text-catalog entries (searched zh.json: only 'Moments ago'/'{min} min ago'/'{n} hours ago' from other features), so they will render English in every locale",
+  "Reopening stage row (ProgressBar + stage + percent) is unreachable in GitRune because useRemoteProgress.progress stays null (src/platform/remote.ts:23-28); include it in the rebuild only for parity",
+  "ProjectPopup.tsx / RecentList.tsx are also used by the title-bar project widget in PROJECT windows (provideProjectPopup, welcome/index.ts:13); its exact on-screen placement is outside the Welcome window and was catalogued only as the File › Open Recent popup",
+  "tauri.windows.conf.json / tauri.linux.conf.json still carry the window title 'OpenIDEA' (lines 7) while tauri.conf.json says 'GitRune' — the effective title on a Windows/Linux build is uncertain without running it",
+  "CSS token values (--bg-elev, --bg-island, --fg-strong, --accent, etc.) were not individually expanded from src/styles/tokens.css (only sizes/radii used above were read at lines 246-273); the rune rebuild must read tokens.css for the palette"
+ ]
+}

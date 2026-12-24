@@ -1,0 +1,457 @@
+{
+  "screen": "Commit panel (Commit tool window \"Commit\" tab: change tree + message field + commit buttons), incl. its Commit Options popup and the modal \"Commit Changes\" dialog variant",
+  "items": [
+    {
+      "area": "Panel identity / layout",
+      "item": "Commit tool window: id \"commit\", title \"Commit\", icon \"toolwindow-commit\" (svg path toolwindows/commit), anchor left, order 1, badge = number of changed files, header = CommitTabs (tabsReplaceTitle). Visible string: \"Commit\" (key menu.toolwindow.commit in src/platform/locales/en.json:279 -> \"Commit\"; zh.json:279 \"提交\")",
+      "kind": "container",
+      "source": "src/features/vcs/index.ts:115-128; src/ui/icons.tsx:176",
+      "notes": "Registered ONLY when vcs.commit.nonModal is true (index.ts:113,140). Default nonModal=false (src/platform/workflowSettings.ts:208), so by default there is NO Commit tool window - the same parts render inside the Git tool window's \"Local Changes\" tab + the modal Commit dialog. Badge = useVcs(s=>s.status.length) || null (index.ts:124-127)."
+    },
+    {
+      "area": "Panel identity / layout",
+      "item": "Content tabs above the panel: \"Commit\" (id \"changes\"), plus \"Shelf\" (id \"shelf\") / \"Stash\" (id \"stashes\") / combined \"Stashes and Shelves\" when available; trailing count badge per tab. aria-label=\"Commit\". Visible strings: \"Commit\" = key (text-catalog source text) \"Commit\" (zh.json:346 \"提交\"); \"Shelf\" (zh 1141); \"Stash\" (zh 1410); \"Stashes and Shelves\" (zh 2182)",
+      "kind": "tabs",
+      "source": "src/features/vcs/CommitView.tsx:136-154; src/features/vcs/gitTabs.ts:34-40; src/platform/locales/text/zh.json:346",
+      "notes": "Shelf tab only when shelfCount>0 or it is the active tab (gitTabs.ts:37). Combined tab when vcs.git.combineStashAndShelf (default false, workflowSettings.ts:203). Count span omitted when count==0 (gitTabs.ts:37-38; rendered CommitView.tsx:109 as .count, color var(--fg-subtle), font-size var(--fs-tiny)). Variant=\"compact\"."
+    },
+    {
+      "area": "Panel identity / layout",
+      "item": "Split layout: horizontal SplitGroup; left SplitPanel defaultSize \"62%\" minSize \"20%\" containing a vertical SplitGroup (changes tree defaultSize \"62%\" minSize \"20%\" above CommitPanel defaultSize \"38%\" minSize \"120px\"); optional right SplitPanel defaultSize \"38%\" minSize \"120px\" holding the embedded DiffEditor when commitDiffPreview is on",
+      "kind": "layout",
+      "source": "src/features/vcs/CommitView.tsx:437-462",
+      "notes": "Preview panel is mounted only when useCommit.commitDiffPreview (default false, commitStore.ts:56). When preview is on and selection != exactly 1 path, an EmptyState shows \"Select a file to preview its changes\" (zh.json:1054) or \"No changes to preview\" (zh.json:820) depending on status.length>0 (CommitView.tsx:456-458)."
+    },
+    {
+      "area": "Panel identity / layout",
+      "item": "Empty panel state when VCS unavailable: EmptyState icon=\"commit\", title \"Version control is not configured\", body \"Open a Git repository to commit changes.\"",
+      "kind": "empty-state",
+      "source": "src/features/vcs/CommitView.tsx:163-168; src/platform/locales/text/zh.json:1367,854",
+      "notes": "Keys are the literal English source strings (text catalog is keyed by source text). zh: \"未配置版本控制\" / \"请打开一个 Git 仓库以提交更改。\""
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Toolbar row: role=\"toolbar\", aria-label tx(\"Changes\"); height from .toolbar, display flex, gap 2px, padding 0 6px",
+      "kind": "toolbar",
+      "source": "src/features/vcs/CommitView.tsx:615; src/features/vcs/CommitView.module.css:21-27",
+      "notes": "Buttons are all IconButton size=\"small\"."
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Button: icon \"refresh\" (svg general/refresh), title/tooltip \"Commit…\"-adjacent tooltip text \"Refresh\" (zh.json:996 \"刷新\"), click = refreshNow()",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:616; src/ui/icons.tsx:230",
+      "ipc": "vcs_status (src-tauri/src/commands/vcs.rs:15)"
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Button: icon \"commit\" (svg vcs/commit), action \"vcs.commit\" - rendered ONLY in mode \"local\" (Git window Local Changes tab), not in the Commit tool window / dialog",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:617; src/ui/icons.tsx:419",
+      "notes": "Hidden rule: mode === \"local\" (CommitView.tsx:617)."
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Button: icon \"undo\" (svg general/undo), action \"vcs.rollback\"",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:618; src/ui/icons.tsx:279",
+      "shortcut": "Win/Linux: Ctrl+Alt+Z; macOS: Cmd+Alt+Z",
+      "ipc": "vcs_stage / vcs_discard"
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Button: icon \"changelist\" (svg vcs/changelist), action \"vcs.changelist.new\" - mode \"local\" only",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:619; src/ui/icons.tsx:445",
+      "notes": "Hidden rule: mode === \"local\"."
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Button: icon \"git-pull\" (svg vcs/update), action \"vcs.update\" - hidden in dialog mode",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:620; src/ui/icons.tsx:423",
+      "shortcut": "Win/Linux: Ctrl+T; macOS: Cmd+T",
+      "notes": "Hidden rule: mode !== \"dialog\" (line 620)."
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Button: icon \"eye\" (svg general/show), title \"View Options\" (zh.json:1409), aria-haspopup=\"menu\" -> popup with header \"Group By\" (zh 1412), checkbox items \"Directory\" (zh 457) and \"Staging State\" (zh 458), and (mode \"local\" only) separator + \"Show Diff Preview\" (zh 1057)",
+      "kind": "button+menu",
+      "source": "src/features/vcs/CommitView.tsx:621-641",
+      "notes": "Checkboxes reflect useCommit.groupByDir / groupByStaging (both default false, commitStore.ts:53-54) and diffPreview (default true, commitStore.ts:55); persisted in localStorage keys openidea.vcs.groupByDir / .groupByStaging / .diffPreview. Menu opens at bottom-left of the button (bottomLeft, CommitView.tsx:192-195,629)."
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Button: icon \"editor-preview\" (svg general/editorPreview), title \"Preview Diff\" (zh.json:928), pressed state = commitDiffPreview, toggles the embedded diff beside the changes - Commit tool window mode only",
+      "kind": "toggle-button",
+      "source": "src/features/vcs/CommitView.tsx:643-651; src/ui/icons.tsx:242",
+      "notes": "Hidden rule: mode === \"commit\" only. Persisted localStorage openidea.vcs.commitDiffPreview (commitStore.ts:56,113-120)."
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "1px separator (class .sep, background var(--border), width 1px); then button icon \"locate\" (general/locate), title \"Select Opened File\" (zh.json:1120) - hidden in dialog mode",
+      "kind": "separator+button",
+      "source": "src/features/vcs/CommitView.tsx:652-655; src/features/vcs/CommitView.module.css:29-34",
+      "notes": "Reveals the node matching the active editor path, expanding ancestors without moving focus (selectOpened, CommitView.tsx:580-584)."
+    },
+    {
+      "area": "Changes tree toolbar",
+      "item": "Buttons: icon \"expand-all\" (general/expandAll) title \"Expand All\" (zh.json:525); icon \"collapse-all\" (general/collapseAll) title \"Collapse All\" (zh.json:334)",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:656-662; src/ui/icons.tsx:264-265",
+      "notes": "Collapse All collapses every non-file node; the tree starts with the \"Unversioned Files\" group collapsed (key \"group:unversioned\", CommitView.tsx:515)."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "Group header labels (translated via text catalog): \"Merge Conflicts\" (zh.json:1970), \"Changes\" (changelist DEFAULT_LIST_NAME), \"Unversioned Files\" (zh 1969), \"Staged Changes\" (zh 459), \"Unstaged Changes\" (zh 460)",
+      "kind": "tree-group-label",
+      "source": "src/features/vcs/changes.ts:8-14; src/features/vcs/changelists.ts:17; src/features/vcs/CommitView.tsx:98-100",
+      "notes": "Dynamic label rule: user changelist names are NOT translated; group labels are (nodeText, CommitView.tsx:98-100: translate when n.type===\"group\" && (!n.changelist || n.label === \"Changes\")). Inactive changelist rows get class .inactiveList (font-weight 400, css 233-235)."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "Inclusion checkbox glyph per row: role=\"checkbox\", aria-checked = \"mixed\"|true|false, aria-label tx`Include ${n.label} in commit` (catalog source text \"Include {name} in commit\", zh.json:1858 \"在提交中包含 {name}\"). Glyphs: indeterminate -> Icon \"minus\" (general/remove) size 10; checked -> Icon \"check\" (actions/checked) size 10; unchecked -> no glyph",
+      "kind": "checkbox",
+      "source": "src/features/vcs/CommitView.tsx:380-408,800-807; src/ui/icons.tsx:215-216",
+      "notes": "Checkboxes exist in every mode except \"local\" (checkboxes = mode !== \"local\", CommitView.tsx:512). Box CSS: width 14px, border-radius 3px, background var(--bg-checkbox, var(--bg-input)), color var(--fg-on-accent); checked background var(--accent) (.checkOn, CommitView.module.css:44-60). Click uses onMouseDown + preventDefault/stopPropagation; double-click also stopped (403-404). Toggle semantics: group toggle sets \"all\" unless everything was already on (then \"none\"); a single file uses toggledCheck (600-609). Untracked + conflicted files are opt-in (changes.ts:69-71)."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "Row rendering: [check][icon][label][count/detail][partial][n.detail]; file icon = fileIconName(label) size 16, dir icon \"folder-open\"/\"folder\" (both svg path nodes/folder) size 16; group rows render no icon",
+      "kind": "tree-row",
+      "source": "src/features/vcs/CommitView.tsx:795-824; src/ui/icons.tsx:35-36",
+      "notes": "Row class .nodeRow: display flex, gap 4px, border-radius var(--radius-small) (css 215-222). Test files get .testFile (background var(--bg-file-tests) unless hovered/selected, css 225-226; detection isTestFile, line 711)."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "File label colour = per-change-kind token + tooltip = kind label. KIND_COLOR: modified/renamed var(--vcs-modified), added var(--vcs-added), deleted var(--vcs-deleted), untracked var(--vcs-untracked), ignored var(--vcs-ignored), conflicted var(--vcs-conflict). KIND_LABEL (catalog source texts): \"Modified\", \"Renamed\", \"Added\", \"Deleted\", \"Unversioned\", \"Ignored\", \"Merge conflict\"",
+      "kind": "decorated-label",
+      "source": "src/features/vcs/CommitView.tsx:750-761; src/features/vcs/model.ts:27-45",
+      "notes": "Renamed tooltip format via model.ts:66: tx`${KIND_LABEL[kind]} (from ${fs.renamedFrom})` for tree decorations. Group labels use .groupLabel (color var(--fg-strong))."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "Group file-count detail on the right of group rows: format fileCount(n) = tx`1 file` (n===1) else tx`{n} files`, rendered in .detail (color var(--fg-subtle))",
+      "kind": "counter",
+      "source": "src/features/vcs/CommitView.tsx:816; src/features/vcs/model.ts:169-171; src/features/vcs/CommitView.module.css:75-80",
+      "notes": "Dynamic label format: \"{n} file(s)\"; en.json (source-text catalog) has no entries, so English renders \"1 file\" / \"N files\"."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "\"partial\" badge for partially staged files: text \"partial\" (zh.json:1973 \"部分\"), tooltip \"Partially staged: only staged hunks are committed\" (zh.json:886)",
+      "kind": "badge",
+      "source": "src/features/vcs/CommitView.tsx:817-821; src/features/vcs/CommitView.module.css:82-89",
+      "notes": "Shown only when isPartiallyStaged(files[0]) (changes.ts:57). CSS: padding 0 4px, border-radius var(--radius-small), background color-mix(in srgb, var(--vcs-modified) 16%, transparent), color var(--vcs-modified), font-size var(--fs-tiny)."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "Empty tree text: \"No local changes\" (zh.json:819 \"没有本地更改\")",
+      "kind": "empty-state",
+      "source": "src/features/vcs/CommitView.tsx:743-747",
+      "notes": "Rendered inside span.empty (color var(--fg-subtle), css 41-42). aria-label of the Tree = \"Changes\" (line 742)."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "Tree keyboard behaviour: Space toggles inclusion of the selection; Delete/Backspace deletes the selected changelist (action vcs.changelist.delete) or, for file nodes, runs Delete… on files present on disk; F4 = open file in editor; Cmd/Ctrl+C copies file names, Shift+Cmd/Ctrl+C copies absolute paths (one per line)",
+      "kind": "keyboard",
+      "source": "src/features/vcs/CommitView.tsx:665-701",
+      "notes": "Space toggling requires checkboxes (mode!=\"local\"), no Meta/Ctrl, non-empty selection (668). Copy keys are matched via strokeOf/normalizeBinding against \"Meta+C\"/\"Shift+Meta+C\" (693-699). deletableFiles only when EVERY selected file still exists on disk (254-258)."
+    },
+    {
+      "area": "Changes tree (inclusion model)",
+      "item": "Drag & drop of files/folders between changelists using pointer drag with MIME \"application/x-openidea-changes\" (payload = absolute paths, newline-separated, trailing slash stripped); drop target row highlight .dropTarget",
+      "kind": "dnd",
+      "source": "src/features/vcs/CommitView.tsx:94-95,763-798; src/features/vcs/CommitView.module.css:228-231",
+      "notes": "Drop highlight background: color-mix(in srgb, var(--accent) 12%, transparent). Group rows accept drops but are not draggable (782). HTML5 DnD deliberately unused (comment 763-764)."
+    },
+    {
+      "area": "Changes tree context menu",
+      "item": "File-node context menu items in order: (conflicted only) \"Accept Yours\", \"Accept Theirs\", separator; \"Commit File…\" (icon \"commit\"; zh.json:351); separator; \"Show Diff\" (icon \"diff\") [dialog mode: label \"Show Diff\", icon \"diff\", opens front diff dialog instead of action vcs.showDiff]; \"Jump to Source\" (icon \"external-link\", shortcut shown F4; zh.json:680); separator; [conflicted only] \"Resolve Conflicts…\"; \"Rollback…\"; [untracked only] Add to VCS; [deletable only] \"Delete…\" (icon \"trash\", shortcut = formatBinding(isMacHost()? \"Backspace\":\"Delete\")); [ignorable only] \"Add to .gitignore\"; \"Stage\" (icon \"plus\"); \"Unstage\" (icon \"minus\"); separator; [changelist nodes] \"Move to Another Changelist…\"; Shelve…; Create Patch…; \"Copy as Patch to Clipboard\"; separator; \"Show History\" (icon \"history\"); Local History; Annotate; separator; \"Copy Path\" (icon \"copy\"); \"Copy File Name\" (icon \"copy\")",
+      "kind": "context-menu",
+      "source": "src/features/vcs/CommitView.tsx:272-378; src/ui/icons.tsx:429,445,214-215,263,270,273,290",
+      "notes": "Disabled rules: \"Commit File…\" disabled unless some file's group === \"changes\" (301); \"Jump to Source\" disabled when no path or kind===\"deleted\" (314); \"Stage\" disabled unless some f.unstaged (348); \"Unstage\" disabled unless some f.staged (354); \"Show History\" disabled without a file path (368). Hidden rules: Accept Yours/Theirs + Resolve Conflicts… only with conflicted files; Add to VCS only with untracked; Delete… only with on-disk files; Add to .gitignore only with ignoreTargets; Move to Another Changelist… only when some node has a changelist. Stage/Unstage run runOp(tx`Stage ${count} files` / tx`Unstage ${count} files`) - dynamic label format \"Stage N files\" / \"Unstage N files\"."
+    },
+    {
+      "area": "Changes tree context menu",
+      "item": "Changelist-header context menu: \"Commit…\" (label override for action vcs.changelist.commit, shown only when the list has files), separator, New Changelist… / Edit Changelist…, [inactive list only] Set Active + Delete, separator, \"Rollback…\" (disabled when empty), \"Stage\" (icon plus, disabled unless some f.unstaged), \"Unstage\" (icon minus, disabled unless some f.staged), separator, [non-empty only] Shelve… + Create Patch…",
+      "kind": "context-menu",
+      "source": "src/features/vcs/CommitView.tsx:212-250",
+      "notes": "Count = number of paths in the list; label \"Commit…\" resolves through text catalog source text \"Commit…\" (also menu.vcs.commit = \"Commit…\", src/platform/locales/en.json:294; zh 294 \"提交…\")."
+    },
+    {
+      "area": "Message field (commit bar)",
+      "item": "Amend checkbox: label \"Amend\" (zh.json:193 \"修改\"), on the bar above the textarea",
+      "kind": "checkbox",
+      "source": "src/features/vcs/CommitView.tsx:954; src/features/vcs/commitStore.ts:149-189",
+      "notes": "Behaviour (setAmend): turning ON fetches the HEAD commit message via commands.vcsLog(root, {branch:\"HEAD\", skip:0, limit:1, path:null, author:null, text:null, range:null}) and REPLACES the message with it (trailing whitespace stripped), saving the typed draft into history + amendData and bumping focusTick to focus the textarea; turning OFF restores the draft only if the message was not edited since. If there are no commits (vcsLog throws / empty) the message is left alone. Also toggleable through action vcs.toggleAmend."
+    },
+    {
+      "area": "Message field (commit bar)",
+      "item": "Bar layout: class .commitBar, height 32px, flex row, align-items center, gap 4px, padding 0 6px 0 12px, white-space nowrap, overflow hidden; contains [Amend][history button][plugin actions][grow spacer][subject counter]",
+      "kind": "layout",
+      "source": "src/features/vcs/CommitView.module.css:103-115; src/features/vcs/CommitView.tsx:953-987",
+      "notes": ""
+    },
+    {
+      "area": "Message field (commit bar)",
+      "item": "History button: IconButton icon \"history\" (svg general/history), title \"Commit Message History\" (zh.json:353), size small, aria-haspopup=\"menu\", aria-expanded=historyOpen, disabled when history is empty",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:955-964; src/ui/icons.tsx:290",
+      "shortcut": "Win/Linux: Ctrl+M; macOS: Ctrl+M (action vcs.showMessageHistory)",
+      "notes": "History is per-repository localStorage key `openidea.vcs.commitMessages:${root}`, trimmed messages, newest first, deduped, capped at MAX_HISTORY = 20 (commitStore.ts:122-144)."
+    },
+    {
+      "area": "Message field (commit bar)",
+      "item": "History popup: Menu anchored bottom-end, aria-label \"Recent commit messages\" (zh.json:983); item label = FIRST LINE of the stored message, sliced to 80 characters; selecting an item writes the FULL stored message into the field and focuses the textarea",
+      "kind": "popup-menu",
+      "source": "src/features/vcs/CommitView.tsx:965-979",
+      "notes": "Dynamic label format: `${message.split(\"\\n\")[0].slice(0,80)}`. Empty history -> menu has no items and the button is disabled."
+    },
+    {
+      "area": "Message field (commit bar)",
+      "item": "Plugin-contributed actions left of the grow spacer: IconButton size small per contributed `commitMessage` menu-slot item, icon = item.icon ?? \"plugin\" (svg nodes/plugin)",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:1053-1065; src/ui/icons.tsx:288",
+      "notes": "Hidden rule: item.when context expression must evaluate true (evaluateWhen, 1059)."
+    },
+    {
+      "area": "Message field (commit bar)",
+      "item": "Subject-length counter (right end of the bar): format `${subjectLength}/${subjectLimit}` e.g. \"80/72\", class .lineLen .lineLenWarn, title \"Subject line length\" (zh.json:1240)",
+      "kind": "counter",
+      "source": "src/features/vcs/CommitView.tsx:982-986; src/features/vcs/CommitView.module.css:116-123",
+      "notes": "Visible ONLY when vcs.commit.limitSubject && firstLine.length > vcs.commit.subjectLimit (defaults true / 72, workflowSettings.ts:216-217). CSS: color var(--fg-faint) -> var(--warning) when warning; font-family var(--font-mono); font-size var(--fs-tiny)."
+    },
+    {
+      "area": "Message input",
+      "item": "Message field: real <textarea>, placeholder \"Commit Message\" (zh.json:352 \"提交消息\"), aria-label \"Commit message\" (zh.json:356 \"提交消息\"), spellCheck enabled, data-autofocus (caret lands here when the Commit window opens), value = useCommit.message",
+      "kind": "input",
+      "source": "src/features/vcs/CommitView.tsx:988-1016; src/features/vcs/commitStore.ts:48",
+      "notes": "Classes: .message (+ .noMargin when !showRightMargin or neither limit is on, + .messageError while emptyError). aria-invalid set when emptyError. CSS: flex 1, min-height 40px, padding 6px var(--pad)=10px, resize none, border 0 with border-top 1px var(--border), color var(--fg-strong), font-family var(--font-mono), font-size var(--fs-code), line-height var(--lh-code); background = 1px right-margin guide line (var(--border)) at calc(10px + var(--guide)) over var(--bg-island, var(--bg-app)); --guide set inline to `${margin}ch` where margin = limitBody ? bodyLimit : subjectLimit; placeholder styled var(--fg-subtle) / var(--font-ui) / var(--fs-ui)."
+    },
+    {
+      "area": "Message input",
+      "item": "Right-margin guide rule: shown when cfg.showRightMargin && (cfg.limitBody || cfg.limitSubject); otherwise class .noMargin (plain var(--bg-island, var(--bg-app)) background, no guide line)",
+      "kind": "visual-rule",
+      "source": "src/features/vcs/CommitView.tsx:947-948,995; src/features/vcs/CommitView.module.css:140-151,203-205",
+      "notes": "Defaults: showRightMargin true, limitSubject true (72), limitBody false (bodyLimit 72) - workflowSettings.ts:216-221."
+    },
+    {
+      "area": "Message input",
+      "item": "Typing behaviour: plain Enter inserts a newline (multi-line message supported, no key handler for bare Enter); Cmd/Ctrl+Enter commits; Alt+Cmd/Ctrl+Enter commits and pushes; Escape blurs the field; when limitBody && wrapAtMargin, the caret line is hard-wrapped at the last space before bodyLimit (never the subject line)",
+      "kind": "keyboard",
+      "source": "src/features/vcs/CommitView.tsx:1000-1015; src/features/vcs/CommitView.tsx:857-866",
+      "notes": "After an auto-wrap the caret is restored with requestAnimationFrame + setSelectionRange (1006). Any edit clears the empty-message error (1005) and clears shown failed-check problems (929-931)."
+    },
+    {
+      "area": "Message input",
+      "item": "Empty-message error: inline alert div role=\"alert\", class .inspections .inspectionError, text \"Specify commit message\" (zh.json:1404 \"请填写提交信息\")",
+      "kind": "validation",
+      "source": "src/features/vcs/CommitView.tsx:1017-1021; src/features/vcs/CommitView.module.css:207-241",
+      "notes": "IDEA behaviour: the Commit buttons STAY ENABLED with an empty message; the error is reported at the field when Commit is pressed (CommitView.tsx:889-894). CSS: .inspections color var(--warning), padding 2px 10px 0, font-size var(--fs-small); .inspectionError color var(--danger). A second, notification-level guard exists in commitChanges: group \"vcs\", level \"warning\", title \"Commit message is empty\" (zh.json:357) - changeOps.tsx:32-34."
+    },
+    {
+      "area": "Message input",
+      "item": "Message inspections line: role=\"status\", class .inspections, multiple problems joined with \" · \" (middle dot). Problem strings (dynamic formats): \"Subject line is longer than {subjectLimit} characters\" (SUPPRESSED here, shown as the counter instead), \"Missing blank line between subject and body\", \"Body line {n} is longer than {bodyLimit} characters\" where n is the 1-based line number",
+      "kind": "validation",
+      "source": "src/features/vcs/CommitView.tsx:833-854,946,1022-1026",
+      "notes": "Gates: blankLineAfterSubject (default true), limitSubject (true, 72), limitBody (false, 72) - workflowSettings.ts:215-219. These are warnings only and never disable Commit."
+    },
+    {
+      "area": "Message input",
+      "item": "Failed before-commit checks block: role=\"alert\", class .checkProblems, leading Icon \"warning\" (svg status/warning) size 14, then one line per problem: tx(title) + \": \" + tx(text) + optional inline link button tx(details.label)",
+      "kind": "validation",
+      "source": "src/features/vcs/CommitView.tsx:1027-1047; src/ui/icons.tsx:351; src/features/vcs/CommitView.module.css:304-334",
+      "notes": "CSS: gap 6px, max-height 120px, padding 4px 10px 0, color var(--fg-secondary), font-size var(--fs-small); icon color var(--warning); link button color var(--accent). Problem titles/texts produced by runCommitChecks: \"Commit during rebase\" / \"Commit in detached HEAD\" (commitChecks.tsx:233-241), \"File names\" (249-256, texts \"Some files use reserved names that are not allowed on Windows: '{name}'. …\" / \"Some of the file names contain characters that are not allowed on Windows: '{name}'. …\"), \"Large files\" (264-270, \"You are about to commit a large file into the repository: {name} ({mb} MB). …Consider using Git LFS.\" / \"You are about to commit {n} large files into the repository with the total size of {mb} MB. …\"), \"Code analysis\" (312-326, text \"{found} found in {n} file(s)\", details.label \"Review\"), \"TODO\" (344-372, \"{n} TODO item(s) found in the changed lines:\" + list of up to 20 \"relpath:line\" links, then \"…\"), \"Line separators\" (391-401, mentions `git config core.autocrlf input`). While any checkProblems are shown the primary button label becomes \"Commit Anyway\" and the next click SKIPS the checks (commitChecks.tsx:160-169; changeOps.tsx:56-58)."
+    },
+    {
+      "area": "Commit buttons",
+      "item": "Button row: class .commitActions - flex row, align-items center, gap 8px, padding 8px 6px 10px 10px, white-space nowrap; children [Commit][Commit and Push…][grow][gear]; direct buttons flex none except .pushButton (flex 0 1 auto, min-width 0) whose inner span ellipsizes",
+      "kind": "layout",
+      "source": "src/features/vcs/CommitView.module.css:157-176; src/features/vcs/CommitView.tsx:1090-1128",
+      "notes": "Panel container .commit: height 100%, flex column, border-top 1px solid var(--border) (css 91-97)."
+    },
+    {
+      "area": "Commit buttons",
+      "item": "Primary commit button: <Button variant=\"primary\">; label format commitLabel(amend, hasCheckProblems) = \"Commit Anyway\" (zh.json:348) if failed checks, else \"Amend Commit\" (zh 1456) if amend, else \"Commit\" (zh 346); tooltip title=\"⌘↩\" (literal macOS glyphs, static text); disabled = !canCommit",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:1068-1070,1091-1093; src/platform/locales/text/zh.json:348,1456,346",
+      "notes": "ENABLED RULE (canCommit, CommitView.tsx:911): (included > 0 || amend || branch.operation === \"merge\") && !busy, where included = planCommit(status, checks).included.length (420-424) and busy is the in-flight commit flag (886). An empty message does NOT disable it. \"Commit Anyway\" state clears when the message, amend or inclusion changes (929-931)."
+    },
+    {
+      "area": "Commit buttons",
+      "item": "Secondary button, variant A: <Button class=\"pushButton\"> label \"Commit and Rebase\" (zh.json:2890), tooltip title=\"Commit and Rebase\", disabled = !canCommit; runs runner.run(false, true) i.e. commit + autosquash rebase of the prepared target",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:1094-1104; src/features/vcs/commitStore.ts:69-75",
+      "notes": "Shown ONLY when pendingFixup(message, fixupTarget) is truthy, i.e. after Fixup…/Squash Into… AND the message still starts with `fixup! ${target.summary}` or `squash! ${target.summary}`. Mutually exclusive with the Commit-and-Push button."
+    },
+    {
+      "area": "Commit buttons",
+      "item": "Secondary button, variant B: label commitAndPushLabel(amend) = \"Amend and Push…\" (zh.json:1757) when amend is ticked, else \"Commit and Push…\" (zh 1414 \"提交并推送…\"); tooltip title=\"⌥⌘↩\"; disabled = !canCommit || !!remoteBusy; runs runner.run(true)",
+      "kind": "button",
+      "source": "src/features/vcs/CommitView.tsx:1073,1105-1116; src/features/vcs/commitUi.ts:40-61",
+      "notes": "remoteBusy is the in-progress remote-op title string from the vcs store (null when idle), so ANY remote operation disables this button. Commit-and-push variants: (a) toolbar-less in-panel Alt+Cmd/Ctrl+Enter; (b) this button; (c) action vcs.commitAndPush (title \"Commit and Push…\", icon git-push) which in the modal interface - or with an empty message and no amend - just opens the commit interface instead of committing (actions.tsx:179-191); (d) dialog footer button role=\"extra\"."
+    },
+    {
+      "area": "Commit buttons",
+      "item": "Gear button: IconButton icon \"settings\" (svg general/settings), title \"Commit Options\" (zh.json:355), size small, aria-haspopup=\"dialog\", aria-expanded; toggles CommitOptionsPopup anchored to itself, placement \"top-start\", Popup role=\"dialog\", aria-label \"Commit Options\"",
+      "kind": "button+popup",
+      "source": "src/features/vcs/CommitView.tsx:1117-1127; src/features/vcs/CommitOptions.tsx:112-134; src/ui/icons.tsx:232",
+      "notes": "Popup CSS (.options): width 340px, max-height min(560px, 80vh), padding 4px 16px 12px (CommitView.module.css:243-247). Opens WITHOUT focusing the Author field - focus goes to a tabIndex=-1 spacer div (CommitOptions.tsx:129-130)."
+    },
+    {
+      "area": "Commit Options popup",
+      "item": "Section headers (<h3 class=optTitle>): \"Git\", \"Commit Checks\" (zh.json:350), \"Advanced Commit Checks\" (zh.json:1407); body class .optBody (flex column, gap 6px, padding-left 16px); .optTitle color var(--fg-strong), font-weight 400, font-size var(--fs-ui) with a trailing hairline (::after background var(--border)); sections separated by .optSection+.optSection spacing",
+      "kind": "popup-section",
+      "source": "src/features/vcs/CommitOptions.tsx:41-50,75,89,95; src/features/vcs/CommitView.module.css:249-269",
+      "notes": "\"Git\" has no zh catalog entry, so it renders as written in every locale."
+    },
+    {
+      "area": "Commit Options popup",
+      "item": "Author field: label \"Author:\" (zh.json:1405) + <Input> aria-label=\"Author\" (zh 1641), title/tooltip \"Name <email>; empty uses the configured Git user\" (zh.json:1756); value = useCommit.author (default \"\")",
+      "kind": "input",
+      "source": "src/features/vcs/CommitOptions.tsx:76-86; src/features/vcs/commitStore.ts:51; src/features/vcs/commitSelection.ts:93",
+      "notes": "Sent to the backend as options.author = author.trim() || null; blank means the configured git user. Field row CSS .optField: flex row, gap 8px, color var(--fg), last child grows (css 281-289)."
+    },
+    {
+      "area": "Commit Options popup",
+      "item": "Checkbox \"Sign-off commit\" (zh.json:1199 \"签署提交\") bound to useCommit.signOff (NOT a workflow setting)",
+      "kind": "checkbox",
+      "source": "src/features/vcs/CommitOptions.tsx:87; src/features/vcs/commitStore.ts:50; src/features/vcs/index.ts:217,228-231; src/features/vcs/commitSelection.ts:92",
+      "notes": "Default seeded from Settings > Git > sign-off commit (vcs.git.signOff, default false - workflowSettings.ts:197,327) at feature activation and re-synced whenever that setting changes. Passed to the backend as options.signOff (git commit -s trailer)."
+    },
+    {
+      "area": "Commit Options popup",
+      "item": "Commit Checks checkboxes: \"Reformat code\" (zh.json:993), \"Optimize imports\" (zh.json:872), \"Cleanup\" (zh.json:296), plus plain checkbox \"Run Git hooks\" (zh.json:1406) bound to useCommit.runHooks",
+      "kind": "checkbox",
+      "source": "src/features/vcs/CommitOptions.tsx:89-94; src/features/vcs/commitStore.ts:52",
+      "notes": "The three check values are the SETTINGS vcs.commit.reformat / .optimizeImports / .cleanup, written immediately via commands.settingsSet(\"global\", `vcs.commit.${key}`, JSON.stringify(value)) then loadSettings(); non-Tauri and failures keep the previous value (CommitOptions.tsx:18-26). Defaults: reformat false, optimizeImports false, cleanup false, analyzeCode true, checkTodo true (workflowSettings.ts:210-214); runHooks default true (commitStore.ts:52)."
+    },
+    {
+      "area": "Commit Options popup",
+      "item": "Advanced Commit Checks: checkbox \"Analyze code\" (zh.json:195) -> vcs.commit.analyzeCode; checkbox \"Check TODO\" (zh 279) -> vcs.commit.checkTodo with inline link button \"Configure\" (zh 1408) that runs action file.settings with arg \"vcs.commit\"; then one checkbox per plugin-contributed check (label = provider check title, as written)",
+      "kind": "checkbox",
+      "source": "src/features/vcs/CommitOptions.tsx:52-58,95-107; src/features/vcs/commitChecks.tsx:116-120",
+      "notes": "Plugin check state is INVERTED: checked = !disabledPluginChecks.includes(key); stored as sorted array under settings key vcs.commit.disabledPluginChecks (28-39). Link CSS .optLink: color var(--link), hover var(--link-hover), no border/background (css 291-300)."
+    },
+    {
+      "area": "Commit execution / IPC",
+      "item": "Commit pipeline: saveAll -> refreshNow -> currentPlan() -> guards -> runCommitChecks -> selectionOf(plan) -> contributedCheckProblems -> runOp(amend?\"Amend commit\":\"Commit\", loop commands.vcs_commit per repository)",
+      "kind": "ipc-flow",
+      "source": "src/features/vcs/changeOps.tsx:29-106; src/features/vcs/commitSelection.ts:77-102; src-tauri/src/commands/vcs.rs:238-246",
+      "ipc": "vcs_commit(window, state, repo: Option<PathBuf>, message: String, options: CommitOptions) -> IdeResult<String>; also vcs_stage (vcs.rs:203), vcs_unstage (vcs.rs:220), vcs_status (vcs.rs:15), vcs_log (vcs.rs:82), vcs_stashes (vcs.rs:197), vcs_config_get (vcs.rs:531), vcs_file_at (vcs.rs:44), vcs_remote (vcs.rs:438), vcs_diff_hunks (vcs.rs:475), settings_set (commands/app.rs:165), fs_read_text (commands/fs.rs:97), fs_delete, doc_open/doc_snapshot/doc_save/doc_close, lsp_code_actions/lsp_apply_code_action, cancel_request",
+      "notes": "CommitSelection payload per repository: options = {amend, signOff, author: trimmed||null, runHooks, partial: [{path, hunks:[{start, lines, oldStart, oldLines}]}], stage: string[], exclude: string[]}; top level = {revision, message: message.trim(), amend, repositories}. Multi-root: every repository holding included changes gets its own commit with the SAME message. Failed guard notifications: level warning, group vcs, titles \"Commit message is empty\" (zh 357), \"No changes selected for commit\" (zh 810), \"Resolve merge conflicts before committing\" (zh 1044) with body = conflicted base names joined \", \". Checks are SKIPPED entirely when checkProblems is already non-empty (the \"Commit Anyway\" click)."
+    },
+    {
+      "area": "Success notification",
+      "item": "Success balloon: group \"vcs\", level \"info\", TITLE FORMAT `${done}: ${summary}` where done = one of \"1 file committed\" (zh.json:2776) | \"{n} files committed\" (zh 2777) | \"1 file committed in {several} repositories\" (zh 2774) | \"{n} files committed in {several} repositories\" (zh 2775) | amend variants \"1 file amended\" (zh 2772) | \"{n} files amended\" (zh 2773) | \"1 file amended in {several} repositories\" (zh 2770) | \"{n} files amended in {several} repositories\" (zh 2771); summary = first non-blank, trimmed line of the commit message; when there is no summary the title is just `done`",
+      "kind": "notification",
+      "source": "src/features/vcs/changeOps.tsx:84-104; src/features/vcs/ops.ts:80-84; src/features/vcs/changeOps.tsx:20-27",
+      "notes": "n = plan.included.length; several = number of repositories committed to (the \"{several} repositories\" branch is taken only when several > 1). Emitted through runOp success -> notifications().notify({group:\"vcs\", level:\"info\", title: msg}) and also logged to the Git console (logConsole \"info\"). NOTE: there is no short-hash toast in this product. Failure balloon: level \"error\", group \"vcs\", title tx`${title} failed` -> \"Commit failed\" / \"Amend commit failed\", body = error message (ops.ts:90-97), plus any errorActions."
+    },
+    {
+      "area": "Post-commit state",
+      "item": "After a successful commit: message pushed into per-repo history (cap 20, deduped, trimmed); amend reset to false; checkProblems cleared; user checkbox/hunk overrides pruned to the NOT-committed files; the committed message STAYS in the field unless Settings > Version Control > Commit > \"Clear initial commit message\" (vcs.commit.clearInitialMessage, default false), in which case the field empties and the commit.template is loaded",
+      "kind": "behaviour",
+      "source": "src/features/vcs/changeOps.tsx:107-119; src/features/vcs/commitStore.ts:135-144,186-208; src/features/vcs/workflowSettings.ts:209",
+      "notes": "Message pre-fill priority on mount / repo switch: for a stopped merge / cherry-pick / revert, `.git/MERGE_MSG` with git's `#` comment lines stripped (PREPARED_MESSAGE_OPS, preparedMessageText, commitStore.ts:216-226,258-293); otherwise `commit.template` resolved git-style (`~/` -> home dir, relative -> repo root) through vcs_config_get + fs_read_text (229-251). Repo switch also clears message, amend, checks, excludedHunks, selection, tab, selectedList, selectedShelf (277-286). A field the user has typed into is never overwritten (messageReplaceable, 211-214)."
+    },
+    {
+      "area": "Commit-and-push flow",
+      "item": "pushAfterCommit: refresh, then target = upstream branch name (upstream minus its remote prefix) else current HEAD name; if more than one repository root OR pushDialogNeeded -> open the Push dialog; otherwise push immediately with {op:\"push\", force_with_lease:false, set_upstream: !upstream, tags:null} and progress detail `${head} → ${upstream}` or `${head} → new remote branch`",
+      "kind": "ipc-flow",
+      "source": "src/features/vcs/commitUi.ts:34-61",
+      "ipc": "vcs_remote (src-tauri/src/commands/vcs.rs:438) via commands.vcsRemote; vcs_branch_info for the ahead-count; cancel_request",
+      "notes": "pushDialogNeeded rules (commitUi.ts:40-47): no target (e.g. detached HEAD) -> dialog ALWAYS; vcs.git.showPushDialog false (default true, workflowSettings.ts:201) -> direct push; vcs.git.pushDialogOnlyProtected (default false) true -> dialog only for branches matching protectedBranches. Push feedback (ops.ts:176-184,233-244,315-316): sticky info balloon titled tx(\"Pushing\")+\"…\" with a \"Cancel\" action while running, then success title tx`Pushed {n} commit(s) to {upstream}` (n = commits ahead measured BEFORE the push) or generic \"Push successful\", body = last non-percentage git progress line; failure title \"Push failed\" (error, key vcs.remote); a rejected push instead shows error \"Push rejected\" (remoteUi.tsx:796). Any in-flight remote op disables the Commit-and-Push button via useVcs.remoteBusy."
+    },
+    {
+      "area": "Modal variant: Commit dialog",
+      "item": "Commit dialog (default mode, since nonModal=false): Dialog title \"Commit Changes\" (zh.json:2185 \"提交更改\"), width 880; footer buttons in order: [default] commitLabel(amend, problems) tooltip \"⌘↩\" disabled=!canCommit; [extra] commitAndPushLabel(amend) tooltip \"⌥⌘↩\" disabled=!canCommit||!!remoteBusy; [cancel] \"Cancel\" (zh.json:253)",
+      "kind": "dialog",
+      "source": "src/features/vcs/CommitDialog.tsx:27-69; src/features/vcs/commitUi.ts:14",
+      "notes": "Body layout: vertical split - top 58% min 25% = horizontal split [ChangesTree mode=\"dialog\" 64% min 35%][inline CommitOptionsBody 36% min 200px in a div role=\"group\" aria-label tx(\"Commit Options\")]; bottom 42% min 120px = CommitMessageField. Only one instance may be open (module-level `open` flag); re-invoking Commit… bumps focusTick to focus the message of the open dialog. onCommitted closes the dialog. ChangesTree in dialog mode renders checkboxes but NO OperationBanner and no toolbar Commit/Update/locate buttons, and double-click/right-click diffs open in a front dialog (openNode mode \"dialog\")."
+    },
+    {
+      "area": "Modal variant: Git window",
+      "item": "Modal-mode host: the Git tool window (id \"git\", title \"Git\", icon \"toolwindow-git\" -> toolwindows/vcs, anchor bottom, order 5) shows tabs Local Changes | Shelf | Stash | Log | [log tabs] | Console | Worktrees, with the same CommitMessageField/commit buttons reached through Commit… (vcs.commit)",
+      "kind": "container",
+      "source": "src/features/vcs/index.ts:254-262; src/features/vcs/gitTabs.ts:53-63; src/features/vcs/CommitView.tsx:471-496",
+      "notes": "LocalChangesView uses ChangesTree mode=\"local\" (no inclusion checkboxes; toolbar gains the commit + changelist buttons) with a diff preview on the side determined by the Git window's dock anchor: horizontal split when bottom-docked, vertical otherwise (CommitView.tsx:474-476). openCommit() focuses the message when nonModal, else lazily opens CommitDialog (commitUi.ts:28-32)."
+    },
+    {
+      "area": "Actions & default shortcuts",
+      "item": "Action vcs.commit - title \"Commit…\" (also catalog key menu.vcs.commit = \"Commit…\", src/platform/locales/en.json:294), category \"Git\", icon \"commit\", when \"vcsAvailable\"",
+      "kind": "action",
+      "source": "src/features/vcs/actions.tsx:170-177; src/platform/keymaps/intellij-windows.ts:291; src/platform/keymaps/intellij-macos.ts:297",
+      "shortcut": "Windows/Linux: Ctrl+K; macOS: Cmd+K (Meta+K); cleared to [] in vscode-macos.ts:294 and eclipse-*.ts:15"
+    },
+    {
+      "area": "Actions & default shortcuts",
+      "item": "Action vcs.commitAndPush - title \"Commit and Push…\", category \"Git\", icon \"git-push\" (vcs/push), when \"vcsAvailable\"",
+      "kind": "action",
+      "source": "src/features/vcs/actions.tsx:179-191; src/platform/keymaps/intellij-windows.ts:293; src/platform/keymaps/intellij-macos.ts:299",
+      "shortcut": "Win/Linux: Ctrl+Alt+K; macOS: Cmd+Alt+K"
+    },
+    {
+      "area": "Actions & default shortcuts",
+      "item": "Action vcs.toggleAmend - title \"Amend Commit\", category \"Git\" (no icon), when \"vcsAvailable\", keyWhen \"vcsAvailable && activeToolWindow == commit\", toggled = useCommit.amend",
+      "kind": "action",
+      "source": "src/features/vcs/actions.tsx:192-200; src/features/vcs/actions.tsx:57; src/platform/keymaps/intellij-windows.ts:294; src/platform/keymaps/intellij-macos.ts:300",
+      "shortcut": "Win/Linux: Alt+M; macOS: Ctrl+Alt+M",
+      "notes": "keyWhen context expression IN_COMMIT_WINDOW = activeToolWindow == \"commit\" (non-modal Commit window) OR activeToolWindow == \"git\" with the Git log store's tab == \"changes\" (actions.tsx:73-76)."
+    },
+    {
+      "area": "Actions & default shortcuts",
+      "item": "Action vcs.showMessageHistory - title \"Show Commit Message History\", icon \"history\", when \"vcsAvailable\", keyWhen IN_COMMIT_WINDOW; bumps useCommit.historyTick which opens the history menu if it has entries",
+      "kind": "action",
+      "source": "src/features/vcs/actions.tsx:201-209; src/features/vcs/CommitView.tsx:936-941; src/platform/keymaps/intellij-windows.ts:295",
+      "shortcut": "Win/Linux: Ctrl+M; macOS: Ctrl+M"
+    },
+    {
+      "area": "Actions & default shortcuts",
+      "item": "In-panel keys not bound as actions (handled by the widgets themselves): Enter commit modifiers - Cmd/Ctrl+Enter = Commit, Alt+Cmd/Ctrl+Enter = Commit and Push; Escape = blur message; Space = toggle inclusion of selected rows; Delete/Backspace = delete changelist or files; F4 = Jump to Source; Cmd+C / Cmd+Shift+C = copy names / absolute paths",
+      "kind": "keyboard",
+      "source": "src/features/vcs/CommitView.tsx:665-701,1008-1015",
+      "notes": "The button tooltips advertise the macOS glyph strings \"⌘↩\" and \"⌥⌘↩\" literally, independent of platform (CommitView.tsx:1091,1110; CommitDialog.tsx:58,65) - the only shortcuts shown inside the panel."
+    },
+    {
+      "area": "Settings driving this screen",
+      "item": "vcs.commit settings (interface + inspections) with defaults: nonModal false, clearInitialMessage false, analyzeCode true, checkTodo true, reformat false, optimizeImports false, cleanup false, blankLineAfterSubject true, limitSubject true, subjectLimit 72, limitBody false, bodyLimit 72, showRightMargin true, wrapAtMargin false, disabledPluginChecks []",
+      "kind": "settings",
+      "source": "src/platform/workflowSettings.ts:38-55,205-223; validation/clamping 336-349; src/features/vcs/CommitView.tsx:943",
+      "notes": "subjectLimit/bodyLimit clamped by L.messageLimit; settings keys are also listed as client settings (src/platform/clientSettings.ts:85-86). Commit Options > Configure deep-links to page id \"vcs.commit\"."
+    },
+    {
+      "area": "i18n mechanism (fidelity-critical)",
+      "item": "Text catalog is keyed by the ENGLISH SOURCE STRING, not by dotted keys: tx(\"Commit Message\") looks up texts[\"Commit Message\"]; src/platform/locales/text/en.json is a sparse identity/partial catalog (116 lines) and contains NONE of the commit-panel strings, so in English every label renders exactly as the literal written in the component. Dotted keys (menu.*, e.g. menu.vcs.commit) exist only in src/platform/locales/en.json",
+      "kind": "localization",
+      "source": "src/platform/i18n.ts:169-183,221-226; src/platform/locales/text/en.json:1-116; src/platform/locales/en.json:279,294",
+      "notes": "Interpolated labels are matched by \"shape\": template literal parts joined with \"{}\" are looked up in the catalog (\"Recent commit messages\" style and e.g. \"{n} files committed\", shapesOf/rebuild/formatBuilt i18n.ts:241-268) - so placeholders keep their NAMES only in the catalog value. zh.json (2962 lines) is the real translation catalog and holds every commit string quoted above. <T> children are auto-translated; unknown text is returned as written, so no dotted vcs.commit.* key exists for this screen."
+    }
+  ],
+  "behaviors": [
+    "Two hosts, one screen: the panel's parts are shared by the Commit tool window (non-modal), the modal Commit dialog and the Git window's Local Changes tab; which one is live is decided by vcs.commit.nonModal (default FALSE, workflowSettings.ts:208) via isModalCommit() (commitUi.ts:14) and trackCommitWindow() (index.ts:111-146).",
+    "Commit button enable rule is a single expression: canCommit = (included > 0 || amend || branch.operation === \"merge\") && !busy (CommitView.tsx:911,884,886). An empty message never disables it - pressing Commit sets emptyError, shows the inline \"Specify commit message\" alert and refocuses the textarea (889-894).",
+    "Commit-and-Push additionally requires !useVcs.remoteBusy (CommitView.tsx:1108; CommitDialog.tsx:64), and is REPLACED by a \"Commit and Rebase\" button whenever the message still starts with fixup!/squash! of the stored fixupTarget (1085,1094-1104; commitStore.ts:69-75).",
+    "Button labels are state machines, not constants: commitLabel = problems ? \"Commit Anyway\" : amend ? \"Amend Commit\" : \"Commit\" (1068-1070); commitAndPushLabel = amend ? \"Amend and Push…\" : \"Commit and Push…\" (1073).",
+    "Amend swaps the message: checking Amend fetches HEAD's message via vcs_log (limit 1, branch \"HEAD\") and replaces the draft (draft saved to history + restorable); unchecking restores it only if untouched (commitStore.ts:149-184). After a successful commit amend is forced back to false (changeOps.tsx:113).",
+    "Sign-off lives in Commit Options (not the bar) as checkbox \"Sign-off commit\", defaults from vcs.git.signOff (false), and is carried in the vcs_commit options (CommitOptions.tsx:87; index.ts:217; commitSelection.ts:92). Author likewise is a Commit Options text field, blank -> null.",
+    "Before-commit checks are the only thing that can block a commit from the pipeline: runCommitChecks + contributedCheckProblems return problems -> stored in checkProblems -> the commit aborts and the primary button relabels to \"Commit Anyway\"; the next press skips checks; any edit to message/amend/inclusion clears them (changeOps.tsx:56-73; CommitView.tsx:929-931,1068-1070).",
+    "Success feedback is a file-count + subject summary info balloon, NOT a hash: \"{n} file(s) committed[: first message line]\" (changeOps.tsx:84-104) emitted by runOp with group \"vcs\" (ops.ts:80-84); failures use the derived title \"{op} failed\" (\"Commit failed\" / \"Amend commit failed\") at level error with the raw message as body (ops.ts:90-97).",
+    "Message persistence: history is per repository root in localStorage (`openidea.vcs.commitMessages:${root}`, 20 entries, deduped, trimmed); the committed message stays in the field unless clearInitialMessage is set; an emptied field then loads commit.template; merge/cherry-pick/revert in progress pre-fills the stripped .git/MERGE_MSG instead (commitStore.ts:122-144,191-293).",
+    "Inclusion is override-based: per-file user checks layered over changelist defaults (withListDefaults, CommitView.tsx:410-417); overrides and excluded hunks for files NOT committed are pruned but kept (changeOps.tsx:110-116); overrides for files that stopped being changed are dropped on each status refresh (CommitView.tsx:591-598). Check states are \"all\" | \"none\" | \"staged\" | \"hunks\"; \"hunks\" commits only non-excluded blocks through a temporary index (changes.ts:16-28; commitSelection.ts:53-71).",
+    "Partial-commit geometry: files committed by hunk send {path, hunks:[{start, lines, oldStart, oldLines}]} against the just-saved on-disk text vs HEAD; a file whose blocks are all included again degrades to a whole-file commit (commitSelection.ts:53-71).",
+    "Every repository with included changes gets its own commit with the same message; the commit is made from a COPY of the index so left-out staged changes keep their staged state (commitSelection.ts:81-100).",
+    "Keyboard contract inside the panel: Cmd/Ctrl+Enter commit, Alt added = push, Escape blur, Space toggle inclusion, Delete/Backspace delete changelist or files, F4 jump to source, Cmd+C / Cmd+Shift+C copy file names / absolute paths; all handled in the components rather than the keymap (CommitView.tsx:665-701,1008-1015).",
+    "Cross-highlighting: selecting the commit window reveals and expands the node of the active diff/editor input (followDiff effect, CommitView.tsx:550-578); opening a diff from the tree keeps a chain so F7 walks the sibling files of the same group (openNode, 197-209).",
+    "Text is source-keyed: because src/platform/locales/text/en.json does not contain the commit strings, an English rebuild must render the exact literals quoted above, and a localized rebuild must key on those literals (zh.json is the reference mapping, with \"{n} files committed\" style shape templates matched by placeholder-name order).",
+    "Styling uses CSS Modules + tokens only (no hex): the panel's metrics are 32px commit bar, 10px textarea inner padding, 6px vertical padding, 1px var(--border) separators, 8px button-row gap with 8px/6px/10px/10px padding, 340px options popup, 14px checkbox box with 3px radius, and code-font var(--font-mono)/var(--fs-code) for the message vs UI font for its placeholder."
+  ],
+  "gaps_uncertain": [
+    "No runtime screenshots/e2e were captured (read-only source pass), so sizes are the authored CSS-module values, not measured paint geometry; tokens.css (source of truth for the actual colour/metric values behind var(--border), --fs-code, --radius-small, --bg-island etc.) was intentionally not expanded in this pass - the rune rebuild should resolve those token names from src/styles/tokens.css.",
+    "Dynamic per-file/per-hunk row text n.detail (CommitView.tsx:822) comes from buildChangeTree (src/features/vcs/changes.ts) and was not fully enumerated here; changelist comment rendering in the header label was also not traced.",
+    "fileIconName() (src/ui, exported from @/ui) maps a file name to a file-type icon name; the per-extension table at src/ui/icons.tsx:~940-1060 was only skimmed, so exact per-extension icon choices for the change tree rows are not enumerated item-by-item.",
+    "CommitOptionsPopup uses Popup placement=\"top-start\" while the dialog renders CommitOptionsBody inline; the dialog's inline variant therefore has no popup width/max-height constraints (.options CSS applies to the popup only).",
+    "The \"Git\" section title has no zh.json entry, and a handful of long check texts (detached HEAD / rebase warnings at commitChecks.tsx:233-241) were checked for existence of the surrounding mechanism rather than per-locale coverage; en.json/zh.json parity is enforced by textCatalog.test.ts, which was not executed (read-only).",
+    "Notification timing/duration and stacking are generic NotificationService behaviour (src/workbench/notificationStore.ts, src/ui/Feedback.tsx) - group \"vcs\" dedup keys were recorded (vcs.remote, vcs.conflicts, vcs.operation) but no commit-specific expiry was found; no toast key is set for the commit success balloon, so it does not replace prior commit balloons."
+  ]
+}

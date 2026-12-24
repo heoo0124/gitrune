@@ -1,0 +1,359 @@
+{
+ "screen": "project-window-topbar (Windows, frameless)",
+ "repo": "E:/AIProjects/gitrune @ rune-v5",
+ "capturedAt": "2026-12-24T22:45+08:00",
+ "items": [
+  {
+   "area": "topbar/menubar",
+   "item": "Main Menu hamburger button",
+   "kind": "button",
+   "shortcut": "Alt (lone press)",
+   "ipc": "menu_model (commands.menuModel)",
+   "source": "src/workbench/MainMenu.tsx:194-210; onLoneAlt MainMenu.tsx:41-66,164-177",
+   "notes": "Icon 'main-menu' size 16; aria-label/title t('menu.mainMenu') = 'Main Menu' (en.json menu.mainMenu); aria-haspopup=menu; click expand() loads model via commands.menuModel() then shows title bar (non-merged) or popup (merged-but-overflow). Alt fires only if no other key/click intervenes (Alt+1, Alt+Enter, Alt+click do not open it)."
+  },
+  {
+   "area": "topbar/menubar",
+   "item": "Menu title bar (File/Edit/View/... top-level buttons)",
+   "kind": "menubar",
+   "shortcut": "Left/Right arrows; Down opens; Escape closes",
+   "ipc": "menu_model",
+   "source": "src/workbench/MainMenu.tsx:211-264; loadMenus 68-71",
+   "notes": "role=menubar; one <button role=menuitem> per top-level submenu returned by the Rust menu model (menus.filter(isSubmenu)). Labels via label(): locale key menu.<id> with fallback node.label (MainMenu.tsx:13-17). Popups use Popup placement bottom-start offset 2 + MenuList (Menu.tsx). Submenu contents = the same model as native-menus.json, not re-enumerated here."
+  },
+  {
+   "area": "topbar/menubar",
+   "item": "Hamburger overflow popup (merged style, bar too narrow)",
+   "kind": "menu",
+   "shortcut": "",
+   "ipc": "menu_model",
+   "source": "src/workbench/MainMenu.tsx:276-288",
+   "notes": "When merged style but !fits: all top-level menus flattened into one MenuList anchored to the hamburger (menuItems(menus), submenus nested); aria-label 'Main Menu'."
+  },
+  {
+   "area": "topbar/menubar",
+   "item": "Main menu style: merged vs hamburger",
+   "kind": "setting",
+   "shortcut": "",
+   "ipc": "settingsSet (useSetting)",
+   "source": "src/workbench/MainMenu.tsx:76; src/features/settings/pages/behavior.tsx:301-313,644",
+   "notes": "appearance.mainMenuStyle = 'hamburger' (default) | 'merged'. Merged renders titles inline persistently when they fit (persistent = merged && fits, MainMenu.tsx:93); ResizeObserver measures an invisible copy vs slot width (123-137). Model reloaded on each open when not persistent (106-115)."
+  },
+  {
+   "area": "topbar/menubar",
+   "item": "Frameless rendering gate (Windows/Linux)",
+   "kind": "behavior",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/workbench/TitleBar.tsx:333; src/platform/platformInfo.ts:32,45; src/workbench/Workbench.tsx:84",
+   "notes": "framelessTitleBar = isTauri() && (windows|linux): <MainMenu/> is rendered at the left edge of the 40px bar; on macOS it is not. Distraction Free (bare): only MainMenu + drag region + caption buttons remain (TitleBar.tsx:306-319)."
+  },
+  {
+   "area": "topbar/menubar",
+   "item": "Menu item mapping (action/separator/placeholder/submenu)",
+   "kind": "behavior",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/workbench/MainMenu.tsx:22-35; src/ui/Menu.tsx:80-91",
+   "notes": "kind 'action' -> {kind:'action',action:n.id,arg}; placeholder -> disabled item; shortcuts displayed via shortcutLabel(actionId) from the active keymap; enabled via isActionEnabled(action) (context keys); checked via actionToggled. Arg-bearing nodes keep raw label instead of menu.* locale lookup."
+  },
+  {
+   "area": "topbar/project",
+   "item": "Project widget button",
+   "kind": "button",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/workbench/TitleBar.tsx:53-92; default toolbar entry src/workbench/mainToolbar.ts:12,41",
+   "notes": "PROJECT_WIDGET='project' always first on the left. BarButton variant 'title': avatar with projectInitials(label) (projectColor.ts), name = project?.name ?? 'GitRune', tooltip = project root, chevron-down; aria-haspopup dialog|menu; click toggles popup. Hidden while menu is expanded (TitleBar.tsx:339) or minimal/lightEdit frames."
+  },
+  {
+   "area": "topbar/project",
+   "item": "ProjectPopup: 'Open…' action row",
+   "kind": "menuitem",
+   "shortcut": "(none in intellij-windows keymap)",
+   "ipc": "file dialog -> file.openProjectPath -> window_open_project",
+   "source": "src/features/welcome/ProjectPopup.tsx:16-19,70-76; action src/workbench/shellActions.ts:56-63",
+   "notes": "executeAction('file.openProject') -> openProjectDialog: @tauri-apps/plugin-dialog folder picker (title 'Open Folder', defaultPath settings.general.defaultProjectDirectory), then action file.openProjectPath (src/features/app/windows.ts:429-444) -> commands.windowOpenProject(path,newWindow,[]) honoring 'Open project in' policy (chooseProjectWindow)."
+  },
+  {
+   "area": "topbar/project",
+   "item": "ProjectPopup: 'Clone Repository…' action row",
+   "kind": "menuitem",
+   "shortcut": "(unbound)",
+   "ipc": "clone flow via action vcs.clone",
+   "source": "src/features/welcome/ProjectPopup.tsx:18; action src/features/vcs/actions.tsx:211; label menu.vcs.clone = 'Clone…'",
+   "notes": "Row label in the popup is 'Clone Repository…'; menu model key menu.vcs.clone resolves 'Clone…'. Only shown if actions.has(id) (ProjectPopup.tsx:61)."
+  },
+  {
+   "area": "topbar/project",
+   "item": "ProjectPopup: Open Projects / Recent Projects lists",
+   "kind": "list",
+   "shortcut": "Enter activate; Delete removes recent; type-to-filter",
+   "ipc": "window_open_projects; window_open_project",
+   "source": "src/features/welcome/ProjectPopup.tsx:21-34,47-76,112-176",
+   "notes": "commands.windowOpenProjects() lists projects open in other windows (header 'Open Projects'); recent list (header 'Recent Projects') via recent store; open row -> windowOpenProject(path,false,[]); recent row -> openRecent(); context menu recentMenu with askRemoveRecent; aria-label 'Projects'."
+  },
+  {
+   "area": "topbar/project",
+   "item": "Project widget fallback menu (no projectPopup slot)",
+   "kind": "menu",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/workbench/TitleBar.tsx:60-65",
+   "notes": "Without the welcome feature, the button opens a plain Menu: 'Open…' (file.openProject, label hardcoded), Recent Projects… (welcome.recentProjects, only if registered; src/features/welcome/index.ts:17-22, title 'Recent Projects…', locale menu.welcome.recentProjects = 'Manage Projects…'), separator, Close Project (file.closeProject, when: projectOpen, shellActions.ts:64-78)."
+  },
+  {
+   "area": "topbar/branch",
+   "item": "Branch widget button (repo present)",
+   "kind": "button",
+   "shortcut": "(widget itself unbound; VCS Operations Popup Alt+` separate)",
+   "ipc": "",
+   "source": "src/features/vcs/BranchWidget.tsx:59-126; title item registered src/features/vcs/index.ts:80-105",
+   "notes": "Title item id 'vcs.branch', title 'VCS Widget', align left, priority 10 — registered only while useVcs.available; otherwise mainToolbar VCS_WIDGET falls back to VcsFallback. Shows repo name when repos diverge, branch name or operation label (e.g. 'main (rebase)'), ahead/behind sync icons (counts in tooltip only), chevron-down; aria-haspopup=dialog; click toggles useBranchesPopup.open."
+  },
+  {
+   "area": "topbar/branch",
+   "item": "BranchesPopup top actions",
+   "kind": "menuitems",
+   "shortcut": "Ctrl+T / Ctrl+K / Ctrl+Shift+K / Ctrl+Alt+N",
+   "ipc": "vcs operations via ide-vcs commands",
+   "source": "src/features/vcs/BranchWidget.tsx:128-134; chords src/platform/keymaps/intellij-windows.ts:296,291,292,171",
+   "notes": "Update Project… (vcs.update), Commit… (vcs.commit), Push… (vcs.push), New Branch… (vcs.newBranch), Checkout Tag or Revision… (vcs.checkoutRevision, unbound). With several repositories each repo's own entries nest in a submenu (REPO_ACTIONS, BranchWidget.tsx:136-140); while a merge/rebase is stopped, operationEntries put Continue/Abort on top (operationActions 229-260)."
+  },
+  {
+   "area": "topbar/branch",
+   "item": "BranchesPopup gear options",
+   "kind": "menuitems",
+   "shortcut": "",
+   "ipc": "localStorage only",
+   "source": "src/features/vcs/BranchWidget.tsx:142-171,197-227",
+   "notes": "Checkboxes Group by Prefix / Show Recent Branches / Show Tags persisted to openidea.vcs.branchesPopup.options; per-repo branch rows come from buildBranchRows (branches.ts)."
+  },
+  {
+   "area": "topbar/branch",
+   "item": "Branch row context menu",
+   "kind": "menuitems",
+   "shortcut": "",
+   "ipc": "vcs checkout/merge/rebase/push commands",
+   "source": "src/features/vcs/branchMenu.ts:65-117 (branchMenu/commonBranchMenu/inProgress helpers)",
+   "notes": "Per branch: Checkout, New Branch from 'x'…, Compare with 'cur', Show Diff with Working Tree, Rebase 'cur' onto 'x', Merge 'x' into 'cur', Pull into 'cur' Using Rebase/Merge, Update (disabled without upstream), Push…, Rename… (local only), Delete (danger). Favorites/Show History entries at 65-76. Not exhaustively line-mapped; see gaps_uncertain."
+  },
+  {
+   "area": "topbar/branch",
+   "item": "Version Control dropdown (no repository)",
+   "kind": "menu",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/workbench/TitleBar.tsx:94-124",
+   "notes": "VcsFallback button 'Version Control' + chevron shown when VCS_WIDGET has no contribution; items = intersection of actions registry with ['vcs.clone','vcs.localHistory','vcs.showLog'] (menu.vcs.clone 'Clone…', menu.vcs.localHistory 'Local History', menu.vcs.showLog 'Show Git Log'); vcs.localHistory keymap entry is [] (unbound, intellij-windows.ts:309). Renders null if none available."
+  },
+  {
+   "area": "topbar/branch",
+   "item": "Merge/Rebase widget (conditional left title item)",
+   "kind": "button-group",
+   "shortcut": "",
+   "ipc": "controlOperation continue/abort",
+   "source": "src/features/vcs/index.ts:53-78; component src/features/vcs/MergeRebaseWidget.tsx",
+   "notes": "id 'vcs.mergeRebase', priority 11, registered only while an operation is in progress or conflicts exist: Resolve/Continue/Abort buttons in the title bar."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "Gear button (IDE and Project Settings)",
+   "kind": "button",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/workbench/TitleBar.tsx:210-248",
+   "notes": "IconButton icon 'settings', iconSize 20, title 'IDE and Project Settings', always last before caption buttons (styles.tools); one theme-preview session per opening (219-231)."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "Run Anything…",
+   "kind": "menuitem",
+   "shortcut": "Ctrl Ctrl (intellij-windows.ts:312)",
+   "ipc": "unknown (action not found in src)",
+   "source": "src/workbench/TitleBar.tsx:164",
+   "notes": "action id runAnything.show; no `id: \"runAnything.show\"` registration under src/features — likely contributed by the plugin layer; item resolves via getAction and is disabled if absent (Menu.tsx:81-90)."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "Settings…",
+   "kind": "menuitem",
+   "shortcut": "Ctrl+Alt+S (intellij-windows.ts:180)",
+   "ipc": "settings window open (features/settings)",
+   "source": "src/workbench/TitleBar.tsx:166; action src/features/settings/index.ts:56-61",
+   "notes": "action file.settings, title 'Settings…', run openSettings(arg page)."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "Plugins",
+   "kind": "menuitem",
+   "shortcut": "(unbound)",
+   "ipc": "unknown (action not found in src)",
+   "source": "src/workbench/TitleBar.tsx:167",
+   "notes": "action plugins.settings; no registration found in this repo's src (same caveat as runAnything.show)."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "Theme submenu",
+   "kind": "submenu",
+   "shortcut": "",
+   "ipc": "settings key theme (setGlobal)",
+   "source": "src/workbench/TitleBar.tsx:169-177; themeItems src/workbench/quickSwitch.ts:73-86",
+   "notes": "Radio items per contributed theme (id theme.<choice>) with hover preview; separator; 'Appearance…' -> action settings.appearance (src/features/settings/index.ts:80-85, opens appearance page)."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "Keymap submenu",
+   "kind": "submenu",
+   "shortcut": "",
+   "ipc": "settings key keymap",
+   "source": "src/workbench/TitleBar.tsx:178-187; keymapItems src/workbench/quickSwitch.ts:88-96; selectKeymap quickSwitch.ts:23",
+   "notes": "Preset + custom keymaps (settings.customKeymaps keys, TitleBar.tsx:221-224); separator; 'Configure Keymap…' -> action settings.keymap (features/settings/index.ts:72-77)."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "View Mode submenu",
+   "kind": "submenu",
+   "shortcut": "",
+   "ipc": "window_toggle_fullscreen for full screen",
+   "source": "src/workbench/TitleBar.tsx:188; VIEW_MODE_ITEMS src/workbench/quickSwitch.ts:117-121",
+   "notes": "editor.toggleZen (label menu.editor.toggleZen = 'Enter/Exit Distraction Free Mode' select, unbound intellij-windows.ts:241) and window.toggleFullScreen (src/features/app/windows.ts:469-479, unbound :193, commands.windowToggleFullscreen)."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "Customize Main Toolbar submenu",
+   "kind": "submenu",
+   "shortcut": "",
+   "ipc": "settingsSet global appearance.mainToolbar",
+   "source": "src/workbench/TitleBar.tsx:190 + customizeToolbarItems 130-149; saveToolbar src/workbench/mainToolbar.ts:109-112",
+   "notes": "Checkbox per widget/action entry (Project Widget/VCS Widget/contributed titles/added actions): toggling writes appearance.mainToolbar {left,right,hidden}; 'Customize Toolbar…' -> toolbar.customize opens MainToolbarDialog overlay (shellActions.ts:102-107; overlay workbench/activate.ts:69); 'Restore Default Toolbar' -> saveToolbar(null)."
+  },
+  {
+   "area": "topbar/settings",
+   "item": "Check for Updates…",
+   "kind": "menuitem",
+   "shortcut": "(unbound)",
+   "ipc": "updates endpoint",
+   "source": "src/workbench/TitleBar.tsx:192; action src/features/app/appActions.ts:59-70",
+   "notes": "app.checkForUpdates registered only when the build has an update endpoint (BuildInfo.updates)."
+  },
+  {
+   "area": "topbar/toolbar",
+   "item": "Search Everywhere icon button (default right entry)",
+   "kind": "button",
+   "shortcut": "Shift Shift (shown '⇧⇧' fallback)",
+   "ipc": "search-everywhere popup",
+   "source": "src/workbench/mainToolbar.ts:16,46; render src/workbench/TitleBar.tsx:251-272; chord intellij-windows.ts:9",
+   "notes": "Default layout right side ends with SEARCH_ENTRY 'action:navigate.searchEverywhere'. Generic ToolbarEntry for 'action:<id>' entries: IconButton icon action.icon ?? 'run', title action.title, tooltip shortcut via shortcutLabel."
+  },
+  {
+   "area": "topbar/toolbar",
+   "item": "Toolbar layout resolution + hidden widgets",
+   "kind": "behavior",
+   "shortcut": "",
+   "ipc": "settingsGet/Set appearance.mainToolbar",
+   "source": "src/workbench/mainToolbar.ts:31-79; useMainToolbarSettings 104-106",
+   "notes": "resolveToolbar: saved left/right order + newly registered widgets appended at their default side; default = [project, vcs.branch?, ...contributed-left] / [...contributed-right, search]. ToolbarEntry returns null for unknown non-action ids (TitleBar.tsx:257)."
+  },
+  {
+   "area": "topbar/toolbar",
+   "item": "Title bar context menu",
+   "kind": "menu",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/workbench/TitleBar.tsx:327-331",
+   "notes": "Right-click on the bar (toolbar frames) opens showContextMenu with the same customizeToolbarItems menu."
+  },
+  {
+   "area": "topbar/toolbar",
+   "item": "Project tab strip (adjacent, below bar)",
+   "kind": "tabstrip",
+   "shortcut": "Ctrl+Alt+PageDown / Ctrl+Alt+PageUp",
+   "ipc": "window_group_select/close etc.",
+   "source": "src/workbench/Workbench.tsx:85; chords intellij-windows.ts:194-195; actions src/features/app/windows.ts:315-361",
+   "notes": "WindowGroupTabs renders under the title bar for grouped project windows (window.selectTab windows.ts:315-322; closeTab 324-331; nextTab/previousTab 363-375). Partly out of the bar itself; listed for completeness."
+  },
+  {
+   "area": "topbar/notifications",
+   "item": "Notifications bell — right stripe, not the top bar",
+   "kind": "button",
+   "shortcut": "(no chord in any keymap)",
+   "ipc": "activateToolWindow('notifications')",
+   "source": "src/workbench/activate.ts:72-81; StripeButton src/workbench/toolwindows/ToolWindows.tsx:385-437; action src/workbench/shellActions.ts:108-114",
+   "notes": "The frameless title bar has NO bell: the notification affordance is the right tool-window stripe button (icon 'bell', title 'Notifications', anchor right order 0). view.notifications action opens it; toolwindow.<id> action auto-registered (toolwindows/actions.ts:158-170) but no keymap binds toolwindow.notifications."
+  },
+  {
+   "area": "topbar/notifications",
+   "item": "Unread badge on stripe button",
+   "kind": "badge",
+   "shortcut": "",
+   "ipc": "notification store (local)",
+   "source": "src/workbench/Notifications.tsx:181-183; StripeBadge src/workbench/toolwindows/ToolWindows.tsx:377-383",
+   "notes": "useUnreadNotifications counts !read && logged; badge suppressed when settings.appearance.showToolWindowBadges === false; >99 shows '99+'. Opening the window marks all read (Notifications.tsx:135-137). Balloon stack renders bottom-right, hidden while the window is open (104-120)."
+  },
+  {
+   "area": "topbar/notifications",
+   "item": "Tool window stripe buttons + stripe context menu",
+   "kind": "buttons",
+   "shortcut": "Alt+1 project … Alt+9 git, Alt+0 commit, Alt+F12 terminal, Ctrl+Shift+F12 hide all",
+   "ipc": "toggleToolWindow (local store)",
+   "source": "src/workbench/toolwindows/ToolWindows.tsx:385-437,124-134; chords intellij-windows.ts:224-240",
+   "notes": "Each stripe button: aria-label title, aria-pressed, aria-keyshortcuts=shortcutLabel('toolwindow.'+id), click toggleToolWindow, right-click menu (Hide / Move to / Show Tool Window Names); '…' More button lists windows without buttons (440-482)."
+  },
+  {
+   "area": "topbar/window",
+   "item": "Window title text format",
+   "kind": "text",
+   "shortcut": "",
+   "ipc": "set_title via @tauri-apps/api/window",
+   "source": "src/features/app/title.ts:12-22,24-52; locale app.title.default = 'GitRune'",
+   "notes": "Native+document title: '<project> – <file>' (basename, or full path when appearance.fullPathInTitle), remote host form '<project> [<user@host>] – <file>'; no project -> basename ?? 'GitRune'. The project-mode TitleBar renders no title element (Workbench.tsx:84 passes no title); the inline .windowTitle span (TitleBar.tsx:334-338) appears only in LightEdit/dialog frames."
+  },
+  {
+   "area": "topbar/window",
+   "item": "Caption buttons (minimize / maximize-restore / close)",
+   "kind": "buttons",
+   "shortcut": "",
+   "ipc": "getCurrentWindow().minimize/toggleMaximize/close",
+   "source": "src/workbench/WindowControls.tsx:17-81; locale window.caption.* = Minimize/Maximize/Restore Down/Close",
+   "notes": "Rendered at the right edge whenever frameless (TitleBar.tsx:351); dialog frames get close only; maximize icon follows isMaximized + onResized sync."
+  },
+  {
+   "area": "topbar/window",
+   "item": "Drag region",
+   "kind": "behavior",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/workbench/window-drag.ts:15-16; TitleBar.tsx:310-318,323-340",
+   "notes": "Windows/Linux use Tauri's data-tauri-drag-region on the header + spacer; custom pointer logic only on macOS. Interactive elements are excluded by Tauri's rule (buttons don't drag)."
+  },
+  {
+   "area": "topbar/window",
+   "item": "Bar metrics",
+   "kind": "style",
+   "shortcut": "",
+   "ipc": "",
+   "source": "src/styles/tokens.css:254-257,1452-1459; TitleBar.module.css:1-2,49-64,110-134",
+   "notes": "--h-titlebar 40px (32px compact), tool buttons 30px (--titlebar-tool-button), widgets 30px tall, hamburger 30px; stripe icon buttons 30px/24px compact."
+  }
+ ],
+ "behaviors": [
+  "Frameless (Windows/Linux): TitleBar = MainMenu + left toolbar widgets + drag spacer + right toolbar widgets + GearButton + WindowControls (TitleBar.tsx:322-352). macOS keeps native traffic lights instead (TitleBar.tsx:275-279).",
+  "Menu model is fetched lazily: loadMenus() calls commands.menuModel() ('menu_model', bindings.ts:438), filters to submenu nodes; errors degrade to empty (MainMenu.tsx:68-71). Re-fetched when a menu opens in overflow presentation (106-115); project changes trigger menu_refresh via commands.menuRefresh() (projectActions.ts:133, menuBridge.ts:171).",
+  "Labels resolve through locale: menu.<id> if present else backend label; select-strings take {os} and {distractionFree} params (MainMenu.tsx:13-17; en.json).",
+  "Items execute registry actions: MenuList resolves kind 'action' via getAction + executeActionFrom('menu', id, arg); disabled follows isActionEnabled (context keys), checked follows action.toggled (src/ui/Menu.tsx:80-91).",
+  "Keyboard: lone Alt toggles menu focus/expand (onLoneAlt, MainMenu.tsx:41-66); within bar Left/Right cycle menus, Down opens focused, Escape closes and restores focus (178-192, 154-163).",
+  "Merged style hides the hamburger when titles fit; presentation switches close menus (setExpanded(false)/setOpen(null), MainMenu.tsx:123-137). Non-merged keeps the ☰ button; expanded bar is reported to TitleBar via onExpandedChange so toolbar widgets step aside (TitleBar.tsx:297,333,339).",
+  "Gear menu theme hover applies a transient preview restored on submenu activate or menu close (TitleBar.tsx:155-163,219-232).",
+  "Toolbar customization persists to global settings key appearance.mainToolbar as {left,right,hidden} JSON (mainToolbar.ts:109-112).",
+  "Notifications never dock in the top bar: balloons bottom-right (max 3, newest last) auto-dismiss only while the window is focused and unhovered (Notifications.tsx:65-101,104-120); history lives in the right tool window."
+ ],
+ "gaps_uncertain": [
+  "Actions 'runAnything.show' and 'plugins.settings' are referenced by the gear menu (TitleBar.tsx:164,167) and the keymap, but no registration with those ids was found under src/ (grep of src for id: \"runAnything.show\" / \"plugins.settings\"); likely contributed by plugins at runtime — items may render disabled in a stock build. Not verified.",
+  "BranchesPopup branch/tag listing (buildBranchRows, branches.ts) and the full per-row menu actions were sampled, not exhaustively line-cited; deeper vcs popup internals are out of the 25-minute box.",
+  "Rust side of menu_model payload (src-tauri crates) not read: exact MenuNode shape/args for dropdown items is inferred from MainMenu.tsx usage and bindings.ts.",
+  "MergeRebaseWidget.tsx and WindowGroupTabs.tsx internals not opened (button-by-item enumeration skipped); cited at registration level only.",
+  "No default chord exists for the Notifications stripe/tool window in any keymap (checked intellij-windows.ts; no toolwindow.notifications / view.notifications entry) — reported as unbound based on that file only.",
+  "e2e/TitleBar.test.tsx DOM expectations not cross-checked against this extraction."
+ ]
+}

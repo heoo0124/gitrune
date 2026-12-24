@@ -1,0 +1,372 @@
+{
+  "behaviors": [
+    "Flow Stash Changes…: openDialog(StashDialog) → on submit saveAll() → runOp(\"Stash changes\", () => vcs_stash_push(repo, message||null, includeUntracked, keepIndex), {success:\"Changes stashed\"}) → loadStashes() refresh (changeOps.tsx:310-329). Message is trimmed; empty trimmed message is sent as null so git writes its own 'WIP on <branch>: …' subject (changeOps.tsx:341,320; write.rs:1017).",
+    "Flow Apply/Pop: applyStash(index,pop) → unstash({index,pop,reinstateIndex:false,branch:null}) → saveAll() then runOp(title from unstashTitles, vcs_stash_apply(repo,index,pop,reinstateIndex,branch), {success}) → loadStashes() (changeOps.tsx:398-409). Progress/success texts interpolate the ref: `Apply stash@{i}` / `Pop stash@{i}` / `Unstash stash@{i} as branch <b>`; success `Applied stash@{i}` / `Unstashed stash@{i}` / `Unstashed stash@{i} on branch <b>` (changeOps.tsx:389-396).",
+    "Flow Drop: confirmDialog({title:\"Drop Stash\", okLabel:\"Drop\", danger:true→warning icon}) → on OK runOp(`Drop stash@{i}`, vcs_stash_drop(repo,index), {success:`Dropped stash@{i}`}) → loadStashes() (changeOps.tsx:492-506; confirm wiring dialogs.tsx:141-148).",
+    "Backend git argv (the behavior to reproduce): push = `git stash push -q [--include-untracked] [--keep-index] [-m <msg>]` (write.rs:1009-1021); apply/pop = `git stash pop|apply -q [--index] stash@{i}` (write.rs:1023-1031); as-new-branch = `git stash branch <name> stash@{i}` after `git check-ref-format --branch` validation, error `'<b>' is not a valid branch name` (write.rs:1033-1043); drop = `git stash drop -q stash@{i}` (write.rs:1045-1048). List = refs/stash reflog via gix, newest first, index 0-based, timeMs = signature seconds*1000; empty when no refs/stash (refs.rs:154-169, lib.rs:1011-1014).",
+    "Keep index semantics: `keepIndex` (Stash dialog checkbox) maps to git --keep-index (staged changes stay in the index after stashing) (changeOps.tsx:320-371; write.rs:1014-1016); `reinstateIndex` (Unstash dialog checkbox) maps to --index on apply/pop (restore what was staged) (changeOps.tsx:401-481; write.rs:1026-1028). Typing a branch name forces pop+reinstate (both checkboxes render checked+disabled) and routes to stash_branch (changeOps.tsx:384,436,476-482; commands.rs:722-724).",
+    "Every operation first saves all open documents (saveAll) and afterwards reloads the stash store (loadStashes → vcsStashes for currentRepo, sets stashes+stashesLoaded) (changeOps.tsx:317,399,404,505; store.ts:256-260).",
+    "Success/error surface: runOp notifies via notifications().notify({group:\"vcs\", level:\"info\", title: successText}); failures notify as errors (ops.ts:75-95).",
+    "Stash list selection model: single active row index (`active`), clamped to the list; toolbar Apply/Pop/Drop act on stashes[active]; right-click sets active to the clicked row before showing the menu (CommitView.tsx:1140,1167,1207,1219).",
+    "Multi-root: StashesPanel lists the union of stashes from every repo root (`s.roots` or [repo]), each row tagged with its repo and keyed `${repo}:${index}`; rows prefix the message with `${repoName} · ` when >1 root; repo Select switches the default repo but the combined list stays (CommitView.tsx:1136-1158,1206,1233; multiRootStashes.test.tsx:32-40).",
+    "Tab visibility rules: Shelf tab shown only if shelfCount>0 or it is the selected tab; Stash tab always present when vcs available; count badge only when nonzero; combine setting merges both into one 'Stashes and Shelves' tab with sum count; when the commit interface switches modes, a stale changes/shelf/stashes Git-window tab falls back to 'log' (gitTabs.ts:34-39,66-68; CommitView.tsx:150; index.ts:129-130).",
+    "Dialog button semantics: role:'default' renders primary and Enter activates it, Escape + Cancel button close (onDone(null) for Stash); button order is default-first on Windows/Linux, platform order on macOS (Dialog.tsx:55-62,83-88,270-291; changeOps.tsx:346-351)."
+  ],
+  "gaps_uncertain": [
+    "No default keyboard shortcut exists anywhere for vcs.stash / vcs.unstash or the stash toolbar operations — verified by grepping all files in src/platform/keymaps for 'stash' (only vcs.shelf.rename at eclipse-windows.ts:145); a rune rebuild should leave them unbound.",
+    "locales/text/en.json (116 lines) contains NO stash-related keys at all; stash text resolves identity-through-English in en and falls back to English for locales whose text catalog lacks it (i18n.ts:13-16,59). zh is the COMPLETE_LOCALES reference (textCatalog.test.ts:281).",
+    "The Stash dialog's hint, radiogroup and empty rows have no dedicated CSS beyond common.module.css; exact px metrics beyond those quoted (toolbar 32px, row 22px, widths 440/520, form gap 8px padding 14px) come from CommitView.module.css / common.module.css and may depend on global tokens."
+  ],
+  "items": [
+    {
+      "area": "Stash tab / toolbar",
+      "item": "Toolbar container: role=\"toolbar\", aria-label=tx(\"Stashes\") → \"Stashes\" (zh text/zh.json:1229 \"储藏\"); height 32px, gap 2px, padding 0 6px",
+      "kind": "container",
+      "notes": "Text-catalog model here: `tx()` takes the ENGLISH text as key (i18n.ts:12-16); locales/text/en.json has no stash entries (identity fallback), locales/text/zh.json holds the translations. CSS: CommitView.module.css:21-28.",
+      "source": "src/features/vcs/CommitView.tsx:1170; src/features/vcs/CommitView.module.css:21"
+    },
+    {
+      "area": "Stash tab / toolbar",
+      "item": "Repository Select (aria-label \"Repository\" → zh text/zh.json:1030 \"仓库\"), options = roots.map(repoName)",
+      "kind": "control",
+      "notes": "Only rendered when roots.length > 1 (CommitView.tsx:1171).",
+      "source": "src/features/vcs/CommitView.tsx:1172-1177"
+    },
+    {
+      "area": "Stash tab / toolbar",
+      "item": "Refresh — IconButton icon=\"refresh\" title=\"Refresh\" size=\"small\"",
+      "kind": "button",
+      "notes": "Always enabled; bumps a tick that re-runs vcsStashes per root. Icon glyph icons.tsx:230 refresh→\"general/refresh\"; zh text/zh.json:996 \"刷新\".",
+      "source": "src/features/vcs/CommitView.tsx:1179"
+    },
+    {
+      "area": "Stash tab / toolbar",
+      "item": "Stash Changes… — IconButton icon=\"plus\" title=\"Stash Changes…\" size=\"small\"",
+      "kind": "button",
+      "notes": "Opens the Stash dialog via stashChanges(). Always enabled (even with 0 stashes). Icon icons.tsx:214 plus→\"general/add\"; zh text/zh.json:1228 \"储藏更改…\". Action id vcs.stash, no default shortcut.",
+      "source": "src/features/vcs/CommitView.tsx:1180; src/features/vcs/changeOps.tsx:310",
+      "shortcut": "unbound by default (no keymap entry in src/platform/keymaps/; grep of keymaps dir found none)"
+    },
+    {
+      "area": "Stash tab / toolbar",
+      "item": "separator — <span className={styles.sep}/> 1px×16px, margin 0 4px, background var(--border)",
+      "kind": "decoration",
+      "notes": "",
+      "source": "src/features/vcs/CommitView.tsx:1181; src/features/vcs/CommitView.module.css:29-34"
+    },
+    {
+      "area": "Stash tab / toolbar",
+      "item": "Apply Stash — IconButton icon=\"check\" title=\"Apply Stash\" size=\"small\" disabled={!current}",
+      "kind": "button",
+      "notes": "Runs applyStash(current.index,false,current.repo) → vcs_stash_apply(pop:false). Disabled whenever the list is empty/not yet loaded (current=stashes[active] undefined). Icon icons.tsx:216 check→\"actions/checked\"; zh text/zh.json:211 \"应用储藏\".",
+      "source": "src/features/vcs/CommitView.tsx:1182-1188; src/features/vcs/changeOps.tsx:407",
+      "shortcut": "unbound by default"
+    },
+    {
+      "area": "Stash tab / toolbar",
+      "item": "Pop Stash (Apply and Drop) — IconButton icon=\"undo\" title=\"Pop Stash (Apply and Drop)\" size=\"small\" disabled={!current}",
+      "kind": "button",
+      "notes": "Runs applyStash(current.index,true,current.repo). Disabled with no selection. Icon icons.tsx:279 undo→\"general/undo\"; zh text/zh.json:912 \"弹出储藏（应用并丢弃）\".",
+      "source": "src/features/vcs/CommitView.tsx:1189-1195; src/features/vcs/changeOps.tsx:407",
+      "shortcut": "unbound by default"
+    },
+    {
+      "area": "Stash tab / toolbar",
+      "item": "Drop Stash — IconButton icon=\"trash\" title=\"Drop Stash\" size=\"small\" disabled={!current}",
+      "kind": "button",
+      "notes": "Runs dropStash(current.index,current.message,current.repo) (confirm dialog first). Disabled with no selection. Icon icons.tsx:273 trash→\"general/delete\"; zh text/zh.json:486 \"丢弃储藏\".",
+      "source": "src/features/vcs/CommitView.tsx:1196-1202; src/features/vcs/changeOps.tsx:492",
+      "shortcut": "unbound by default"
+    },
+    {
+      "area": "Stash tab / entry list",
+      "item": "List: virtualized, rowHeight 22px, getKey `${s.repo}:${s.index}`, aria-label \"Stashes\", className styles.stashList (flex:1)",
+      "kind": "list",
+      "notes": "Items = concat over all roots of commands.vcsStashes(root), each tagged {…s, repo: root}; request keyed by {repos,repo,version,tick} (stale results dropped).",
+      "source": "src/features/vcs/CommitView.tsx:1141-1166,1204-1211; src/features/vcs/CommitView.module.css:183-185"
+    },
+    {
+      "area": "Stash tab / entry list",
+      "item": "Entry fields (Stash type): index: number (0 = newest, stash@{0}), message: string (git reflog subject), timeMs: number | null",
+      "kind": "data-model",
+      "notes": "Backend: refs/stash reflog via gix, newest first (crates/ide-vcs/src/refs.rs:154-169; lib.rs:1011-1014). Frontend type src/bindings.ts:3275-3279.",
+      "source": "src/bindings.ts:3275"
+    },
+    {
+      "area": "Stash tab / row rendering",
+      "item": "Row = [repo prefix] + message text (styles.stashMessage, ellipsis) + branch detail (styles.detail) + time detail (styles.detail); gap 8px",
+      "kind": "list-item",
+      "notes": "Format: `${repoName(s.repo)} · ` prefix only when roots.length>1; stashLabel(message) splits /^(?:WIP on|On) ([^:]+): ?(.*)$/ → branch + text (text falls back to whole message when empty; unparseable messages keep branch:null) (model.ts:136-140). time = formatTime(s.timeMs) → formatTimestamp: pretty mode yields \"Moments ago\" / \"{n} min ago\" / \"Today {clock}\" / \"Yesterday {clock}\" / date, else \"date clock\" (model.ts:116-118; dateFormat.ts:78-91). Detail colour var(--fg-subtle) (CommitView.module.css:75-81,196-202).",
+      "source": "src/features/vcs/CommitView.tsx:1228-1240; src/features/vcs/model.ts:136"
+    },
+    {
+      "area": "Stash tab / row rendering",
+      "item": "Row tooltip: `stash@{${s.index}}: ${s.message}` (untagged template, never translated)",
+      "kind": "tooltip",
+      "notes": "Example rendered: \"stash@{0}: WIP on main: 1a2b3c4 Add thing\".",
+      "source": "src/features/vcs/CommitView.tsx:1231"
+    },
+    {
+      "area": "Stash tab / interaction",
+      "item": "Activate (double-click or Enter): applyStash(s.index,false,s.repo) — single clicks only select",
+      "kind": "gesture",
+      "notes": "onActivate ignores click events with detail<2 (CommitView.tsx:1213-1216).",
+      "source": "src/features/vcs/CommitView.tsx:1213-1216"
+    },
+    {
+      "area": "Stash tab / context menu",
+      "item": "1) Apply Stash — icon \"check\"",
+      "kind": "menu-item",
+      "notes": "applyStash(s.index,false,s.repo) → vcs_stash_apply. zh text/zh.json:211.",
+      "source": "src/features/vcs/CommitView.tsx:1221"
+    },
+    {
+      "area": "Stash tab / context menu",
+      "item": "2) Pop Stash — icon \"undo\"",
+      "kind": "menu-item",
+      "notes": "applyStash(s.index,true,s.repo). Label \"Pop Stash\" zh text/zh.json:911.",
+      "source": "src/features/vcs/CommitView.tsx:1222"
+    },
+    {
+      "area": "Stash tab / context menu",
+      "item": "3) Unstash… — no icon",
+      "kind": "menu-item",
+      "notes": "showUnstashDialog(s.index,s.repo) — opens the Unstash Changes dialog preselecting the right-clicked stash. Label \"Unstash…\" zh text/zh.json:1063.",
+      "source": "src/features/vcs/CommitView.tsx:1223; src/features/vcs/changeOps.tsx:412"
+    },
+    {
+      "area": "Stash tab / context menu",
+      "item": "4) separator, then 5) Drop Stash — icon \"trash\"",
+      "kind": "menu-item",
+      "notes": "dropStash(s.index,s.message,s.repo). zh text/zh.json:486.",
+      "source": "src/features/vcs/CommitView.tsx:1224-1225"
+    },
+    {
+      "area": "Stash tab / empty state",
+      "item": "Empty-list line: styles.empty (color var(--fg-subtle)) showing `error ?? (loaded ? tx(\"No stashes\") : tx(\"Loading…\"))`",
+      "kind": "empty-state",
+      "notes": "\"No stashes\" zh text/zh.json:831 \"没有储藏\"; \"Loading…\" zh text/zh.json:719 \"正在加载…\"; load errors print String(e) in place. Toolbar Apply/Pop/Drop disabled whenever stashes is empty (nothing selected); Stash Changes…/Refresh stay enabled.",
+      "source": "src/features/vcs/CommitView.tsx:1212; src/features/vcs/CommitView.tsx:1186"
+    },
+    {
+      "area": "Stash dialog (Stash Changes…)",
+      "item": "Dialog title \"Stash\" (zh text/zh.json:1410 \"贮藏\"), width 440, no icon, resizable default",
+      "kind": "dialog",
+      "notes": "Opened by toolbar + (action) \"Stash Changes…\"; body is a form, styles.form gap 8px padding 14px (common.module.css:1-6). Enter submits, Escape cancels (ui/Dialog.tsx:270-291).",
+      "source": "src/features/vcs/changeOps.tsx:343-347"
+    },
+    {
+      "area": "Stash dialog (Stash Changes…)",
+      "item": "Current-branch hint: tx`Current branch: ${branch}` → \"Current branch: {branch}\" (zh text/zh.json:1985 \"当前分支：{branch}\"), styles.hint (fg-subtle, fs-small)",
+      "kind": "text",
+      "notes": "Shown only when useVcs branch?.head is non-null (changeOps.tsx:340,360).",
+      "source": "src/features/vcs/changeOps.tsx:360"
+    },
+    {
+      "area": "Stash dialog (Stash Changes…)",
+      "item": "Field label <T>Message:</T> → \"Message:\" (zh text/zh.json:753 \"消息：\")",
+      "kind": "label",
+      "notes": "styles.fieldLabel: color var(--fg-secondary), fs-small (common.module.css:7-10).",
+      "source": "src/features/vcs/changeOps.tsx:361-363"
+    },
+    {
+      "area": "Stash dialog (Stash Changes…)",
+      "item": "Message Input: aria-label \"Message\", placeholder \"WIP\", data-autofocus, single-line",
+      "kind": "input",
+      "notes": "Placeholder \"WIP\" is a term kept untranslated (textCatalog.test.ts:230). Message is trimmed on submit; empty ⇒ IPC message null so git generates \"WIP on <branch>: …\".",
+      "source": "src/features/vcs/changeOps.tsx:364-370,341"
+    },
+    {
+      "area": "Stash dialog (Stash Changes…)",
+      "item": "Checkbox \"Keep index\" (zh text/zh.json:684 \"保留索引\") — initial unchecked",
+      "kind": "checkbox",
+      "notes": "→ keepIndex → git stash push --keep-index: staged changes remain staged in the index after the stash.",
+      "source": "src/features/vcs/changeOps.tsx:338,371; crates/ide-vcs/src/write.rs:1014"
+    },
+    {
+      "area": "Stash dialog (Stash Changes…)",
+      "item": "Checkbox \"Include untracked files\" (zh text/zh.json:642 \"包括未跟踪的文件\") — initial unchecked",
+      "kind": "checkbox",
+      "notes": "→ includeUntracked → git stash push --include-untracked.",
+      "source": "src/features/vcs/changeOps.tsx:339,372; crates/ide-vcs/src/write.rs:1011"
+    },
+    {
+      "area": "Stash dialog (Stash Changes…)",
+      "item": "Buttons: \"Create Stash\" (role default → primary; zh text/zh.json:415 \"创建储藏\") + \"Cancel\" (role cancel; zh text/zh.json:253 \"取消\")",
+      "kind": "button",
+      "notes": "Create Stash always enabled (empty message allowed → git default WIP subject). Cancel/Escape resolves without action. On Create: saveAll() → runOp(\"Stash changes\") → vcs_stash_push(repo, message||null, includeUntracked, keepIndex) → success balloon \"Changes stashed\" (zh text/zh.json:2782/2783) → loadStashes().",
+      "source": "src/features/vcs/changeOps.tsx:348-351,314-324"
+    },
+    {
+      "area": "Unstash dialog (Unstash Changes…)",
+      "item": "Dialog title \"Unstash Changes\" (zh text/zh.json:1062 \"取消储藏更改\"), width 520",
+      "kind": "dialog",
+      "notes": "Opened by action \"Unstash Changes…\" (index 0) or context menu \"Unstash…\" with the right-clicked index; loads its own list via vcsStashes(repo) on mount.",
+      "source": "src/features/vcs/changeOps.tsx:439-443,412-426"
+    },
+    {
+      "area": "Unstash dialog (Unstash Changes…)",
+      "item": "Stash picker: role=\"radiogroup\" aria-label tx(\"Stashes\"), styles.choiceList; one radio row per stash, label `stash@{${s.index}}: ${s.message}` (untranslated literal format)",
+      "kind": "list",
+      "notes": "radio name=\"stash\"; checked = chosen?.index === s.index; chosen = stashes.find(index===state.index) ?? stashes[0]; initial index = argument (from context menu) else 0.",
+      "source": "src/features/vcs/changeOps.tsx:461-474,427,432"
+    },
+    {
+      "area": "Unstash dialog (Unstash Changes…)",
+      "item": "Empty state inside picker: styles.hint <T>No stashes</T>",
+      "kind": "empty-state",
+      "notes": "zh text/zh.json:831 \"没有储藏\". Default button is disabled while no stash exists (disabled: !chosen).",
+      "source": "src/features/vcs/changeOps.tsx:462-466,448"
+    },
+    {
+      "area": "Unstash dialog (Unstash Changes…)",
+      "item": "Checkbox \"Pop stash\" (zh text/zh.json:887 \"弹出储藏\") — checked = pop || !!asBranch, disabled = !!asBranch",
+      "kind": "checkbox",
+      "notes": "Typing a branch name force-checks and disables it (branch implies pop).",
+      "source": "src/features/vcs/changeOps.tsx:476"
+    },
+    {
+      "area": "Unstash dialog (Unstash Changes…)",
+      "item": "Checkbox \"Reinstate index\" (zh text/zh.json:888 \"恢复索引\") — checked = reinstateIndex || !!asBranch, disabled = !!asBranch",
+      "kind": "checkbox",
+      "notes": "→ git stash apply/pop --index; branch mode always reinstates the index (implies per interface docs, write.rs:1026).",
+      "source": "src/features/vcs/changeOps.tsx:477-482; crates/ide-vcs/src/write.rs:1023-1031"
+    },
+    {
+      "area": "Unstash dialog (Unstash Changes…)",
+      "item": "Field label <T>As new branch:</T> (zh text/zh.json:212 \"作为新分支：\") + mono Input, aria-label \"As new branch\" (zh text/zh.json:1764)",
+      "kind": "input",
+      "notes": "Non-empty trimmed value ⇒ runOp routes vcs_stash_apply with branch=Some(name) ⇒ git stash branch (create+checkout at the stash base, apply with index, drop).",
+      "source": "src/features/vcs/changeOps.tsx:483-486,431; src-tauri/src/commands/vcs.rs:412-422"
+    },
+    {
+      "area": "Unstash dialog (Unstash Changes…)",
+      "item": "Default button label is dynamic: asBranch ? \"Create Branch\" : pop ? \"Pop Stash\" : \"Apply Stash\"; plus \"Cancel\"",
+      "kind": "button",
+      "notes": "disabled: !chosen. zh: text/zh.json:409 创建分支 / 911 弹出储藏 / 211 应用储藏 / 253 取消.",
+      "source": "src/features/vcs/changeOps.tsx:444-452"
+    },
+    {
+      "area": "Drop confirmation",
+      "item": "Confirm dialog: title \"Drop Stash\" (zh text/zh.json:486), okLabel \"Drop\" (zh text/zh.json:483 \"删除\"), danger:true → icon \"warning\" (ui confirm mapping dialogs.tsx:146)",
+      "kind": "dialog",
+      "notes": "Message A (message non-empty): tx`Drop ${`stash@{${index}}`} “${message}”? This cannot be undone.` → catalog \"Drop {ref} “{message}”? This cannot be undone.\" (zh text/zh.json:1883); Message B (empty message): tx`Drop ${`stash@{${index}}`}? This cannot be undone.` → \"Drop {ref}? This cannot be undone.\" (zh text/zh.json:1884). Curly quotes “ ” literal. Progress title `Drop stash@{i}`, success `Dropped stash@{i}` (zh:2787).",
+      "source": "src/features/vcs/changeOps.tsx:492-504; src/features/vcs/dialogs.tsx:141-148"
+    },
+    {
+      "area": "Actions & menus",
+      "item": "Action id \"vcs.stash\" — title \"Stash Changes…\", category \"Git\", icon \"stash\", when: \"vcsAvailable\", run: stashChanges()",
+      "kind": "action",
+      "notes": "No keybinding in any default keymap (intellij-macos/-windows, vscode, eclipse — grep of src/platform/keymaps for stash finds only vcs.shelf.rename). Icon \"stash\" resolves to src/ui/openidea/vcs/stash.svg (+ stash_dark.svg), a 16×16 tray: two bars y2.5/y5, box 2,7→14,14 with inner line 6-10 @ y10, stroke/fill #6C707E. Menu labels via en.json keys.",
+      "source": "src/features/vcs/actions.tsx:534-541; src/ui/icons.tsx:446; src/ui/openidea/vcs/stash.svg",
+      "shortcut": "none (unbound)"
+    },
+    {
+      "area": "Actions & menus",
+      "item": "Action id \"vcs.unstash\" — title \"Unstash Changes…\", category \"Git\", no icon, when: \"vcsAvailable\", run: showUnstashDialog()",
+      "kind": "action",
+      "notes": "Opens Unstash Changes dialog on the current repo, initial index 0. Unbound by default.",
+      "source": "src/features/vcs/actions.tsx:542-548; src/features/vcs/changeOps.tsx:412",
+      "shortcut": "none (unbound)"
+    },
+    {
+      "area": "Actions & menus",
+      "item": "VCS Operations popup (vcs.operations): entries order … Branches…, Push…, {\"vcs.stash\"}, {\"vcs.unstash\"}, separator, Worktrees…, Add to VCS, Resolve Conflicts…",
+      "kind": "menu-item",
+      "notes": "Kind \"action\" items render the action titles; popup anchored at (max(16, w/2-140), round(h*0.18)).",
+      "source": "src/features/vcs/actions.tsx:135-143,147-157"
+    },
+    {
+      "area": "Actions & menus",
+      "item": "Native menu bar: Git › Uncommitted Changes › [Shelve Changes…, Show Shelf, Stash Changes…, Unstash Changes…, Rollback…]",
+      "kind": "menu-item",
+      "notes": "Rust menu act(\"vcs.stash\", \"Stash Changes…\") / act(\"vcs.unstash\", \"Unstash Changes…\"); localized label resolved from key `menu.vcs.stash` / `menu.vcs.unstash` (en.json:302-303 = \"Stash Changes…\" / \"Unstash Changes…\"; menu.rs:942 label lookup, menuBridge.ts:50 pushes t(key)).",
+      "source": "src-tauri/src/menu.rs:658-668; src/platform/locales/en.json:302"
+    },
+    {
+      "area": "Actions & menus",
+      "item": "Project-tree context menu (Git submenu, branch group): \"Stash Changes…\", \"Unstash Changes…\" as delegated action items with arg undefined",
+      "kind": "menu-item",
+      "notes": "Placed after New Tag…/Reset HEAD… + separator.",
+      "source": "src/features/project-tree/contextMenu.ts:355-356"
+    },
+    {
+      "area": "Tabs / structure",
+      "item": "Commit tool window content tabs: \"Commit\" | (available ? stash tabs) — stash tabs = Shelf (label \"Shelf\" zh:1141, count shelfCount) + Stash (label \"Stash\" zh:1410, count stashCount), or combined \"Stashes and Shelves\" (zh:2182) count = stashCount+shelfCount",
+      "kind": "tab",
+      "notes": "count omitted when 0 (`count: stashCount || undefined`); Shelf tab hidden unless shelfCount>0 or it is the selected tab; combined by Settings › Version Control › Git › Stash › \"Combine stashes and shelves in one tab\" (settings/pages/vcs.tsx:587-591; default false workflowSettings.ts:203). Tab labels stand in for the tool window title (contributions.ts:52).",
+      "source": "src/features/vcs/CommitView.tsx:135-153; src/features/vcs/gitTabs.ts:34-40"
+    },
+    {
+      "area": "Tabs / structure",
+      "item": "Git tool window tabs (modal commit interface only): Local Changes, Shelf?, Stash, Log, [closable log tabs], Console, Worktrees; Stash tab id = \"stashes\"",
+      "kind": "tab",
+      "notes": "shownTab falls back to \"log\" when the tab is gone; switching to a non-modal interface resets changes/shelf/stashes tabs to log (index.ts:129-130).",
+      "source": "src/features/vcs/GitLog.tsx:153-217; src/features/vcs/gitTabs.ts:53-68"
+    },
+    {
+      "area": "Tabs / structure",
+      "item": "Combined mode layout: vertical SplitGroup — StashesPanel (defaultSize 50%, minSize 80px) / SplitHandle / ShelfPanel (50%, 80px)",
+      "kind": "layout",
+      "notes": "Uncombined: tab \"shelf\" → ShelfPanel, otherwise StashesPanel alone.",
+      "source": "src/features/vcs/CommitView.tsx:172-188"
+    },
+    {
+      "area": "Tabs / structure",
+      "item": "Tab count badge styling: styles.count color var(--fg-subtle), font-size var(--fs-tiny), rendered as trailing element after the label",
+      "kind": "decoration",
+      "notes": "",
+      "source": "src/features/vcs/CommitView.tsx:103-111; src/features/vcs/CommitView.module.css:7-10"
+    },
+    {
+      "area": "IPC",
+      "item": "vcs_stashes(repo: Option<PathBuf>) -> Vec<Stash{index:u32,message:String,timeMs:f64}>",
+      "kind": "ipc",
+      "notes": "Command fn names = Tauri IPC channel names (src-tauri/src/commands/vcs.rs); bindings.ts wrappers call invoke with camelCase args {repo}.",
+      "source": "src-tauri/src/commands/vcs.rs:197; src/bindings.ts:224"
+    },
+    {
+      "area": "IPC",
+      "item": "vcs_stash_push(repo, message: Option<String>, include_untracked: bool, keep_index: bool) -> ()",
+      "kind": "ipc",
+      "notes": "JS: commands.vcsStashPush(repo, message, includeUntracked, keepIndex); args {repo, message, includeUntracked, keepIndex}. Recorded as \"Git stash\" local-history label (commands.rs:703).",
+      "source": "src-tauri/src/commands/vcs.rs:399-408; src/bindings.ts:260"
+    },
+    {
+      "area": "IPC",
+      "item": "vcs_stash_apply(repo, index: u32, pop: bool, reinstate_index: bool, branch: Option<String>) -> ()",
+      "kind": "ipc",
+      "notes": "branch=Some ⇒ stash_branch path, None ⇒ stash apply/pop; recorded as \"Git unstash\" (commands.rs:722-724). JS args {repo,index,pop,reinstateIndex,branch}.",
+      "source": "src-tauri/src/commands/vcs.rs:412-422; src/bindings.ts:261"
+    },
+    {
+      "area": "IPC",
+      "item": "vcs_stash_drop(repo, index: u32) -> ()",
+      "kind": "ipc",
+      "notes": "JS args {repo,index}. Drops stash@{index} without applying.",
+      "source": "src-tauri/src/commands/vcs.rs:426-433; src/bindings.ts:262"
+    },
+    {
+      "area": "Store / refresh",
+      "item": "useVcs state: stashes: Stash[], stashesLoaded: boolean; loadStashes() re-fetches vcsStashes(currentRepo()); refreshNow() fetches branch info + branches + stashes together and resets *_Loaded when the repo changes",
+      "kind": "state",
+      "notes": "Empty defaults stashes:[]/stashesLoaded:false; selecting another root clears them (store.ts:138).",
+      "source": "src/features/vcs/store.ts:45-46,68-69,196,223,256-260"
+    },
+    {
+      "area": "Progress / notifications",
+      "item": "runOp progress + balloon titles: \"Stash changes\" / success \"Changes stashed\"; \"Apply stash@{i}\" / \"Applied stash@{i}\"; \"Pop stash@{i}\" / \"Unstashed stash@{i}\"; \"Unstash stash@{i} as branch <b>\" / \"Unstashed stash@{i} on branch <b>\"; \"Drop stash@{i}\" / \"Dropped stash@{i}\"",
+      "kind": "notification",
+      "notes": "group \"vcs\", level info on success. zh: 储藏更改 / 已储藏更改 / 应用 {ref} / 已应用 {ref} / 弹出 {ref} / 已取消储藏 {ref} / 将 {ref} 取消储藏为分支 {branch} / 已在分支 {branch} 上取消储藏 {ref} / 已删除 {ref} (text/zh.json:2782-2787, 1881-1884).",
+      "source": "src/features/vcs/changeOps.tsx:318-321,389-396,502-503; src/features/vcs/ops.ts:75-83"
+    },
+    {
+      "area": "Conflict side-effect",
+      "item": "Conflicts left by an apply/pop get sides.operation = \"unstash\" (banner/diff labels treat it specially)",
+      "kind": "behavior",
+      "notes": "Rust: ops.rs:60-64 sets Some(\"unstash\") when conflicts exist with no merge/rebase in progress; frontend conflictBanner/conflicts switch on \"unstash\" (conflicts.ts:145).",
+      "source": "crates/ide-vcs/src/ops.rs:60-64; src/features/vcs/conflicts.ts:145"
+    }
+  ],
+  "screen": "GitRune — Commit/Git tool window \"Stash\" tab (StashesPanel) + Stash Changes… / Unstash Changes… dialogs + Drop Stash confirmation (branch rune-v5)"
+}

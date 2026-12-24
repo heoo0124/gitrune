@@ -1,0 +1,791 @@
+{
+  "screen": "Git tool window › Log tab — three-pane horizontal layout: Branches pane | (FilterBar + commit list with lane graph) | Details (changed-files tree + commit message), plus Graph Options / View Options popups and the commit context menu.",
+  "items": [
+    {
+      "area": "Window/tabs",
+      "item": "Tool window: id \"git\", title \"Git\", icon \"toolwindow-git\" (= ide/toolWindow.git? resolved name only), lazy component GitToolWindow",
+      "kind": "container",
+      "source": "src/features/vcs/index.ts:254-260"
+    },
+    {
+      "area": "Window/tabs",
+      "item": "Content tab strip order: [Local Changes, Shelf, Stash] (only when commit interface is modal, i.e. !vcs.commit.nonModal) → Log → closable per-file/per-branch log tabs → Console → Worktrees",
+      "kind": "tab-bar",
+      "source": "src/features/vcs/gitTabs.ts:53-63; src/features/vcs/GitLog.tsx:154-183",
+      "notes": "Labels verbatim: \"Local Changes\", \"Shelf\", \"Stash\", \"Stashes and Shelves\" (when vcs.git.combineStashAndShelf), \"Log\", \"Console\", \"Worktrees\". Extra tabs titled `History: <basename>` or `Log: <target>` (gitTabs.ts:44). Closable flag only on extra tabs; count badge for shelf/stash tabs. Tabs variant=\"compact\", aria-label \"Git\" (GitLog.tsx:172-181)."
+    },
+    {
+      "area": "Window/tabs",
+      "item": "Empty state when no repo: EmptyState title \"Version control is not configured\", body \"The project is not a Git repository.\"",
+      "kind": "empty-state",
+      "source": "src/features/vcs/GitLog.tsx:189-194"
+    },
+    {
+      "area": "Layout",
+      "item": "Log view = horizontal SplitGroup id \"git-log\" (with Branches) / \"git-log-no-branches\" (without); remounted on toggle so each layout keeps its sizes",
+      "kind": "split",
+      "source": "src/features/vcs/GitLog.tsx:316-347"
+    },
+    {
+      "area": "Layout",
+      "item": "Pane sizes: Branches id=\"branches\" defaultSize 18%, minSize 120px; Commits id=\"commits\" defaultSize 54%, minSize 25%; Details id=\"details\" defaultSize 28%, minSize 15%; SplitHandle between each",
+      "kind": "metrics",
+      "source": "src/features/vcs/GitLog.tsx:326-344"
+    },
+    {
+      "area": "Layout",
+      "item": "Branches pane hidden when option showBranches=false; Details pane hidden when showDetails=false",
+      "kind": "visibility-rule",
+      "source": "src/features/vcs/GitLog.tsx:324,338"
+    },
+    {
+      "area": "Layout",
+      "item": "Commit row metrics: ROW = 26px height, LANE = 14px lane width (x(lane) = LANE/2 + lane*LANE)",
+      "kind": "metrics",
+      "source": "src/features/vcs/GitLog.tsx:128-129, 2198-2200; GitLog.module.css:176-189"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Vertical toolbar (role=toolbar aria-orientation=vertical aria-label \"Branches\") with buttons top→bottom: \"Hide Branches\" (icon chevron-left = general/collapse? resolved: icons.tsx:212 \"chevron-left\") action vcs.log.showBranches; \"New Branch…\" (icon plus=general/add) action vcs.log.branches.new; \"Update Selected\" (icon git-pull=vcs/update) action vcs.log.branches.update; \"Delete Branch\" (icon trash=general/delete) action vcs.log.branches.delete; \"Navigate Log to Selected Branch\" (icon locate=general/locate) action vcs.log.branches.navigate; \"Add to Favorites\"/\"Remove from Favorites\" (icons star=openidea/vcs/favorite, star-outline=openidea/vcs/notFavorite) action vcs.log.branches.toggleFavorite; \"Fetch\" (icon git-fetch=vcs/fetch) action vcs.fetch; \"Refresh\" (icon refresh=general/refresh)",
+      "kind": "toolbar",
+      "source": "src/features/vcs/GitLog.tsx:487-534; icons.tsx:212,214,230,266,273,423-425,447-450",
+      "notes": "All size=\"small\". All except Hide Branches/Refresh are hidden when the log is readOnly (external repo). Disabled rules: Update disabled unless canUpdateBranch (local, current or has upstream) — logPaneActions.ts:58-60; Delete disabled unless some selected target canDeleteBranch (has branch && !branch.current) — branchOps.ts:448-450; Navigate disabled when no selection; favorite disabled when selection is not a branch. Refresh calls loadBranches() normally, reloadLog({preserve:true}) when readOnly."
+    },
+    {
+      "area": "Branches pane",
+      "item": "Toolbar column style: width auto/flex none, gap 2px, padding 4px 2px, border-right 1px solid var(--border)",
+      "kind": "metrics",
+      "source": "src/features/vcs/GitLog.module.css:33-41"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Search field: placeholder \"Branch or tag\", aria-label \"Filter branches and tags\", flex:1 min-width 60px in a 32px bar; filters tree case-insensitively by full name containment, keeps folders, drops the HEAD node; while searching every group is force-expanded",
+      "kind": "filter",
+      "source": "src/features/vcs/GitLog.tsx:536-544,429; GitLog.module.css:48-61; src/features/vcs/branches.ts:453-462"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Tree row: chevron (icons chevron-right/chevron-down, 16px) + icon 16px + label + trailing detail; row height = Tree default 24px (themeable)",
+      "kind": "row",
+      "source": "src/ui/Tree.tsx:39,331,727-757"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Group/root nodes: \"HEAD (Current Branch)\" (kind head, ref HEAD) → \"Local\" → \"Remote\" (one child per remote name, e.g. \"origin\") → \"Tags\"; names containing / nest into folder nodes (feat › x); single-repo layout; multi-repo inserts a per-repository node inside each group",
+      "kind": "tree-model",
+      "source": "src/features/vcs/branches.ts:316-400, 403-437"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Node icons: head→\"commit\" (vcs/commit), tag→\"tag\" (openidea/vcs/tag), current branch→\"current-branch\" (openidea/vcs/currentBranch), favorite branch→\"star\", other branch→\"branch\" (general/vcs), folder/remote/repository→\"folder\" (nodes/folder)",
+      "kind": "icon-map",
+      "source": "src/features/vcs/GitLog.tsx:560-572; icons.tsx:35,214,419,422,447-450"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Node label is tx()'d only for kind head/group; branch/tag/remote/repository labels render verbatim",
+      "kind": "format",
+      "source": "src/features/vcs/GitLog.tsx:549"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Row trailing detail: shown only when branch is current OR ahead>0 OR behind>0; renders tx(\"current\") then BranchSync = up to 2 chips (behind first, then ahead), each = icon 12px + count; icons vcs-incoming (vcs/changesUpdate@12x12) / vcs-outgoing (vcs/changesPush@12x12); aria-label/title \"{count} incoming commits\" / \"{count} outgoing commits\"; nothing rendered when both counts <=0",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:352-362; src/features/vcs/BranchSync.tsx:15-40; icons.tsx:427-428"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Default expanded: all folder/group keys + \"g:local\" + \"g:remote\" + each remote node + the folders on the path to the current branch",
+      "kind": "behavior",
+      "source": "src/features/vcs/GitLog.tsx:552-558; branches.ts:440-450,465-467"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Click selects only; double-click or Enter (or F4/Cmd+Down) sets the Branch filter to the clicked ref — or to every selected ref in the same repository; also scopes filters.repositories",
+      "kind": "interaction",
+      "source": "src/features/vcs/GitLog.tsx:576-582; src/ui/Tree.tsx:105,498-502,562-565,723-725"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Ctrl/Cmd+C copies the full ref names of the selection joined by newline (skips inputs; Alt/Shift excluded)",
+      "kind": "shortcut",
+      "source": "src/features/vcs/GitLog.tsx:475-484"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Context menu — readOnly log: \"Show in Git Log\", \"Copy\"; otherwise branch node → branchMenu (acts on whole selection when right-clicked row is selected), tag node → tagMenu, remote/group-remote node → REMOTES_MENU = single item \"Manage Remotes…\" (action vcs.manageRemotes)",
+      "kind": "context-menu",
+      "source": "src/features/vcs/GitLog.tsx:583-617,634"
+    },
+    {
+      "area": "Branches pane",
+      "item": "branchMenu items (local branch, not current): \"Checkout\"; `New Branch from '{name}'…`; `Checkout and Rebase onto '{cur}'` (only when a current branch exists); sep; `Compare with '{cur}'` (icon diff); \"Show Diff with Working Tree\"; \"Show History\" (icon history); sep; `Rebase '{cur}' onto '{name}'`; `Merge '{name}' into '{cur}'`; remote-only: `Pull into '{cur}' Using Rebase`, `Pull into '{cur}' Using Merge`; local-only: sep, \"Update\" (icon git-pull, disabled unless b.upstream), \"Push…\" (icon git-push); sep; \"Rename…\" (local only); \"Add to Favorites\"/\"Remove from Favorites\" (icon star); \"Delete\" (danger, icon trash)",
+      "kind": "context-menu",
+      "source": "src/features/vcs/branchMenu.ts:51-126"
+    },
+    {
+      "area": "Branches pane",
+      "item": "branchMenu items (current branch): `New Branch from '{name}'…`; sep; \"Update\" (icon git-pull → action vcs.update); \"Push…\" (icon git-push → action vcs.push); sep; \"Rename…\"; favorites; \"Show History\"",
+      "kind": "context-menu",
+      "source": "src/features/vcs/branchMenu.ts:74-85"
+    },
+    {
+      "area": "Branches pane",
+      "item": "tagMenu items: \"Checkout\"; `New Branch from '{tag}'…`; sep; \"Compare with Current\" (icon diff); \"Show Diff with Working Tree\"; \"Show History\" (icon history); one \"Push to {remote}\" (icon git-push) per known remote; sep; \"Delete\" (danger, icon trash)",
+      "kind": "context-menu",
+      "source": "src/features/vcs/branchMenu.ts:129-148"
+    },
+    {
+      "area": "Branches pane",
+      "item": "In multi-repo logs every context-menu entry (except \"Delete\") is wrapped so it focuses that repository first; \"Delete\" keeps the pane's own multi-selection scoping",
+      "kind": "behavior",
+      "source": "src/features/vcs/GitLog.tsx:609-613; branchMenu.ts:184-205"
+    },
+    {
+      "area": "Branches pane",
+      "item": "Empty search result text: \"No matching branches\"",
+      "kind": "empty-state",
+      "source": "src/features/vcs/GitLog.tsx:618-624"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Bar: role=\"toolbar\", aria-label \"Log filters\", height 32px, gap 4px, padding 0 8px 0 6px, overflow hidden",
+      "kind": "metrics",
+      "source": "src/features/vcs/GitLog.tsx:914; GitLog.module.css:48-57,77-82"
+    },
+    {
+      "area": "Filter bar",
+      "item": "\"Show Branches\" icon button (icon chevron-right) rendered only when showBranches is off; action vcs.log.showBranches",
+      "kind": "toolbar",
+      "source": "src/features/vcs/GitLog.tsx:915-917"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Text filter: SearchField placeholder \"Text or hash\", aria-label \"Filter by message\", flex 0 1 260px / min-width 100px; debounced 300ms into filters.text; embedded toggles: \"Regex\" (icon regex = inline/regex) bound to filters.regex, \"Match Case\" (icon case = inline/matchCase) bound to filters.matchCase; renders an \"Clear\" (icon close) button when non-empty",
+      "kind": "filter",
+      "source": "src/features/vcs/GitLog.tsx:918-940,762-766; GitLog.module.css:83-86; src/ui/Input.tsx:250-274; icons.tsx:213,221-222"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Filter chips (left→right): \"Repository\" (only when >1 repository), \"Branch\", \"User\", \"Date\", \"Paths\". Rendered as: label text; when a value is set → `{Label}: {value}` with the value in --fg-strong plus a clear button (icon close, aria-label `Clear {Label} filter`); when unset → label + chevron-down (12px)",
+      "kind": "filter",
+      "source": "src/features/vcs/GitLog.tsx:864-911,671-698; GitLog.module.css:99-141"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Chip value formats: Repository = repo names joined \", \"; Branch = filters.range or branches joined \", \"; User = authors joined \", \"; Date = filters.date.label; Paths = each path made relative to the repo root (relTo) joined \", \", else the single path, else \".\"",
+      "kind": "format",
+      "source": "src/features/vcs/GitLog.tsx:868-910; src/features/vcs/model.ts:81-83"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Overflow: chips that do not fit are visibility:hidden + inert and collected behind a \"More Filters\" button (icon chevron-right, aria-haspopup=menu); its menu labels are `{Label}: {value}` or the bare label",
+      "kind": "behavior",
+      "source": "src/features/vcs/GitLog.tsx:737-753,941-963; GitLog.module.css:96-98"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Branch chip opens BranchFilterPopup anchored to the chip: popup width 360px, aria-label \"Filter by Branch\", SearchField placeholder/aria \"Search branches\" (autofocus, variant bare), list rows 24px tall capped at 320px (min 3 rows), sections \"Local\" / \"Remote\", first row \"HEAD (Current Branch)\"; each row = icon 14px (current-branch when current, colored --accent; else branch, colored --fg-subtle) + fuzzy-highlighted name (tone accent) + check icon 14px (actions/checked) when already in the filter; footer button \"Select…\"; empty text \"No matching branches\"",
+      "kind": "popup",
+      "source": "src/features/vcs/BranchFilterPopup.tsx:16-32,71-138; GitLog.module.css:546-611; icons.tsx:216,450"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Branch \"Select…\" opens chooseMany dialog titled \"Filter by Branch\", options = HEAD + branch names + recent branch values + recent range values, free-text label \"Branches, patterns, exclusions or ranges (comma-separated):\", buttons OK/Cancel, plus a \"Filter\" search Input above the checkbox list (width 420)",
+      "kind": "dialog",
+      "source": "src/features/vcs/GitLog.tsx:770-786; src/features/vcs/dialogs.tsx:169-245"
+    },
+    {
+      "area": "Filter bar",
+      "item": "User menu: recent author-sets first, then \"me\" (checked when filters include ME), separator, up to 30 author entries `Name <email>` (sorted locale-compare, union with vcs_log_users), separator, \"Select…\" → chooseMany title \"Filter by User\", options [\"me\", ...authors], customLabel \"Other names or emails (comma-separated):\"",
+      "kind": "popup",
+      "source": "src/features/vcs/GitLog.tsx:788-824; logStore.ts:28",
+      "ipc": "vcs_log_users"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Date menu: recent ranges, then \"Last 24 Hours\" / \"Last 7 Days\" / \"Last 30 Days\" / \"Last Year\" (checked state compared on label), separator, \"Select…\" → DateRangeDialog title \"Filter by Date\" with <input type=date> fields labelled \"From:\" and \"To:\", errors \"Choose a start or end date\" / \"The start date is after the end date\", width 360, OK/Cancel",
+      "kind": "popup",
+      "source": "src/features/vcs/GitLog.tsx:652-657,826-844; src/features/vcs/dialogs.tsx:255-313"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Custom range label format: both bounds `YYYY-MM-DD – YYYY-MM-DD` (end = chosen To minus 1 day, before is exclusive); after only `after YYYY-MM-DD`; before only `until YYYY-MM-DD`",
+      "kind": "format",
+      "source": "src/features/vcs/logStore.ts:151-161"
+    },
+    {
+      "area": "Filter bar",
+      "item": "Paths menu: recent path-sets (joined \", \"), then \"Select Folders…\" → PathFilterDialog title \"Filter by Paths\" (width 560): lazy Tree of repository roots with Checkbox per node (aria-label \"Files and folders\"), a scrollable list of checked paths, an Input placeholder/aria \"Additional absolute path\", error \"Choose an absolute path inside a selected repository.\", buttons OK/Cancel",
+      "kind": "popup",
+      "source": "src/features/vcs/GitLog.tsx:846-862; src/features/vcs/PathFilterDialog.tsx:15-137"
+    },
+    {
+      "area": "Filter bar",
+      "item": "\"Bookmarked Commits\" icon button (icon bookmark = bookmarks/bookmark); disabled when no bookmarks; menu labels are each bookmark's summary, action jumps to that ref",
+      "kind": "toolbar",
+      "source": "src/features/vcs/GitLog.tsx:978-995; icons.tsx:348"
+    },
+    {
+      "area": "Filter bar",
+      "item": "\"Open Another Log Tab\" (icon plus) menu: \"In Tool Window\", \"In Editor\", \"External Repository…\" — new tabs are titled `Log N`",
+      "kind": "toolbar",
+      "source": "src/features/vcs/GitLog.tsx:996-1017; logStore.ts:403-466"
+    },
+    {
+      "area": "Filter bar",
+      "item": "\"Recent Filters\" (icon clock = general/history) menu: last 10 filter sets, label = non-empty of [range, branches, authors, text, path, paths, date label] joined by \" · \", else \"All commits\"",
+      "kind": "toolbar",
+      "source": "src/features/vcs/GitLog.tsx:1018-1042; logStore.ts:688-697; icons.tsx:290"
+    },
+    {
+      "area": "Filter bar",
+      "item": "\"Refresh\" (icon refresh) → reloadLog({preserve:true}); \"Graph Options\" (icon sort = objectBrowser/sortAlphabetically, aria-haspopup=menu); \"View Options\" (icon eye = general/show, aria-haspopup=menu); \"Go to Hash/Branch/Tag\" (icon search = general/search, action vcs.log.goToRef)",
+      "kind": "toolbar",
+      "source": "src/features/vcs/GitLog.tsx:1043-1058; icons.tsx:219,257,269; GitLog.module.css:1018-1057"
+    },
+    {
+      "area": "Filter bar",
+      "item": "\"Go to Hash/Branch/Tag\" action opens a revision chooser titled \"Go to Hash/Branch/Tag\" with placeholder \"Enter hash or branch/tag name\" (tags listed); failure notification `'X' was not found in the log`",
+      "kind": "action",
+      "source": "src/features/vcs/historyActions.tsx:255-274",
+      "shortcut": "Win/Linux Ctrl+F, macOS Meta+F (intellij-windows.ts:317, intellij-macos.ts:319)",
+      "ipc": "vcs_log"
+    },
+    {
+      "area": "Commit list",
+      "item": "Container: role=\"listbox\", aria-label \"Commits\", aria-multiselectable, aria-activedescendant `commit-<scope>-<index>`, tabIndex 0, native scrollbar hidden + custom Scrollbar sibling; virtualized (estimateSize 26, overscan 8, scrollMargin 26)",
+      "kind": "list",
+      "source": "src/features/vcs/GitLog.tsx:1697-1735,1419-1425"
+    },
+    {
+      "area": "Commit list",
+      "item": "Cell order in a row: [Repository] then columnSequence([...columnOrder, builtins]) where the flexible \"Commit\" (subject) column leads until the user drags it: graph + bookmark glyph + refs (left if refsOnLeft) + subject + refs; then author / date / hash / signature / github-checks in persisted order",
+      "kind": "row-fields",
+      "source": "src/features/vcs/GitLog.tsx:2096-2186,1788-1793"
+    },
+    {
+      "area": "Commit list",
+      "item": "Repository column: rendered only when showRepository && roots.length>1 && the commit has a repo; text = repoName(root) (path relative to project root, else folder name); title = full root; flex 0 0 100px, color --fg-secondary",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:2159-2163; GitLog.module.css:626-632; src/features/vcs/store.ts:95-97; model.ts:98-101"
+    },
+    {
+      "area": "Commit list",
+      "item": "Author column: id \"author\", title \"Author\", default width 130px, text = commit.author, cell title `author <email>`, muted (--fg-subtle) except bold --fg when Highlight › My Commits matches",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:1266,2174-2178; GitLog.module.css:260-265,277-280; model.ts:246-247? (see css .mine)"
+    },
+    {
+      "area": "Commit list",
+      "item": "Date column: id \"date\", title \"Date\", default width 120px, text = formatTime(opts.commitTimestamp ? (commitTimeMs ?? timeMs) : timeMs) — pretty relative format",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:1267-1275; src/platform/dateFormat.ts:78-91"
+    },
+    {
+      "area": "Commit list",
+      "item": "Relative-date formats (default pretty=true): <1min \"Moments ago\"; <60min \"{N} min ago\"; same day \"Today {HH:mm}\"; previous day \"Yesterday {HH:mm}\"; older = formatDay. formatDay: pattern override (default \"dd.MM.yyyy\") or Intl short date; clock = 2-digit locale time, or HH:mm when override+24h, else \"h:mm AM/PM\". Non-pretty mode: \"{day} {clock}\". Empty string when time is null",
+      "kind": "format",
+      "source": "src/platform/dateFormat.ts:18-23,47-91; src/features/vcs/model.ts:116-118"
+    },
+    {
+      "area": "Commit list",
+      "item": "Hash column: id \"hash\", title \"Hash\", default width 72px, text = commit.shortId, class .hash (font-family var(--font-mono))",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:1277,2175; GitLog.module.css:272-276,478-480"
+    },
+    {
+      "area": "Commit list",
+      "item": "Signature column: id \"signature\", title \"Signature\", default width 100px, text = signatureLabel(details.signature) — \"Verified\" (G), \"Good signature with unknown trust\" (U), \"Bad signature\" (B), \"Could not verify\" (E/N? default), \"Unsigned\" (N), \"Expired signature\" (X), \"Expired signing key\" (Y), \"Revoked signing key\" (R); shows \"Loading…\" before details arrive and \"Could not verify\" on error; title = signer\\nkey\\nfingerprint",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:1278-1280,2851-2875",
+      "ipc": "vcs_log_details_batch"
+    },
+    {
+      "area": "Commit list",
+      "item": "GitHub Commit Checks column: id \"github-checks\", title \"GitHub Commit Checks\", default width 44px; per row an icon-only button whose title/aria = \"Checks passed\" | \"Checks failed\" | \"Checks in progress…\", opens a check-details chooser popup (error text \"Could not load commit checks\"); skipped for readOnly commits",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:1281-1293; src/features/github/LogCommitChecks.tsx:12-18,92-140; src/platform/locales/text/en.json:49-51"
+    },
+    {
+      "area": "Commit list",
+      "item": "Subject cell: graph SVG, then bookmark glyph (icon bookmark, 12px) when the commit is bookmarked, then refs, then subject (flex 0 1 auto, ellipsis, --fg) rendered through IssueText (issue ids become <a> links colored --link/--link-hover using Settings › Version Control › Issue Navigation patterns), then refs again when refsOnLeft is off; head row subject is bold (600), merge row subject (--parents>1 && highlightMerges) is --fg-subtle",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:2096-2142,2068; GitLog.module.css:250-296; src/features/vcs/issueLinks.tsx:52-73"
+    },
+    {
+      "area": "Commit list",
+      "item": "Subject hover tooltip: Popup role=\"tooltip\" (no focus steal) after TOOLTIP_DELAY=600ms, hides 120ms after leave or on scroll; content = full CommitMessage block; box width min(520px, 100vw-32px), max-height 60vh, padding 12px, user-selectable",
+      "kind": "popup",
+      "source": "src/features/vcs/GitLog.tsx:2070-2086,2128-2140; GitLog.module.css:426-433; src/ui/Tooltip.tsx:13"
+    },
+    {
+      "area": "Commit list",
+      "item": "Reference badges: pill-less inline spans, gap 8px, container max-width 50% / min-width 11px, margin-left auto (refsLeft disables the auto margin); each badge = 11x11 tag-shaped glyph masked in the badge color (inline SVG data URI in CSS) + text, gap 4px, max-width 180px, ellipsis, font-size --fs-ui, base color --fg-secondary; kinds: head --warning, local --vcs-added, remote --syn-annotation, tag --fg-subtle; title = full ref list",
+      "kind": "row-field",
+      "source": "src/features/vcs/GitLog.tsx:2352-2384; GitLog.module.css:303-351"
+    },
+    {
+      "area": "Commit list",
+      "item": "Badge content rules (refLabels): tag refs (\"tag: v1\") strip the prefix; \"HEAD\" badge is emitted only when Compact References View is off or it is the only ref; a local branch absorbs its remote-tracking branches, rendering `origin & main` (multiple remotes: `origin, upstream & main`) with title \"main, origin/main\"; non-absorbed remotes render as their full name; with Tag Names off all tags collapse into one empty-text badge whose title is the comma-joined tag names; a ref is remote if the repo's remote-branch set says so, else if it contains \"/\"",
+      "kind": "format",
+      "source": "src/features/vcs/logOptions.ts:137-182"
+    },
+    {
+      "area": "Commit list",
+      "item": "Row states: base transparent; .currentBranch tint background var(--bg-log-current-branch) (Highlight › Current Branch, only for commits reachable from HEAD and only when the log is not filtered solely to HEAD/current branch); hover var(--bg-tree-hover); selected var(--bg-tree-selected-inactive), or var(--bg-tree-selected) when the list has focus; rows are absolutely positioned, white-space nowrap, gap 8px, padding 0 8px, cursor default, font-size --fs-ui",
+      "kind": "styling",
+      "source": "src/features/vcs/GitLog.module.css:176-249; GitLog.tsx:1384-1395,2143-2148"
+    },
+    {
+      "area": "Commit list",
+      "item": "Mouse selection: left click selects only; Shift+click extends the range over visible rows keeping the anchor first; Ctrl/Cmd+click toggles; right-click selects the row only if it is not already part of the selection; shift mousedown prevents text selection",
+      "kind": "interaction",
+      "source": "src/features/vcs/GitLog.tsx:1447-1454,2150-2153; logStore.ts:1047-1080"
+    },
+    {
+      "area": "Commit list",
+      "item": "Double-click: commit rows define no double-click action (only context menu + keyboard); Branches tree and Changed-files tree DO activate on double-click / Enter",
+      "kind": "interaction",
+      "source": "src/features/vcs/GitLog.tsx:2144-2157 (row has no onDoubleClick), 576-582, 2696; src/ui/Tree.tsx:723-725"
+    },
+    {
+      "area": "Commit list",
+      "item": "Column headers row (opt-in showColumnHeaders): sticky top row, background --bg-app, border-bottom --border, labels --fg-subtle, plus a \"Repository\" header when multi-root; headers are pointer-drag reorderable (4px threshold, drop indicator = inset 2px --accent on the near edge), resizable via a 6px col-resize strip (clamped 40..800, aria-valuemin/max/now, label `Resize {Column} column`), keyboard: Arrow = ±10px, Alt+Arrow = move column",
+      "kind": "table-header",
+      "source": "src/features/vcs/GitLog.tsx:1794-2004; GitLog.module.css:190-233"
+    },
+    {
+      "area": "Commit list",
+      "item": "Column header context menu: \"Move Left\" (disabled for first), \"Move Right\" (disabled for last), \"Reset Width\" (absent for the Commit/subject column)",
+      "kind": "context-menu",
+      "source": "src/features/vcs/GitLog.tsx:1943-1958"
+    },
+    {
+      "area": "Commit list",
+      "item": "Column titles rendered through tx(): \"Repository\", \"Commit\", \"Author\", \"Date\", \"Hash\", \"Signature\", \"GitHub Commit Checks\"",
+      "kind": "i18n",
+      "source": "src/features/vcs/GitLog.tsx:1788,1817,1960; 1266-1286"
+    },
+    {
+      "area": "Commit list",
+      "item": "Above the list: \"Load Newer Commits\" button shown only when some commit has logPosition>0, disabled while loading → loadNewer(); speed-search overlay chip (top 4px/right 8px, --bg-popup, border) showing the typed query; error banner role=\"alert\" (replaces the whole list when no commits loaded)",
+      "kind": "list-chrome",
+      "source": "src/features/vcs/GitLog.tsx:1680-1696,1551; GitLog.module.css:158-167,352-356"
+    },
+    {
+      "area": "Commit list",
+      "item": "Loading row: Spinner size 12 + \"Loading…\" in --fg-subtle, appended while more pages exist",
+      "kind": "list-chrome",
+      "source": "src/features/vcs/GitLog.tsx:1736-1746"
+    },
+    {
+      "area": "Commit list",
+      "item": "Empty messages: with a HEAD commit \"No commits match the filters\", otherwise \"No commits yet\" (only when done and not loading)",
+      "kind": "empty-state",
+      "source": "src/features/vcs/GitLog.tsx:1732-1734"
+    },
+    {
+      "area": "Commit list",
+      "item": "Paging: PAGE = 300 commits per request; next page requested when the last rendered row is within PAGE of the end; on row-set change the first surviving visible commit keeps its pixel offset; reveal scrolls the selection to center",
+      "kind": "behavior",
+      "source": "src/features/vcs/GitLog.tsx:1404-1443; logStore.ts:106,803-850",
+      "ipc": "vcs_log (+ cancel_request on reload)"
+    },
+    {
+      "area": "Commit list",
+      "item": "Copy (Ctrl/Cmd+C) with no text selection writes TSV per selected commit: summary, refs joined \" \", [repo], then each visible column's string cell; also MIME application/x-openidea-vcs-commits = {version:1, commits:[{root,hash}]}",
+      "kind": "interaction",
+      "source": "src/features/vcs/GitLog.tsx:1707-1729"
+    },
+    {
+      "area": "Commit list",
+      "item": "Speed search: plain typing (no Ctrl/Meta/Alt), Backspace edits, Escape clears, 1500ms idle timeout; matches visible-column text (summary, refs, [repo], [author], [date], [hash]) case-insensitively per whitespace word as a subsequence; F3/Enter repeat (Shift+F3 reverse); after 2 chars with no visible hit it queries the backend per repo (limit 1, summaryOnly, searchFields = author/hash per visible columns) and jumps there",
+      "kind": "interaction",
+      "source": "src/features/vcs/GitLog.tsx:1478-1526; src/features/vcs/logSearch.ts:6-44",
+      "ipc": "vcs_log"
+    },
+    {
+      "area": "Commit list",
+      "item": "Keyboard (list): ArrowUp/Down ±1 row; PageUp/PageDown ±20 rows; Home/End first/last; Shift extends selection; ArrowLeft = Go to Child Commit, ArrowRight = Go to Parent Commit (no modifiers)",
+      "kind": "shortcut",
+      "source": "src/features/vcs/GitLog.tsx:1528-1548"
+    },
+    {
+      "area": "Commit list",
+      "item": "Go to Parent / Go to Child select the neighbour, asking via a dialog when ambiguous: titles \"Select Parent Commit\", \"Select Child Commit\", \"Select Repository Commit\" — a 520px Dialog with SearchField placeholder \"Search commits\" and a 26px-row list rendering `{shortId}  {summary} — {author}`",
+      "kind": "dialog",
+      "source": "src/features/vcs/logStore.ts:1146-1169,1245-1252; src/features/vcs/CommitChooser.tsx:7-48"
+    },
+    {
+      "area": "Graph",
+      "item": "Per-row SVG: width = row.width * 14, height 26, class .graph (fill none, stroke-width 1.6, overflow visible), aria-label \"Commit graph\", mouseleave clears hover; draws `up` segments (top half: y 0→13) then `down` (bottom half: y 13→26); lane change drawn as one straight diagonal (M..L..), with mid-lane x offsets so lines join across rows",
+      "kind": "graphics",
+      "source": "src/features/vcs/GitLog.tsx:2202-2311; graph.ts:544-574; GitLog.module.css:297-302"
+    },
+    {
+      "area": "Graph",
+      "item": "Lane colors: cycle of 8 CSS tokens — var(--accent), var(--vcs-added), var(--vcs-modified), var(--syn-annotation), var(--syn-number), var(--syn-string), var(--syn-type), var(--danger); a commit's color is an FNV-1a hash of its ref \"owner\" when refs are known, else a sequential index",
+      "kind": "color",
+      "source": "src/features/vcs/graph.ts:85-101,577-588"
+    },
+    {
+      "area": "Graph",
+      "item": "Stroke: normal 1.4, highlighted/hovered edge 2.8; strokeLinecap square (butt when dashed); dashed segments strokeDasharray \"2 2\" (marks collapsed/filtered runs)",
+      "kind": "graphics",
+      "source": "src/features/vcs/GitLog.tsx:2239-2249"
+    },
+    {
+      "area": "Graph",
+      "item": "Node: hit circle r=8 transparent at (x(lane), 13); dot r=3.8, r=5 for HEAD, r=6 when highlighted; HEAD = fill var(--log-row-bg, var(--bg-app)) + stroke laneColor 1.5 + inner r=2.5 filled dot; plain nodes filled laneColor, no stroke",
+      "kind": "graphics",
+      "source": "src/features/vcs/GitLog.tsx:2330-2341"
+    },
+    {
+      "area": "Graph",
+      "item": "Long-edge arrows (Show Long Edges off): straight runs ≥30 rows are elided leaving 2 rows at each end, ends closed by a 3px-wide, 4px-deep chevron (`M{x-3} {y∓4}L{x} {y}L{x+3} {y∓4}`); shallow/unloaded boundary parents also get a down arrow",
+      "kind": "graphics",
+      "source": "src/features/vcs/graph.ts:455-513,199-202; GitLog.tsx:2238,2346-2350"
+    },
+    {
+      "area": "Graph",
+      "item": "Edge hit target: invisible stroke width 10 (pointer-events stroke), role=button + tabIndex 0 when actionable, aria-label + <title> = one of: \"Shallow history boundary\", the target commit's title, \"Expand this fragment\", \"Collapse this fragment\"",
+      "kind": "accessibility",
+      "source": "src/features/vcs/GitLog.tsx:2250-2299"
+    },
+    {
+      "area": "Graph",
+      "item": "Edge/node title format for a loaded target: `{shortId} {summary} — {author}`; for an unloaded one: \"Commit is outside the loaded history · {8-char id}\" (lazily replaced by `{8-char id} {first message line}` once details load)",
+      "kind": "format",
+      "source": "src/features/vcs/GitLog.tsx:1467-1476,1649-1668",
+      "ipc": "vcs_log_details_batch"
+    },
+    {
+      "area": "Graph",
+      "item": "Click node = collapse/expand this branch (aria-label \"Collapse or expand this branch\"); click dashed edge = expand fragment, click solid edge = collapse that linear fragment; keyboard Enter/Space do the same; mousedown on edges stops propagation so it never changes the selection",
+      "kind": "interaction",
+      "source": "src/features/vcs/GitLog.tsx:2108-2110,2268-2294,2312-2328,1553-1646"
+    },
+    {
+      "area": "Graph",
+      "item": "Hover an edge/node → that branch fragment (or the single line plus the linear chain below it) is thickened; nodes in the set grow to r=6",
+      "kind": "interaction",
+      "source": "src/features/vcs/GitLog.tsx:1339-1371,1649-1668,2244"
+    },
+    {
+      "area": "Graph",
+      "item": "Edge kinds rendered: normal, filtered (dashed), collapsed (dashed, stands for hidden commits), shallow (shallow-clone boundary, arrow, not clickable to expand), unloaded (parent not yet loaded)",
+      "kind": "model",
+      "source": "src/features/vcs/graph.ts:7-27,145-162,239-259"
+    },
+    {
+      "area": "Graph",
+      "item": "While the virtualizer is scrolling, newly rendered rows drop their SVG hit targets (interactive=false) — visually identical, non-interactive",
+      "kind": "behavior",
+      "source": "src/features/vcs/GitLog.tsx:1772,2188-2196"
+    },
+    {
+      "area": "Context menu",
+      "item": "Commit context menu (single, writable commit) — order: Copy Revision Number (action vcs.log.copyRevision); \"Bookmark Commit\"/\"Remove Commit Bookmark\"; \"Copy Commit Message\"; Create Patch… (vcs.log.createPatch); Cherry-Pick (vcs.log.cherryPick); sep; Checkout Revision (vcs.log.checkoutRevision); \"Browse Repository at Revision\"; Compare with Local (vcs.log.compareWithLocal); sep; Reset Current Branch to Here… (vcs.log.resetToHere); Revert Commit (vcs.log.revert); Undo Commit… (vcs.log.undoCommit); sep; Edit Commit Message… (vcs.log.editMessage); Fixup… (vcs.log.fixup); Squash Into… (vcs.log.squashInto); Drop Commit (vcs.log.dropCommit); Interactively Rebase from Here… (vcs.log.interactiveRebase); Push All up to Here… (vcs.log.pushUpToHere) — these six disabled when the commit is already pushed; sep; branch sub-menus or the single fallback entry; New Branch… (vcs.log.newBranch); New Tag… (vcs.log.newTag); sep; \"Assign Mnemonic\"; Go to Child Commit (vcs.log.goToChild); Go to Parent Commit (vcs.log.goToParent, disabled when parents.length==0); sep; View in Browser (vcs.log.openInBrowser)",
+      "kind": "context-menu",
+      "source": "src/features/vcs/GitLog.tsx:1192-1230,2154-2157; historyActions.tsx:276-455",
+      "notes": "`{action}` menu entries take their label + shortcut + enablement from the action registry (Menu.tsx:80-91); titles verbatim from historyActions.tsx:278,287,294,301,308,316,331,338,346,354,362,369,376,384,392,403,410,418,426,434,442,450. Push-disabled rule: canPushHere requires a HEAD and either the commit is in the outgoing set (`@{u}..HEAD`) or no upstream is tracked. Branch sub-entries: one per non-current ref on the commit, labelled `Branch '{name}'` (catalog key \"Branch '{name}'\", text/en.json:63) with that branch's branchMenu nested; when none exist the single entry `Rebase '{head ?? \"HEAD\"}' onto Selected Commit` is used (disabled without a head); if there are more than 2 branch entries they are grouped under a \"Branches\" submenu."
+    },
+    {
+      "area": "Context menu",
+      "item": "Commit context menu (multi-selection, 2+ commits incl. the right-clicked one): Copy Revision Numbers (vcs.log.copyRevision relabelled); Create Patch…; Cherry-Pick; Compare Versions (only when exactly 2); sep; Revert Commits (vcs.log.revert relabelled); sep; Squash Commits… and Drop Commits (both disabled when any selected commit is pushed)",
+      "kind": "context-menu",
+      "source": "src/features/vcs/GitLog.tsx:1153-1167"
+    },
+    {
+      "area": "Context menu",
+      "item": "Commit context menu (readOnly / external repository log): Copy Revision Number; \"Copy Commit Message\"; \"Bookmark Commit\"/\"Remove Commit Bookmark\"; \"Assign Mnemonic\"; Go to Parent Commit; Go to Child Commit; \"Browse Repository at Revision\"",
+      "kind": "context-menu",
+      "source": "src/features/vcs/GitLog.tsx:1130-1145"
+    },
+    {
+      "area": "Context menu",
+      "item": "\"Browse Repository at Revision\" opens Dialog titled `Repository at {8-char rev}` (width 1000, height min(70vh,640px)): SearchField \"Search repository files\" (debounced 250ms via full file list), left Tree (30%) of `vcs_revision_children` with per-node context menu \"Open Revision in Editor\" (disabled for folders) / \"Copy Path\" / \"Show History\", right pane = path header + external-link button \"Open Revision in Editor\" + read-only CodeMirror of `vcs_file_at`; empty text \"Select a file to view its repository version\"",
+      "kind": "dialog",
+      "source": "src/features/vcs/RevisionBrowser.tsx:56-203",
+      "ipc": "vcs_revision_children, vcs_revision_files, vcs_file_at"
+    },
+    {
+      "area": "Details pane",
+      "item": "Structure: vertical SplitGroup id \"git-log-details\": SplitPanel id=\"files\" defaultSize 60% minSize 60px (changed files) | SplitHandle | SplitPanel id=\"message\" minSize 60px (message box: padding 10px 12px, border-top, user-selectable text). When diffPreview && diffLocation!=editor the whole thing nests in a SplitGroup id `git-log-preview-right|bottom` with panels \"changes\" 55% and \"preview\"",
+      "kind": "split",
+      "source": "src/features/vcs/GitLog.tsx:2614-2714,2716-2757; GitLog.module.css:417-425"
+    },
+    {
+      "area": "Details pane",
+      "item": "Empty details (no commit selected): EmptyState \"Select a commit to view changes\"; empty preview pane: \"Select a file to preview its changes\"",
+      "kind": "empty-state",
+      "source": "src/features/vcs/GitLog.tsx:2577-2584,2747-2751"
+    },
+    {
+      "area": "Details pane",
+      "item": "Files toolbar (role=toolbar aria-label \"Changed files\", 32px bar): \"Show Diff\" (icon diff=vcs/diff, action vcs.log.changes.showDiff, disabled with no selected files); \"Revert Selected Changes\" (icon revert=vcs/revert, action vcs.log.changes.revert, disabled when readOnly / nothing selected / files span >1 repo); \"View Options\" (icon eye, aria-haspopup=menu); parent-chooser button (only when !many && changesFromParents && parents>1); count text; line totals; \"Expand All\" (icon expand-all=general/expandAll) and \"Collapse All\" (icon collapse-all=general/collapseAll), both disabled when there are no directories",
+      "kind": "toolbar",
+      "source": "src/features/vcs/GitLog.tsx:2617-2672; icons.tsx:264-265,429-430"
+    },
+    {
+      "area": "Details pane",
+      "item": "Count label: fileCount = \"{n} file\" / \"{n} files\" (catalog `{n} file`/`{n} files`), plus ` in {N} commits` when several commits are selected; rendered only once files have loaded",
+      "kind": "format",
+      "source": "src/features/vcs/GitLog.tsx:2653-2656; src/features/vcs/model.ts:168-171"
+    },
+    {
+      "area": "Details pane",
+      "item": "Line totals chip: `+{added}` in --vcs-added and `−{removed}` (U+2212 minus sign) in --vcs-deleted, tabular numerals, gap 6px; aria-labels \"{N} line added\"/\"{N} lines added\" and \"{N} line deleted\"/\"{N} lines deleted\" (catalog keys exactly those, text/en.json:54-57); shown only when showLineStats and every file has counts",
+      "kind": "format",
+      "source": "src/features/vcs/GitLog.tsx:2954-2968,2498-2505; GitLog.module.css:402-416; src/platform/locales/text/en.json:53-57"
+    },
+    {
+      "area": "Details pane",
+      "item": "Files tree — grouped mode: buildFileTree by repo-relative path with single-child directory chains merged into one label (`src/app`), dirs first sorted by name then files; directory row = icon folder (nodes/folder, 16px) + name + file count (`{n} file`/`{n} files`) in --fg-subtle + summed LineStats; file row = file-type icon 16px (fileIconName) + name colored by kind + LineStats",
+      "kind": "tree",
+      "source": "src/features/vcs/GitLog.tsx:2695,2970-2994; src/features/vcs/fileTree.ts:15-70; icons.tsx:35,1071"
+    },
+    {
+      "area": "Details pane",
+      "item": "Files tree — flat mode (groupByDirectory off): sorted by file name then full path; each row adds a trailing muted directory part (dirName) after the name",
+      "kind": "tree",
+      "source": "src/features/vcs/GitLog.tsx:2695,2989; src/features/vcs/logChanges.ts:146-154"
+    },
+    {
+      "area": "Details pane",
+      "item": "File-name colors by change kind: added → var(--vcs-added); modified/renamed → var(--vcs-modified); deleted → var(--vcs-deleted); untracked → var(--vcs-untracked) (untracked is mapped to \"added\" here); ignored → var(--vcs-ignored); conflicted → var(--vcs-conflict)",
+      "kind": "color",
+      "source": "src/features/vcs/GitLog.tsx:2982-2988; src/features/vcs/model.ts:27-35"
+    },
+    {
+      "area": "Details pane",
+      "item": "File row title tooltip: `oldPath → path` when renamed, else path; renamed rows also show a muted `renamed from {basename(oldPath)}`",
+      "kind": "format",
+      "source": "src/features/vcs/GitLog.tsx:2984,2990"
+    },
+    {
+      "area": "Details pane",
+      "item": "Merge commits group each file under a group node labelled `Parent {index}: {8-char id}` unless combined-changes mode; the parent chooser menu lists \"All Parents\" plus one entry per parent (`Parent {i}: {8-char}`); the button label is \"All Parents\" or `Parent {i}`",
+      "kind": "behavior",
+      "source": "src/features/vcs/GitLog.tsx:2442-2462,2635-2652"
+    },
+    {
+      "area": "Details pane",
+      "item": "Files-tree interactions: double-click / Enter on a file opens its diff (with the whole pane as the diff chain so F7 walks files); single selection with diffPreview on + diffLocation editor opens a preview tab after 120ms without stealing focus; selecting the active diff in the editor reveals + selects its row; right-click opens changesMenu",
+      "kind": "interaction",
+      "source": "src/features/vcs/GitLog.tsx:2519-2563,2696-2697; src/features/vcs/logChanges.ts:217-245"
+    },
+    {
+      "area": "Details pane",
+      "item": "Changed-file context menu: Show Diff (vcs.log.changes.showDiff); Compare with Local (…compareWithLocal, disabled unless one file has an `after` and is not readOnly); Compare Before with Local (…compareBeforeWithLocal, disabled unless `before`); sep; Jump to Source (…jumpToSource, disabled unless some file has after && !readOnly); sep; Revert Selected Changes (…revert, disabled when any readOnly or >1 repo); Get from Revision (…getFromRevision, disabled when any readOnly); sep; then either \"Show History for File\" (readOnly) or vcs.showHistory (disabled without after)",
+      "kind": "context-menu",
+      "source": "src/features/vcs/GitLog.tsx:2890-2933; logPaneActions.ts:148-223"
+    },
+    {
+      "area": "Details pane",
+      "item": "Files View Options menu: header \"Group By\" → action \"Group by Directory\" (toggled); sep; action \"Show Diff Preview\" (toggled, description \"Selecting a changed file shows its diff in the editor's preview tab\"); \"Show Only Affected Changes\" (toggle); \"Show lines added and deleted\" (toggle, catalog text/en.json:53); \"Show Changes from Parents\" (toggle); submenu \"Diff Preview Location\" → \"Editor\" / \"Right\" / \"Bottom\"",
+      "kind": "popup",
+      "source": "src/features/vcs/GitLog.tsx:2586-2603; logPaneActions.ts:208-223"
+    },
+    {
+      "area": "Details pane",
+      "item": "Message block fields: subject line (--fg-strong, bold, pre-wrap); body (--fg, pre-wrap, leading blank lines stripped); meta line 1 = monospace hash button (title \"Copy revision number\", copies full id) + ` {author} <{email}>` + ` on {new Date(timeMs).toLocaleString()}`",
+      "kind": "detail-fields",
+      "source": "src/features/vcs/GitLog.tsx:2762-2789; GitLog.module.css:441-480"
+    },
+    {
+      "area": "Details pane",
+      "item": "meta line 2 (Committed by) rendered only when not compact, committer exists and (committer≠author || committerEmail≠email || commitTimeMs≠timeMs): \"Committed by {committer} <{committerEmail}> {new Date(commitTimeMs).toLocaleString()}\"",
+      "kind": "detail-fields",
+      "source": "src/features/vcs/GitLog.tsx:2790-2799"
+    },
+    {
+      "area": "Details pane",
+      "item": "meta line 3 (parents) when any: label tx(\"Parent\") or tx(\"Merge of\") when >1, then each parent as a link button showing its first 8 chars (comma separated) → goToRef",
+      "kind": "detail-fields",
+      "source": "src/features/vcs/GitLog.tsx:2800-2812"
+    },
+    {
+      "area": "Details pane",
+      "item": "meta line 4: \"Containing branches: \" + comma-joined branch link buttons, or \"None\"; meta line 5: \"Signature: {signatureLabel}\" + ` · {signer}` when a signer exists, title = signer\\nkey\\nfingerprint; error line \"Could not load containing branches or signature details\"; refs badges row when the commit has refs",
+      "kind": "detail-fields",
+      "source": "src/features/vcs/GitLog.tsx:2813-2846; logDetails.ts:92-123",
+      "ipc": "vcs_log_details_batch"
+    },
+    {
+      "area": "Details pane",
+      "item": "Message text is linkified twice: bare hashes (regex \\b[a-fA-F0-9]{7,64}\\b) become link buttons → goToRef, and issue ids become links via IssueText",
+      "kind": "format",
+      "source": "src/features/vcs/GitLog.tsx:2877-2887"
+    },
+    {
+      "area": "Details pane",
+      "item": "Data sources: single commit → vcs_commit_files (vs first parent, or empty tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904 for a root commit); merge per-parent → vcs_diff_revisions; several commits → vcsCommitsChanges per repo with ids reversed; line stats → vcs_diff_numstat; combined changes = files present against every parent, carrying mergeParents for the 3-way merge diff (GitMergeDiff)",
+      "kind": "ipc-flow",
+      "source": "src/features/vcs/GitLog.tsx:2423-2476; src/features/vcs/logChanges.ts:22-143",
+      "ipc": "vcs_commit_files, vcs_diff_revisions, vcs_commits_changes, vcs_diff_numstat"
+    },
+    {
+      "area": "Details pane",
+      "item": "Actions with confirmations: Get from Revision → confirmDialog title \"Get from Revision\", message `Replace '{file}' with its content from the revision? Local changes to it are lost.` / `Replace {n} files with their content from the revision? Local changes to them are lost.`, okLabel \"Get\", danger; success \"Got 1 file from revision\" / `Got {n} files from revision`; Revert Selected Changes → op \"Revert selected changes\" then notification \"Changes reverted\" (or error \"Nothing to revert\")",
+      "kind": "dialog",
+      "source": "src/features/vcs/logChanges.ts:270-337"
+    },
+    {
+      "area": "Options popups",
+      "item": "Graph Options menu (icon sort): header \"Sort\" → radio-checked items \"By Commit Date\" (sort=date), \"Topologically\" (topo), \"Incoming Commits First\" (standard); sep; header \"Options\" → toggles \"First Parent\" (firstParent), \"No Merges\" (noMerges), \"Linearize Merges\" (linearizeMerges — turning it on also forces sort=\"standard\"); sep; header \"Branch Actions\" → actions vcs.log.collapseLinear (\"Collapse Linear Branches\") and vcs.log.expandLinear (\"Expand Linear Branches\")",
+      "kind": "popup",
+      "source": "src/features/vcs/GitLog.tsx:1070-1095; logPaneActions.ts:76-90"
+    },
+    {
+      "area": "Options popups",
+      "item": "View Options menu (icon eye): header \"Show\" → toggles \"Compact References View\" (compactRefs), \"Tag Names\" (tagNames), \"Long Edges\" (longEdges), \"Commit Timestamp\" (commitTimestamp), \"References on the Left\" (refsOnLeft), \"Details\" (showDetails), \"Repository\" (showRepository), submenu \"Columns\" → \"Author\" (showAuthor), \"Date\" (showDate), \"Hash\" (showHash), \"Signature\" (showSignature), \"GitHub Commit Checks\" (showGitHubChecks), sep, \"Column Headers\" (showColumnHeaders); sep; header \"Highlight\" → \"My Commits\" (highlightMine), \"Merge Commits\" (highlightMerges), \"Current Branch\" (highlightCurrentBranch)",
+      "kind": "popup",
+      "source": "src/features/vcs/GitLog.tsx:1098-1126"
+    },
+    {
+      "area": "Options popups",
+      "item": "Option defaults (IDEA parity): sort=date, firstParent=false, noMerges=false, collapseLinear=false, compactRefs=true, tagNames=false, longEdges=false, commitTimestamp=false, refsOnLeft=false, showAuthor=true, showDate=true, showHash=false, showSignature=false, showGitHubChecks=false, showColumnHeaders=false, highlightMine=true, highlightMerges=true, highlightCurrentBranch=true, showBranches=true, groupByDirectory=true, diffPreview=true, showLineStats=false, showDetails=true, showRepository=true, showOnlyAffected=false, changesFromParents=false, diffLocation=\"editor\", columnOrder=[\"author\",\"date\",\"hash\"], columnWidths={}, linearizeMerges=false",
+      "kind": "defaults",
+      "source": "src/features/vcs/logOptions.ts:50-81"
+    },
+    {
+      "area": "Options popups",
+      "item": "Persistence: localStorage key \"openidea.vcs.logOptions\" (JSON), validated on load (column widths clamped 40..800, enums whitelisted); cross-window sync via the `storage` event; only sort/firstParent/noMerges trigger a log reload",
+      "kind": "behavior",
+      "source": "src/features/vcs/logOptions.ts:84,86-133,185-195"
+    },
+    {
+      "area": "Options popups",
+      "item": "Settings › Version Control › Log mirrors some options with different labels: \"Show only the first reference\" (compactRefs), \"Show tag names\" (tagNames), \"Show commit time rather than author time\" (commitTimestamp), \"Show references on the left\" (refsOnLeft), \"Show lines added and deleted\" (showLineStats), section \"Visible columns:\" with \"Author\", \"Hash\", \"Date\", \"GitHub Commit Checks\"",
+      "kind": "settings",
+      "source": "src/features/vcs/LogSettingsPage.tsx:9-40"
+    },
+    {
+      "area": "Behavior",
+      "item": "Per-tab state: each log tab parks its own filters/commits/selection/fragments/options; a new \"log\" tab copies the current filters, a \"history\" tab sets path=<file> (follow=true), a \"branch\" tab sets branches=[target], an \"external\" tab is readOnly; closing returns to the main Log",
+      "kind": "behavior",
+      "source": "src/features/vcs/logStore.ts:403-479,803-930; LogScope.tsx:9-24"
+    },
+    {
+      "area": "Behavior",
+      "item": "Session restore: localStorage \"openidea.vcs.logSession.v1:<root>\" (version 1) with active tab, tabs, bookmarks and per-view filters/options/fragments/selection; per-repo branch filter memory \"openidea.vcs.logBranches:<repo>\"; recent values \"openidea.vcs.logRecent.v1:<root>:<field>\" and recent filter sets \"openidea.vcs.logFilters.v1:<root>\" (max 10 each)",
+      "kind": "persistence",
+      "source": "src/features/vcs/logStore.ts:213,553,587-664,678-725"
+    },
+    {
+      "area": "Behavior",
+      "item": "Branch filter default: remembered refs that still exist, else [\"HEAD\"]; an empty list is an explicit \"all branches\" choice; re-settles when the project/repository changes",
+      "kind": "behavior",
+      "source": "src/features/vcs/logStore.ts:202-250"
+    },
+    {
+      "area": "Behavior",
+      "item": "Auto-reload triggers: HEAD or any branch tip moved (refs signature `HEAD:<head>@<commit>` + sorted `l|r:<name>@<commit>` lines), branch list/refs changed, project switched, Graph options that alter the query; readOnly logs additionally poll vcs_log_refs every 5000ms",
+      "kind": "behavior",
+      "source": "src/features/vcs/logStore.ts:1042-1045; GitLog.tsx:239-314"
+    },
+    {
+      "area": "Behavior",
+      "item": "\"My Commits\" match: repo user = user.email else user.name; a commit is mine if email equals (ci) user, or normalized author equals normalized name/email, or the local-parts match (normalization drops non-letter/digit, lowercased)",
+      "kind": "behavior",
+      "source": "src/features/vcs/logStore.ts:1190-1200"
+    },
+    {
+      "area": "Behavior",
+      "item": "Collapse Linear Branches hides commits that have exactly 1 parent, exactly 1 child, no refs and are not in the keep-set (HEAD, selection, bookmarks, manually expanded); replaced by dashed edges; clicking a dashed edge expands that fragment only",
+      "kind": "behavior",
+      "source": "src/features/vcs/graph.ts:206-265; GitLog.tsx:1325-1338,1553-1646"
+    },
+    {
+      "area": "Behavior",
+      "item": "Text used verbatim (no catalog key) is looked up in src/platform/locales/text/en.json by its English source; that catalog holds only 116 entries so almost all Log strings pass through untranslated in English — e.g. keys present: \"GitHub Commit Checks\" (49), \"Checks passed\" (50), \"Could not load commit checks\" (51), \"Show lines added and deleted\" (53), \"{added} line added\" (54), \"{added} lines added\" (55), \"{removed} line deleted\" (56), \"{removed} lines deleted\" (57), \"Branch '{name}'\" (63), \"Modified\" (104), \"Clear\" (81), \"Status\" (107)",
+      "kind": "i18n",
+      "source": "src/platform/locales/text/en.json:1-116; src/platform/i18n.ts:170-226"
+    },
+    {
+      "area": "Behavior",
+      "item": "Namespaced catalog lookup: menu/toolbar entries of kind \"action\" resolve `action.<id>` in src/platform/locales/en.json (no vcs.log.* keys exist there, so English titles are used), and their shortcut column comes from shortcutLabel(actionId); a label override passed as `label:` wins",
+      "kind": "i18n",
+      "source": "src/platform/actions.ts:75-90; src/ui/Menu.tsx:80-91,357; src/platform/locales/en.json:294"
+    },
+    {
+      "area": "IPC",
+      "item": "Backend functions used by the Log screen (Tauri command names = snake_case fn names): vcs_log, vcs_log_refs, vcs_log_users, vcs_log_details_batch, vcs_open_external_log, vcs_commit_files, vcs_commits_changes, vcs_diff_revisions, vcs_diff_numstat, vcs_revision_children, vcs_revision_files, vcs_file_at, vcs_branches, vcs_branch_info, vcs_config_get, vcs_tags, cancel_request",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/vcs.rs:27,82,93,103,113,134,145,157,168,180,191,531,579,676,690,44; src-tauri/src/commands/app.rs:254"
+    },
+    {
+      "area": "IPC",
+      "item": "vcs_log payload is LogQuery {branch, branches[], authors[], authorsExact, path, paths[], follow, author, text, textRegex, textMatchCase, range, ranges[], request, summaryOnly, stopAt, retainUntil, skip, seek, limit, order(date|topo|standard), firstParent, noMerges, sinceMs, untilMs}; paged with UI-allocated RequestId, cancellable",
+      "kind": "ipc-contract",
+      "source": "src/features/vcs/logStore.ts:890-929; src/bindings.ts:212,2293"
+    },
+    {
+      "area": "Shortcuts",
+      "item": "Git Log actions bound by default: vcs.log.copyRevision = Ctrl+Alt+Shift+C (Windows/Linux) / Meta+Alt+Shift+C (macOS), title \"Copy Revision Number\"; vcs.log.goToRef = Ctrl+F / Meta+F, title \"Go to Hash/Branch/Tag\"",
+      "kind": "shortcut",
+      "source": "src/platform/keymaps/intellij-windows.ts:316-317; src/platform/keymaps/intellij-macos.ts:318-319; src/platform/keymaps/vscode-macos.ts:315-316 (unbound), eclipse-windows.ts:146",
+      "ipc": "clipboard"
+    },
+    {
+      "area": "Shortcuts",
+      "item": "Neighbouring Git defaults that reach the Log: vcs.commit Ctrl+K / Meta+K (\"Commit…\", menu.vcs.commit = \"Commit…\"); vcs.showLog/vcs.showHistory/vcs.log.* otherwise unbound; tool window open: toolwindow.git Alt+9 / Meta+9, toolwindow.commit Alt+0 / Meta+0",
+      "kind": "shortcut",
+      "source": "src/platform/keymaps/intellij-windows.ts:232-233,291; intellij-macos.ts:231-232,297; src/features/vcs/actions.tsx:171-177,465-491; src/platform/locales/en.json:294"
+    },
+    {
+      "area": "Shortcuts",
+      "item": "In-widget keyboard (not in keymaps): list ArrowUp/Down/PageUp(20)/PageDown(20)/Home/End, Shift+arrow extend, ArrowLeft=child, ArrowRight=parent, type=speed search, F3/Enter next match, Ctrl/Cmd+C copy; Branches tree: Enter/double-click = navigate, Ctrl/Cmd+C = copy refs, standard Tree keys (↑↓←→, F4/Cmd+Down, Home/End, PageUp/Down, speed search); graph edges/nodes: Enter or Space activates",
+      "kind": "shortcut",
+      "source": "src/features/vcs/GitLog.tsx:475-484,1478-1548,2288-2294,2322-2328; src/ui/Tree.tsx:3-6,498-502,562-565"
+    },
+    {
+      "area": "Styling",
+      "item": "Focus rings on filter buttons: 2px solid var(--focus-ring), offset -2px, radius var(--radius-small); filter chip height 24px, hover --bg-toolbar-hover, active (value set) --bg-toolbar-selected, main text max-width 220px ellipsis, font-size var(--fs-ui)",
+      "kind": "styling",
+      "source": "src/features/vcs/GitLog.module.css:99-147"
+    },
+    {
+      "area": "Styling",
+      "item": "All colors come from tokens: --bg-app, --border, --fg, --fg-strong, --fg-secondary, --fg-subtle, --fg-faint, --fg-icon, --accent, --warning, --danger, --success, --link/--link-hover, --vcs-added/-modified/-deleted/-untracked/-ignored/-conflict, --syn-annotation/-number/-string/-type, --bg-tree-hover/-selected/-selected-inactive, --bg-log-current-branch, --bg-popup, --bg-toolbar-hover/-selected, --focus-ring, --font-mono, --fs-ui, --fs-small, --radius-small",
+      "kind": "styling",
+      "source": "src/features/vcs/GitLog.module.css:1-632; src/features/vcs/model.ts:27-35"
+    },
+    {
+      "area": "Console tab",
+      "item": "Console tab (sibling of Log): left 28px bar with \"Clear All\" (icon trash) then a monospace role=\"log\" area, aria-label \"Git console\", line height 18px, auto-stick to bottom within 8px; empty text \"Git commands run by the IDE appear here.\"; cmd lines prefixed with toLocaleTimeString(hour12:false) and colored --fg-emphasis (+4px top margin), err --danger, info --success",
+      "kind": "tab",
+      "source": "src/features/vcs/GitLog.tsx:2996-3039; GitLog.module.css:490-535"
+    }
+  ],
+  "behaviors": [
+    "Text model: every visible string in the Log is written in English at the call site and passed through tx()/T, which looks the English text up in src/platform/locales/text/<locale>.json (source-text catalog) and returns it unchanged when absent; src/platform/locales/text/en.json is an identity map of only 116 entries, so for the English UI the strings quoted here are exactly what renders (i18n.ts:170-226, text/en.json:1-116). Interpolated text uses template keys with {name} placeholders, e.g. \"Branch '{name}'\" (text/en.json:63), \"{added} lines added\" (text/en.json:55), `Clear {Label} filter`.",
+    "Rows are absolutely positioned inside a virtualized container of total height commits.length*26; row key is `slot % items.length`, not the commit id, so a scrollbar jump reuses DOM nodes (GitLog.tsx:1736-1755).",
+    "Menu primitives: showContextMenu at the pointer; `menuBelow(anchor)` opens a menu at the control's left/bottom+2. Items support kind \"separator\" | \"header\" | \"action\" | plain, with label/checked/disabled/danger/icon/submenu; consecutive separators collapse and leading/trailing ones are dropped; `action` entries pull title, shortcut text, checked (actionToggled) and disabled (when-clause via isActionEnabled) from the action registry (src/ui/Menu.tsx:27-106,318-357).",
+    "when-clauses gating Log UI: LOG = \"vcsAvailable || projectOpen || vcsLogFocus\", VCS = \"vcsAvailable\", IN_GIT_LOG = \"(vcsAvailable || projectOpen) && (activeToolWindow == git || vcsLogFocus)\" (set by focusin on an element matching [data-git-log]) (historyActions.tsx:64-66, logStore.ts:486-488, LogScope.tsx:18).",
+    "Actions refuse mutation on read-only (external) logs: withCommit/withCommits return early unless allowReadOnly; only copyRevision, goToParent, goToChild, revealBookmark and browse-at-revision work there. Multi-repo selections are refused for single-repo operations (new Set(cs.map(commitRepo)).size > 1) (historyActions.tsx:88-127).",
+    "Commit context menu takes the whole selection when the right-clicked commit is part of it; otherwise it acts on the clicked row only; right-clicking an unselected row selects it first (GitLog.tsx:1447-1454,2154-2157; logStore.ts:1082-1087).",
+    "\"Pushed\" (which disables Edit Message / Fixup / Squash Into / Drop / Interactive Rebase) is computed from the outgoing set `@{u}..HEAD` fetched per repo at reload; with no upstream the log cannot tell, so rewrites stay enabled (logStore.ts:757-793; GitLog.tsx:1149-1175).",
+    "Graph is computed client-side from parents over commits already in topological (children-before-parents) order; Date/No-Merges/First-Parent filtering is done by the backend with parent rewriting so lanes stay connected, and boundary parents (graphBoundaryParents) render as shallow arrows (graph.ts:81-204; multiRoot.ts:16-27; GitLog.tsx:1310-1312).",
+    "Lane layout follows IntelliJ's ref-priority DFS (GraphLayoutBuilder, Apache-2.0) and merge linearization reuses JetBrains' LinearBek algorithm: heads ranked HEAD(0) > main/master(1) > other local(2) > remote(3) > tag(4) > unreferenced(5); fragments larger than 200 nodes are rejected (graph.ts:278-453).",
+    "Selection is id-keyed as `{repo}\\0{hash}` (commitKey) so multi-root logs keep rows unique; bookmarks are keyed the same way and mirrored into the platform bookmark store as virtual paths `git-log:{encoded repo}#{id}` (multiRoot.ts:15; logBookmarks.ts:5-16; logStore.ts:492-515).",
+    "Assign Mnemonic opens the shared bookmark popup chooser with {path: commitBookmarkPath, line: 0, text: c.summary} (bookmarks/BookmarkPopups + useBookmarkPopups) rather than a Git-specific dialog (GitLog.tsx:1139-1141,1221-1224).",
+    "Copy Commit Message loads the full message lazily when Commit.messageTruncated is true (loadLogDetails) before writing the clipboard (GitLog.tsx:1232-1235).",
+    "Details (message/signature/containing branches) are batched per repository: up to 4 in flight, batches of ≤64 revisions, cache keyed repo\\0id\\0version\\0refs, capped at 10000 entries, cancellable through cancel_request (logDetails.ts:34-123).",
+    "Row content that is 'muted' (author/date/hash/signature/checks columns) uses --fg-subtle; the subject stays --fg. Column widths are per-column defaults (author 130, date 120, hash 72, signature 100, checks 44) overridden by persisted columnWidths.",
+    "Diff target for a changed file: one commit's file is diffed parent→commit (root commit parent = empty tree hash 4b825dc642cb6eb9a060e54bf8d69288fbee4904); a file with two mergeParents opens the 3-way GitMergeDiff instead of the normal diff editor (logChanges.ts:22,58-94,217-245; GitLog.tsx:2731-2746).",
+    "Layout identity: SplitGroup ids are persisted by the workbench (\"git-log\", \"git-log-no-branches\", \"git-log-details\", \"git-log-preview-right\", \"git-log-preview-bottom\") — the rune rebuild should key pane sizes on those names (GitLog.tsx:318-321,2614,2721-2729)."
+  ],
+  "gaps_uncertain": [
+    "src/ui/icons.tsx was read only for the name→SVG-file mapping lines quoted; the actual SVG path geometry for each icon (general/add, vcs/commit, openidea/vcs/tag, nodes/folder, inline/regex, inline/matchCase, objectBrowser/sortAlphabetically, general/show, general/locate, general/refresh, general/history, bookmarks/bookmark, general/collapseAll/expandAll, general/copy, vcs/diff, vcs/revert, vcs/update|push|fetch, openidea/vcs/favorite|notFavorite|currentBranch, vcs/changesUpdate@12x12, vcs/changesPush@12x12, general/left|right, ide/externalLink, actions/checked, general/close, general/undo, general/edit, fileTypes/patch, vcs/shelve|unshelve|changelist) was not extracted — the vendored files live under src/ui/expui/** and src/ui/openidea/** and must be read for pixel fidelity.",
+    "Exact token values (hex/px) for every var(...) used above live in src/styles/tokens.css, which this pass did not open; --bg-log-current-branch, --fs-ui, --radius-small and the vcs/* colours are unresolved numbers.",
+    "Tree/List row height in the Branches pane and file tree is Tree's DEFAULT_ROW_HEIGHT=24px unless a theme setting changes it (useIconRowHeight, Tree.tsx:330-331) — the theme-dependent value was not pinned down.",
+    "Console, Worktrees, Local Changes and Shelf/Stash tabs were only catalogued as tab entries; their internals (CommitView.tsx, gitMenuDialogs.tsx WorktreesPanel) were out of the Log focus and were not read line by line.",
+    "GitHub Commit Checks column: only the cell button + status labels were read; the CheckDetails chooser popup's row layout, icons (STATUS_ICON map in src/features/github/details/model.ts) and pagination were not extracted.",
+    "The Log-related settings pages beyond LogSettingsPage (Settings › Version Control › 'Limit history to N rows' / vcs.limitHistory / historyLimit, Issue Navigation patterns, vcs.commit.nonModal, vcs.git.combineStashAndShelf) were referenced from their consumers but the settings UI itself was not read.",
+    "vscode/eclipse keymap variants: vscode-macos.ts:315-316 leaves vcs.log.copyRevision and vcs.log.goToRef unbound and eclipse-windows.ts:146 adds Alt+Shift+R for vcs.log.editMessage; the full per-keymap table for the other log actions was not enumerated (all others are unbound in the intellij keymaps).",
+    "Dialog primitives (src/ui/Dialog.tsx, Menu.tsx geometry, Popup anchoring rules) were read only as far as the Log calls them; their exact paddings/shadows belong to the design-system pass, not this screen."
+  ]
+}

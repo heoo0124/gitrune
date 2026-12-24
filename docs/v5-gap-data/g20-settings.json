@@ -1,0 +1,1443 @@
+{
+  "screen": "Settings (IDEA-style). Desktop: native child window labelled \"settings-<parent>\" at 980x720 logical, min 640x420, centred over the parent (src-tauri/src/windows.rs:31-32, 1203-1224); in-page fallback Dialog width 980, height min(720px, 100vh-48px) (src/features/settings/dialog/SettingsDialog.tsx:211, dialog/SettingsDialog.module.css:2-5). Layout = 240px sidebar (search field + page tree, rowHeight 24) | main column (breadcrumb header + Reset + Global/This-project radiogroup + Back/Forward, scope notes, page body) | footer (error status left, OK/Cancel/Apply right; macOS order Cancel·Apply·OK). Title \"Settings\" or \"Settings for New Projects\".",
+  "items": [
+    {
+      "area": "dialog chrome",
+      "item": "\"Settings\" / \"Settings for New Projects\"",
+      "kind": "title",
+      "source": "src/features/settings/model/staging.ts:184",
+      "notes": "settingsTitle(newProjects). Window title is re-set on mode change (src/features/settings/index.ts:219-223). No text-catalog key in src/platform/locales/text/en.json (identity in en); translated in text/zh.json etc."
+    },
+    {
+      "area": "dialog chrome",
+      "item": "Width 980, height min(720px, calc(100vh - 48px))",
+      "kind": "container",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:211 + dialog/SettingsDialog.module.css:2-5",
+      "notes": "Native window size 980x720, min 640x420: src-tauri/src/windows.rs:31-32. Sidebar flex:none width 240px, border-right 1px var(--border) (module.css:13-20)."
+    },
+    {
+      "area": "dialog chrome",
+      "item": "Loading state: Spinner size 16 + \"Loading…\"",
+      "kind": "state",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:269-277",
+      "notes": "Shown while pagesLoading (set in index.ts:227/243). pagesLoading only true in the native settings window."
+    },
+    {
+      "area": "sidebar",
+      "item": "Search settings field",
+      "kind": "field",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:282-300",
+      "notes": "SearchField, placeholder=\"\" (no visible placeholder), aria-label \"Search settings\", data-autofocus (window focuses [data-autofocus] on open: window/SettingsWindow.tsx:21-25). Escape with a query clears the filter instead of closing; ArrowUp/ArrowDown (no alt/meta/ctrl) move tree selection without leaving the field."
+    },
+    {
+      "area": "sidebar",
+      "item": "Page tree",
+      "kind": "container",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:301-334",
+      "notes": "Tree role aria-label \"Settings pages\", rowHeight 24, multiSelect false, speedSearch false. Label = tx(page.title). Root nodes font-weight 600 (--fg-strong) (module.css:36-39). Nodes with staged edits get .dirty => color var(--accent) (module.css:51-53). Selected row background var(--bg-tree-selected), full width, no radius (module.css:41-50). Empty filter result => \"No matches\" (SettingsDialog.tsx:317-321). Query filters via filterPageTree: matches title, dotted-title path (e.g. \"editor font\"), group, keywords and every option label; ancestors of matches are kept and auto-expanded."
+    },
+    {
+      "area": "sidebar",
+      "item": "Root: \"Appearance & Behavior\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/behavior.tsx:42 (APPEARANCE_GROUP), model/pages.ts:45-53",
+      "notes": "Synthesized folder node key \"group:Appearance & Behavior\", order = min member order = 0. Group page description: \"Customize IDE appearance and behavior: change themes and font size, configure system settings and notifications.\" (dialog/SettingsDialog.tsx:63-64) rendered as link list of children (SettingsDialog.tsx:72-90)."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Appearance\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/behavior.tsx:588-591",
+      "notes": "id=appearance order=0 group=Appearance & Behavior. keywords theme/colour/color/dark/light/zoom/font/compact. Default page on open: DEFAULT_PAGE=\"appearance\" (model/staging.ts:73). No project scope switch."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"System Settings\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/behavior.tsx:682-686",
+      "notes": "id=general order=1 group=Appearance & Behavior. keywords general/startup/exit/quit/autosave/save/local history."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Language and Region\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/behavior.tsx:764-767",
+      "notes": "id=general.language order=0 — nests under \"System Settings\" by dotted id (model/pages.ts:36-44). keywords locale/translation + all locale names."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Date Formats\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/behavior.tsx:783-786",
+      "notes": "id=general.dateFormats order=1, under System Settings. keywords date/time/pretty/24-hour."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"HTTP Proxy\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/httpProxy.tsx:272-276",
+      "notes": "id=general.httpProxy order=2, under System Settings. keywords proxy/network/socks/http_proxy/no_proxy/connection."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Notifications\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/behavior.tsx:802-806",
+      "notes": "id=notifications order=2 group=Appearance & Behavior. keywords balloon/popup/sound/alerts."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Keymap\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/builtins.tsx:36-38",
+      "notes": "id=keymap order=10, NO group => top-level root (after \"Appearance & Behavior\"). Fully custom component KeymapPage; dynamicLabels = every non-hidden action title (keymap/KeymapPage.tsx:63-67). keywords shortcut/keyboard/hotkey/binding/preset/\"vs code\"/intellij."
+    },
+    {
+      "area": "sidebar",
+      "item": "Root: \"Editor\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/builtins.tsx:6 + pages/editor/kit.tsx:328",
+      "notes": "folder order = min(member order) = 20. Description: \"Configure code editing: completion, folding, tabs, fonts, colors, code style and inspections.\" (dialog/SettingsDialog.tsx:65). Every editorPage defaults group to \"Editor\" (kit.tsx:328)."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"General\" (Editor › General)",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:91-96",
+      "notes": "id=editor.general order=20 projectScope=true. Parent of Auto Import/Appearance/Breadcrumbs/Code Completion/Code Folding/Editor Tabs/Gutter Icons/Inline Completion/Rich-Text Copy/Smart Keys/Sticky Lines."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Auto Import\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:196-200",
+      "notes": "id=editor.general.autoImport order=0 under Editor › General."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Appearance\" (Editor › General › Appearance)",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:231-235",
+      "notes": "id=editor.general.appearance order=1."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Breadcrumbs\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:292-295",
+      "notes": "id=editor.general.breadcrumbs order=2."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Code Completion\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:322-326",
+      "notes": "id=editor.general.codeCompletion order=3."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Code Folding\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:395-398",
+      "notes": "id=editor.general.codeFolding order=4."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Editor Tabs\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:420-424",
+      "notes": "id=editor.general.editorTabs order=5."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Gutter Icons\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:579-582",
+      "notes": "id=editor.general.gutterIcons order=6."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Inline Completion\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:718-721",
+      "notes": "id=editor.general.inlineCompletion order=7. NOTE order 7 < Rich-Text Copy 8, so tree order is Gutter Icons(6), Inline Completion(7), Rich-Text Copy(8), Smart Keys(9), Sticky Lines(10)."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Rich-Text Copy\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:639-642",
+      "notes": "id=editor.general.richTextCopy order=8."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Smart Keys\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:657-660",
+      "notes": "id=editor.general.smartKeys order=9."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Sticky Lines\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:752-755",
+      "notes": "id=editor.general.stickyLines order=10."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Code Editing\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:773-777",
+      "notes": "id=editor.codeEditing order=21 (top-level Editor child, not under General)."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Font\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/font.tsx:180-185",
+      "notes": "id=editor.font order=22 projectScope=true. keywords typeface/monospace/ligatures/font size/line spacing/font weight/bold."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Color Scheme\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1389-1393",
+      "notes": "id=editor.colorScheme order=23 projectScope=false. Landing page: scheme chooser + Import/Export/Delete + links to sub-pages, no attribute tree (colorScheme.tsx:1275-1282). Sub-page link list SCHEME_SUBPAGES (colorScheme.tsx:1368-1373)."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"General\" (Color Scheme › General)",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1421-1428",
+      "notes": "id=editor.colorScheme.general order=1 projectScope=false."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Language Defaults\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1429-1433",
+      "notes": "id=editor.colorScheme.language-defaults order=2."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Debugger\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1456-1463",
+      "notes": "id=editor.colorScheme.debugger order=3 projectScope=false."
+    },
+    {
+      "area": "sidebar",
+      "item": "One page per color-scheme language: Python, Markdown, RegExp, Go, Java, Kotlin, PHP",
+      "kind": "dynamic",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1363-1365, 1464-1473",
+      "notes": "LANGUAGES = distinct path[0] of ATTRIBUTES minus General/Debugger/Language Defaults, insertion order: Python(4), Markdown(5), RegExp(6), Go(7), Java(8), Kotlin(9), PHP(10). id = \"editor.colorScheme.\" + language.toLowerCase(); title = language verbatim; keywords = that scope's attribute names."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Inlay Hints\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/editor/general.tsx:833-837",
+      "notes": "id=editor.inlayHints order=33 (last Editor child)."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"File Types\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/builtins.tsx:43-49",
+      "notes": "id=editor.files order=29 group=Editor projectScope=true. keywords ignore/ignored/excluded/glob/exclude patterns/associate/association/extension."
+    },
+    {
+      "area": "sidebar",
+      "item": "Root: \"Version Control\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/vcs.tsx:357",
+      "notes": "id=vcs order=300, NO sections and NO group => its own top-level root node that renders the group-page link list. Description: \"Configure the settings related to version control used in your project\" (dialog/SettingsDialog.tsx:69). Tree root order puts it last (300)."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Commit\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/vcs.tsx:358-363",
+      "notes": "id=vcs.commit order=1 projectScope=true — child of vcs by dotted id. keywords commit checks/commit message/modal commit/commit dialog."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Confirmation\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/vcs.tsx:401-406",
+      "notes": "id=vcs.confirmation order=2 projectScope=true. keywords add to git/remove from git/ask."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Directory Mappings\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/vcs.tsx:471-475",
+      "notes": "id=vcs.mappings order=3, no projectScope. keywords root/repository/vcs root."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Issue Navigation\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/vcs.tsx:613-618",
+      "notes": "id=vcs.issueNavigation order=5 projectScope=true. keywords issue/tracker/jira/youtrack/link."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Log\"",
+      "kind": "page",
+      "source": "src/features/vcs/index.ts:169-177",
+      "notes": "Contributed (registerSettingsPage) id=vcs.log order=6, no projectScope => child of Version Control. keywords git log/references/tags/columns/commit time. Component lazy src/features/vcs/LogSettingsPage.tsx. Registered only via activateSettingsPages, wired for the settings window (src/features/index.ts:72-79) and github."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Shelf\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/vcs.tsx:595-600",
+      "notes": "id=vcs.shelf order=7 projectScope=true. keywords shelve/unshelve."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"Git\"",
+      "kind": "page",
+      "source": "src/features/settings/pages/vcs.tsx:480-485",
+      "notes": "id=vcs.git order=8 projectScope=true. keywords git/executable/push/pull/update."
+    },
+    {
+      "area": "sidebar",
+      "item": "\"GitHub\"",
+      "kind": "page",
+      "source": "src/features/github/settingsPages.ts:4-12",
+      "notes": "Contributed id=vcs.github order=9 => last child of Version Control. keywords pull request/viewed/review. Component src/features/github/diff/GithubSettingsPage.tsx."
+    },
+    {
+      "area": "sidebar",
+      "item": "Root: \"Security\" › \"Project Trust\"",
+      "kind": "page",
+      "source": "src/features/project-trust/index.tsx:208",
+      "notes": "Contributed id=projectTrust title \"Project Trust\" group \"Security\", no order => 100 (model/pages.ts:29), no keywords, no projectScope. \"Security\" is NOT in GROUP_DESCRIPTIONS, so its group page shows only the child links (dialog/SettingsDialog.tsx:62-70,74)."
+    },
+    {
+      "area": "sidebar",
+      "item": "Icon-theme pages (dynamic)",
+      "kind": "dynamic",
+      "source": "src/features/settings/iconThemePages.tsx:17-24, 48-50",
+      "notes": "One page per contributed file-icon theme that declares settingsPage and returns non-empty details.settings; id = theme.settingsPage, title = theme.label (plugin text, NOT catalog-translated), keywords = theme.origin + section titles/item labels/group names/choice names. Top-level (no group, order default 100)."
+    },
+    {
+      "area": "sidebar",
+      "item": "Unused group descriptions (registered only if a page uses the group)",
+      "kind": "rule",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:66-68",
+      "notes": "\"Build, Execution, Deployment\", \"Languages & Frameworks\", \"Tools\" have descriptions but no built-in page in rune-v5 uses them, so these folders do not appear; the descriptions only render for a contributed page using that group. tests reference languages/plugins pages as fixtures only (src/features/settings/__tests__/pages.test.ts:28-30)."
+    },
+    {
+      "area": "page header",
+      "item": "Breadcrumb",
+      "kind": "container",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:148-157",
+      "notes": "Titles root→leaf from breadcrumb(tree,key) (model/pages.ts:72-79), separator <Icon name=\"chevron-right\" size={12}> (icons.tsx:209 => expui general/chevronRight.svg). font-weight 600 --fg-strong (module.css:88-105). aria-label tx(\"Breadcrumb\")."
+    },
+    {
+      "area": "page header",
+      "item": "\"Reset\" link",
+      "kind": "button",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:158-162",
+      "notes": "Link-styled <button> (--link, underline on hover, module.css:106-118). Visible only when the CURRENT page owns staged edits and !saving (SettingsDialog.tsx:341, 242). Calls resetPage(pageId): drops staged, stagedExternal of that page, clears error; drops stagedSecrets only when page === \"tools.sshConfigurations\" (model/staging.ts:341-348)."
+    },
+    {
+      "area": "page header",
+      "item": "Scope radiogroup \"Global\" | \"This project\"",
+      "kind": "field",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:92-113",
+      "notes": "role=radiogroup aria-label tx(\"Settings scope\"); two role=radio buttons; .scope inset border, .scopeOn background var(--bg-active) (module.css:122-143). Shown only when spec.projectScope ?? page.projectScope AND a project is open AND !newProjects (SettingsDialog.tsx:133-134,163) and spec.ownScopeSwitch is falsy (no built-in page sets defaultScope/scopeGroup/ownScopeSwitch — see pages/spec.ts:39-45, grep found no users). Chosen scope remembered per scopeKey (spec.scopeGroup ?? pageId) in dialog state (model/staging.ts:216-218); default = spec.defaultScope else global."
+    },
+    {
+      "area": "page header",
+      "item": "Scope note (project): \"Saved to .gitrune/settings.toml in this project; overrides the global value.\"",
+      "kind": "field",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:175-180",
+      "notes": "Row with <Icon name=\"info\" size={14}> (icons.tsx:352 => status/info.svg), --fg-subtle fs-small (module.css:144-151). Shown whenever scope===\"project\"."
+    },
+    {
+      "area": "page header",
+      "item": "Scope note (global): \"Saved to the global settings: used by new projects and by projects without their own value.\"",
+      "kind": "field",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:181-186",
+      "notes": "Shown when newProjects, or projectScope && scope===\"global\" && spec.defaultScope===\"project\" (line 139). With no built-in defaultScope, effectively only in \"Settings for New Projects\"."
+    },
+    {
+      "area": "page header",
+      "item": "Back / Forward",
+      "kind": "button",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:164-173, 244-258",
+      "notes": "IconButton icon=\"arrow-left\"/\"arrow-right\" size small (icons.tsx:275-276 => general/left.svg, general/right.svg), title \"Back\"/\"Forward\", disabled when no history entry. Stack of pages visited while the dialog is open (truncated forward on a new selection)."
+    },
+    {
+      "area": "page header",
+      "item": "Page body scroll container",
+      "kind": "container",
+      "source": "src/features/settings/dialog/SettingsDialog.module.css:152-159",
+      "notes": "overflow auto, padding 4px 20px 20px, user-select text. Each page wrapped in PageErrorBoundary -> on render error shows EmptyState icon \"warning\" title \"This page could not be displayed\" + error.message (dialog/PageErrorBoundary.tsx:25-32). PageHost remounts per page (key=current.key)."
+    },
+    {
+      "area": "page: general",
+      "item": "Section \"Project\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/behavior.tsx:688-700",
+      "notes": "Reopen projects on startup; Open project in (radios); Default directory."
+    },
+    {
+      "area": "page: general",
+      "item": "Reopen projects on startup",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:691",
+      "notes": "key=general.reopenLastProject default true (schema.ts:128)."
+    },
+    {
+      "area": "page: general",
+      "item": "Open project in",
+      "kind": "radio",
+      "source": "src/features/settings/pages/behavior.tsx:387-392, 400-415",
+      "notes": "Row label \"Open project in\", horizontal radiogroup (aria-label tx(\"Open project in\")), DISPLAY ORDER: \"New window\"(new), \"Attach\"(attach), \"Current window\"(same), \"Ask\"(ask). key=general.openProjectIn default \"ask\" (behaviorSchema.ts:108)."
+    },
+    {
+      "area": "page: general",
+      "item": "Default directory",
+      "kind": "field",
+      "source": "src/features/settings/pages/behavior.tsx:417-454",
+      "notes": "Input (className pathInput width 320px) key=general.defaultProjectDirectory default \"\" (behaviorSchema.ts:110), placeholder \"System default\", hint 'This directory is preselected in \"Open…\" and \"New Window\" dialogs.'; IconButton icon=\"folder-open\" (icons.tsx:36 => nodes/folder.svg) title \"Browse…\" aria-label \"Browse\", disabled when !isTauri(); opens @tauri-apps/plugin-dialog open({directory:true, multiple:false, title:\"Default Directory\", defaultPath})."
+    },
+    {
+      "area": "page: general",
+      "item": "Section \"Autosave\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/behavior.tsx:701-721",
+      "notes": "\"Save files if the IDE is idle for\" [NumberInput] seconds; \"Save files when switching to a different application or a built-in terminal\" (key files.autoSave default true, schema.ts:146); \"Synchronize external changes when switching to the IDE window\" (files.syncOnFocus default true)."
+    },
+    {
+      "area": "page: general",
+      "item": "Save files if the IDE is idle for N seconds",
+      "kind": "field",
+      "source": "src/features/settings/pages/behavior.tsx:456-469",
+      "notes": "Checkbox general.saveOnIdle default false (behaviorSchema.ts:111) + NumberInput general.idleSeconds default 15, IDLE_LIMITS {min:1,max:3600} integer (behaviorSchema.ts:77), unit label \"seconds\" dimmed while unchecked. Runtime installs idle save on keydown/pointerdown/wheel (appearanceRuntime.ts:146-161)."
+    },
+    {
+      "area": "page: general",
+      "item": "Section \"Local History\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/behavior.tsx:722-744",
+      "notes": "\"Keep local history for\" files.localHistoryDays default 5, LIMITS.localHistoryDays {1..365} integer unit \"working days\", hint \"Days on which files changed; older revisions are removed when a project opens.\" (schema.ts:152,178). \"Maximum local history size per project\" files.localHistoryMaxMb default 512, LIMITS {16..16384} integer step 64 unit \"MB\" (schema.ts:153,179)."
+    },
+    {
+      "area": "page: general",
+      "item": "Section \"Updates\": Update source",
+      "kind": "select",
+      "source": "src/features/settings/pages/behavior.tsx:745-756, 394-398",
+      "notes": "key=general.updateSource default \"auto\" (behaviorSchema.ts:109). options \"Automatic\"(auto) / \"GitHub\"(github) / \"CNB (China mirror)\"(cnb). hint \"Where updates are downloaded from. If it can't be reached, the other source is tried.\" All three labels + hint + section title exist in the source-text catalog src/platform/locales/text/en.json:58-62 (\"Updates\", \"Update source\", hint, \"Automatic\", \"CNB (China mirror)\"); \"GitHub\" has no text-catalog entry."
+    },
+    {
+      "area": "page: general",
+      "item": "Section \"Exit\": Confirm before exiting the IDE",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:757-760",
+      "notes": "key=general.confirmExit default true (schema.ts:128)."
+    },
+    {
+      "area": "page: general.language",
+      "item": "Language",
+      "kind": "select",
+      "source": "src/features/settings/pages/behavior.tsx:768-780",
+      "notes": "key=appearance.locale default \"en\" (schema.ts:129). Options = SUPPORTED_LOCALES order (src/platform/i18n.ts:41-51): en \"English\", zh \"简体中文 (Chinese, Simplified)\", ko \"한국어 (Korean)\", fr \"Français (French)\", pl \"Polski (Polish)\", pt \"Português (Portuguese)\", es \"Español (Spanish)\". hint \"Language of menus and dialogs; untranslated text stays in English.\" Runtime sets root.lang to the BCP 47 tag (runtime.ts:24)."
+    },
+    {
+      "area": "page: general.dateFormats",
+      "item": "Override system date and time format",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:481-485",
+      "notes": "key general.dateFormat.overrideSystem default false (behaviorSchema.ts:113). Whole object is one staged key."
+    },
+    {
+      "area": "page: general.dateFormats",
+      "item": "Date format",
+      "kind": "text",
+      "source": "src/features/settings/pages/behavior.tsx:486-496",
+      "notes": "Indented mono Input width 160px, key general.dateFormat.pattern default \"dd.MM.yyyy\", hint \"Placeholders: yyyy, yy, MMMM, MMM, MM, M, dd, d\", disabled unless overrideSystem; empty/whitespace edits are ignored (line 494)."
+    },
+    {
+      "area": "page: general.dateFormats",
+      "item": "Use 24-hour time format",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:497-502",
+      "notes": "general.dateFormat.use24Hour default true, disabled unless overrideSystem."
+    },
+    {
+      "area": "page: general.dateFormats",
+      "item": "Use pretty formatting",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:504-509",
+      "notes": "general.dateFormat.pretty default true; hint 'Show \"Today\", \"Yesterday\" and \"N min ago\" for recent dates'. Not gated by overrideSystem."
+    },
+    {
+      "area": "page: general.dateFormats",
+      "item": "Preview",
+      "kind": "field",
+      "source": "src/features/settings/pages/behavior.tsx:510-514",
+      "notes": "Row label \"Preview\" showing formatTimestamp(now-2h, now, f) + \" · \" + formatTimestamp(now-3d, now, f); now captured once on mount (line 478). Font tabular-nums (Behavior.module.css:79-81)."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "Proxy mode radios",
+      "kind": "radio",
+      "source": "src/features/settings/pages/httpProxy.tsx:25-33, 87-103",
+      "notes": "radiogroup aria-label tx(\"Proxy\"): \"No proxy\"(none), \"Auto-detect proxy settings\"(auto) with hint \"Uses the system proxy: the HTTP_PROXY, HTTPS_PROXY and NO_PROXY environment variables.\", \"Manual proxy configuration\"(manual). key=proxy.mode default \"auto\" (src/platform/proxySettings.ts:27-36). Each field is staged as its own key proxy.<field> with scope forced \"global\" (httpProxy.tsx:41-48)."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "Proxy type radios HTTP / SOCKS",
+      "kind": "radio",
+      "source": "src/features/settings/pages/httpProxy.tsx:35-38, 105-116",
+      "notes": "radiogroup aria-label tx(\"Proxy type\"). key=proxy.kind default \"http\"; disabled unless mode===\"manual\". Switching kind moves a DEFAULT port along: http 80 -> socks 1080, else keeps the custom port (proxySettings.ts:21-24, 66-69)."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "Host name",
+      "kind": "text",
+      "source": "src/features/settings/pages/httpProxy.tsx:118-126",
+      "notes": "key=proxy.host default \"\", disabled unless manual."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "Port number",
+      "kind": "number",
+      "source": "src/features/settings/pages/httpProxy.tsx:127-140",
+      "notes": "NumberInput {...PROXY_PORT_LIMITS} = {min:1,max:65535} integer (proxySettings.ts:25), default 80; rendered as a disabled readOnly Input when mode!=\"manual\"."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "No proxy for",
+      "kind": "text",
+      "source": "src/features/settings/pages/httpProxy.tsx:142-154",
+      "notes": "key=proxy.noProxy default \"\", hint \"Comma-separated host names; * matches any characters, e.g. *.example.com, 192.168.*\", disabled unless manual."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "Proxy authentication",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/httpProxy.tsx:155-162",
+      "notes": "key=proxy.authenticate default false, disabled unless manual."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "Login / Password",
+      "kind": "field",
+      "source": "src/features/settings/pages/httpProxy.tsx:163-183",
+      "notes": "Rows \"Login\" (proxy.login default \"\") and \"Password\" (<Input type=\"password\">, proxy.password default \"\"), both disabled unless manual && authenticate. Password is kept by the backend in the saved passwords, not settings.toml (proxySettings.ts:17-18)."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "Inline validation alert",
+      "kind": "field",
+      "source": "src/features/settings/pages/httpProxy.tsx:184-188",
+      "notes": "role=alert text from proxyProblem (proxySettings.ts:72-82): \"Proxy host is empty\" | \"Invalid proxy host\" | \"Proxy port must be between 1 and 65535\" | \"Proxy login is empty\". Only computed for mode===\"manual\"."
+    },
+    {
+      "area": "page: general.httpProxy",
+      "item": "Check connection…",
+      "kind": "button",
+      "source": "src/features/settings/pages/httpProxy.tsx:198-269",
+      "notes": "Button size small, disabled when !isTauri() OR proxyProblem(proxy). Popup bottom-start offset 4: label \"Enter any URL to check connection to:\", Input autofocus pre-filled \"http://\", Button \"Check\" (disabled while running/empty), status line \"Connecting…\" then tx`Connection successful: ${status}` or tx`Problem with connection: ${message}`. Calls commands.proxyCheckConnection?.() — ABSENT in src/bindings.ts (no `pub fn proxy_check_connection` under src-tauri/src/commands/), so it resolves to the inert fallback {status:\"ok\",data:null}."
+    },
+    {
+      "area": "page: notifications",
+      "item": "Display balloon notifications",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:810",
+      "notes": "key=notifications.balloons default true (behaviorSchema.ts:116)."
+    },
+    {
+      "area": "page: notifications",
+      "item": "Play sound",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:811",
+      "notes": "key=notifications.sound default false (behaviorSchema.ts:116)."
+    },
+    {
+      "area": "page: notifications",
+      "item": "Section \"Groups\" table",
+      "kind": "table",
+      "source": "src/features/settings/pages/behavior.tsx:528-582",
+      "notes": "table aria-label tx(\"Notification groups\"); headers \"Group\" / \"Popup type\" / \"Show in tool window\". Rows = NOTIFICATION_GROUPS (src/workbench/notificationStore.ts:31-41) in order: System Messages(system), Language Servers(lsp), Version Control(vcs), Run and Debug(run), External Tools(tools), Find in Files(search), Plugins(plugins), IDE Updates(updates), Distraction Free Mode(distractionFree). Popup select aria-label tx`${g.title} popup type`, options \"Balloon\"(balloon)/\"Sticky balloon\"(sticky)/\"No popup\"(none); tool-window checkbox aria-label tx`Show ${g.title} in tool window`. key=notifications.groups (Record<id,{display,log}>), default per group {display:\"balloon\", log:true}; a group left at defaults is DELETED from the map, i.e. not stored (behavior.tsx:533-535; behaviorSchema.ts:184-196). td height 32px, th --fg-muted normal weight (Behavior.module.css:113-130)."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Keymap: selector",
+      "kind": "select",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:291-300, 207-212",
+      "notes": "SearchLabel \"Keymap:\" + Select aria-label \"Keymap\" + gear IconButton title \"Show Scheme Actions\" (icon settings). key=\"keymap\" scope forced global (KeymapPage.tsx:148), default \"intellij-macos\" in DEFAULT_SETTINGS (schema.ts:144) but the resolved selection falls back to defaultPreset() = intellij-macos on macOS else intellij-windows (src/platform/keymap.ts:31-34, KeymapPage.tsx:152-153). Options = PRESET_TITLES (keymap.ts:45-53) \"macOS\", \"Windows\", \"VS Code (macOS)\", \"VS Code (Windows)\", \"Eclipse (macOS)\", \"Eclipse\", then user keymaps sorted by name with detail tx`based on ${parent title}`."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Gear menu",
+      "kind": "menu",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:228-248",
+      "notes": "showContextMenu at the gear's bottom-left+2. Items: \"Duplicate…\" icon copy(general/copy.svg); \"Rename…\" icon edit(general/edit.svg) disabled unless the selected keymap is a user keymap; \"Restore Defaults\" icon undo(general/undo.svg) disabled when no overrides (writes the empty overrides object); separator + \"Delete\" icon trash(general/delete.svg) danger — ONLY present for user keymaps (bundled keymaps hide it). Delete asks confirm {title:\"Delete Keymap\", message: tx`Delete keymap '<name>'?`, ok:\"Delete\"}; selection then falls back to the parent preset (keymap/model.ts:258-261)."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Modified-actions counter",
+      "kind": "field",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:311-315",
+      "notes": "Right-aligned note shown when overrideCount>0: tx`1 modified action` / tx`N modified actions`."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Filter toolbar",
+      "kind": "field",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:318-376",
+      "notes": "Name mode: SearchField placeholder \"Search actions\" aria-label \"Search actions\" (wordMatch highlighting, also matches action id and keywords). Shortcut mode: Icon keyboard size 14 + StrokeRecorder placeholder \"Press a shortcut to find actions\" aria-label \"Find actions by shortcut\" (chord=true, autoFocus) + IconButton icon close title \"Clear\" shown only when a shortcut is recorded. IconButtons: icon keyboard title \"Find Actions by Shortcut\" (pressed state toggles mode and clears the recorded shortcut); icon filter title \"Clear Filtering\" (disabled unless filtering); separator; icon expand-all title \"Expand All\"; icon collapse-all title \"Collapse All\"; spacer; icon plus title \"Add Keyboard Shortcut\" disabled unless an action row is the lead selection. StrokeRecorder = role=textbox aria-readonly, suspends the global keymap dispatcher while focused, chord window 1200ms, max 2 strokes (keymap/StrokeRecorder.tsx:25,63-65)."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Action tree",
+      "kind": "container",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:378-441",
+      "notes": "Tree aria-label \"Actions\", single select, speedSearch off. Group rows: Icon groupIcon(path,expanded) size 14 + name; icons (keymap/groups.ts:82-91): Main Menu->list(general/listFiles.svg), Editor Actions->edit, Tool Windows->layout, Plugins->plugin(nodes/plugin.svg), otherwise folder / folder-open. Action rows: action's own Icon size 14 (optional) + HighlightedText title (accent tone when selected, .modified class when overridden) + one <Kbd> per binding (IDEA compact notation, e.g. ⇧⌘O on macOS, \"Ctrl+Shift+N\" elsewhere; chords joined \" \"; src/platform/keymap.ts:365-392). Empty text \"Nothing to show\" (present in src/platform/locales/text/en.json:78). Enter/double-click and right-click open the row menu. Group order: ROOT_ORDER Main Menu, Editor Actions, Tool Windows, Other, Plugins; Main Menu submenus in order File, Edit, View, Navigate, Code, Refactor, Run, Tools, Git, Window, Help; within a group action rows sort by title then subgroups (KeymapPage.tsx:71-81). Category->path map at groups.ts:34-60 (Find->Main Menu>Edit>Find, Bookmarks->Navigate>Bookmarks, Folding/Code Completion under Code, Debug->Run>Debugging Actions, Test->Run>Testing, VCS->Main Menu>Git, Terminal->Plugins>Terminal, Project View->Other>Project View Popup Menu, uncategorised editor.*->Editor Actions, other->Other). Hidden actions are listed only if they have a binding (KeymapPage.tsx:110)."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Row context menu",
+      "kind": "menu",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:250-284",
+      "notes": "\"Add Keyboard Shortcut\" icon keyboard; \"Add Mouse Shortcut\" (no icon); separator; one \"Remove <formatted binding>\" item icon minus (general/remove.svg) per current binding, or a single disabled \"Remove\" when none; separator; \"Reset Shortcuts\" icon undo, disabled unless the action's bindings differ from the preset."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Keyboard/Mouse Shortcut dialog",
+      "kind": "dialog",
+      "source": "src/features/settings/keymap/RecordShortcutDialog.tsx:66-124",
+      "notes": "Dialog width 440; title tx`Keyboard Shortcut: ${action.title}` or tx`Mouse Shortcut: ${action.title}`. Buttons OK (default, disabled while no binding or the action already has it) / Cancel. Body: \"First stroke:\" StrokeRecorder (autoFocus), Checkbox \"Second stroke:\" (disabled when the first stroke is a page swipe) + StrokeRecorder (disabled unless checked; placeholder \"Press a shortcut\" only when checked), hint \"Keys are recorded as pressed, including Tab and Esc. Use the buttons to finish.\". Mouse mode: pad role=textbox aria-label \"Mouse shortcut\", placeholder \"Click here with Ctrl, Alt or Command held, or use a mouse side button\"; records Button<N>/modified left clicks (src/platform/keymap.ts:88-99). Conflicts section: label \"Conflicts:\" + live region showing \"Press a shortcut\" (no binding) | \"The action already has this shortcut\" | \"No conflicts\" | Icon warning size 14 + <Kbd binding/> + \"is already assigned to:\" + list of conflicts (title, (groupPath joined \" | \"), \"chord prefix\" for prefix clashes, <Kbd>). OK with conflicts -> ask {title:\"Warning\", icon warning, body \"The shortcut is already assigned to other actions. Do you want to remove other assignments?\" + list, buttons [{Remove, primary},{Leave}]}."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Duplicate / Rename Keymap dialog",
+      "kind": "dialog",
+      "source": "src/features/settings/keymap/KeymapDialogs.tsx:26-60",
+      "notes": "Dialog width 380, title \"Duplicate Keymap\" or \"Rename Keymap\"; label \"Name:\" (in text catalog src/platform/locales/text/en.json:75) + autoFocus Input (text selected on focus, Enter submits); Buttons OK (default, disabled while invalid) / Cancel. Validation (keymap/model.ts:220-226): \"Keymap name cannot be empty\"; `Keymap '<n>' already exists` when clashing with a preset title or another user keymap. Duplicate default name = \"<name> copy\", then \"<name> copy 2\", … (model.ts:211-217); new id = custom.<slug> with -2, -3 suffixes (model.ts:228-237)."
+    },
+    {
+      "area": "page: keymap",
+      "item": "Staged keys of this page",
+      "kind": "rule",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:148-154, 190-193",
+      "notes": "Three global-scope settings keys: keymap (string id), keymapOverrides (Record<actionId,string[]>) for bundled presets, customKeymaps (Record<id,{name,parent,overrides}>) for user keymaps. An override list equal to the preset's defaults is dropped (model.ts:37-43). Plugin-declared defaults count as preset values (model.ts:20-24). Switching bundled->bundled re-bases existing overrides (KeymapPage.tsx:195-205)."
+    },
+    {
+      "area": "footer",
+      "item": "\"OK\"",
+      "kind": "button",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:358-359",
+      "notes": "role \"default\" => primary variant, Enter activates (src/ui/Dialog.tsx:15-17,83-87). disabled while saving. onClick: if (await applySettings()) closeSettings() — a failed save keeps the dialog open with the error shown."
+    },
+    {
+      "area": "footer",
+      "item": "\"Cancel\"",
+      "kind": "button",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:360",
+      "notes": "role \"cancel\" => Esc/close-button equivalent; calls closeSettings(), which discards staged/stagedSecrets/stagedExternal/externalApplied/error and sets pagesLoading false (model/staging.ts:194-205). No confirmation prompt."
+    },
+    {
+      "area": "footer",
+      "item": "\"Apply\"",
+      "kind": "button",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:361-365",
+      "notes": "role extra (secondary). disabled when (no pendingChanges AND no stagedSecrets AND no stagedExternal) OR saving. onClick applySettings() only; dialog stays open. Pending = staged changes whose value differs (deepEqual) from the scope's base (model/staging.ts:351-355)."
+    },
+    {
+      "area": "footer",
+      "item": "Button order per platform",
+      "kind": "rule",
+      "source": "src/ui/Dialog.tsx:34-63",
+      "notes": "mac chrome (os !== windows/linux): Cancel, Apply, OK (MAC_ORDER cancel -10 / extra 0 / default 100). Windows & Linux: declaration order with default first => OK, Cancel, Apply. Footer left side: SettingsStatus (error). Native window footer padding 12px 16px, gap 12 (module.css:235-241)."
+    },
+    {
+      "area": "footer",
+      "item": "Error status: \"Could not save: <error>\"",
+      "kind": "field",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:369-380",
+      "notes": "<Icon name=\"error\" size={14}> (icons.tsx:350 => status/error.svg) + tx`Could not save: ${error}`, color var(--danger) (module.css:202-207), role=status. error text = \"<key>: <message>\" from persistChanges (model/staging.ts:402), \"SSH secret: …\" (453) or \"<page>|<key>: …\" for external writes (469)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Section: (untitled) — Theme block",
+      "kind": "group",
+      "source": "src/features/settings/pages/behavior.tsx:594-617",
+      "notes": "Section component: titled separator row \"Title ────\" (components/Form.tsx:44-56, Form.module.css:10-28); first section has no title. Rows: grid max-content label + control, min-height 28px, label auto-suffixed \":\" (Form.module.css:30-56)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Theme",
+      "kind": "select",
+      "source": "src/features/settings/pages/behavior.tsx:57-91",
+      "notes": "Row label \"Theme\". key=appearance.theme default \"light\" (model/schema.ts:129). Select value shown = theme===\"system\"?\"light\":theme; options themeSelectOptions(choices, shown) (src/workbench/theme.ts:274-299) = built-ins then plugin themes under a plugin section heading; a selected plugin theme whose plugin is off is appended with detail \"Plugin not enabled\". Built-in labels (src/platform/themes.ts:4-11): \"Islands Light\"(light) \"Islands Dark\"(dark) \"High Contrast\"(dark-hc) \"Solarized Light\" \"Solarized Dark\" \"One Light\" \"One Dark\". onPreview previews the theme live; the picked one only sticks after Apply/OK, Cancel restores (behavior.tsx:67-81 + preview restore on unmount 70-75). Disabled while \"Sync with OS\" is on."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Sync with OS",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:92-102",
+      "notes": "Checkbox inline after the Theme select, key=appearance.syncWithOs default false (model/behaviorSchema.ts:80). Turning it off while theme===\"system\" writes theme \"light\" (behavior.tsx:97-98). A stored legacy theme=\"system\" forces syncWithOs true on validation (behaviorSchema.ts:136)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Preferred themes gear + popup",
+      "kind": "field",
+      "source": "src/features/settings/pages/behavior.tsx:103-139",
+      "notes": "IconButton icon=\"settings\" (icons.tsx:232 => general/settings.svg) size small, title \"Preferred themes for light and dark OS mode\", aria-label \"Preferred themes\", disabled unless sync. Popup placement bottom-start offset 4 rows: \"Preferred theme for light OS mode\" key=appearance.preferredLightTheme default \"light\"; \"Preferred theme for dark OS mode\" key=appearance.preferredDarkTheme default \"dark\" (behaviorSchema.ts:81-82)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Editor color scheme",
+      "kind": "select",
+      "source": "src/features/settings/pages/behavior.tsx:144-160",
+      "notes": "Indented under the label column (.indented padding-left 20px, Behavior.module.css:2-6). key=editor.colorScheme default \"theme-default\" (schema.ts:141). Options: \"Theme default\" (value theme-default) then listSchemes(customSchemes(editor.customSchemes)) — built-in scheme ids = theme ids with theme labels (src/platform/colorScheme.ts:16-19) + user .icls schemes. editor.customSchemes default {} (src/platform/editorSettings.ts:69)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "File icon theme",
+      "kind": "select",
+      "source": "src/features/settings/pages/behavior.tsx:162-182",
+      "notes": "Indented. key=appearance.fileIconTheme default \"\" (behaviorSchema.ts:83). Options: {value:\"\",label:\"Default\"} then contributed themes sorted by label.localeCompare, each with detail originDetail(t) (theme.ts:265-267); if the stored value has no installed theme, appends {value, label: value after first \"/\", detail \"Plugin not enabled\"}. Whole row hidden when no contributed themes AND value is empty (line 166)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Accent colour",
+      "kind": "field",
+      "source": "src/features/settings/pages/behavior.tsx:184-193",
+      "notes": "Indented. key=appearance.accent default \"#3871e1\" (schema.ts:129). ColorSwatches role=radiogroup (components/Form.tsx:210-268): 4 preset round swatches ACCENT_PRESETS Blue #3871e1, Teal #24a394, Purple #955ae0, Orange #e08855 (src/workbench/theme.ts:27-32), then custom colour swatch (native <input type=color>, aria-label tx(\"Custom colour\"), rainbow conic-gradient when unset, Form.module.css:125-134) and hex Input width 86px placeholder \"#rrggbb\" aria-label \"Custom colour hex\"; invalid hex flagged, only /^#([0-9a-f]{3}|[0-9a-f]{6})$/i commits lowercased (schema.ts:183)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Different tool window background",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:195-205",
+      "notes": "Indented toggle key=appearance.differentToolWindowBackground default false (behaviorSchema.ts:91). hint \"Use lighter color in the dark theme and darker color in the light theme as a background\". Applied as root dataset toolWindowBg=\"different\" (appearanceRuntime.ts:45)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Section \"Accessibility\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/behavior.tsx:618-636",
+      "notes": "Options: Zoom, Use custom font, Use contrast scrollbars, Adjust colors for red-green vision deficiency."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Zoom",
+      "kind": "select",
+      "source": "src/features/settings/pages/behavior.tsx:207-231",
+      "notes": "key=appearance.zoom default 100 (behaviorSchema.ts:85); limits ZOOM_LIMITS min 50 max 300 (src/platform/zoom.ts:1). Option list [50,67,75,80,90,100,110,125,150,175,200,250,300] rendered \"<n>%\"; the stored value is inserted and the list re-sorted when it is not one of them. Trailing note: t(\"settings.zoom.hint\", {zoomIn, zoomOut, reset}) = \"Change with {zoomIn} or {zoomOut}. Set to 100% with {reset}\" (src/platform/locales/en.json:467); the shortcut texts come from shortcutLabel(view.zoomIn/view.zoomOut/view.resetZoom) with fallbacks \"⌃⌥=\" \"⌃⌥-\" \"⌃⌥0\" (behavior.tsx:218-227)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Use custom font: / UI font / Fallback font: / Size:",
+      "kind": "field",
+      "source": "src/features/settings/pages/behavior.tsx:233-289",
+      "notes": "One 2-column grid row (customFontRow, Behavior.module.css:43-53). Checkbox \"Use custom font:\" key=appearance.useCustomFont default false. FontPicker label \"UI font\" key=appearance.uiFontFamily default \"Inter\" (behaviorSchema.ts:87); label \"Fallback font:\" FontPicker(allowEmpty, placeholder \"None\") key=appearance.uiFontFallback default \"\"; label \"Size:\" NumberInput key=appearance.uiFontSize default 13 limits 10..18 integer (schema.ts:174). When unchecked, FontPickers are disabled, labels get --fg-subtle, and Size renders as a disabled readOnly Input showing the number. FontPicker = combobox Input + \"Refresh\" Button (aria-label tx(\"Refresh system fonts\")) + status line: \"Loading system fonts…\" | \"No system fonts were returned. Bundled fonts and manual input are available.\" | \"This name was not found on this desktop. The saved preference is kept.\" | \"Type a family name or search installed fonts.\"; listbox options show font name + hint \"Bundled\"(JetBrains Mono/Inter)/\"Monospaced\"/\"Proportional\", empty text \"No matching fonts. Enter a family name manually.\" (components/FontPicker.tsx:36-43,103-156)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Use contrast scrollbars",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:628",
+      "notes": "kind=toggle key=appearance.contrastScrollbars default false (behaviorSchema.ts:89)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Adjust colors for red-green vision deficiency",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:629-634",
+      "notes": "key=appearance.redGreenVision default false. hint \"For protanopia and deuteranopia.\""
+    },
+    {
+      "area": "page: appearance",
+      "item": "Section \"UI Options\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/behavior.tsx:637-659",
+      "notes": "Main menu select (hidden unless platform framelessTitleBar) + two-column checkbox grid: left Compact mode / Always show full path in window header / Use project colors in main toolbar; right Drag-and-drop with Alt pressed only / Use smaller indents in trees / Display icons in menu items (behavior.tsx:320-351)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Main menu",
+      "kind": "select",
+      "source": "src/features/settings/pages/behavior.tsx:301-318",
+      "notes": "key=appearance.mainMenuStyle default \"hamburger\" (behaviorSchema.ts:98). options \"Hamburger button\"(hamburger) / \"Merged with main toolbar\" (merged). Row returns null (hidden) when usePlatform(s=>s.framelessTitleBar) is false."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Compact mode",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:325",
+      "notes": "key=appearance.compactMode default false; hint \"UI elements take up less screen space\"; root dataset compact (appearanceRuntime.ts:42); mirrored by action view.toggleCompactMode \"Compact Mode\" (appearanceRuntime.ts:119-131)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Always show full path in window header",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:326",
+      "notes": "key=appearance.fullPathInTitle default false (behaviorSchema.ts:94)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Use project colors in main toolbar",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:327-331",
+      "notes": "key=appearance.projectColorsInToolbar default TRUE (behaviorSchema.ts:95); hint \"Distinguish projects with different colors in the main toolbar\". Runtime inverts: dataset projectColors=\"off\" when false (appearanceRuntime.ts:46)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Drag-and-drop with Alt pressed only",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:336-340",
+      "notes": "key=appearance.dndWithAltOnly default false; hint \"Applies to editor tabs and tool window buttons\"; wired via setDragRequiresAlt (appearanceRuntime.ts:138-141)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Use smaller indents in trees",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:341-345",
+      "notes": "key=appearance.smallTreeIndents default false; hint \"Project, Structure, Commit and other tool window trees indent less per level\"; sets --tree-indent: 12px (appearanceRuntime.ts:28, 48-50)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Display icons in menu items",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/behavior.tsx:346",
+      "notes": "key=appearance.menuIcons default TRUE (behaviorSchema.ts:97); runtime inverts (dataset menuIcons=\"off\" when false)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Section \"Antialiasing\": IDE / Editor",
+      "kind": "field",
+      "source": "src/features/settings/pages/behavior.tsx:661-667, 353-357",
+      "notes": "Two selects sharing AA_OPTIONS: \"Subpixel\"(subpixel) / \"Greyscale\"(greyscale) / \"No antialiasing\"(none). keys appearance.ideAntialiasing and appearance.editorAntialiasing, both default \"greyscale\" (behaviorSchema.ts:99-100). Runtime root dataset aaIde / aaEditor (appearanceRuntime.ts:51-52)."
+    },
+    {
+      "area": "page: appearance",
+      "item": "Section \"Tool Windows\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/behavior.tsx:668-678, 359-382",
+      "notes": "Grid left: \"Show tool window bars\" (appearance.showToolWindowBars default true), \"Show tool window names\" (showToolWindowNames default false), \"Show tool window badges\" (showToolWindowBadges default true, hint \"Counts on the stripe icons, e.g. changed files or agent tasks needing input\"); right: \"Widescreen tool window layout\" (widescreenToolWindows default false, hint \"Side tool windows take the full height; the bottom ones fit between them\")."
+    },
+    {
+      "area": "page: editor.general",
+      "item": "Section \"Markdown Images\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/editor/general.tsx:98-114",
+      "notes": "text \"Image folder\" key editor.general.markdownImageFolder default \"assets\", hint \"Relative to the Markdown file.\"; text \"Image name pattern\" key editor.general.markdownImageNamePattern default \"image-{timestamp}\", hint \"For clipboard images: {timestamp} becomes YYYYMMDD-HHmmss. Source file names are preserved.\" (defaults src/platform/editorSettings.ts:82-83)."
+    },
+    {
+      "area": "page: editor.general",
+      "item": "Section \"Mouse Control\"",
+      "kind": "group",
+      "source": "src/features/settings/pages/editor/general.tsx:115-121",
+      "notes": "check \"Change font size with Command+Mouse Wheel\" key editor.general.wheelZoom default false; check \"Enable drag-and-drop functionality in editor\" key editor.general.dragAndDrop default true (editorSettings.ts:81-84)."
+    },
+    {
+      "area": "page: editor.general",
+      "item": "Section \"Scrolling\": When caret is moved",
+      "kind": "radio",
+      "source": "src/features/settings/pages/editor/general.tsx:122-135",
+      "notes": "key editor.general.caretScroll default \"minimize\". options \"Prefer scrolling editor canvas to keep caret line centered\"(center) / \"Prefer moving caret line to minimize editor scrolling\"(minimize). RadioItem renders label + \":\" then options (editor/kit.tsx:198-227)."
+    },
+    {
+      "area": "page: editor.general",
+      "item": "Section \"Soft Wraps\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:136-155",
+      "notes": "check \"Soft-wrap files\" key editor.softWrap default true (schema.ts:136); children (indented + disabled while unchecked): text \"File patterns\" key editor.general.softWrapFiles default \"*.md; *.txt; *.rst; *.adoc\" placeholder \"*.md; *.txt\", hint \"Use ; to separate patterns. * matches every file.\"; check \"Use original line's indent for wrapped parts\" key editor.general.softWrapIndent default true."
+    },
+    {
+      "area": "page: editor.general",
+      "item": "Section \"Virtual Space\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:156-159",
+      "notes": "check \"Show virtual space at file bottom\" key editor.general.scrollPastEnd default false (editorSettings.ts:88)."
+    },
+    {
+      "area": "page: editor.general",
+      "item": "Section \"Save Files\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:160-192",
+      "notes": "check \"Remove trailing spaces on:\" key files.trimTrailingWhitespace default true (schema.ts:150) with inline select key editor.general.stripTrailingScope default \"modified\", options \"Modified lines\"(modified)/\"All lines\"(all); child check \"Keep trailing spaces on caret line\" key editor.general.keepTrailingOnCaretLine default true. check \"Remove trailing blank lines at the end of saved files\" key editor.general.removeTrailingBlankLines default false. check \"Ensure every saved file ends with a line break\" key files.ensureFinalNewline default true. check \"Reformat code on save\" key editor.formatOnSave default false (schema.ts:140), hint \"Runs the language server's formatter before an explicit save (Actions on Save).\""
+    },
+    {
+      "area": "page: editor.general.autoImport",
+      "item": "Insert imports on paste",
+      "kind": "select",
+      "source": "src/features/settings/pages/editor/general.tsx:204-213",
+      "notes": "key editor.autoImport.importsOnPaste default \"ask\" (editorSettings.ts:125). options \"Always\"(always) / \"Ask\"(ask) / \"Never\"(never) — all three labels exist in src/platform/locales/text/en.json:84,103,85 and the label at :91."
+    },
+    {
+      "area": "page: editor.general.autoImport",
+      "item": "Add unambiguous imports on the fly / Optimize imports on the fly",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/editor/general.tsx:214-225",
+      "notes": "keys editor.autoImport.addUnambiguous default false, editor.autoImport.optimizeOnTheFly default false (editorSettings.ts:125). hints \"Applies the import quick fix of an unresolved reference when the language server offers exactly one.\" / \"Runs Optimize Imports when the file has no errors, unless it would change the caret line.\""
+    },
+    {
+      "area": "page: editor.general.appearance",
+      "item": "Caret / block / guides checkboxes",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:238-287",
+      "notes": "check \"Caret blinking (ms):\" key editor.appearance.caretBlinking default true + inline number editor.appearance.caretBlinkPeriod default 500 min 100 max 2000; check \"Use smooth caret blinking\" smoothCaretBlinking false; check \"Use block caret\" blockCaret false; check \"Use smooth caret movement\" smoothCaretMovement false + inline select caretMovementStyle default \"snappy\" options \"Snappy\"/\"Gliding\"; check \"Show hard wrap and visual guides (configured in Code Style options)\" hardWrapGuides true; check \"Show line numbers\" lineNumbers true; check \"Show method separators\" methodSeparators false; check \"Show whitespaces\" key editor.showWhitespace default FALSE (schema.ts:137) with children Leading/Inner/Trailing (editor.appearance.whitespaceLeading|Inner|Trailing all default true); check \"Show indent guides\" indentGuides true; check \"Show intention bulb\" intentionBulb true; number \"Distraction free mode text width:\" editor.appearance.distractionFreeWidth default 80 min 20 max 500 unit \"chars\". Defaults editorSettings.ts:94-110."
+    },
+    {
+      "area": "page: editor.general.breadcrumbs",
+      "item": "Show breadcrumbs: + Top/Bottom + per-language checkboxes",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:296-320, 41-77",
+      "notes": "check key editor.breadcrumbs.show default true, hint \"The project path is always shown in the status bar navigation bar.\"; child radio with EMPTY label (radiogroup aria-label \"\") key editor.breadcrumbs.placement default \"bottom\", options \"Top\"(top)/\"Bottom\"(bottom). custom \"Show breadcrumbs for:\" = two-column Checkbox grid over languages (alphabetical by name, minus plaintext/log/diff), storing the UNCHECKED ids in editor.breadcrumbs.disabledLanguages default [] (editorSettings.ts:111). Whole list hidden when the language list is empty (LanguageChecks line 46) — commands.languages is absent in GitRune's bindings, so this block renders nothing."
+    },
+    {
+      "area": "page: editor.general.codeCompletion",
+      "item": "Completion checkboxes",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:328-392",
+      "notes": "check \"Match case:\" editor.completion.matchCase default true + inline select editor.completion.caseSensitivity default \"first\" options \"First letter only\"(first)/\"All letters\"(all); check \"Automatically insert single suggestions\" autoInsertSingle default true, hint \"When Basic Completion (⌃Space) finds only one suggestion.\"; check \"Sort suggestions alphabetically\" sortAlphabetically default false, hint \"Also toggled by Sort by name in the completion popup.\"; check \"Show suggestions as you type\" autoPopup default true with child check \"Insert selected suggestion by pressing space, dot, or other context-dependent keys\" insertOnSpecialKeys default false; check \"Show the documentation popup in\" showDocumentation default FALSE + inline number editor.completion.documentationDelay min 0 max 5000 unit \"ms\" default 500; check \"Insert parentheses automatically when applicable\" insertParentheses default true, hint \"Function and method suggestions get (); the caret goes inside unless there are no parameters.\"; section \"Parameter Info\": check \"Show the parameter info popup in\" parameterInfo default true + inline number parameterInfoDelay default 1000 (0..5000 ms). Defaults editorSettings.ts:112-124."
+    },
+    {
+      "area": "page: editor.general.codeFolding",
+      "item": "Show code folding outline + Fold by default:",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:400-416",
+      "notes": "check key editor.folding.showOutline default true. Section titled \"Fold by default:\" holds a 2-column grid: col1 \"File header\" (folding.fileHeader default true), \"Imports\" (imports default true); col2 \"Documentation comments\" (docComments default false) (editorSettings.ts:126)."
+    },
+    {
+      "area": "page: editor.general.editorTabs",
+      "item": "Section \"Appearance\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:426-463",
+      "notes": "select \"Tab placement\" key editor.tabs.placement default \"top\" options Top/Bottom/Left/Right/None. custom \"Show tabs in:\" (TabRows 504-548): radiogroup aria-label tx(\"Show tabs in\"), label \"Show tabs in:\" then radios \"One row, and if tabs don't fit:\" (editor.tabs.multipleRows default false) with nested radiogroup aria-label tx(\"If tabs don't fit\") \"Scroll the tabs panel\" / \"Squeeze tabs\" (editor.tabs.oneRowOverflow default \"scroll\"; squeeze = value \"squeeze\"), and \"Multiple rows\"; the whole group is dimmed/disabled when placement is none/left/right. checks: \"Show pinned tabs in a separate row\" pinnedSeparateRow false; \"Show file icon\" showFileIcon true; \"Show file extension\" showExtension true; \"Show directory for non-unique file names\" showDirectoryForNonUnique true; \"Mark modified (*)\" markModified false; \"Show full path on mouse hover\" showFullPathOnHover true; custom \"Close button position:\" (556-577) select options \"Right\"/\"Left\"/\"None\" mapping the PAIR editor.tabs.showCloseButton (default true) + editor.tabs.closeButtonPosition (default \"right\"): None => showCloseButton false. Defaults editorSettings.ts:127-145."
+    },
+    {
+      "area": "page: editor.general.editorTabs",
+      "item": "Sections \"Tab Order\" / \"Opening Policy\" / \"Closing Policy\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:465-501",
+      "notes": "Tab Order: check \"Sort tabs alphabetically\" editor.tabs.sortAlphabetically false; check \"Open new tabs at the end\" openAtEnd false. Opening Policy: check \"Enable preview tab\" previewTab true. Closing Policy: number \"Tab limit\" editor.tabs.tabLimit default 30 min 1 max 100 (integer); radio \"When the tab limit is reached\" closingPolicy default \"lru\" options \"Close non-modified files first\"(unchanged)/\"Close least recently used files\"(lru); radio \"When the current tab is closed, activate\" activateOnClose default \"left\" options \"The tab on the left\"(left)/\"The tab on the right\"(right)/\"Most recently opened tab\"(mru)."
+    },
+    {
+      "area": "page: editor.general.gutterIcons",
+      "item": "Show gutter icons + groups",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:583-637",
+      "notes": "check master key editor.showGutterIcons default true (editorSettings.ts:178); children are Checkboxes storing the DISABLED ids in editor.gutterIconsDisabled default [] (editorSettings.ts:177): \"Run configurations and tests\"(id run), \"Bookmarks\"(bookmarks), \"Implemented and overridden declarations\"(inheritors), \"Implementing and overriding methods\"(supers), \"Color preview\"(colors). Children disabled while the master is off (Disabled context, editor/kit.tsx:61,86-94)."
+    },
+    {
+      "area": "page: editor.general.richTextCopy",
+      "item": "Copy as rich text by default",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/editor/general.tsx:644-654",
+      "notes": "key editor.general.richTextCopy default true, hint \"Copied code keeps the editor's syntax colors and font when pasted into documents and mail.\""
+    },
+    {
+      "area": "page: editor.general.smartKeys",
+      "item": "Smart Keys checkboxes + Enter + Backspace",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:663-715",
+      "notes": "\"Home moves caret to first non-whitespace character\" smartHome true; 'Use \"CamelHumps\" words' camelHumps false hint \"⌥← / ⌥→ and ⌥⌫ stop at humps of camelCase names.\"; \"Insert paired brackets (), [], {}\" pairBrackets true; \"Insert pair quote\" pairQuotes true; \"Surround selection on typing quote or brace\" surroundSelection true; \"Jump outside closing bracket/quote with Tab\" tabOutOfPair true; select \"Reformat on paste\" reformatOnPaste default \"indentEachLine\" options \"None\"(none)/\"Indent Block\"(indentBlock)/\"Indent Each Line\"(indentEachLine); check \"Escape text on paste in string literals\" escapeOnPaste true (label in src/platform/locales/text/en.json:83). Section \"Enter\": \"Smart indent\" smartIndent true, \"Insert documentation comment stub\" insertDocStub true. Section \"Backspace\": select \"Unindent\" backspaceUnindent default \"autoindent\" options \"To proper indent position\"(autoindent)/\"To nearest indent position\"(nearest)/\"Disabled\"(none). Defaults editorSettings.ts:146-158."
+    },
+    {
+      "area": "page: editor.general.inlineCompletion",
+      "item": "Inline Completion",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:723-749",
+      "notes": "note text \"Gray suggestions at the caret from language servers that support inline completion. Tab accepts a suggestion, Escape dismisses it.\" (not indexed for search, kit.tsx:299). check \"Enable inline completion\" key editor.inlineCompletion.enabled default true (editorSettings.ts:176); child check \"Show only when typing pauses for\" editor.inlineCompletion.onlyOnPause default false + inline number editor.inlineCompletion.pauseMs default 500, min 0 max 3000, unit \"ms\". Section \"Languages\": custom \"Show inline completion for:\" checkbox grid storing editor.inlineCompletion.disabledLanguages default []."
+    },
+    {
+      "area": "page: editor.general.stickyLines",
+      "item": "Show sticky lines while scrolling",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:757-770",
+      "notes": "key editor.stickyScroll default true (schema.ts:139); child number \"Maximum number of lines\" key editor.codeEditing.stickyLinesMax default 5 min 1 max 20 (editorSettings.ts:166)."
+    },
+    {
+      "area": "page: editor.codeEditing",
+      "item": "Highlight on Caret Movement / Quick Documentation / Error Highlighting",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:779-817",
+      "notes": "checks editor.codeEditing.highlightUsages true, highlightBraces true, highlightSelection true (\"Usages of element at caret\", \"Matched brace\", \"Occurrences of selected text\"); check \"Show quick documentation on hover\" quickDocOnHover true with child number \"Tooltip delay\" quickDocDelay default 500 min 100 max 5000 unit \"ms\"; check \"Next error action goes to high priority problems only\" nextErrorErrorsOnly true. Defaults editorSettings.ts:159-167."
+    },
+    {
+      "area": "page: editor.inlayHints",
+      "item": "Show inlay hints / Code Vision / Languages",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/general.tsx:820-848",
+      "notes": "master check key editor.inlayHints default true (schema.ts:138); children \"Types\" editor.inlay.types true, \"Parameter names\" editor.inlay.parameters true, \"Other hints (chaining, closing labels…)\" editor.inlay.other true. Section \"Code Vision\": \"Usages\" editor.inlay.codeVisionUsages true, \"Code author\" editor.inlay.codeVisionAuthor true. Section \"Languages\": \"Show inlay hints for:\" grid storing editor.inlay.disabledLanguages default [] (editorSettings.ts:168-175)."
+    },
+    {
+      "area": "page: editor.font",
+      "item": "Font / Show only monospaced fonts",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/font.tsx:18-38",
+      "notes": "Row \"Font\": FontPicker key editor.fontFamily default \"JetBrains Mono\" (schema.ts:131), monoOnly filters the suggestion list to f.monospaced; Checkbox \"Show only monospaced fonts\" is local UI state defaulting ON and is NOT persisted (font.tsx:20)."
+    },
+    {
+      "area": "page: editor.font",
+      "item": "Size / Line height",
+      "kind": "number",
+      "source": "src/features/settings/pages/editor/font.tsx:40-53",
+      "notes": "\"Size\" key editor.fontSize default 13, LIMITS.fontSize {6..72}, unit \"px\"; \"Line height\" key editor.lineHeight default 22, LIMITS.lineHeight {8..120}, unit \"px\" (schema.ts:132-133,175-176). Not integer (step 1 for arrows)."
+    },
+    {
+      "area": "page: editor.font",
+      "item": "Enable ligatures",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/editor/font.tsx:191",
+      "notes": "key editor.ligatures default false (editorSettings.ts:75)."
+    },
+    {
+      "area": "page: editor.font",
+      "item": "Section \"Typography Settings\": Main font weight / Bold font weight",
+      "kind": "select",
+      "source": "src/features/settings/pages/editor/font.tsx:64-133",
+      "notes": "keys editor.fontWeight default 400, editor.boldFontWeight default 700 (editorSettings.ts:78-79). Select options FONT_WEIGHTS value String(weight) label name detail String(weight) (src/platform/editorSettings.ts:226-234: 100 Thin, 200 ExtraLight, 300 Light, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 ExtraBold, …) plus {value:\"custom\",label:\"Custom\"}; when Custom is chosen a NumberInput appears min 100 max 900 step 50 integer, aria-label tx`${label} custom value`. Rows keyed by scope so they reset on Global/This-project switch. Bold hint \"Used wherever the color scheme shows text in bold\"."
+    },
+    {
+      "area": "page: editor.font",
+      "item": "Fallback font",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/font.tsx:55-62",
+      "notes": "FontPicker allowEmpty (placeholder \"None\") key editor.fallbackFont default \"\" (editorSettings.ts:76), hint \"For symbols not supported by the main font\"."
+    },
+    {
+      "area": "page: editor.font",
+      "item": "Preview",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/font.tsx:147-178",
+      "notes": "Page FOOTER (below sections, editorPage footer). Title \"Preview\" + editable <textarea spellCheck={false}> aria-label tx(\"Font preview\") pre-filled with the fixed SAMPLE (font.tsx:135-145, three prose lines, a-z/0-9/brackets, A-Z/operators, an operator soup, and \"中文字体回退示例 · 日本語 · 한국어\"); style = monoFontFamily(family, fallback, var(--font-mono)), fontSize px, lineHeight px, fontVariantLigatures normal/none, font-weight vars."
+    },
+    {
+      "area": "page: editor.colorScheme",
+      "item": "Scheme selector + Import/Export/Delete/Restore Defaults",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1242-1266",
+      "notes": "Row \"Scheme\": Select key editor.colorScheme (scope forced global) options [{value:\"theme-default\",label:\"Theme default\"}] + listSchemes(customSchemes) — i.e. the 7 built-in theme schemes by label + user .icls schemes. Buttons size small: \"Import Scheme\" (executeAction editor.colorScheme.import), \"Export Scheme\", \"Delete Scheme\" (disabled unless the current scheme is a custom one, i.e. customs[id]), \"Restore Defaults\" (disabled unless this scheme has overrides). All four disabled while busy. Keys: editor.colorScheme, editor.colorOverrides (Record<schemeId, Record<attrId, TextAttributesOverride>> default {}, editorSettings.ts:70), editor.customSchemes (default {})."
+    },
+    {
+      "area": "page: editor.colorScheme",
+      "item": "Import Scheme / Export Scheme / Delete Scheme actions + reports",
+      "kind": "action",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1144-1239",
+      "notes": "Registered locally as id editor.colorScheme.import|export|delete, title \"Import Scheme\"/\"Export Scheme\"/\"Delete Scheme\", category Editor. Import: native open dialog filter {name: tx(\"IntelliJ Color Scheme\"), extensions:[\"icls\"]}, fs_read_text -> parseIcls; on a name clash asks {title tx(\"Import Scheme\"), body tx`A scheme named '<n>' already exists.`, buttons Overwrite (only when an existing custom scheme matches) / \"Keep Both\" (primary)}; report tx`Applied <applied> values; skipped <skipped> unsupported or invalid values.`. Export: save dialog defaultPath \"<sanitized name>.icls\", fs_delete then fs_create_file_bytes; report tx(\"Scheme exported.\"). Delete: confirm {title tx(\"Delete Scheme\"), message tx`Delete color scheme '<name>'?`, ok tx(\"Delete\")}. Errors shown via showError(tx(\"Color Scheme\"), …) incl. tx(\"Invalid .icls color scheme\"). Status note row (role=status) below the buttons. When scheme===\"theme-default\" a note tx`Follows the IDE theme: currently ${schemeName}.` is shown (1272-1274)."
+    },
+    {
+      "area": "page: editor.colorScheme (landing)",
+      "item": "Sub-page link list",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1275-1282",
+      "notes": "On the landing page only: <nav aria-label tx(\"Color scheme pages\")> of link buttons for SCHEME_SUBPAGES titles General, Language Defaults, Debugger, then each language (Python, Markdown, RegExp, Go, Java, Kotlin, PHP); clicking calls selectPage(id). No attribute tree/preview on the landing page."
+    },
+    {
+      "area": "page: editor.colorScheme.* (sub-pages)",
+      "item": "Attribute tree + attribute editor + live preview",
+      "kind": "container",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:1049-1089, 1283-1358",
+      "notes": "Two-pane body: Tree aria-label \"Color scheme attributes\" of the page's scope (roots = pageTree(scopes)[0].children, i.e. the scope name itself is the page, not a tree level), speedSearch ON, group nodes named from path segments plus any \" › \" groups inside the attribute display name (attrSegs 45-48). Selected attribute defaults to first leaf (or \"keyword\" initially); overridden attributes and every ancestor group are marked with .attrModified (accent) — modifiedKeys 1103-1115. Right panel AttributeEditor for the selected attribute; below, a read-only-ish <pre> preview (aria-label tx(\"Color scheme preview\")) of the page's SAMPLE code with gutter numbers and a caret row; clicking a token reveals that attribute (cross-page clicks navigate via selectPage + crossPageReveal, attrPageId 99-103)."
+    },
+    {
+      "area": "page: editor.colorScheme.* (sub-pages)",
+      "item": "Attribute editor controls",
+      "kind": "field",
+      "source": "src/features/settings/pages/editor/colorScheme.tsx:858-971",
+      "notes": "Per-attribute controls depend on the AttributeDef: italicOnly attributes show only a checkbox \"Italic\"; token attributes show checkboxes \"Bold\" and \"Italic\"; fg attributes show ColorRow \"Foreground\"; bg OR token attributes show \"Background\"; effect attributes show ColorRow \"Effects\"; token attributes show checkbox \"Effects\" (+ ColorInput \"Effect color\", default \"#808080\", revealed only when an effect is on) and a Select of effect kinds [{underline:\"Underscored\"},{wave:\"Underwaved\"},{strikeout:\"Strikeout\"}]. ColorRow = Checkbox (checked when a value is set) + ColorInput (swatch + hex field); unchecking stores CLEAR_COLOR when the scheme inherits a colour, otherwise deletes the key; values equal to the inherited ones are deleted so the override disappears. Footnote (non-italicOnly): \"The controls show the scheme's actual appearance; changes override it.\" aria-label on the panel = `${attr.name} attributes`."
+    },
+    {
+      "area": "page: editor.colorScheme.* (sub-pages)",
+      "item": "Attribute inventory (drives both the tree and the per-page search keywords)",
+      "kind": "dynamic",
+      "source": "src/platform/colorScheme.ts:59-203",
+      "notes": "General: Text > Default text; Editor > Caret, Caret row, Selection background, Selection background (inactive), Whitespaces, Indent guide, Hard wrap guide, Method separator color; Code > Line number, Line number on caret row, Gutter background, Matched brace, Identifier under caret, Identifier under caret (write), Inlay hints, Folded text, TODO defaults; Search Results > Search result, Current search result; Errors and Warnings > Error, Warning, Weak warning, Unused symbol, Bad character. Debugger: Inline debugger values, Breakpoint line. Language Defaults: Keyword, Identifiers > (Local variable, Parameter, Global variable, Package reference, Constant, Instance field, Static symbol[italic-only], Function declaration, Function call, Predefined symbol), Classes > Class name, Number, String > (String text, Valid escape sequence), Comments > (Line comment, Doc comment), Metadata, Braces and Operators, Markup > (Tag, Attribute), Semantic highlighting > Color 1..5, Rainbow brackets > Level 1..3. Python: 23 items (Method call … Property). Markdown: Heading, Code span, Link. RegExp: Regular expression. Go/Java/Kotlin/PHP: clones of the Language Defaults set (minus semantic/bracket) prefixed by the language, plus PHP-only Brackets, Comma and semicolon, PHP tags, Static field. \" › \" splits a display name into nested tree levels."
+    },
+    {
+      "area": "page: editor.files",
+      "item": "Section \"Ignored Files and Folders\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/builtins.tsx:8-32, 50-58",
+      "notes": "Two stacked Rows each with GlobListEditor (toolbar IconButtons plus/minus/edit titles \"Add\"/\"Remove\"/\"Edit\"; list min-height 120px max 260px mono rows; Enter/F2 edit, Delete/Backspace remove, ↑/↓ move; dbl-click edits; Escape cancels; duplicates collapsed via Set) (components/Form.tsx:283-418). Row 1 \"Ignore files and folders\" key files.ignoredNames placeholder \"*.ext\" aria-label \"Ignored names\" empty text \"No patterns\", default list (src/platform/ignoredNames.ts:5-23): *.pyc, *.pyo, *.rbc, *.yarb, *~, .DS_Store, .git, .hg, .jj, .svn, CVS, __pycache__, _svn, vssver.scc, vssver2.scc, Thumbs.db, desktop.ini; hint \"Names (e.g. .DS_Store, *.pyc) hidden from the project tree, navigation bar, search, indexing and Git changes.\" Row 2 \"Exclude patterns\" key files.exclude default [\"**/.git\",\"**/node_modules\",\"**/target\"] (schema.ts:148) placeholder default \"**/pattern\", aria-label \"Exclude patterns\", hint \"Glob patterns (e.g. **/dist, *.log) hidden from the project tree and skipped by search and indexing.\""
+    },
+    {
+      "area": "page: vcs",
+      "item": "Version Control (parent page)",
+      "kind": "page",
+      "source": "src/features/settings/pages/vcs.tsx:356-357",
+      "notes": "No sections and no component -> the generic group-page renderer: description paragraph + vertical link list of children (Commit, Confirmation, Directory Mappings, Issue Navigation, Log, Shelf, Git, GitHub) (dialog/SettingsDialog.tsx:72-90; registry.tsx:36 leaves component undefined when sections absent)."
+    },
+    {
+      "area": "page: vcs.commit",
+      "item": "(untitled section) commit interface",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:365-375",
+      "notes": "toggle \"Use non-modal commit interface\" key vcs.commit.nonModal default FALSE (src/platform/workflowSettings.ts:208), hint \"When off, Local Changes and Stash are tabs of the Git tool window and Commit opens a dialog.\"; toggle \"Clear initial commit message\" key vcs.commit.clearInitialMessage default false. Page projectScope=true (Global / This project)."
+    },
+    {
+      "area": "page: vcs.commit",
+      "item": "Section \"Commit Message Inspections\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:376-387, 237-261",
+      "notes": "toggle \"Blank line between subject and body\" key vcs.commit.blankLineAfterSubject default true. custom \"Limit subject line\" = ToggleNumber pairs: checkbox \"Limit subject line:\" (vcs.commit.limitSubject default true) + number vcs.commit.subjectLimit default 72, WORKFLOW_LIMITS.messageLimit {min:20,max:500} integer; checkbox \"Limit body line:\" (vcs.commit.limitBody default false) + vcs.commit.bodyLimit default 72 (same limits). Indented children: toggle \"Show right margin\" (vcs.commit.showRightMargin default true) disabled unless either limit is on; toggle \"Wrap when typing reaches right margin\" (vcs.commit.wrapAtMargin default false) disabled unless limitBody. ToggleNumber renders label + \":\" then [NumberInput] then optional unit (pages/workflowControls.tsx:44-80)."
+    },
+    {
+      "area": "page: vcs.commit",
+      "item": "Section \"Commit Checks\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:388-398, 263-285",
+      "notes": "Two-column grid, all toggles: left \"Analyze code\" (vcs.commit.analyzeCode default true, hint \"Reports errors and warnings from language servers.\"), \"Check TODO\" (checkTodo default true, hint \"Looks for TODO and FIXME in added lines.\"), \"Cleanup\" (cleanup default false, hint \"Applies fix-all code actions.\"); right \"Reformat code\" (reformat default false), \"Optimize imports\" (optimizeImports default false). (workflowSettings.ts:210-214)"
+    },
+    {
+      "area": "page: vcs.confirmation",
+      "item": "Section \"Confirmation\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:408-450",
+      "notes": "RadioRow \"When files are created\" key vcs.confirmation.onCreate default \"ask\", choices \"Ask\"(ask)/\"Add silently\"(silently)/\"Do not add\"(never). RadioRow \"When files are deleted\" key vcs.confirmation.onDelete default \"ask\", choices \"Ask\"/\"Remove silently\"(silently)/\"Do not remove\"(never). toggle \"Show options before Update\" key vcs.confirmation.showUpdateOptions default true. toggle \"Ask for confirmation to drop commits\" key vcs.confirmation.confirmDropCommits default true, hint \"Applicable to Git\". (workflowSettings.ts:224-230)"
+    },
+    {
+      "area": "page: vcs.confirmation",
+      "item": "Section \"Changes\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:452-468, 24-34",
+      "notes": "toggle \"Highlight directories that contain modified files in the Project tree\" key vcs.showDirtyDirectories default false. select \"When patch is created\" key vcs.confirmation.onPatchCreated default \"ask\", options \"Ask\"(ask)/\"No\"(no)/\"Show in Finder\"(reveal) (vcs.tsx:222-226). ToggleNumber \"Limit history to\" [1000] rows — checkbox key vcs.limitHistory default true + number vcs.historyLimit default 1000, WORKFLOW_LIMITS.historyLimit {min:10,max:100000} integer, unit \"rows\" (vcs.tsx:24-34; workflowSettings.ts:158,186-187)."
+    },
+    {
+      "area": "page: vcs.mappings",
+      "item": "Mappings table",
+      "kind": "table",
+      "source": "src/features/settings/pages/vcs.tsx:36-71",
+      "notes": "table aria-label tx(\"Directory mappings\"), headers \"Directory\" / \"VCS\" (2nd column width 120px). One row when a project is open: folder Icon size 16 + tx(\"<Project>\") + the absolute root path (title attr) and \"Git\" or tx(\"<none>\"); no project -> single cell colSpan 2 \"No project is open\". Read-only (no add/remove UI). td height 32px (pages/Workflow.module.css via styles.table)."
+    },
+    {
+      "area": "page: vcs.git",
+      "item": "(untitled section) Git executable + inline blame",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:76-126, 487-496",
+      "notes": "Row \"Path to Git executable\": mono Input (styles.wide) key vcs.git.executable default \"\" (trim on validate), placeholder tx`Auto-detected: ${detected}` when commands.vcsDetectedGit returned a path else \"Auto-detected\"; Button \"Test\" size small disabled while testing or !isTauri() -> vcs_git_version(path) and the hint line becomes role=status text `${version with /^git version/ -> \"Git version is\"} (${path})` on success or the error message on failure (ok/error classes). Typing clears the previous result. toggle \"Show inline blame for the current line\" key vcs.git.inlineBlame default false."
+    },
+    {
+      "area": "page: vcs.git",
+      "item": "Section \"Commit\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:498-524",
+      "notes": "toggle \"Warn if CRLF line separators are about to be committed\" vcs.git.warnCrlf default true; toggle \"Warn when committing in detached HEAD or during rebase\" warnDetachedHead default true; toggle \"Sign-off commit\" signOff default false hint \"Adds a Signed-off-by trailer by default; it can still be switched per commit in Commit Options.\"; ToggleNumber \"Warn when committing files larger than\" [50] MB — checkbox vcs.git.warnLargeFiles default true + number vcs.git.largeFileMb default 50 limits {min:1,max:100000} integer unit \"MB\"; toggle \"Warn when committing files with names that might cause issues on other systems\" warnBadFileNames default true (workflowSettings.ts:193-200)."
+    },
+    {
+      "area": "page: vcs.git",
+      "item": "Section \"Push\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:526-541, 128-140, 206-220",
+      "notes": "toggle \"Auto-update if push of the current branch was rejected\" vcs.git.autoUpdateOnPushRejected default false. PushDialogRows: toggle \"Show Push dialog for Commit and Push\" vcs.git.showPushDialog default TRUE, indented child toggle \"Show Push dialog only when committing to protected branches\" vcs.git.pushDialogOnlyProtected default false disabled while the parent is off. Row \"Protected branches\" Input (styles.medium) key vcs.git.protectedBranches default \"master; main\", hint \"Force push is not allowed to these branches. Separate patterns with ; (wildcards * and ? are supported).\""
+    },
+    {
+      "area": "page: vcs.git",
+      "item": "Section \"Update\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:543-574",
+      "notes": "RadioRow \"Update method\" key vcs.git.updateMethod default \"merge\", choices \"Merge\"(merge)/\"Rebase\"(rebase). SettingSelect \"Explicitly check for incoming commits on remotes\" key vcs.git.incomingCheck default \"auto\", options INCOMING \"Auto\"(auto)/\"Always\"(always)/\"Never\"(never), hint \"Fetches remotes in the background so incoming commits show in the Branches popup. Auto stops after an authentication failure.\""
+    },
+    {
+      "area": "page: vcs.git",
+      "item": "Section \"Passwords\": saved git HTTPS credentials",
+      "kind": "table",
+      "source": "src/features/settings/pages/vcs.tsx:142-192",
+      "notes": "Reads commands.gitCredentials?.() and forgets via commands.gitCredentialForget?.(key) — BOTH absent from src/bindings.ts and from src-tauri/src/commands (verified: no `git_credentials`/`git_credential_forget` fn), so the host is inert in this tree and the row always renders the empty state: Row label \"Passwords\" hint 'Credentials the IDE answers git\\'s HTTPS prompts with. Saved after a successful fetch / pull / push when \"Remember for this host\" was checked.' + text \"No saved credentials\". Non-empty layout would be a table (aria-label tx(\"Saved git credentials\")) of mono host cells + Button \"Forget\" size small in a 90px column, hint \"…stored in the app's own secret file (not git's credential.helper). A rejected credential is forgotten automatically.\" Backend store: src-tauri/src/state.rs:61-62 ide_ssh::git_creds::init(data_dir/git-credentials.json)."
+    },
+    {
+      "area": "page: vcs.git",
+      "item": "Section \"Stash\"",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:587-592",
+      "notes": "toggle \"Combine stashes and shelves in one tab\" key vcs.git.combineStashAndShelf default false (workflowSettings.ts:203)."
+    },
+    {
+      "area": "page: vcs.shelf",
+      "item": "Remove successfully applied files from the shelf",
+      "kind": "toggle",
+      "source": "src/features/settings/pages/vcs.tsx:601-611",
+      "notes": "key vcs.shelf.removeApplied default false (workflowSettings.ts:231). Page projectScope=true."
+    },
+    {
+      "area": "page: vcs.issueNavigation",
+      "item": "Issue navigation table",
+      "kind": "table",
+      "source": "src/features/settings/pages/vcs.tsx:290-329",
+      "notes": "Row label \"Issue navigation\" stacked, hint \"Matches of an Issue ID regular expression in commit messages (Git log, commit details) become links; $0 is the whole match, $1… the groups.\" plus, per invalid pattern, error span tx`Invalid pattern: <comma-joined>` (validated with new RegExp). TableEditor aria-label \"Issue navigation links\" empty text \"No issue navigation links\"; columns: \"Issue ID\" (key pattern, placeholder [A-Z]+-\\d+, mono) and \"Issue Link\" (key link, placeholder https://tracker.example.com/issue/$0, mono); toolbar IconButton plus/minus/edit; row commit trims values and drops rows whose first column is empty; Enter commits, Escape cancels (pages/workflowControls.tsx:136-255). key=vcs.issueNavigation default [] (workflowSettings.ts:232)."
+    },
+    {
+      "area": "page: vcs.issueNavigation",
+      "item": "Add pattern presets",
+      "kind": "field",
+      "source": "src/features/settings/pages/vcs.tsx:331-353",
+      "notes": "Row label \"Add pattern\" with three small Buttons appending rows: \"Add JIRA Pattern\" -> {pattern:\"[A-Z][A-Z0-9]+-\\\\d+\", link:\"https://jira.example.com/browse/$0\"}; \"Add YouTrack Pattern\" -> same pattern, link https://youtrack.example.com/issue/$0; \"Add GitHub Pattern\" -> {pattern:\"#(\\\\d+)\", link:\"https://github.com/owner/repo/issues/$1\"}."
+    },
+    {
+      "area": "page: vcs.log",
+      "item": "Log display options",
+      "kind": "field",
+      "source": "src/features/vcs/LogSettingsPage.tsx:9-40",
+      "notes": "Plain Checkboxes (NOT staged settings): \"Show only the first reference\" (compactRefs default true), \"Show tag names\" (tagNames false), \"Show commit time rather than author time\" (commitTimestamp false), \"Show references on the left\" (refsOnLeft false), \"Show lines added and deleted\" (showLineStats false; label exists in src/platform/locales/text/en.json:53). Section aria-label tx(\"Visible columns\") with header text \"Visible columns:\" and checkboxes \"Author\" (showAuthor true), \"Hash\" (showHash false), \"Date\" (showDate true), \"GitHub Commit Checks\" (showGitHubChecks false; label in text/en.json:49). Applied IMMEDIATELY via setLogOptions and persisted to localStorage key \"openidea.vcs.logOptions\" — not to settings.toml, so Apply/OK/Reset have no effect here and Cancel does NOT revert (src/features/vcs/logOptions.ts:50-81,86,185-195)."
+    },
+    {
+      "area": "page: vcs.github",
+      "item": "Automatically mark opened files as viewed",
+      "kind": "toggle",
+      "source": "src/features/github/diff/GithubSettingsPage.tsx:9-19",
+      "notes": "Single Checkbox, applies at once (no staging): useReviewDiffSettings/setReviewDiffSettings persisted in localStorage key \"openidea.github.reviewDiff.v1\", default autoMarkViewed=false (src/features/github/diff/settings.ts:14-24,47-60)."
+    },
+    {
+      "area": "page: projectTrust",
+      "item": "Project Trust page",
+      "kind": "field",
+      "source": "src/features/project-trust/index.tsx:100-167",
+      "notes": "Text \"Trust decisions are saved in your user data and take effect immediately.\"; heading \"Trusted projects\" with one row per decision.projects path + Button \"Revoke Trust\" (action project.revokeTrust); heading \"Trusted locations\" + Button \"Add folder…\" (native directory dialog title \"Add Trusted Location\", project_trust_add_location), hint \"Every project inside a trusted location is trusted without asking.\", rows with Button \"Remove\" (project.removeTrustedLocation). Loads via commands.projectTrustList; errors in a role=alert paragraph. Not bound to the settings store: reads/writes happen at once, so Apply/Cancel do not affect this page."
+    },
+    {
+      "area": "ipc",
+      "item": "settings_get",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/app.rs:147",
+      "notes": "Effective settings for the window's project (global settings without one). Frontend wrapper commands.settingsGet (src/bindings.ts:57); loaded via platform/project loadSettings."
+    },
+    {
+      "area": "ipc",
+      "item": "settings_get_global",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/app.rs:156",
+      "notes": "Defaults + global layer with no project values -> dialog `globalBase`, i.e. what the Global scope edits (model/staging.ts:166-175)."
+    },
+    {
+      "area": "ipc",
+      "item": "settings_set",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/app.rs:165",
+      "notes": "(scope, key, value) — value is JSON TEXT; one call per changed key on Apply (model/staging.ts:367). Emits IdeEvent::SettingsChanged{key} to all windows, or only the owner + \"settings-<owner>\" windows for project values; also ProjectRootsChanged. Returns the new effective Settings."
+    },
+    {
+      "area": "ipc",
+      "item": "window_open_settings",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/window.rs:67",
+      "notes": "(page: Option<String>, new_projects: bool, background: Option<String>) — opens or focuses the parent's Settings window and queues the page; used first by action file.settings, falling back to the in-page dialog on error (src/features/settings/index.ts:91-102). background = windowBackgroundHex()."
+    },
+    {
+      "area": "ipc",
+      "item": "window_take_launch",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/window.rs:149",
+      "notes": "Returns {settingsPage, newProjects, …} once; drives page navigation + new-projects mode inside the settings window, also re-polled on the openidea://launch event (src/features/settings/index.ts:159-186)."
+    },
+    {
+      "area": "ipc",
+      "item": "project_current",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/app.rs:248",
+      "notes": "Settings window bootstraps the parent's project + settings here (src/features/settings/index.ts:236-238)."
+    },
+    {
+      "area": "ipc",
+      "item": "vcs_detected_git / vcs_git_version",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/vcs.rs:524 / 517",
+      "notes": "Auto-detected executable path (Option<String>) and GitExecutableInfo{version,path} for the Git page's placeholder and Test button."
+    },
+    {
+      "area": "ipc",
+      "item": "fs_read_text / fs_delete / fs_create_file_bytes",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/fs.rs:97 / 83 / 56",
+      "notes": "Color-scheme .icls import/export."
+    },
+    {
+      "area": "ipc",
+      "item": "settings_export / settings_import / settings_read_jetbrains",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/app.rs:194 / 214 / 231",
+      "notes": "File › Manage IDE Settings (not on the Settings dialog itself); settings_read_jetbrains feeds the \"Import JetBrains Settings\" flow whose strings are in src/platform/locales/text/en.json:39-44."
+    },
+    {
+      "area": "ipc",
+      "item": "project_trust_list / project_trust_add_location / project_trust_status / project_trust_set",
+      "kind": "ipc",
+      "source": "src/bindings.ts:21-24",
+      "notes": "Project Trust page. NOTE: commands named by settings pages but ABSENT from src/bindings.ts and src-tauri/src/commands (so undefined at runtime; every call site optional-chains `?.` and is inert): git_credentials, git_credential_forget, proxy_check_connection, ssh_set_secret, languages. Commands are indexed permissively on purpose (src/platform/ipc.ts:12-24)."
+    },
+    {
+      "area": "actions",
+      "item": "file.settings — \"Settings…\"",
+      "kind": "action",
+      "source": "src/features/settings/index.ts:55-62",
+      "notes": "category File, icon \"settings\" (general/settings.svg), keywords preferences/options/configure. Default shortcut Meta+, on macOS (src/platform/keymaps/intellij-macos.ts:179) and Ctrl+Alt+S on Windows/Linux (intellij-windows.ts:180, vscode-macos.ts:185 = Meta+,). Menu label key menu.file.settings = \"Settings…\" (src/platform/locales/en.json:185). run arg = optional page id (e.g. executeAction(\"file.settings\",\"keymap\"))."
+    },
+    {
+      "area": "actions",
+      "item": "file.newProjectsSettings — \"Settings for New Projects…\"",
+      "kind": "action",
+      "source": "src/features/settings/index.ts:63-70",
+      "notes": "category File, icon settings, keywords new projects setup/default settings/default project/default jdk/global settings; opens page languages.java (NEW_PROJECTS_PAGE, index.ts:51, which has NO registered page in this tree) with newProjects=true -> every page edits the global layer and the scope switch is hidden. Menu key menu.file.newProjectsSettings (locales/en.json:174). No default shortcut in src/platform/keymaps/."
+    },
+    {
+      "area": "actions",
+      "item": "settings.keymap — \"Keymap…\"",
+      "kind": "action",
+      "source": "src/features/settings/index.ts:71-78",
+      "notes": "category File, icon keyboard (general/keyboard.svg), keywords shortcuts/keyboard/bindings; opens page keymap. No default shortcut."
+    },
+    {
+      "area": "actions",
+      "item": "settings.appearance — \"Appearance…\"",
+      "kind": "action",
+      "source": "src/features/settings/index.ts:79-86",
+      "notes": "category View, icon sun (meetNewUi/lightTheme.svg), keywords theme/accent/font size; opens page appearance. No default shortcut."
+    },
+    {
+      "area": "actions",
+      "item": "file.projectStructure — \"Project Structure…\"",
+      "kind": "action",
+      "source": "src/features/settings/index.ts:114-123",
+      "notes": "category File, icon folder (nodes/folder.svg). Shortcut Meta+; / Ctrl+Alt+Shift+S (intellij-macos.ts:180, intellij-windows.ts:181). openProjectStructure exists but the dialog renderer is a no-op in this tree: LazyProjectStructureDialog returns null (dialog/LazySettingsDialog.tsx:29-32); sections project|modules|libraries|facets|artifacts|sdks (model/staging.ts:29-38)."
+    },
+    {
+      "area": "actions",
+      "item": "settings.assignShortcut — \"Assign Shortcut…\" (hidden)",
+      "kind": "action",
+      "source": "src/features/settings/index.ts:130-141",
+      "notes": "hidden:true so it never appears in the Keymap tree/menu; arg = action id; overlay id settings.assignShortcut renders RecordShortcutDialog and saves STRAIGHT to keymapOverrides or customKeymaps (global scope) without Apply (keymap/AssignShortcut.tsx:53-84)."
+    },
+    {
+      "area": "actions",
+      "item": "view.zoomIn / view.zoomOut / view.resetZoom / view.toggleCompactMode",
+      "kind": "action",
+      "source": "src/features/settings/appearanceRuntime.ts:94-132",
+      "notes": "\"Zoom In IDE\"/\"Zoom Out IDE\"/\"Reset IDE Zoom\"/\"Compact Mode\" (category View). Shortcuts Ctrl+Alt+= / Ctrl+Alt+- / Ctrl+Alt+0 (intellij-macos.ts:321-323) and Alt+Shift+= / - / 0 (intellij-windows.ts:319-321); displayed in the Appearance › Zoom hint through shortcutLabel, formatted in IDEA notation (src/platform/keymap.ts:365-392). They write settings IMMEDIATELY (settingsSet global), bypassing staging/Apply. Zoom steps [50,67,75,80,90,100,110,125,150,175,200,250,300] (appearanceRuntime.ts:72)."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "Staging model",
+      "kind": "rule",
+      "source": "src/features/settings/model/staging.ts:1-21, 46-94, 297-315",
+      "notes": "Every edit is staged per (scope,key) keyed \"scope|key\" with the owning page. Re-setting a value equal to the scope's base (deepEqual) removes the staged entry, so Apply/Cancel are no-ops for it. null/undefined removes the key at the persistence boundary (putAt, schema.ts:312-319). Map entries can be staged independently (stageMapEntry with a literal path) and merged only at write time (mergedChanges 242-258)."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "Apply algorithm",
+      "kind": "rule",
+      "source": "src/features/settings/model/staging.ts:411-476",
+      "notes": "Order: settings keys first (global scope before project, then key localeCompare — so a project value wins), then SSH secrets, then external writers. Stops at the FIRST failure, keeping earlier writes (IDEA parity), records error, sets saving=false; returns true only if error===null. Successful writes are removed from `staged` and bases are re-read (settings reload + loadGlobalBase). Nothing is written when there is no change (applySettings returns true immediately, line 417). Without a backend (plain browser) changes are applied to the in-memory session settings only (persistChanges 386-394)."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "OK / Cancel / Esc / ⌘W",
+      "kind": "rule",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:355-360 + src/features/settings/index.ts:188-202",
+      "notes": "OK = Apply then close only if every write succeeded. Cancel = closeSettings(), discarding all staged work. Esc closes when no popup is open; ⌘W/Ctrl+W closes; ⌘,/Ctrl-, is swallowed inside the settings window; IME keys ignored. Closing the dialog state closes the native window (index.ts:217-218)."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "Dirty marking and per-page Reset",
+      "kind": "rule",
+      "source": "src/features/settings/dialog/SettingsDialog.tsx:236-242, 322-332",
+      "notes": "dirtyPages = pages owning any staged/stagedSecrets(-> page tools.sshConfigurations)/stagedExternal change. Tree rows for those pages get .dirty (accent colour); the current dirty page shows the Reset link (hidden while saving)."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "Search semantics",
+      "kind": "rule",
+      "source": "src/features/settings/model/pages.ts:84-141 + pages/spec.ts:56-66 + pages/registry.tsx:19-33",
+      "notes": "Query split on whitespace, lower-cased; a page matches when EVERY term appears in at least one haystack text (title path segments, title, group, keywords, option labels, select option labels, dynamic labels) — translated forms are searched too. Changing the query auto-selects the first matched page when the current one no longer matches. Matched labels render <mark> highlights (background color-mix warning 28%, Form.module.css:1-5) and their whole row gets an 8% warning background (.matched). Contributed (non-built-in) pages match only title/group/keywords."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "Search Everywhere integration",
+      "kind": "rule",
+      "source": "src/features/settings/searchIndex.ts:11-32",
+      "notes": "One entry per page (title = page title, path = breadcrumb minus itself, keywords) plus one entry per option label of every BUILT-IN page (deduped), path = full breadcrumb."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "Tree construction rules",
+      "kind": "rule",
+      "source": "src/features/settings/model/pages.ts:25-64",
+      "notes": "Nesting precedence: dotted-id prefix (longest registered ancestor id) > group folder > top level. Default order 100 when a page omits `order`. Sort = order, then title.localeCompare, applied recursively. A node without `page` (a synthesized group folder) renders the link-list group page."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "Settings-page contribution shape",
+      "kind": "rule",
+      "source": "src/workbench/contributions.ts:888-901, 939-950",
+      "notes": "{id, title, group?, order?, keywords?, component?, projectScope?}. registerSettingsPage returns a disposer; the pages Map identity is what re-renders the tree. Built-ins are converted by toContribution (pages/registry.tsx:35-38) which synthesizes an <OptionsPage spec> renderer when the spec has sections and no component, and leaves component undefined when there are neither (=> group/link page)."
+    },
+    {
+      "area": "behaviors/rules",
+      "item": "Form metrics / primitives",
+      "kind": "rule",
+      "source": "src/features/settings/components/Form.tsx:1-4 + components/Form.module.css",
+      "notes": "Row: grid max-content label + minmax(0,1fr) control, column-gap 8px, min-height 28px, padding 2px 6px, radius var(--radius-row); non-stacked labels get a CSS \":\" (\\00a0: for :lang(fr)). Toggle rows min-height 26px, hint indented 20px. Section spacing 22px; section title height 22px + hairline rule; body padding-left 18px. NumberInput width 64px tabular-nums; Select min-width 180px max-width 320px; text Input 240px; GlobListEditor max-width 480px. NumberInput commits while the text parses to a value in [min,max] (integer enforced), flags invalid with aria-invalid/title tx`Enter a value between ${min} and ${max}` and reverts on blur; ArrowUp/Down step by `step` (default 1) clamped and rounded to 4 dp."
+    },
+    {
+      "area": "text catalog",
+      "item": "Resolution mechanism",
+      "kind": "rule",
+      "source": "src/platform/i18n.ts:12-16, 178-197, 221-232 + src/ui/T.tsx:1-11",
+      "notes": "Two catalogs: keyed messages src/platform/locales/<locale>.json (t(\"key\", params), ICU-lite {name}, plural/select) and the SOURCE-TEXT catalog src/platform/locales/text/<locale>.json (English text -> translation, tx()/T). English text is written inline at the call site; UI primitives translate through tx as they render and unknown text stays English. textCatalog.test.ts requires every new user-visible string in BOTH text/en.json and text/zh.json."
+    },
+    {
+      "area": "text catalog",
+      "item": "Settings strings present in src/platform/locales/text/en.json",
+      "kind": "field",
+      "source": "src/platform/locales/text/en.json:49,53,58-62,75,78,81,83-85,91,103",
+      "notes": "Exact entries read: \"GitHub Commit Checks\"(49), \"Show lines added and deleted\"(53), \"Updates\"(58), \"Update source\"(59), the updateSource hint(60), \"Automatic\"(61), \"CNB (China mirror)\"(62), \"Name:\"(75), \"Nothing to show\"(78), \"Clear\"(81), \"Escape text on paste in string literals\"(83), \"Always\"(84), \"Never\"(85), \"Insert imports on paste\"(91), \"Ask\"(103). All map identity in en. Verified ABSENT from text/en.json (so untranslated in en, key-of-one's-own fallback): \"Settings\", \"OK\", \"Cancel\", \"Apply\", \"Reset\", \"Global\", \"This project\", \"Theme\", \"Sync with OS\", \"Accent colour\", \"Zoom\", \"Keymap\", \"Commit\", \"Git\", \"Passwords\", \"Test\", \"Forget\", \"First stroke:\", \"Second stroke:\", \"Duplicate…\", \"Restore Defaults\", \"Nothing found\", \"No matches\"."
+    },
+    {
+      "area": "text catalog",
+      "item": "Keyed message used by this screen",
+      "kind": "field",
+      "source": "src/platform/locales/en.json:467",
+      "notes": "\"settings.zoom.hint\" = \"Change with {zoomIn} or {zoomOut}. Set to 100% with {reset}\" — the ONLY t(\"key\") call in src/features/settings (behavior.tsx:223). Menu titles for the entry actions: menu.file.settings \"Settings…\" (:185), menu.file.newProjectsSettings \"Settings for New Projects…\" (:174), menu.file.projectStructure \"Project Structure…\" (:184), menu.appearance \"Appearance\" (:106). No vcs.commit.… / settings.… page-label keys exist: page titles and option labels are source text, not keys."
+    }
+  ],
+  "behaviors": [
+    "Two renderers, one layout: on desktop `file.settings` calls window_open_settings and the pages run in a separate native window `settings-<parent>` that only boots locale/settings/vcs-pages/github-pages (src/features/index.ts:72-79, src/features/settings/index.ts:208-246); if that IPC fails it logs a warning and falls back to the in-page Dialog overlay `settings.dialog` (index.ts:91-102, dialog/LazySettingsDialog.tsx:23-27).",
+    "Focus and keys: the sidebar search field takes focus on open (data-autofocus; window/SettingsWindow.tsx:21-25). Escape inside the search clears the query first, Escape elsewhere closes (=Cancel); ArrowUp/Down in the search move the tree selection; Enter triggers the dialog default (OK); ⌘S is not bound — the entry shortcuts are Meta+, (macOS intellij-macos.ts:179) / Ctrl+Alt+S (intellij-windows.ts:180).",
+    "Title mode switch: newProjects=true changes the title to \"Settings for New Projects\", hides the Global/This-project switch entirely (projectScope forced false), forces every page onto the global layer, and shows the global note (dialog/SettingsDialog.tsx:130-139, 181-186).",
+    "Scope semantics: global scope edits are measured against `globalBase` (defaults + global layer, settings_get_global), project scope against `base` (effective settings incl. the project's .gitrune/settings.toml). Pending = value differs (deep-equal) from that scope's base (model/staging.ts:190-192, 351-355).",
+    "Apply writes one settings_set per changed key, global layer first so project values still win, and stops at the first error — earlier writes are KEPT (IDEA parity), so Apply/OK leave the failed key staged and surface \"Could not save: <key>: <message>\" (model/staging.ts:380-408).",
+    "OK = Apply + close only when everything saved; any failure leaves the dialog open with the error and the remaining staged edits. Cancel/Esc/⌘W discard all staged edits, staged secrets, staged externals and the error (model/staging.ts:194-205, dialog/SettingsDialog.tsx:355-360).",
+    "Reset is per page: it drops only the edits whose owning `page` is the current page (plus that page's staged externals; staged secrets only for page tools.sshConfigurations) and clears the error. It is hidden while saving (dialog/SettingsDialog.tsx:158-162, 341-342; model/staging.ts:341-348).",
+    "Dirty state is tracked across ALL pages at once (staged / stagedSecrets / stagedExternal), tinting every touched page's tree row in var(--accent) so work is visible while browsing elsewhere; Apply stays enabled for changes on pages you have left (dialog/SettingsDialog.tsx:236-242, 361-365).",
+    "Back/Forward navigate a per-open history stack of page ids; selecting a page truncates the forward entries. Buttons are disabled at the ends (dialog/SettingsDialog.tsx:244-258, 164-173).",
+    "Group/parent pages (no `component`) render a description paragraph plus a vertical list of link buttons to their children; \"Version Control\" and any group folder work this way (dialog/SettingsDialog.tsx:72-90, pages/registry.tsx:36).",
+    "Search filters and auto-navigates: on every query change, if the current page is not itself a match the first matched (else first) page is selected; the filtered tree auto-expands all its visible branches (dialog/SettingsDialog.tsx:259-267, 232, 311).",
+    "Runtime application is decoupled from the dialog: after a write, IdeEvent::SettingsChanged triggers a debounced (30ms) reload and `trackRuntimeSettings` re-applies keymap, appearance CSS vars/dataset flags, `root.lang`, Alt-drag guard and idle-save to every window (src/features/settings/runtime.ts:18-63).",
+    "Theme selection previews live: hovering the Theme select previews via Quick Switch's previewTheme and the chosen value shows until Apply or Cancel; leaving the page restores the real theme (behavior.tsx:66-81).",
+    "Two page types bypass staging entirely and take effect at once, so Apply/Cancel/Reset do not revert them: Version Control › Log (localStorage openidea.vcs.logOptions) and Version Control › GitHub (localStorage openidea.github.reviewDiff.v1), plus the Project Trust page (project_trust_* IPC) (src/features/vcs/logOptions.ts:86,185-195; src/features/github/diff/settings.ts:17,53-60; src/features/project-trust/index.tsx:100-167).",
+    "Keymap edits are always written to the GLOBAL scope on three keys (keymap, keymapOverrides, customKeymaps); switching bundled preset to bundled preset re-bases existing overrides onto the new preset, and an override equal to the preset defaults is silently dropped (src/features/settings/keymap/KeymapPage.tsx:148-154, 190-205; keymap/model.ts:37-43, 65-69).",
+    "Shortcut conflicts are computed live and only when the two actions' `when` clauses can be true simultaneously (enumerated context keys, cap 4096 combos, unparsable or too-large counts as overlapping); chords count as clashes via prefix relation, and OK offers Remove (unbind the others) / Leave / Cancel (keymap/model.ts:95-179; RecordShortcutDialog.tsx:46-64).",
+    "The global keymap dispatcher is suspended while a StrokeRecorder has focus or the Mouse pad is open, so recorded chords never fire actions; chords accept at most 2 strokes within 1200ms (keymap/StrokeRecorder.tsx:25,35-66; RecordShortcutDialog.tsx:185).",
+    "Bundled keymaps cannot be renamed or deleted: the gear menu disables Rename… and omits the Delete separator+item for them; Restore Defaults is disabled when nothing is overridden (keymap/KeymapPage.tsx:228-248).",
+    "A page failing to render is caught per page: EmptyState icon warning \"This page could not be displayed\" + the error message, keeping the rest of the dialog usable; the boundary resets when the page id changes (dialog/PageErrorBoundary.tsx:13-33).",
+    "Missing backend commands degrade silently rather than breaking the UI: `commands` carries a permissive index signature so removed commands are undefined, and every such call site optional-chains `?.` with a resolved-promise fallback (src/platform/ipc.ts:12-24; httpProxy.tsx:209; vcs.tsx:147,150; general.tsx:28; model/staging.ts:369).",
+    "Number/limits discipline: every numeric field is clamped and (where flagged) rounded to an integer on validation, and an out-of-range or non-finite stored value falls back to the default rather than throwing — mirroring the Rust defaults (src/features/settings/model/schema.ts:182-195; model/behaviorSchema.ts:118-124; src/platform/workflowSettings.ts:291-302).",
+    "Notification group defaults are not persisted: a group left at {display:\"balloon\", log:true} is deleted from notifications.groups so the TOML stays minimal (src/features/settings/pages/behavior.tsx:533-535).",
+    "The Settings window keeps its action registry in the parent window: the parent pushes a description of every action (id/title/category/description/icon/when/keywords/hidden, debounced 100ms) and the settings window registers proxies that forward `run` back; locally registered actions win (src/features/settings/window/bridge.ts:70-116) — this is what makes the Keymap tree complete inside a page-only window."
+  ],
+  "gaps_uncertain": [
+    "src/platform/editorSettings.ts FONT_WEIGHTS was read only through line 234 ([800,\"ExtraBold\"]); the remaining entries (at least the 900 weight and its label) were not opened, so the tail of the Main/Bold font-weight option list is unverified. The custom WeightRow clamps to 100..900 step 50.",
+    "Several commands referenced by settings pages do not exist in this tree (verified absent from src/bindings.ts and from src-tauri/src/commands/*.rs): git_credentials, git_credential_forget (Settings › Git › Passwords), proxy_check_connection (HTTP Proxy), ssh_set_secret (Apply path for SSH secrets), languages (Editor per-language checkbox lists). The Passwords row therefore always renders \"No saved credentials\", the per-language lists render nothing, and Check connection always reports success with a null status. Whether the rune rebuild should keep these controls as inert or drop them is a product decision, not something the code answers.",
+    "The Color Scheme language pages are a fixed list derived from the vendored attribute table (Python, Markdown, RegExp, Go, Java, Kotlin, PHP) — colour schemes still ship language entries even though the code-development surface was removed; the equivalent Go/Java/Kotlin/PHP/Markdown/RegExp syntax highlighting must exist for these pages to mean anything.",
+    "Editor › Code Style, Inspections, Natural Languages/Spelling, Encodings, Language Servers, Tools, Terminal, Run/Debug and Console settings keys exist in the defaults/validators (src/platform/editorSettings.ts:179-194, src/platform/workflowSettings.ts:74-127, src/features/settings/model/schema.ts:87-100) but NO settings page renders them in this tree; I found no PageSpec for them in src/features/settings/pages. GROUP_DESCRIPTIONS still offers \"Build, Execution, Deployment\", \"Languages & Frameworks\" and \"Tools\" folders that would only appear if a contributed page used them.",
+    "The \"Settings for New Projects\" default landing page id is \"languages.java\" (src/features/settings/index.ts:51), but no page with that id is registered — the tree would then fall back to the first page (dialog/SettingsDialog.tsx:234 `all.find(n => n.key === pageId) ?? all.find(n => n.page)`), i.e. Appearance. Exact runtime behaviour with a stale id was not exercised against a live app.",
+    "pages/registry.tsx:46-58 loads language-specific Code Style pages from an always-empty list (`Promise.resolve([])`), so that path is dead in this tree.",
+    "The settings window's own title-bar chrome (traffic lights, minimal TitleBar) comes from src/workbench/TitleBar.tsx + Tauri config (tauri.<os>.conf.json) which I did not open; only SettingsWindow.tsx:28-30 was read, so per-OS decoration metrics are unspecified here.",
+    "Dialog primitive internals beyond button order — Enter-to-default wiring, Esc handling, focus trap, resize grip, traffic-light close — were only partially read (src/ui/Dialog.tsx:1-132); the settings dialog passes no `resizable`, so whether it is user-resizable in the browser build depends on Dialog defaults I did not confirm.",
+    "Visual tokens referenced but not resolved: --bg-dialog, --bg-elev, --bg-tree-selected, --bg-active, --bg-selected, --border-strong, --fg-strong/muted/subtle/emphasis, --link, --accent, --danger, --warning, --fs-small, --h-control-small, --radius-row, --tree-indent (src/styles/tokens.css was not read, per scope).",
+    "Text-catalog coverage was checked only against text/en.json (read fully, 116 lines) and the keyed locales/en.json greps. I did not open locales/zh.json / text/zh.json, so exact Chinese renderings of these strings are unknown; and a large list of English strings (e.g. \"Settings\", \"Apply\", \"Theme\", \"Sync with OS\", \"Passwords\") has no text-catalog entry at all, meaning en shows them as written while other locales depend on entries I have not verified exist.",
+    "Screenshot/visual parity was not attempted: this is a read-only source extraction, so spacing, glyph weights and colours are specified from CSS Modules and tokens references only, never from a rendered pixel comparison."
+  ]
+}

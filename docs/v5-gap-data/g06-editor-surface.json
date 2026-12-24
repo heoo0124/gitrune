@@ -1,0 +1,387 @@
+{
+  "screen": "Editor surface (text editor pane): find/replace bar, gutter + gutter context menu, navigation bar / breadcrumbs, go-to-line, status-bar encoding / EOL / indent / read-only widgets, tab strip actions. React reference = CodeMirror 6 host (`src/editor/core`); default shortcuts from the IDEA presets (`src/platform/keymaps/intellij-macos.ts` / `intellij-windows.ts`), which are the fallback presets (`src/platform/keymap.ts:32-34`). Text catalog note: `src/platform/locales/text/en.json` is the English→translation source-text catalog and every one of its 114 entries is identity (key === value; verified programmatically). All editor-surface strings below are therefore quoted as the literal English call-site text, with the catalog entry only where one actually exists — for this screen that is `Soft-wrap` (text/en.json:80, used by src/ui/LogPane.tsx:40, NOT the editor action title `Soft-Wrap`) and `Clear` (text/en.json, used by src/ui/Input.tsx:251). Other locales DO carry these English strings as keys (e.g. text/zh.json:1211 `\"Soft-wrap\": \"软换行\"`, and zh has `Find`-class entries: Find=查找, Regex=正则表达式, Search In Selection=在所选内容中搜索, Bad regex=正则表达式无效). Namespaced message keys (`menu.*`) live in `src/platform/locales/en.json` and are only used by the main menu (`src/workbench/MainMenu.tsx:14` — key = `menu.${actionId}`), not by the editor surface itself.",
+  "items": [
+    {
+      "area": "Find/Replace bar",
+      "item": "Bar container: <div role=\"search\">; aria-label = \"Replace in file\" when replace is shown, else \"Find in file\". Classes `find` + `findExpandable` (only when it can show/hide Replace). Rendered above the text, below the banners, per tab: one bar per open editor (per-tab session), unmounted when the tab has no bar.",
+      "kind": "container",
+      "source": "src/editor/core/view/FindBar.tsx:562-579 (labels 578), :289-308 (FindBar per tab), :45-49 (per-tab sessions)",
+      "notes": "Layout (EditorArea.module.css:126-139): CSS grid `minmax(220px,420px) auto 1fr`, and with the expand toggle `auto minmax(220px,420px) auto 1fr`; column-gap 6px, row-gap 6px, padding `6px 8px 6px 10px`; background `var(--bg-editor-inline, var(--bg-elev))`; 1px bottom border `var(--border-editor-tabs, var(--border))`. Replace row appears as extra grid items on row 2 when replace is on. Context keys set while mounted: `findBarOpen` (any bar open), `findBarFocus` (focus inside bar), `findBarHasResults` (bar focused && query valid && count.total>0) — FindBar.tsx:342-362, 565-575."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Show/Hide Replace toggle: IconButton icon `chevron-down` (replace shown) / `chevron-right` (hidden), title \"Hide Replace\" / \"Show Replace\", size small, aria-expanded={replace}",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:580-593",
+      "notes": "Hidden entirely when the owner passes no `onReplaceShown` (e.g. diff-viewer sides) — FindBar.tsx:580, :317-318. Mouse-down is preventDefault'ed so focus stays in the field; if focus was in the Replace field it returns to the Find field. Icons: `chevron-down`→expui/general/chevronDown.svg, `chevron-right`→expui/general/chevronRight.svg (src/ui/icons.tsx:210, 209), 14px at size=small (src/ui/Button.tsx:92)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Find field: SearchField, placeholder \"Find\", aria-label \"Find\", value = session `search`, multiline (a <textarea>, rows = min(lines,5), wrap=\"off\", aria-multiline=true), invalid styling when the regex is invalid OR the query has 0 matches",
+      "kind": "input",
+      "source": "src/editor/core/view/FindBar.tsx:594-632 (invalid 601, 502-503); src/ui/Input.tsx:213-231",
+      "notes": "Opening the bar focuses + selects this field (FindBar.tsx:382-385). Query seeding (FindBar.tsx:204-227): a non-empty selection becomes the query (multi-line too, regex-escaped when Regex is on) unless it is ≥10 000 chars (MAX_QUERY, :185); Replace over a multi-line selection instead sets an \"In Selection\" scope and clears the query; a stored multi-line query is dropped when opening without a selection. A bar opened fresh copies the last search (`useFindOptions`), an already-open bar keeps its own (FindBar.tsx:55-77)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Match Case toggle: IconButton icon `case`, title/aria-label \"Match Case\", aria-pressed, tooltip shortcut \"⌥C\" on macOS / \"Alt+C\" elsewhere (formatBinding(\"Alt+C\"))",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:605-613; src/platform/keymap.ts:369-392 (formatBinding), :339-356 (symbols)",
+      "notes": "Also toggled by the raw key Alt+KeyC inside either field (matched by physical code, not the keymap): FindBar.tsx:473-482. Icon `case` → src/ui/expui/inline/matchCase.svg (src/ui/icons.tsx:222). State key `caseSensitive`, default false (FindBar.tsx:55-63)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Words toggle: IconButton icon `word`, title \"Words\", shortcut \"⌥W\" / \"Alt+W\"",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:615-621",
+      "notes": "Alt+KeyW in the field also toggles (FindBar.tsx:473-482). Icon `word` → expui/inline/exactWords.svg (src/ui/icons.tsx:223). State key `wholeWord`, default false."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Regex toggle: IconButton icon `regex`, title \"Regex\", shortcut \"⌥X\" / \"Alt+X\"",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:622-629",
+      "notes": "Alt+KeyX also toggles. Icon `regex` → expui/inline/regex.svg (src/ui/icons.tsx:221). State key `regexp`. Invalid pattern is validated with `new RegExp(src,'u')` (src/editor/core/cm/find.ts:237-244); while invalid the query is not pushed to the editor and Replace/Replace All/Exclude are disabled (FindBar.tsx:396-397, 560)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Replace field: SearchField in the second row, placeholder \"Replace\", aria-label \"Replace\", multiline, value = session `replace`; leading magnifier acts as the Recent-Replacements button; no invalid styling",
+      "kind": "input",
+      "source": "src/editor/core/view/FindBar.tsx:664-684",
+      "notes": "Only rendered when replace is shown. Tab from the Find field jumps to this field (FindBar.tsx:496-499)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Preserve Case toggle: IconButton icon `preserve-case`, title \"Preserve Case\", aria-pressed, NO shortcut shown",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:674-682",
+      "notes": "Only in the Replace field's toggles. Icon `preserve-case` → expui/inline/preserveCase.svg (src/ui/icons.tsx:226). Rules (src/platform/search.ts:46-54): found word all-uppercase (≥2 letters) → replacement uppercased; else first letter matched to the found word's case, rest unchanged."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Result counter: <span aria-live=\"polite\">, class `findCount` + `findCountNone` (danger colour) when there are no matches or the regex is bad; min-width 56px",
+      "kind": "display",
+      "source": "src/editor/core/view/FindBar.tsx:634-636; formats at :502-510; colour EditorArea.module.css:155-164",
+      "notes": "Dynamic label formats, exactly: invalid regex → `Bad regex`; empty query → `` (nothing); no query matches → `0 results`; otherwise → `${current || \"?\"}/${total}${capped ? \"+\" : \"\"}` e.g. `3/17`, `?/17`, `5/9999+`. Counting caps at MAX_COUNT = 9999 matches or a 30 ms budget (`capped` true) — src/editor/core/cm/find.ts:246-272. Recount is debounced 150 ms after a document change, 0 ms after a selection change (FindBar.tsx:408-419)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Previous Occurrence: IconButton icon `arrow-up`, title \"Previous Occurrence\", shortcut \"⇧↵\" / \"Shift+Enter\"",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:637-643",
+      "notes": "Icon `arrow-up` → expui/general/up.svg (src/ui/icons.tsx:277). Click = findPrevious; ArrowUp (single-line query) and F3 do the same from inside a field (FindBar.tsx:463-471)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Next Occurrence: IconButton icon `arrow-down`, title \"Next Occurrence\", shortcut \"↵\" / \"Enter\"",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:644-650",
+      "notes": "Icon `arrow-down` → expui/general/down.svg (src/ui/icons.tsx:278). Enter in the Find field = next and remembers the query; in the Replace field Enter = Replace, ⌘/Ctrl+Enter = Replace All (FindBar.tsx:463-472)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Filter button: IconButton icon `filter`, title \"Filter Search Results\", aria-pressed = scoped || context !== \"any\"; opens the filter menu",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:651-658, menu :731-738",
+      "notes": "Icon `filter` → expui/general/filter.svg (src/ui/icons.tsx:229)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Filter menu items: header-less checkable \"Search In Selection\" (shortcut shown as \"⌥E\" / \"Alt+E\", hardcoded formatBinding(\"Alt+E\") which does NOT follow a rebinding) → separator → header \"Search Scope\" → radio-style checked: \"Anywhere\", \"In Comments\", \"In String Literals\", \"Except Comments\", \"Except String Literals\", \"Except Comments and String Literals\"",
+      "kind": "menu",
+      "source": "src/editor/core/view/FindBar.tsx:525-539; options from src/platform/search.ts:14-21; Alt+E handler FindBar.tsx:483-485",
+      "notes": "Placement bottom-end. \"Search In Selection\" checked state = the view currently has a findScope (src/editor/core/cm/find.ts:54-68). Scope filter is applied through the search query's `test` so plain search also honours it (cm/find.ts:96-108, 218-229); literal detection in cm/literals.ts. Toggling scope keeps the largest of the selection stored at open-time vs the current selection, and does nothing on an empty range (FindBar.tsx:256-270)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "More button: IconButton icon `more`, title \"More\"; menu (aria-label \"Find options\", placement bottom-end) items: \"Open Results in Find Window\" (shortcut from action find.openInWindow → \"⌥F7\" / \"Alt+F7\") → separator → header \"Multiple Cursors\" → \"Add Selection for Next Occurrence\", \"Unselect Occurrence\", \"Select All Occurrences\" (each with its action shortcut) → separator → checkable \"Scroll to Results During Typing\"",
+      "kind": "menu",
+      "source": "src/editor/core/view/FindBar.tsx:541-559, button :659, menu :723-730",
+      "notes": "Icon `more` → expui/general/moreVertical.svg (src/ui/icons.tsx:217) i.e. a vertical ⋮. \"Open Results in Find Window\" is disabled unless the target exposes results and search is non-empty, regex-valid and count.total>0 (FindBar.tsx:545). Shortcuts (macOS preset): Ctrl+G / Ctrl+Shift+G / Ctrl+Meta+G — src/platform/keymaps/intellij-macos.ts:114-116; Windows: Alt+J / Alt+Shift+J / Ctrl+Alt+Shift+J — intellij-windows.ts:115-117. Menu items run through `executeAction(action, barId)`; the occurrence actions additionally accept the find-bar target when the bar has focus (src/editor/core/actions.ts:641-653). \"Scroll to Results During Typing\" toggles the in-memory preference `useFindPreferences.scrollToResults`, default true (FindBar.tsx:164)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Close button: IconButton icon `close`, title \"Close\", shortcut literal \"⎋\" (Escape), class `findClose` (right-aligned in its grid cell)",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:661; EditorArea.module.css:165-167",
+      "notes": "Icon `close` → expui/general/close.svg (src/ui/icons.tsx:213). Escape inside a field closes too (FindBar.tsx:456-459); Escape with focus in the editor closes the bar first (controller.ts:700-706). Closing remembers the query/replacement into history and refocuses the editor; it clears highlights, marks and the selection scope (FindBar.tsx:302-305, 421-435; cm/find.ts:59, 77, 128)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Replace buttons row (only with replace shown): Button size small \"Replace\" with tooltip title `Replace (⌥P)`; Button \"Replace All\" title `Replace All (⌥A)`; Button \"Exclude\"/\"Include\" title `Exclude (⌥L)` / `Include (⌥L)`. The middle label itself switches to \"Include\" when the current selection is an excluded match",
+      "kind": "control",
+      "source": "src/editor/core/view/FindBar.tsx:685-712; dynamic titles via tx`…` :688, 696, 704-706",
+      "notes": "Titles interpolate formatBinding(), so on Windows/Linux they read `Replace (Alt+P)` etc. Catalog shapes present in other locales: `Replace ({key})`, `Replace All ({key})`, `Include ({key})`, `Exclude ({key})` (e.g. src/platform/locales/text/zh.json). Replace/Replace All disabled unless query non-empty and regex-valid (`canReplace`, FindBar.tsx:560). Exclude additionally disabled unless there is a match or the selection is excluded (`!canReplace || (!count?.total && !count?.excluded)`). Keys: Alt+P / Alt+A / Alt+L while either field has focus (FindBar.tsx:486-495); Replace All also = ⌘/Ctrl+Enter in the Replace field. Exclude state per match range; cleared on a new query or on close (cm/find.ts:71-94)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Recent-searches history: leading magnifier becomes an IconButton icon `search-history`, title \"Recent Searches\", tooltip shortcut \"⌥↓\" / \"Alt+Down\" (from action find.field.recentSearches); menu (aria-label \"Recent searches\", bottom-start, anchored to the field box) = header \"Recent Searches\" or \"Recent Replacements\" + one item per entry, or a single disabled item \"No recent searches\" / \"No recent replacements\"",
+      "kind": "menu",
+      "source": "src/ui/Input.tsx:199-212; src/editor/core/view/FindBar.tsx:512-524, menu :715-722; keys :460-462 (Alt+Down opens)",
+      "notes": "Icon `search-history` → expui/inline/searchHistory.svg (src/ui/icons.tsx:228). History entries are shown verbatim (`verbatim: true`, not translated) with every newline replaced by the glyph ⏎ (FindBar.tsx:518). Storage: localStorage keys `openidea.search.findHistory.v1` / `openidea.search.replaceHistory.v1`, newest first, max 20, blank/whitespace-only never stored (src/platform/search.ts:73-85). Queried by the shared `searchHistory(kind)`; also fed by Find in Files."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Field-level keymap inside the bar: Escape=close; ⌥↓=history menu; Enter/F3/ArrowDown=next, ⇧Enter/ArrowUp=previous (arrows only when the query is single-line; multi-line queries use the arrows to move the caret); Enter in Replace=Replace, ⌘/Ctrl+Enter in Replace=Replace All; ⌥C/⌥W/⌥X toggles; ⌥E scope; ⌥P/⌥A/⌥L when replace is shown; Tab (unshifted, Find field)=focus Replace field",
+      "kind": "behaviour",
+      "source": "src/editor/core/view/FindBar.tsx:452-500",
+      "notes": "Alt+letter are matched by physical `KeyboardEvent.code` (KeyC/KeyW/KeyX/KeyE/KeyP/KeyA/KeyL) and are hardcoded, not keymap-driven; Alt must be held with no Meta/Ctrl. Primary-modifier test is `hasPrimaryModifier` (⌘ on macOS, Ctrl elsewhere) — src/platform/keymap.ts:56-58."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "New Line button: trailing IconButton icon `new-line`, title \"New Line\", tooltip shortcut \"⇧⌘↵\" / \"Ctrl+Shift+Enter\" (action find.field.newLine), tabIndex -1; inserts \\n at the caret in a multiline field",
+      "kind": "control",
+      "source": "src/ui/Input.tsx:253-263; key test :89; action src/workbench/shellActions.ts:116-123; bindings src/platform/keymaps/intellij-macos.ts:411, intellij-windows.ts:409",
+      "notes": "Icon `new-line` → expui/inline/newLine.svg (src/ui/icons.tsx:227). Present in both Find and Replace fields because both are multiline. The action is hidden (not in Find Action) and gated by context `searchFieldNewLine`, set on focus of a multiline field (src/ui/Input.tsx:159-172); recent-searches twin action gated by `searchFieldHistory` (shellActions.ts:125-131)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Clear button: trailing IconButton icon `close` size small iconSize 12, title \"Clear\", tabIndex -1; empties the field",
+      "kind": "control",
+      "source": "src/ui/Input.tsx:250-252",
+      "notes": "Visible only when `clearable` (default true) and the value is non-empty. \"Clear\" is one of the few editor-adjacent strings that exists in the source-text catalog (src/platform/locales/text/en.json key \"Clear\"); zh: 清除. The find bar itself never passes `clearable: false`."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Search semantics: plain (non-regex) search/replace is literal — `\\n` is not a newline (SearchQuery `literal: true`); matches are highlighted only while the bar is open; the current match gets a distinct mark; excluded matches are struck-through-marked; match starts feed the right-hand overview lane as warning-coloured thin marks",
+      "kind": "behaviour",
+      "source": "src/editor/core/cm/find.ts:218-229 (literal), :139-167 (highlights, MAX_VISIBLE 2000), :122-137 (findMarks → scrollbarMarks color var(--warning), kind thin), :300-379 (next/prev/replace/exclude)",
+      "notes": "Next/Previous scroll the match to the vertical centre (cm/find.ts:195, 300-306). With an active scope, stepping wraps and stays inside the scope (cm/find.ts:308-325). Replace All/Next with preserveCase or a scope are computed in JS instead of using CodeMirror's commands. Typing that changes the query selects the nearest match and (if `scrollToResults`) scrolls to it; merely re-showing the bar leaves the caret alone (FindBar.tsx:387-405)."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "Actions (stable ids) + default shortcuts: find.inFile \"Find\" (icon `search`) ⌘F / Ctrl+F; find.replaceInFile \"Replace\" (icon `replace`) ⌘R / Ctrl+R; find.next \"Find Next Occurrence\" (icon `arrow-down`) ⌘G / F3 then Ctrl+L; find.previous \"Find Previous Occurrence\" (icon `arrow-up`) ⇧⌘G / Shift+F3 then Ctrl+Shift+L; find.openInWindow \"Open Results in Find Window\" ⌥F7 / Alt+F7; find.scrollToResults \"Scroll to Results During Typing\" (no binding); find.field.newLine \"New Line in Search Field\" ⇧⌘↵ / Ctrl+Shift+↵; find.field.recentSearches \"Recent Searches\" ⌥↓ / Alt+Down",
+      "kind": "action",
+      "source": "src/editor/core/actions.ts:921-959 (find.inFile/replaceInFile/next/previous/openInWindow/scrollToResults), src/workbench/shellActions.ts:116-131; bindings src/platform/keymaps/intellij-macos.ts:65-69, 410-412; intellij-windows.ts:66-70, 408-410",
+      "notes": "`when` clauses: find.inFile/replaceInFile/next/previous = `textEditorActive && (editorFocus || popupOpen || !toolWindowFocus)`; find.openInWindow = `when: \"findBarHasResults\"` with `keyWhen: \"findBarFocus\"` (so the key works even with no results while focused, claimed inside the bar: FindBar.tsx:365-379); find.scrollToResults = `findBarOpen`. ⌘F re-opening an already-open bar only refocuses+selects the field (seq bump, FindBar.tsx:193-198, 382-385). ⌘G/⇧⌘G with no bar uses the last search and opens a bar if there is none (FindBar.tsx:235-241). Menu titles come from `menu.find.inFile`=\"Find…\", `menu.find.replaceInFile`=\"Replace…\" (src/platform/locales/en.json:187 and siblings) via `menu.${actionId}` in src/workbench/MainMenu.tsx:14. Main-menu \"Find in Files…\" is find.inPath (⌘⇧F / Ctrl+Shift+F) — different surface."
+    },
+    {
+      "area": "Find/Replace bar",
+      "item": "\"Open Results in Find Window\" builds a results source titled `Occurrences of '<query>'` scoped to the single open file, with the bar's query/options (isRegex, caseSensitive, wholeWord, context, include/exclude empty, maxMatches 0, scope kind \"files\")",
+      "kind": "behaviour",
+      "source": "src/editor/core/view/FindBar.tsx:122-157 (title tx`Occurrences of '${options.search}'` :130), :172-182",
+      "notes": "Nothing opens if the query is empty/invalid or there are no matches; a successful export first remembers the query. Result lines are computed from the same scope+context filters (cm/find.ts:382-404)."
+    },
+    {
+      "area": "Scroll / overview",
+      "item": "Overview lane over the vertical scrollbar: drawn marks for find matches (thin, warning colour), plus caret indicator; clicking a mark unfolds and scrolls the position to centre; lane owns the scrollbar thumb (native scrollbar hidden) and supports drag + page-up/page-down track clicks",
+      "kind": "behaviour",
+      "source": "src/editor/core/cm/lanes.ts:61-320 (tooltip hook :182, click-to-scroll :297); find marks src/editor/core/cm/find.ts:133-137",
+      "notes": "ScrollbarMark may carry a `tooltip` (src/editor/api.ts:277-295) which becomes `el.title`. Marks are `full` (IDEA error-stripe style, one line = min-height dash) or `line`/`thin` kinds."
+    },
+    {
+      "area": "Gutter",
+      "item": "Gutter column order (left→right): line numbers | contributed icon gutters | 3px change lane | VCS blame gutter (when annotated) | fold chevrons; active line's gutter element is highlighted; lane and sticky rows are aria-hidden for a11y",
+      "kind": "display",
+      "source": "src/editor/core/cm/setup.ts:345-349 (comment \"numbers | contributed icon gutters | VCS bar | fold chevrons\", highlightActiveLineGutter), src/editor/core/cm/lanes.ts:2-12 (changeLane 3px), src/editor/core/cm/folding.ts:395-396, src/editor/core/cm/prefs.ts:438-445 (gutter classes cm-openidea-gutter-run / -bookmarks / -lineMarkers / -colors)",
+      "notes": "Line numbers come from CodeMirror's `lineNumbers()` (decimal, 1-based) and are present only when `editor.appearance.lineNumbers` (default true) and not in Distraction Free Mode (src/editor/core/cm/setup.ts:244-246). Distraction Free removes the gutter entirely (setup.ts:248-262)."
+    },
+    {
+      "area": "Gutter",
+      "item": "Fold chevrons: gutter markers rendered as chevron elements; hover title \"Collapse\" when open / \"Expand\" when closed; a folded placeholder element gets aria-label \"folded code\" and title \"Expand\"",
+      "kind": "control",
+      "source": "src/editor/core/cm/folding.ts:372-385 (chevron, title :375), :406-407",
+      "notes": "Chevrons are aria-hidden (:385). Outline shown only when `editor.folding.showOutline` (default true) — folding.ts:396 via setup.ts:264-266. Fold actions: code.fold \"Collapse\", code.unfold \"Expand\", code.foldToggle \"Toggle Fold\", code.foldAll \"Collapse All\" (icon `collapse-all`), code.unfoldAll \"Expand All\" (icon `expand-all`), code.collapseRecursively \"Collapse Recursively\" ⌘⌥-, code.expandRecursively \"Expand Recursively\" ⌘⌥=, code.foldSelection \"Fold Selection / Remove Region\", code.collapseBlock \"Fold Code Block\", code.expandToLevel1..5 / code.expandAllToLevel1..5 — src/editor/core/actions.ts:685-687, 724-733, 769-779; bindings intellij-macos.ts:112-113. `//region`/`//endregion` regions are folded from the start marker (folding.ts:35, 61; cm/regions.ts)."
+    },
+    {
+      "area": "Gutter",
+      "item": "Gutter context menu (right-click on the gutters, IDEA's EditorGutterPopupMenu): contributed group items first (VCS: \"Annotate with Git Blame\" / \"Close Annotations\"), then checkable \"Soft-Wrap\", \"Configure Soft Wraps…\", separator, submenu \"Appearance\" → checkable \"Show Line Numbers\", \"Show Gutter Icons\", \"Show Folding Outline\", \"Show Indent Guides\", \"Show Whitespaces\", \"Show Method Separators\", \"Show Breadcrumbs\", then \"Configure Gutter Icons…\"",
+      "kind": "menu",
+      "source": "src/editor/core/gutterMenu.ts:40-51 (appearance items :24-36), area test :11-14",
+      "notes": "Shown only for clicks inside `.cm-gutters` excluding `.cm-vcs-blame` (gutterMenu.ts:11-14) — the blame gutter has its own menu. `Soft-Wrap` toggles the per-file override (model.softWrapOn/toggleSoftWrap); \"Configure Soft Wraps…\" opens settings page `editor.general`, \"Configure Gutter Icons…\" opens `editor.general.gutterIcons`, both via action file.settings (gutterMenu.ts:38, 46, 49). The Appearance entries write GLOBAL settings through IPC `settings_set(\"global\", \"editor.<key>\", json)` (gutterMenu.ts:16-22; Rust `pub fn settings_set` src-tauri/src/commands/app.rs:165) with keys `appearance.lineNumbers`, `showGutterIcons`, `folding.showOutline`, `appearance.indentGuides`, `showWhitespace`, `appearance.methodSeparators`, `breadcrumbs.show`. Defaults: lineNumbers true, showGutterIcons true, folding.showOutline true, indentGuides true, methodSeparators false, breadcrumbs.show true (src/platform/editorSettings.ts:94-111, 126-127, 178). `showWhitespace` is read from the project settings object separately (gutterMenu.ts:26). Note the label is `Soft-Wrap` (capital W) while the source-text catalog only has `Soft-wrap` (src/platform/locales/text/en.json:80), so this label is untranslated."
+    },
+    {
+      "area": "Gutter",
+      "item": "Line-number drag select: pressing and dragging vertically over the line numbers (or the empty space of other gutters) selects whole lines, head at the far line boundary; a press without a drag is left to the gutter's own click handler",
+      "kind": "behaviour",
+      "source": "src/editor/core/cm/gutterDrag.ts:1-25 (area test :19-25), extension registered src/editor/core/cm/setup.ts:360",
+      "notes": "Excluded areas: `.cm-foldGutter`, `.cm-vcs-blame`, and gutter elements that contain markers (gutterDrag.ts:21-24)."
+    },
+    {
+      "area": "Gutter",
+      "item": "Change markers (lane) + VCS gutter: 3px lane next to the numbers driven by the `gutterLaneMarkers` facet; contributed gutter icon groups can be switched off individually in Settings › Editor › General › Gutter Icons: Run (\"Run configurations and tests\"), Bookmarks, Implemented and overridden (\"Implemented and overridden declarations\"), Implementing and overriding (\"Implementing and overriding methods\"), Color preview",
+      "kind": "display",
+      "source": "src/editor/core/cm/lanes.ts:10-12; src/editor/core/cm/prefs.ts:438-445; src/features/settings/pages/editor/general.tsx:579-637",
+      "notes": "Stored as `editor.gutterIconsDisabled: string[]` (unchecked = disabled), master switch `editor.showGutterIcons` (src/platform/editorSettings.ts:176-178). Settings page id `editor.general.gutterIcons`, title \"Gutter Icons\" (general.tsx:580-581)."
+    },
+    {
+      "area": "Blame",
+      "item": "Annotate (git blame) gutter, LEFT of the line numbers: per-line cell `date` then `shortAuthor` (first name token, >12 chars truncated with …); uncommitted lines render an empty cell with tooltip \"Not committed yet\"; committed tooltip = `<8-char sha>  <author>  <locale datetime>\\n<summary>`; age tint color-mix 25%…100% between --fg-secondary and --fg-gutter",
+      "kind": "display",
+      "source": "src/features/vcs/blame.ts:32-63 (title :48, :60; age pct :58), styles :124-137, gutter class cm-vcs-blame :156-163",
+      "notes": "Styles: cell padding `0 8px 0 6px`, 1px right border, cursor pointer, font-size var(--fs-small), date minWidth 7ch (tabular-nums), author minWidth 9ch, hover text --fg-strong. Left of numbers because the extension is registered `Prec.high(gutter(...))` ahead of the other gutters (blame.ts:159-163; order comment setup.ts:346). Re-blame is debounced: 800 ms after a document edit, 100 ms after HEAD moves (blame.ts:103-115); static (merge-pane) content is never re-blamed (`live` flag, blame.ts:196-197). Spacer width comes from a synthetic marker `Mmmmmmmm` + Dec 28 2020 (blame.ts:65). IPC: `vcs_blame(path, text|null, revision|null)` — Rust `pub async fn vcs_blame` (src-tauri/src/commands/vcs.rs:70), called at blame.ts:109, 218.",
+      "shortcut": "none by default — vcs.annotate has an empty binding list (src/platform/keymaps/intellij-macos.ts:309, intellij-windows.ts:308, vscode-macos.ts:307)"
+    },
+    {
+      "area": "Blame",
+      "item": "Blame gutter context menu: \"Show Commit in Git Log\" (icon `commit`), \"Copy Revision Number\" (icon `copy`), separator, \"Close Annotations\"; plain click on a committed line runs vcs.showCommit; a right-click inside the blame gutter suppresses the normal gutter menu",
+      "kind": "menu",
+      "source": "src/features/vcs/blame.ts:164-192; suppression src/editor/core/gutterMenu.ts:13",
+      "notes": "The first two items are omitted for uncommitted lines. \"Close Annotations\" label is used both here (blame.ts:189) and in the gutter menu contribution when annotations are already shown (src/features/vcs/index.ts:318-332, label `shown ? \"Close Annotations\" : \"Annotate with Git Blame\"`). Menu group registered for menu `editorGutter`, hidden when context key `vcsAvailable` is false (index.ts:323). Action: id `vcs.annotate`, title \"Annotate with Git Blame\", category \"Git\", icon `history`, `when: VCS`, toggled = annotationsShown (src/features/vcs/actions.tsx:408-420). Catalog key `menu.vcs.annotate` = \"Annotate with Git Blame\" (src/platform/locales/en.json:292)."
+    },
+    {
+      "area": "Blame",
+      "item": "Inline blame (same line, right of the code): text format `${author}, ${relativeDate} · ${summary (whitespace collapsed)}`; for uncommitted lines the fixed string \"You, now · Uncommitted changes\"; the widget is role=button (Enter/Space/click → vcs.showCommit) except for uncommitted lines",
+      "kind": "display",
+      "source": "src/features/vcs/inlineBlame.ts:39-43 (format), :64-93 (widget), :106-107 (disabled for virtual/read-only docs)",
+      "notes": "Relative date via Intl.RelativeTimeFormat(year|month|day|hour|minute), falling back to the text \"now\" (inlineBlame.ts:20-37). Off by default; setting `vcs.git.inlineBlame` shown in Settings › Version Control › Git as \"Show inline blame for the current line\" (src/features/settings/pages/vcs.tsx:495; default false, src/platform/workflowSettings.ts:189). Registered as an editor contribution alongside change markers (src/features/vcs/index.ts:313-317)."
+    },
+    {
+      "area": "Breadcrumbs",
+      "item": "Status-bar navigation bar (IDEA new UI): project › dirs › file › symbols, each a text BarButton with a 14px icon, separated by `chevron-right` icons at 12px; nav aria-label \"Breadcrumbs\"; tooltip = project root / relative dir path / relative file path / symbol detail; segments with children declare aria-haspopup=\"listbox\"",
+      "kind": "display",
+      "source": "src/editor/core/view/StatusItems.tsx:57-138 (aria-label :115, separators :118, icons :130); registered as status item id `editor.breadcrumbs`, align left, priority 0, title \"Navigation Bar\" (src/editor/core/index.ts:75-81)",
+      "notes": "Icons: project = `module` (→ expui/nodes/module.svg, icons.tsx:44), directory = `folder` (icons.tsx:35), file = `fileIconName(file)`, symbol = `symbol-${badgeKind(kind)}` (src/ui/symbolKind.ts:2-18 maps typeAlias/typeParameter→type, enumMember→constant, macro/operator→function, event/key→property, unknown→text). Deep-path elision: when the file sits more than 4 directories below the root the middle is collapsed to a single `…` crumb (first dir, …, last two), tooltip = the full relative dir path, and clicking it runs action `navigate.selectIn` with {path: parent} (StatusItems.tsx:74-98). The first symbol of the chain is skipped when it equals the file stem (StatusItems.tsx:100, 107). Clicking a segment opens a children popup (next item); nothing renders when there is no active editor status (:64)."
+    },
+    {
+      "area": "Breadcrumbs",
+      "item": "Breadcrumb children popup (status bar): listbox aria-label = the segment label, 14px icon + label rows, dir rows get a trailing 12px chevron-right, header row when drilled into a subfolder, empty text \"Nothing here\"",
+      "kind": "popup",
+      "source": "src/editor/core/view/NavBarPopup.tsx:225-325 (header :297-302, chevron :320, empty :303-307)",
+      "notes": "Placement top-start. Keys: ↑/↓ wrap-around move, Enter or → on a dir descends, ← pops back one folder, click chooses (NavBarPopup.tsx:269-283). Children for a dir come from IPC `fs_read_dir` (→ commands.fsReadDir, Rust `pub async fn fs_read_dir` src-tauri/src/commands/fs.rs:42) filtered by ignored names (src/editor/core/view/navBar.ts:51-63); file/symbol children come from the document outline (one level). dirChildren marks symlinks with size 0 as dirs (navBar.ts:57)."
+    },
+    {
+      "area": "Breadcrumbs",
+      "item": "Floating navigation-bar popup (Jump to Navigation Bar): Popup anchored 8px/4px inside the editor, role=\"toolbar\" aria-label \"Navigation bar\", a segment row (14px icons, chevron separators, aria-current=\"location\" on the active one) plus a child listbox aria-label \"Children\"; empty list text \"Nothing here\"",
+      "kind": "popup",
+      "source": "src/editor/core/view/NavBarPopup.tsx:36-218 (anchor :55-59, bar :166-186, list :187-214, empty :195-199)",
+      "notes": "Keys (NavBarPopup.tsx:121-139): ←/→ move between segments (clamped, navBar.ts:71-73), ↓/Enter open the active segment's children, ↑/↓ move in the list (no wrap here), Enter on a child opens it, Esc closes the list then the bar. The list starts on the child that leads to the next segment (IDEA) — :89-92. Bar is a snapshot of the caret at ⌘↑ time (:64-74). Registered as overlay `editor.navigationBar` (src/editor/core/index.ts:73). Action id `navigate.navigationBar` title \"Jump to Navigation Bar\", `when: projectOpen`, `keyWhen: !popupOpen`, bindings ⌘↑ and Alt+Home (macOS) / Alt+Home only (Windows) — src/editor/core/actions.ts:974-988; intellij-macos.ts:14, intellij-windows.ts:15. With no active editor it focuses the last status-bar breadcrumb button instead (actions.ts:982-987). Outside a project root the segment list collapses to just the parent folder + file (src/editor/core/view/navBar.ts:24-40)."
+    },
+    {
+      "area": "Breadcrumbs",
+      "item": "Code breadcrumbs strip inside the editor (top or bottom of the text): row of `symbol-<kind>` 14px icons + names, 12px chevron separators, nav aria-label \"Code breadcrumbs\", 26px tall, tooltip = item.detail ?? item.name; clicking scrolls/selects that symbol",
+      "kind": "display",
+      "source": "src/editor/core/view/StatusItems.tsx:144-193; layout EditorArea.module.css:288-306; mounting src/editor/core/view/EditorArea.tsx:409, 422",
+      "notes": "Shown only if `breadcrumbs.show` && `breadcrumbs.placement === position` && the document language is not in `breadcrumbs.disabledLanguages` && the caret chain is non-empty; hidden entirely in Distraction Free Mode (StatusItems.tsx:162-168; EditorArea.tsx:395). Defaults: show true, placement \"bottom\", disabledLanguages [] (src/platform/editorSettings.ts:111). Chain = outline items enclosing the caret, outermost first, dropping a first item equal to the file stem (src/editor/core/view/outline.ts:6-16; StatusItems.tsx:107 for the status bar). Settings page `editor.general.breadcrumbs` (title \"Breadcrumbs\") exposes \"Show breadcrumbs:\" with radio Top / Bottom and a per-language checkbox grid labelled \"Show breadcrumbs for:\" (src/features/settings/pages/editor/general.tsx:292-320)."
+    },
+    {
+      "area": "Status bar",
+      "item": "Caret/selection widget: BarButton text = `${line+1}:${col+1}`, or `${carets} carets` when more than one caret, or `line:col (${selectedChars} chars[, ${selectedLines} line break[s]])` with a selection; tooltip \"Go to Line:Column\" + shortcut from navigate.gotoLine; click opens the Go to Line dialog",
+      "kind": "display",
+      "source": "src/editor/core/view/StatusItems.tsx:195-211; registered status item id `editor.caret`, align right, priority 20, title \"Line:Column Number\", lightEdit true (src/editor/core/index.ts:82-89); computation src/editor/core/controller.ts:1950-1971",
+      "notes": "0-based internally, displayed 1-based (line = doc line number-1, col = offset from line start in UTF-16 units per repo rule). selectedChars sums all ranges, selectedLines counts lines spanned by non-empty ranges excluding the first (controller.ts:1956-1958). Plural form built inline: `line break` / `line breaks` (StatusItems.tsx:201) — deliberately not a single catalog entry. Status refresh: synchronous on selection, then rAF + 100 ms safety timer so it stays fresh while hidden (controller.ts:848-882). Nothing renders when there is no active editor status (:197)."
+    },
+    {
+      "area": "Status bar",
+      "item": "Go to Line:Column dialog (⌘L / Ctrl+G): Dialog title \"Go to Line:Column\", width 340, one mono Input (aria-label \"Line and column\", placeholder \"line[:column]\", prefilled `currentLine:currentCol` and fully selected on focus), invalid styling for unparseable input, hint line `Current position L:C` (or \"No active editor\"), buttons OK (default, disabled while invalid) / Cancel; submit is also form-submit (Enter)",
+      "kind": "dialog",
+      "source": "src/editor/core/view/GotoLineDialog.tsx:17-61; parser :8-15; registered overlay `editor.gotoLine` (src/editor/core/index.ts:71)",
+      "notes": "Accepted grammar: `^\\s*(\\d+)\\s*(?:[:,]\\s*(\\d+))?\\s*$` — either `:` or `,` separator, column defaults to 1, values are 1-based and <1 is rejected; result converted to 0-based (line-1, col-1) and opened via editorController().openFile(path,{selection,focus:true}) which scrolls to it (GotoLineDialog.tsx:9-14, 32). Action `navigate.gotoLine`, title \"Go to Line:Column…\", category \"Navigate\", when = the EDITOR_WHEN clause, bindings Meta+L (macOS) / Ctrl+G (Windows) — src/editor/core/actions.ts:953-959; intellij-macos.ts:21, intellij-windows.ts:22. Menu label from `menu.navigate.gotoLine` = \"Line/Column…\" (src/platform/locales/en.json). \"Scroll to Center\" is the separate action editor.scrollToCenter (Ctrl+L macOS / Ctrl+M Windows) — actions.ts:740, intellij-macos.ts:122, intellij-windows.ts:123."
+    },
+    {
+      "area": "Status bar",
+      "item": "Line-separator widget: BarButton showing `LF` | `CRLF` | `CR`; tooltip \"Line Separator\"; aria-haspopup=menu / aria-expanded; disabled while the document is read-only; menu (placement top-end, aria-label \"Line separator\") = `LF – Unix and macOS (\\n)`, `CRLF – Windows (\\r\\n)`, `CR – Classic Mac OS (\\r)`, current one checked",
+      "kind": "control",
+      "source": "src/editor/core/view/StatusItems.tsx:213-261 (labels :213, :252-257, disabled :242); registered id `editor.lineEnding`, align right, priority 30, title \"Line Separator\", lightEdit (src/editor/core/index.ts:90-97)",
+      "notes": "Note the menu label format uses an EN DASH and the literal escape text `(\\n)` / `(\\r\\n)` / `(\\r)` (StatusItems.tsx:254). Change path: backend.setLineEnding(doc, le) then meta {lineEnding, dirty:true}; on failure an error notification titled \"Cannot change line separators\" with the error body (:226-232). IPC `doc_set_line_ending` — Rust `pub async fn doc_set_line_ending` (src-tauri/src/commands/doc.rs:98), wired at src/editor/core/backend.ts:106. Values are the LineEnding union `lf | crLf | cr` (src/platform/ipc.ts via bindings). Hidden when there is no active document meta (:219)."
+    },
+    {
+      "area": "Status bar",
+      "item": "File-encoding widget: BarButton whose text is the display name of the current encoding (matched case-insensitively against the list, raw meta.encoding if unknown); tooltip \"File Encoding\"; menu (top-end, aria-label \"File encoding\") = submenu \"Reload with Encoding\", submenu \"Convert to Encoding\", separator, \"File Encodings Settings…\"",
+      "kind": "control",
+      "source": "src/editor/core/view/StatusItems.tsx:266-322; registered id `editor.encoding`, align right, priority 40, title \"File Encoding\", lightEdit (src/editor/core/index.ts:98-105)",
+      "notes": "Offered encodings (id → label, src/platform/editorSettings.ts:296-311): utf-8→UTF-8, utf-16le→UTF-16LE, utf-16be→UTF-16BE, gbk→GBK, gb18030→GB18030, big5→Big5, shift_jis→Shift_JIS, euc-kr→EUC-KR, windows-1252→windows-1252, iso-8859-1→ISO-8859-1, koi8-r→KOI8-R. Submenu items exclude the currently active encoding (:287). \"Reload with Encoding\" is disabled while the document is dirty; \"Convert to Encoding\" is disabled while read-only (:310-311) — note the widget button itself is NOT disabled for read-only (unlike the line-separator one). Apply path setEncoding(doc, id, reload): on reload the backend result replaces meta.encoding without dirtying; on convert the file is marked dirty (:271-284). Error notification titles \"Cannot reload with encoding\" / \"Cannot convert encoding\". IPC `doc_set_encoding` (src-tauri/src/commands/doc.rs:86, backend.ts:107). \"File Encodings Settings…\" runs action `file.settings` with page id `editor.fileEncodings` — that page is NOT registered in this build (only editor.files/File Types exists), so the link currently resolves to nothing (StatusItems.tsx:313-317; page registry src/features/settings/pages/registry.tsx:11, editor pages src/features/settings/pages/editor/index.ts:7)."
+    },
+    {
+      "area": "Status bar",
+      "item": "Indentation widget: BarButton text = `${tabSize} spaces` or `Tab (${tabSize})`; tooltip \"Indentation\"; menu (top-end, aria-label \"Indentation\") = \"2 spaces\", \"4 spaces\", \"8 spaces\", `Tab (${tabSize})` (checked against the effective indent), separator, \"Configure Indents…\"",
+      "kind": "control",
+      "source": "src/editor/core/view/StatusItems.tsx:325-372 (label :331, items :357-367); registered id `editor.indent`, align right, priority 50, title \"Indentation\", lightEdit (src/editor/core/index.ts:106-113)",
+      "notes": "These four labels are code-style tokens (numbers/`Tab`), which is why the source-text catalogs need no entries (`needsTranslation` skips them, src/platform/locales/textCatalog.test.ts:591-596); the menu itself is still passed through `tx` (src/ui/Menu.tsx:86). Per-file override only (model.setIndent) — the effective value comes from detection/settings otherwise (src/editor/core/model/document.ts:256-259, src/editor/core/cm/setup.ts:119). Never disabled, even read-only (setIndent is client-side meta). \"Configure Indents…\" → action `file.settings` with page id `editor.codeStyle`, also not registered in this build (StatusItems.tsx:363-367)."
+    },
+    {
+      "area": "Status bar",
+      "item": "Read-only lock widget: BarButton containing a 14px icon `lock` (read-only) or `unlock` (writable), tooltip + aria-label = \"Make file writable\" when locked else \"Make file read-only\", aria-pressed = readOnly",
+      "kind": "control",
+      "source": "src/editor/core/view/StatusItems.tsx:374-390; registered id `editor.readOnly`, align right, priority 55, title \"Read-only Attribute\", lightEdit (src/editor/core/index.ts:114-121)",
+      "notes": "Hidden for virtual documents and for `binary` / `tooLarge` banners (StatusItems.tsx:377; isVirtualUri src/platform/virtualDocs.ts). Icons: `lock` → expui/general/locked.svg (src/ui/icons.tsx:260); `unlock` → openidea/general/unlocked.svg, GitRune-drawn (icons.tsx:261; file header comment \"OpenIDEA: open padlock in the expui style\"). Click → action `file.toggleReadOnly` (title \"Toggle Read-only Attribute\", category \"File\", when `textEditorActive`, keywords include \"make file writable\"/\"lock\", NO default binding — intellij-macos.ts:186 and intellij-windows.ts:187 both `[]`) → src/editor/core/actions.ts:894-904 → src/editor/core/fileAttributes.ts:35-43, which first asks for confirmation: title \"Make File Writable\" / message `'name' is read-only. Make it writable?` / OK label \"Make Writable\", or title \"Make File Read-only\" / message `Make 'name' read-only?` / OK \"Make Read-only\" (fileAttributes.ts:13-17). Failure notification title `Cannot make <basename> writable|read-only` (:26-30). IPC `fs_set_writable(path, writable) -> bool` (src-tauri/src/commands/fs.rs:76, called fileAttributes.ts:22). Read-only state also hard-disables editing via EditorState.readOnly (src/editor/core/cm/setup.ts:201-203, :385) and the view is marked in context key `editorReadOnly` (controller.ts:898)."
+    },
+    {
+      "area": "Status bar",
+      "item": "Right-hand status order (all right-aligned BarButtons): Line:Column (20) › Line Separator (30) › File Encoding (40) › Indentation (50) › Read-only (55); left: Navigation Bar (0)",
+      "kind": "layout",
+      "source": "src/editor/core/index.ts:75-121; widget implementations src/editor/core/view/StatusItems.tsx",
+      "notes": "All right-side widgets except Breadcrumbs are marked `lightEdit: true`, i.e. they also show in LightEdit windows. Every widget returns null when there is no active document meta, so the bar simply shrinks. Buttons are real <button> elements with aria/tooltip attributes (src/ui/BarButton.tsx:24-37; tooltip via data-tooltip + data-tooltip-shortcut, src/ui/Tooltip.tsx:17-21)."
+    },
+    {
+      "area": "Read-only / banners",
+      "item": "Document banner above the editor (read-only / binary / too-large / library): 14px icon (`lock` for readOnly+library, `info` otherwise) + one of four fixed texts; min-height 36px, horizontal padding 12px, accent-tinted background, 1px bottom border",
+      "kind": "display",
+      "source": "src/editor/core/view/Banner.tsx:9-26 (TEXT map :9-14, icon choice :23), styles EditorArea.module.css:87-100",
+      "notes": "Exact texts: binary → \"This file appears to be binary and is shown read-only.\"; tooLarge → \"The file is too large: editing and code insight are disabled.\"; readOnly → \"The file is read-only.\"; library → \"Library source (read-only).\" Banner kind resolved by bannerFor() with library paths forced read-only (src/editor/core/model/document.ts:68, 98-106, 253). Contributed banners render after links right-aligned (`bannerLink` buttons, Banner.tsx:62-79). Separately, a virtual/library class shows VirtualBanner with warning-tinted background: icon `info` when decompiled else `lock`, text \"Decompiled assembly (read-only).\" (csharp: URIs) / \"Decompiled .class file: sources are not available.\" / \"Library source (read-only).\", plus an optional trailing description (Banner.tsx:32-59; only \"Decompiled assembly (read-only).\" is catalogued in text/en.json). Editor-open failure instead shows EmptyState icon `warning` title \"Cannot open file\" + the message (src/editor/core/view/TextEditorHost.tsx:33-41)."
+    },
+    {
+      "area": "Tab strip / editor chrome",
+      "item": "Tab actions at the right end of the tab row: IconButton icon `split` title \"Split Right\" and IconButton icon `more` title \"Tab Actions\" (aria-haspopup=menu, aria-expanded) opening the tab menu (aria-label \"Tab actions\"); the strip itself has aria-label \"Editor tabs\" and the pane section aria-label \"Editor\"",
+      "kind": "control",
+      "source": "src/editor/core/view/EditorArea.tsx:465-505, strip :306-311, pane :353",
+      "notes": "Icon `split` → expui/general/splitVertically.svg (src/ui/icons.tsx:239), `more` → general/moreVertical.svg (:217). Actions hidden when tabs are hidden (placement \"none\" or Distraction Free) — EditorArea.tsx:304, 341. Tab visuals: preview tabs italic (:209), modified dot / `*name` prefix when `tabs.markModified` (:199), pinned tabs get a trailing 11px `pin` icon labelled \"Pinned\" (:215), duplicate names get a muted dirname hint (:200). Gestures: middle-click closes (src/ui/Tabs.tsx:381), Shift+click closes (closeOnShiftClick, EditorArea.tsx:320; Tabs.tsx:347, 403), Alt+click on the close button closes others (Tabs.tsx:436), double-click on a preview tab keeps it / on any other tab runs `toolwindow.hideAll` (maximize) (EditorArea.tsx:321-325), drag to an edge splits (drop zones left/right/top/bottom + center, EditorArea.tsx:257-289; CSS :221-241), drop outside the window detaches the tab into a new window (:240-252)."
+    },
+    {
+      "area": "Tab strip / editor chrome",
+      "item": "Tab context menu (IDEA's EditorTabPopupMenu), in order: \"Close\" (shortcut from editor.closeTab), \"Close Other Tabs\", \"Close Tabs to the Left\", \"Close Tabs to the Right\", \"Close All Tabs\", \"Close Unmodified Tabs\", [\"Close All but Pinned\"], [\"Close All Read-Only Tabs\"], separator, \"Pin Tab\"/\"Unpin Tab\" (icon `pin`), [\"Keep Tab Open\"], separator, \"Split and Move Right\", \"Split and Move Down\", \"Split Right\" (icon `split`), \"Split Down\" (icon `split-horizontal`), [\"Move to Opposite Group\", \"Open in Opposite Group\", \"Change Splitter Orientation\", \"Unsplit\", \"Unsplit All\"], [\"Open in New Window\"], separator, contributed editorTab group, Open In submenu, separator, Local History submenu, Git submenu, separator, \"Compare With…\", \"Compare with Clipboard\", separator, \"Copy Path/Reference…\" submenu, \"Rename File…\", separator, \"Configure Editor Tabs…\"",
+      "kind": "menu",
+      "source": "src/editor/core/controller.ts:1786-1885 (Open In :1888-1901, Local History :1902-1912, Git :1913-1933)",
+      "notes": "Disable/hidden rules: \"Close Other Tabs\" disabled when the pane has <2 tabs; \"Close Tabs to the Left\" disabled for the first tab; \"Close Tabs to the Right\" disabled for the last; \"Close All but Pinned\" only when some tab is pinned; \"Close All Read-Only Tabs\" only when some unpinned tab is read-only; \"Keep Tab Open\" only for preview tabs; the five split/unsplit items only when the layout is split; \"Open in New Window\" only when the tab has a path and its editor kind supports the document lifecycle; \"Path From Content Root\" and the Git submenu only when the file is inside the project root. Pin/preview are per tab (model/tabs.ts). Actions & defaults: editor.closeTab \"Close Tab\" (icon `close`) ⌘W / Ctrl+F4; editor.splitRight \"Split Right\" (icon `split`) ⌘\\ (macOS only — Windows has no binding, intellij-windows.ts:190); editor.splitDown \"Split Down\" (icon `split-horizontal`) — no default binding in either IDEA preset; editor.nextSplitter \"Go to Next Splitter\" ⌥Tab; editor.prevSplitter \"Go to Previous Splitter\" ⇧⌥Tab; editor.pinTab/closeOtherTabs/closeAllTabs/unsplit/unsplitAll/changeSplitOrientation/moveToOppositeGroup/openInOppositeGroup/resetFontSize/toggleSoftWrap all have NO default bindings (absent from intellij-macos.ts/intellij-windows.ts) — src/editor/core/actions.ts:1004-1131. `when` guards: TABS_WHEN = \"editorTabsOpen && !toolWindowFocus\", closeTab = \"(editorTabsOpen || editorSplit) && !toolWindowFocus\", splitter/split ops = \"editorSplit\" (actions.ts:94-95, 1008, 1062-1119). \"Configure Editor Tabs…\" opens settings page `editor.general.editorTabs` (title \"Editor Tabs\"). Menu icons: `pin` → general/pin.svg, `split-horizontal` → general/splitHorizontally.svg (src/ui/icons.tsx:256, 240). Git submenu items (controller.ts:1913-1933): Commit File… (vcs.commit), Add (vcs.addToVcs), Annotate with Git Blame (vcs.annotate), Show Diff (vcs.showDiff), Compare with Branch… (vcs.compareWithBranch), Show History (vcs.showHistory), Show History for Selection (vcs.showHistoryForSelection), Rollback… (vcs.rollback), Push… (vcs.push), Pull… (vcs.update), Fetch (vcs.fetch), Branches… (vcs.branches). Open In (controller.ts:1888-1901): Project View (navigate.selectIn), Finder/Explorer/Files (project.revealInFinder, label picked by OS at controller.ts:1979-1983), Terminal (project.openInTerminal). Local History (controller.ts:1902-1912): Show History (vcs.localHistory), Put Label… (localHistory.putLabel)."
+    },
+    {
+      "area": "Editor context menu",
+      "item": "Text context menu (right-click in the text; caret moves first when the click is outside the selection): \"Show Context Actions\" (icon `bulb`), separator, [\"Cut\" (icon `cut`, ⌘X), \"Copy\" (icon `copy`, ⌘C)] only with a selection, \"Paste\" (icon `paste`, ⌘V), separator, \"Copy / Paste Special\" → (Copy Path/Reference…, Copy Reference, Paste as Plain Text, Paste from History…), \"Column Selection Mode\", separator, \"Go To\" → (Declaration or Usages, Implementation(s), Type Declaration, Super Method, Test, —, Find Usages, Call Hierarchy, Type Hierarchy), separator, \"Folding\" → (Expand, Collapse, Expand All, Collapse All, —, Fold Selection / Remove Region), separator, \"Rename…\", \"Refactor\" → …, \"Generate…\", separator, contributed `editor` group, then for a real file: Open In / Local History / Git submenus / Compare With… / Compare with Clipboard; for a virtual doc: \"Copy Reference\"",
+      "kind": "menu",
+      "source": "src/editor/core/controller.ts:708-844",
+      "notes": "Cut/Paste are disabled when `view.state.readOnly`; Copy stays enabled (controller.ts:727, 748). The shortcut labels shown for Cut/Copy/Paste are hardcoded macOS glyphs \"⌘X\"/\"⌘C\"/\"⌘V\" (:726, 736, 747) rather than keymap-derived. Menu items of kind \"action\" get their title/shortcut/enabled/checked state from the action registry (src/ui/Menu.tsx:84-91), and all labels pass through `tx` (:77-97)."
+    },
+    {
+      "area": "Editor surface (behaviour)",
+      "item": "Focus / drag / misc editor behaviours the rebuild must match: right-click outside the selection relocates the caret before showing the menu; ⌥↑ / ⌥↓ extend/shrink selection per caret (stacks); a heavy-document threshold of 8 000 000 chars; sticky lines while scrolling (max from settings, clamped 1..20, default 5) rendered aria-hidden above the text; indent guides, hard-wrap/visual guides and whitespace marks are decoration-only",
+      "kind": "behaviour",
+      "source": "src/editor/core/controller.ts:712-716; src/editor/core/actions.ts:111-114 & 679-684; src/editor/api.ts:38 (HEAVY_LIMIT); src/editor/core/cm/stickyScroll.ts:14-17, 100-253; src/editor/core/cm/indentGuides.ts; whitespace marks src/editor/core/cm/prefs.ts:124-141",
+      "notes": "Whitespace rendering uses CSS classes cm-highlightSpace / cm-highlightTab (prefs.ts:126-127) — glyphs are drawn by CSS, not literal characters, and honour the Leading/Inner/Trailing sub-settings (prefs.ts:531-534; src/platform/editorSettings.ts:103-105). Sticky-line classes: cm-openidea-sticky / -stickyLine / -stickyNumber / -stickyText (stickyScroll.ts:111, 195-206). Sticky lines setting: page `editor.general.stickyLines` \"Show sticky lines while scrolling\" + \"Maximum number of lines\" (min 1, max 20) — src/features/settings/pages/editor/general.tsx:752-771. Extend/shrink default binding: ⌥↑/⌥↓ on macOS (intellij-macos.ts:94-95) but Ctrl+W/Ctrl+Shift+W on Windows (intellij-windows.ts:95-96)."
+    },
+    {
+      "area": "Settings › Editor (surface controls behind these features)",
+      "item": "Page `editor.general` \"General\" sections/labels exactly: Markdown Images → \"Image folder\" (hint \"Relative to the Markdown file.\") + \"Image name pattern\"; Mouse Control → \"Change font size with Command+Mouse Wheel\", \"Enable drag-and-drop functionality in editor\"; Scrolling → radio \"When caret is moved\": \"Prefer scrolling editor canvas to keep caret line centered\" / \"Prefer moving caret line to minimize editor scrolling\"; Soft Wraps → \"Soft-wrap files\" (+ \"File patterns\" placeholder \"*.md; *.txt\", hint \"Use ; to separate patterns. * matches every file.\", + \"Use original line's indent for wrapped parts\"); Virtual Space → \"Show virtual space at file bottom\"; Save Files → \"Remove trailing spaces on:\" (select: \"Modified lines\" / \"All lines\"), \"Keep trailing spaces on caret line\", \"Remove trailing blank lines at the end of saved files\", \"Ensure every saved file ends with a line break\", \"Reformat code on save\"",
+      "kind": "settings",
+      "source": "src/features/settings/pages/editor/general.tsx:91-194; keys/defaults src/platform/editorSettings.ts:80-93",
+      "notes": "Defaults: wheelZoom false, dragAndDrop true, caretScroll \"minimize\", softWrapFiles \"*.md; *.txt; *.rst; *.adoc\", softWrapIndent true, scrollPastEnd false, stripTrailingScope \"modified\", keepTrailingOnCaretLine true, removeTrailingBlankLines false, richTextCopy true. Page is project-scoped (projectScope: true, :95) and its search keywords are [\"mouse\",\"scroll\",\"wrap\",\"trailing spaces\",\"save\"] (:96). Related sub-pages: `editor.general.appearance` \"Appearance\" — \"Caret blinking (ms):\" (number 100..2000, inline), \"Use smooth caret blinking\", \"Use block caret\", \"Use smooth caret movement\" (+ select Snappy/Gliding), \"Show hard wrap and visual guides (configured in Code Style options)\", \"Show line numbers\", \"Show method separators\", \"Show whitespaces\" (+ Leading/Inner/Trailing), \"Show indent guides\", \"Show intention bulb\", \"Distraction free mode text width:\" (20..500, unit \"chars\"); `editor.general.editorTabs` \"Editor Tabs\" — select \"Tab placement\" Top/Bottom/Left/Right/None, custom \"Show tabs in:\" (\"One row, and if tabs don't fit:\" → \"Scroll the tabs panel\" / \"Squeeze tabs\", \"Multiple rows\"; disabled when placement is none/left/right), \"Show pinned tabs in a separate row\", \"Show file icon\", \"Show file extension\", \"Show directory for non-unique file names\", \"Mark modified (*)\", \"Show full path on mouse hover\", \"Close button position:\" (Right/Left/None), \"Sort tabs alphabetically\", \"Open new tabs at the end\", \"Enable preview tab\", \"Tab limit\" (1..100), \"When the tab limit is reached\" (Close non-modified files first / Close least recently used files), \"When the current tab is closed, activate\" (The tab on the left / The tab on the right / Most recently opened tab); plus `editor.general.autoImport`, `editor.general.breadcrumbs`, `editor.general.codeCompletion`, `editor.general.codeFolding`, `editor.general.gutterIcons`, `editor.general.inlineCompletion`, `editor.general.richTextCopy`, `editor.general.smartKeys`, `editor.general.stickyLines`, `editor.codeEditing`, `editor.inlayHints` (general.tsx:196-866; assembled src/features/settings/pages/editor/index.ts:7). Tab placement/pinned row change the editor chrome: `tabsBottom`, `tabsVertical`, `tabsRight`, `tabsHidden`, `tabRows` classes (src/editor/core/view/EditorArea.tsx:304-365; CSS EditorArea.module.css:243-286; vertical column min 140px / max 260px)."
+    },
+    {
+      "area": "Text/icon mechanics (cross-cutting)",
+      "item": "How labels reach the screen: Menu/IconButton/Button/Dialog/BarButton/T all pass their `label`/`title`/`tooltip`/`aria-label`/`placeholder` through `tx` (or `useGivenTx`), and unknown English text is returned verbatim — so a string absent from `locales/text/<locale>.json` renders in English",
+      "kind": "behaviour",
+      "source": "src/ui/Menu.tsx:77-97; src/ui/Button.tsx:72-81; src/ui/BarButton.tsx:26-33; src/ui/Input.tsx:50-51, 226-227; src/ui/T.tsx:4-7; src/platform/i18n.ts:169-226",
+      "notes": "`tx` tag form `` tx`Replace (${x})` `` looks the built string up by its literal shape (`\"Replace ({})\"`) with the interpolated value itself translated (i18n.ts:221-276). Only `zh` is required to translate every literal UI text; other locales may show English (src/platform/locales/textCatalog.test.ts:281, 655-660). Icons are inlined SVG from `src/ui/expui/**` (JetBrains new-UI, Apache-2.0) and `src/ui/openidea/**` (GitRune-drawn) with `_dark` and `@20x20` variants; monochrome icons are recoloured to currentColor, size ≥18 picks @20x20, and element ids are uniquified per instance (src/ui/icons.tsx:1-31). Icon-button accessibility: aria-label = title, aria-pressed for toggles, aria-keyshortcuts = shortcut, data-tooltip(+data-tooltip-shortcut) for the tooltip (src/ui/Button.tsx:80-89). Shortcut display: macOS maps Meta→⌘, Ctrl→⌃, Alt→⌥, Shift→⇧, Enter→↵, Escape→⎋, Tab→⇥, Backspace→⌫, Delete→⌦, arrows ↑↓←→, PageUp⇞ PageDown⇟ and orders modifiers ⌃⌥⇧⌘; non-macOS prints e.g. `Ctrl+Shift+N`, chords as `Ctrl+K, Ctrl+I` (src/platform/keymap.ts:339-392). `shortcutLabel` takes the first keyboard binding of an action (ignoring mouse/page-swipe) — :394-402."
+    },
+    {
+      "area": "IPC (backend calls this surface makes)",
+      "item": "Command names = Rust fn names in src-tauri/src/commands/: doc_open, doc_close, doc_edit, doc_save, doc_save_all, doc_sync_from_disk, doc_snapshot, doc_ui_mode, doc_set_encoding, doc_set_line_ending (src-tauri/src/commands/doc.rs:16,22,32,52,58,64,70,79,86,98); fs_read_dir (fs.rs:42), fs_set_writable (fs.rs:76); settings_set (app.rs:165); vcs_blame (vcs.rs:70); plus optional lspGoto / docOutline / lspResolveClassFile / languages guarded with `?.`",
+      "kind": "ipc",
+      "source": "src/editor/core/backend.ts:97-113; src/editor/core/gutterMenu.ts:17; src/editor/core/fileAttributes.ts:22; src/features/vcs/blame.ts:109,218; src/editor/core/view/NavBarPopup.tsx:50; src/editor/core/controller.ts:1008; src/features/settings/pages/editor/general.tsx:28",
+      "notes": "Frontend calls go through `call(commands.<camelCaseName>(…))` generated in src/bindings.ts (tauri-specta; do not edit). Coordinates across this boundary are 0-based lines and UTF-16 columns/offsets (repo rule, AGENTS.md). Settings are written as JSON strings under `editor.<key>` (global scope) or `vcs.git.inlineBlame` etc. `doc_ui_mode` supplies a per-file language override (Settings › File Types / Override File Type) and `languages`/`lspResolveClassFile`/`docOutline` are absent in this build's command surface, which is why the Breadcrumbs/Gutter-Icons per-language lists render nothing when the language list is empty (general.tsx:28, 44-46: `if (!langs.length) return null`)."
+    }
+  ],
+  "behaviors": [
+    "Find bar is per-tab and per-pane: `useFindBars` maps tabId → {replace, seq}; `useFindSessions` keeps each bar's own query/options while `useFindOptions` holds the global \"last search\" that a newly opened bar copies (src/editor/core/view/FindBar.tsx:55-77; src/editor/core/controller.ts:150-152). Re-running ⌘F on the same tab bumps `seq` and refocuses/selects the field rather than restarting the search.",
+    "One bar can serve any CodeMirror view: `FindPanel` is the bar itself (used by the diff viewer's sides), `FindBar` is the editor-pane wrapper (src/editor/core/view/FindBar.tsx:8, 289-308). A `FindTarget` supplies id/view()/watch()/isOpen()/results().",
+    "Highlights, marks and the In-Selection scope are all removed when the bar closes, but a React dev-mode remount that is not a real close keeps them (`isOpen()` guard, src/editor/core/view/FindBar.tsx:421-430).",
+    "Query pushes into the editor on every options change; only a genuine query change moves the caret to the nearest match (src/editor/core/view/FindBar.tsx:387-405). Scroll-to-match is always centred (src/editor/core/cm/find.ts:195, 300-306).",
+    "Replace respects document read-only: `replaceNext`/`replaceAll` return false on a read-only state (src/editor/core/cm/find.ts:337, 358); the Paste History dialog likewise disables Paste when `view.state.readOnly` (src/editor/core/view/PasteHistoryDialog.tsx:168).",
+    "Status widgets are contributions, not markup: registered via registerStatusItem with align/priority/title/lightEdit (src/editor/core/index.ts:75-121); each returns null when there is no active document, so the bar collapses rather than showing placeholders.",
+    "Context keys drive action availability from this surface: editorTextFocus, textEditorActive, editorFocus, editorPath, editorLangId, editorReadOnly, editorHasSelection, editorTabsOpen, editorSplit, findBarOpen, findBarFocus, findBarHasResults, searchFieldNewLine, searchFieldHistory, pasteHistoryOpen, pasteHistoryListFocus, vcsAvailable (src/editor/core/controller.ts:892-907; src/editor/core/view/FindBar.tsx:342-362; src/ui/Input.tsx:159-172; src/editor/core/view/PasteHistoryDialog.tsx:118-124).",
+    "The find bar reserves `find.openInWindow` while it has focus so the key does not fall through to `find.usages` (same Alt+F7 default) — a key claim matching the physical stroke, released outside the bar (src/editor/core/view/FindBar.tsx:365-379; verified by src/editor/core/view/FindBar.test.tsx:63-126).",
+    "Counter shows `?/N` whenever the caret selection is not itself a match, and `N+` once the count was capped at 9999 or the 30 ms budget (src/editor/core/view/FindBar.tsx:510; src/editor/core/cm/find.ts:246-272; src/editor/core/view/FindBar.test.tsx:146, 195).",
+    "Menu labels are translated but history entries are marked `verbatim: true` so user search strings are never rewritten by the catalog (src/editor/core/view/FindBar.tsx:518-520; src/ui/Menu.tsx:97).",
+    "Two status-menu links are dead in this build: `file.settings(\"editor.fileEncodings\")` and `file.settings(\"editor.codeStyle\")` target page ids that are not registered (src/editor/core/view/StatusItems.tsx:316, 366 vs src/features/settings/pages/registry.tsx:11 and src/features/settings/pages/editor/index.ts:7). Also several editor-surface actions ship without any default shortcut in the IDEA presets (editor.splitDown, editor.unsplit, editor.unsplitAll, editor.changeSplitOrientation, editor.moveToOppositeGroup, editor.openInOppositeGroup, editor.pinTab, editor.closeOtherTabs, editor.closeAllTabs, editor.toggleSoftWrap, editor.resetFontSize, file.toggleReadOnly, vcs.annotate, find.scrollToResults).",
+    "The `\"Search In Selection\"` menu item and the Match Case / Words / Regex tooltips use a hardcoded `formatBinding(\"Alt+…\")`, so they keep showing ⌥C/⌥W/⌥X/⌥E even after the user rebinds those keys — unlike the More-menu items, which use `shortcutLabel(actionId)` (src/editor/core/view/FindBar.tsx:528, 610, 618, 626 vs :544, 556).",
+    "Editor chrome follows settings live rather than being rebuilt: tabs placement/pinned row/overflow mode (scroll vs squeeze vs multiple rows)/close-button side/preview italic/pinned icon/modification marker and directory hints are all read from `editorPrefs().tabs` at render (src/editor/core/view/EditorArea.tsx:174-237, 304-365).",
+    "Keep-alive mounting: up to 5 most-recently-used tabs of keepAlive kinds stay mounted but hidden with `content-visibility: hidden` and z-index -1, preserving scroll offsets (src/editor/core/view/EditorArea.tsx:429-463; EditorArea.module.css:35-46)."
+  ],
+  "gaps_uncertain": [
+    "Focus brief said \"src/features/settings\" for encoding/EOL/indent controls, but no File Encodings or Code Style settings page exists in this build: the settings tree under Editor is only General (+sub-pages), Font, Color Scheme and File Types (src/features/settings/pages/editor/index.ts:7, src/features/settings/pages/builtins.tsx:34-59, src/features/settings/pages/registry.tsx:11). Only the status-bar menu links to those two page ids exist, so the target pages are unimplementable-as-specified here.",
+    "src/platform/locales/text/en.json is 114 entries and every value equals its key (checked programmatically). The brief's example mapping (\"Commit…\" = key vcs.commit.…) describes the namespaced catalog src/platform/locales/en.json (466 keys, e.g. menu.find.inFile=\"Find…\"), which the main menu resolves as `menu.${actionId}` (src/workbench/MainMenu.tsx:14). I therefore quote call-site English literals and flag the ~2 catalog keys that genuinely apply to this screen; a rebuild should treat the source-text catalog as English-identity + other-locale translations.",
+    "Whether the blame gutter renders left or right of the line numbers in a running app: the code registers it Prec.high with a comment saying \"left of the line numbers\" (src/features/vcs/blame.ts:1) while setup.ts:346 documents \"numbers | contributed icon gutters | VCS bar | fold chevrons\". Not verified by running the app (read-only task, no UI capture).",
+    "Exact rendered glyph for fold chevrons (which SVG paths, not just the Collapse/Expand titles) was read from folding.ts:372-396 structurally; the specific SVG geometry under src/ui/expui/general/chevron*.svg was not transcribed.",
+    "Tab-strip overflow internals (Tabs.tsx \"Show Hidden Tabs\" button at src/ui/Tabs.tsx:451 and its exact trigger conditions) were seen but not fully read, so they are not itemised as editor-surface controls.",
+    "The `editor.showWhitespace` toggle in the gutter menu is read from project settings (`useProject.getState().settings?.editor?.showWhitespace`, gutterMenu.ts:26) while the rest use editorPrefs(); whether these can disagree for one project was not traced through the settings validation path."
+  ]
+}

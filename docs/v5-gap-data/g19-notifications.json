@@ -1,0 +1,707 @@
+{
+  "screen": "Notification system (toast/balloon anatomy, timing, per-operation message templates, Dismiss / Don\u0027t Show Again, Notifications tool-window history center) - GitRune rune-v5, Tauri 2 + React 19",
+  "items": [
+    {
+      "area": "Toast anatomy (primitive)",
+      "item": "Toast = IDEA-style notification balloon. Root <div> with role = level===\"error\" ? \"alert\" : \"status\", data-level attribute = \"info\"|\"warning\"|\"error\"|\"success\", pointer enter/leave handlers attached on the root.",
+      "kind": "structure",
+      "source": "src/ui/Feedback.tsx:135-158 (Toast decl at :138, role at :153, data-level at :154)",
+      "notes": "ToastLevel = \"info\"|\"warning\"|\"error\"|\"success\" (Feedback.tsx:120). The workbench notification store only ever emits \"info\"|\"warning\"|\"error\" (notificationStore.ts:9); \"success\" exists for the primitive but no notify() call passes it (contributions.ts:621)."
+    },
+    {
+      "area": "Toast anatomy",
+      "item": "Layout: [16px level icon] [main column] [absolute close button]. flex row, gap 10px, width 340px fixed, padding 14px 34px 14px 14px (right padding reserves the close button), max-height calc(100vh - 48px).",
+      "kind": "style",
+      "source": "src/ui/Feedback.module.css:117-130 (.toast); src/ui/Feedback.tsx:158 (Icon size={16})"
+    },
+    {
+      "area": "Toast anatomy",
+      "item": "Background/border/radius/shadow: background var(--bg-popup), 1px solid var(--border-popup), border-radius var(--radius-popup-large,10px), box-shadow var(--shadow-balloon), color var(--fg).",
+      "kind": "style",
+      "source": "src/ui/Feedback.module.css:125-129",
+      "notes": "Dark theme values (src/styles/tokens.css): --bg-popup #26282c (:32), --border-popup #33353b (:45), --shadow-balloon 0 8px 24px rgba(0,0,0,0.45) (:320), --radius-popup-large 10px (:269). Light theme: --bg-popup #ffffff (:452), --border-popup #d1d3d9 (:465), --shadow-balloon 0 8px 24px rgba(0,0,0,0.14) (:669). High-contrast: --shadow-balloon 0 10px 36px #00000033 (:1155)."
+    },
+    {
+      "area": "Toast anatomy",
+      "item": "Level icon glyph resolution: LEVEL_ICON = { info: \"info\", warning: \"warning\", error: \"error\", success: \"check\" }; icon names map to vendored JetBrains expui SVGs: info -> expui/status/info.svg, warning -> expui/status/warning.svg, error -> expui/status/error.svg, check -> expui/actions/checked.svg.",
+      "kind": "icon",
+      "source": "src/ui/Feedback.tsx:135; src/ui/icons.tsx:350-352 (error/warning/info) and :216 (check: \"actions/checked\")",
+      "notes": "Artwork: error.svg = filled circle r=7 #E55765 + white exclamation (src/ui/expui/status/error.svg); warning.svg = rounded triangle fill #FFAF0F + white exclamation (expui/status/warning.svg); info.svg = filled circle r=7 #4682FA + white i (expui/status/info.svg); checked.svg = check polyline stroke #6C707E stroke-width 1.5 (expui/actions/checked.svg). All are 16x16 viewBox 0 0 16 16."
+    },
+    {
+      "area": "Toast anatomy",
+      "item": "Icon tint class: styles[level-${level}] -> .level-info color var(--info), .level-warning var(--warning), .level-error var(--danger), .level-success var(--success). Dark values: --info #548af7, --warning #d59637, --danger #f57e84, --success #6db083; light: --info #3871e1, --warning #a56906, --danger #c54e58, --success #338555.",
+      "kind": "style",
+      "source": "src/ui/Feedback.module.css:131-145; src/styles/tokens.css:70-76 (dark), :490-495 (light)"
+    },
+    {
+      "area": "Toast anatomy",
+      "item": "Head row: title + optional meta, flex baseline gap 8px, min-height 16px. Title: flex 1, color var(--fg-strong), font-weight 600, overflow-wrap anywhere, plus the selectableText class (mouse-selectable).",
+      "kind": "structure",
+      "source": "src/ui/Feedback.module.css:153-165 (.toastHead/.toastTitle); src/ui/Feedback.tsx:159-163"
+    },
+    {
+      "area": "Toast anatomy",
+      "item": "Meta slot (muted timestamp/source right of title): flex none, color var(--fg-subtle), font-size var(--fs-small) = 12px. Rendered only when meta prop given - only the history list passes it.",
+      "kind": "style",
+      "source": "src/ui/Feedback.module.css:166-170 (.toastMeta); src/ui/Feedback.tsx:164; src/workbench/Notifications.tsx:154"
+    },
+    {
+      "area": "Toast anatomy",
+      "item": "Body block: color var(--fg-secondary), overflow-wrap anywhere, max-height 40vh, overflow auto (huge messages/stack traces scroll inside the balloon), user-select text. String bodies are wrapped in <Given> (translated through the source-text catalog).",
+      "kind": "structure",
+      "source": "src/ui/Feedback.module.css:171-180 (.toastBody); src/ui/Feedback.tsx:166"
+    },
+    {
+      "area": "Toast anatomy",
+      "item": "Action row: flex wrap, gap 14px, margin-top 4px; each action is a real <button type=\"button\" class=link> keyed by label, text via <Given>{label}</Given>. Link colour var(--link) #71a1fe (dark) / #2f5eb9 (light), hover var(--link-hover) #92b7ff / #2e4d89.",
+      "kind": "structure",
+      "source": "src/ui/Feedback.module.css:181-193 (.toastActions/.link); src/ui/Feedback.tsx:167-175; src/styles/tokens.css:63-64, :483-484"
+    },
+    {
+      "area": "Dismiss control",
+      "item": "Close button: IconButton icon=\"close\" (expui/general/close.svg = X strokes, 16x16, stroke #6C707E round caps), title/aria-label = tx(\"Dismiss\"), size=\"small\", iconSize=12, class .toastClose (position absolute, top 8px, right 8px). Rendered only when onClose is passed.",
+      "kind": "action",
+      "source": "src/ui/Feedback.tsx:177-186; src/ui/Feedback.module.css:194-198; src/ui/icons.tsx:213 (close: \"general/close\"); src/ui/expui/general/close.svg",
+      "notes": "\"Dismiss\" is a source-text key resolved through locales/text/<locale>.json (zh.json:468 \"Dismiss\": \"\u5173\u95ed\"); it is NOT in src/platform/locales/text/en.json (that file has 116 entries, none for Dismiss - English is the literal at the call site). IconButton computes aria-label = tx(ariaLabel) ?? tx(title) (src/ui/Button.tsx:74-80)."
+    },
+    {
+      "area": "Dismiss behaviour",
+      "item": "Balloon close -> dismissBalloon(id): if the item is logged, set balloon=false (it stays in history, unread); if not logged, remove it from items entirely.",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:159-164; wiring src/workbench/Notifications.tsx:96"
+    },
+    {
+      "area": "Dismiss behaviour",
+      "item": "Clicking any balloon action dismisses the balloon first, then runs the action: run: () => { dismissBalloon(n.id); a.run(); }.",
+      "kind": "behavior",
+      "source": "src/workbench/Notifications.tsx:89-95"
+    },
+    {
+      "area": "Dismiss behaviour",
+      "item": "History entry close -> removeNotification(id): hard removal from items (not just read/unballoon).",
+      "kind": "behavior",
+      "source": "src/workbench/Notifications.tsx:156; src/workbench/notificationStore.ts:173-175"
+    },
+    {
+      "area": "Don\u0027t Show Again",
+      "item": "Appended action label is the literal const DONT_SHOW_AGAIN = \"Don\u0027t Show Again\" (source-text key; zh \"\u4e0d\u518d\u663e\u793a\"). Appended after the notification\u0027s own actions, and its label is always translated with tx() even for verbatim notifications (own labels use the verbatim-aware given()).",
+      "kind": "text",
+      "source": "src/workbench/Notifications.tsx:43,46-50,60; src/platform/locales/text/zh.json:1678"
+    },
+    {
+      "area": "Don\u0027t Show Again",
+      "item": "Rule: shown only when canSuppress(n) = n.level !== \"error\" && notificationPrefs(n.group).display !== \"none\". So error balloons never offer it, and a group already set to \"No popup\" never offers it.",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:60-63; src/workbench/Notifications.tsx:48; verified by src/workbench/Workbench.test.tsx:394-409"
+    },
+    {
+      "area": "Don\u0027t Show Again",
+      "item": "Run: suppressGroup(group) -> settings.notifications.groups[group] = { display: \"none\", log: existing ?? true }, persisted via IPC settings_set(\"global\", \"notifications.groups\", JSON), store re-set from the returned settings, then every still-balloon item of that group is un-balloonned (kept if logged, dropped if not). Errors are still logged; only popups stop.",
+      "kind": "ipc",
+      "source": "src/workbench/notificationStore.ts:65-77; IPC fn name settingsSet at src/bindings.ts:68 -> invoke \"settings_set\" (args scope,key,value) -> Rust pub fn settings_set (src-tauri/src/commands/app.rs:165)"
+    },
+    {
+      "area": "Balloon placement",
+      "item": "Stack container .stack: position fixed; right: 78px (clear of the right tool-window stripe); bottom: calc(var(--h-statusbar) + 16px) -> 46px in default dark theme (--h-statusbar 30px; compact theme overrides 24px -> 40px); z-index calc(var(--z-dialog) - 1) = 899 so modal dialogs cover balloons; flex column, align-items flex-end, gap 8px, pointer-events none (balloons re-enable it).",
+      "kind": "style",
+      "source": "src/workbench/Notifications.module.css:1-17; src/styles/tokens.css:264 (--h-statusbar: 30px), :1458 (--h-statusbar: 24px compact), :325 (--z-dialog: 900)"
+    },
+    {
+      "area": "Balloon placement",
+      "item": "Bottom-right stack, newest at the BOTTOM: items are taken newest-first, sliced to MAX_BALLOONS = 3, then .reverse()d. Extra balloons beyond 3 are simply not shown (they stay in history if logged).",
+      "kind": "structure",
+      "source": "src/workbench/Notifications.tsx:18,104-111"
+    },
+    {
+      "area": "Balloon placement",
+      "item": "Balloons are hidden entirely while the Notifications tool window is visible: if (listOpen || !balloons.length) return null; listOpen = any layout slot whose visible value === \"notifications\".",
+      "kind": "behavior",
+      "source": "src/workbench/Notifications.tsx:107,112,124-126"
+    },
+    {
+      "area": "Balloon placement",
+      "item": "Mount: <Balloons/> is rendered by the workbench OverlayHost, after MessagesHost/InputDialogsHost and before ContextMenuHost/TooltipHost; stack div has aria-live=\"polite\".",
+      "kind": "structure",
+      "source": "src/workbench/OverlayHost.tsx:6,20; src/workbench/Notifications.tsx:114"
+    },
+    {
+      "area": "Balloon animation",
+      "item": "Entry animation: @keyframes slideIn { from { opacity: 0; transform: translateX(12px) } } applied as animation: slideIn var(--dur) var(--ease) = 140ms cubic-bezier(0.2,0,0,1). Disabled under @media (prefers-reduced-motion: reduce).",
+      "kind": "style",
+      "source": "src/workbench/Notifications.module.css:14-28; src/styles/tokens.css:298-300"
+    },
+    {
+      "area": "Timing",
+      "item": "BALLOON_TIMEOUT = { info: 10000, warning: 10000, error: null } - info/warning fade after 10 s; errors are sticky balloons. STICKY_BALLOON_TIMEOUT = 5 * 60 * 1000 (5 min).",
+      "kind": "timing",
+      "source": "src/workbench/notificationStore.ts:111-118"
+    },
+    {
+      "area": "Timing",
+      "item": "balloonTimeout(n): if n.sticky -> (n.logged ? 300000 : null) i.e. a sticky balloon that the tool window lists fades after 5 min staying unread; a sticky balloon not listed stays until dismissed. Otherwise BALLOON_TIMEOUT[level] ?? BALLOON_TIMEOUT.info (10 s).",
+      "kind": "timing",
+      "source": "src/workbench/notificationStore.ts:113-124"
+    },
+    {
+      "area": "Timing",
+      "item": "sticky computed at notify(): prefs.display === \"sticky\" || (n.sticky ?? BALLOON_TIMEOUT[n.level] === null) - i.e. the group setting wins, else the call explicit flag, else errors default to sticky.",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:133"
+    },
+    {
+      "area": "Timing (IDEA smart fade)",
+      "item": "Countdown runs only while the window is focused AND the balloon is not hovered; on pause the remaining ms is stored (remaining.current = max(1, left - elapsed)) and resumed on focus/leave. Sources: window focus/blur via useSyncExternalStore over document.hasFocus() (fallback true), and pointerenter/pointerleave.",
+      "kind": "behavior",
+      "source": "src/workbench/Notifications.tsx:25-41,65-81"
+    },
+    {
+      "area": "Timing tests (reference behaviour)",
+      "item": "info auto-dismisses after BALLOON_TIMEOUT.info+10ms while error stays; explicit sticky:false errors fade at the ordinary 10 s; sticky fades at STICKY_BALLOON_TIMEOUT-1000 -> still shown, +1100 -> gone with { read:false, balloon:false }; blur freezes the timer (60 s of blur does not dismiss, refocus + 1100 ms does).",
+      "kind": "behavior",
+      "source": "src/workbench/Workbench.test.tsx:133-192"
+    },
+    {
+      "area": "Data model",
+      "item": "IdeNotification = { id: number (++seq, monotonic), key?: string, level, title: string, body?: ReactNode, actions?: {label:string; run:()=>void}[], time: number (Date.now()), read: boolean (false), verbatim?: boolean, balloon: boolean, sticky: boolean, group: string, logged: boolean }.",
+      "kind": "structure",
+      "source": "src/workbench/notificationStore.ts:11-28,126,136-150"
+    },
+    {
+      "area": "Data model",
+      "item": "Service surface (what every feature calls): notifications().notify({ level: \"info\"|\"warning\"|\"error\", title: string, body?: ReactNode, actions?, sticky?, key?, verbatim?, group? }) and notifications().expire?(key). Default no-op service logs to console: { notify: (n) => console.info(`[${n.level}] ${n.title}`) }.",
+      "kind": "api",
+      "source": "src/workbench/contributions.ts:619-639,684-685; implementation src/workbench/notificationStore.ts:195-198"
+    },
+    {
+      "area": "Deduplication",
+      "item": "Same key replaces: when n.key is set, all items with that key are filtered out before prepending the new one. expire(key) hides only the balloon of that key (logged items stay in history unread).",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:151-154,166-171; used by src/features/vcs/ops.ts:252,433 and src/features/vcs/branchOps.ts:341,393"
+    },
+    {
+      "area": "History capacity",
+      "item": "MAX_HISTORY = 200 items (slice(0, 200) after every insert, so the oldest drop off).",
+      "kind": "timing",
+      "source": "src/workbench/notificationStore.ts:125,153"
+    },
+    {
+      "area": "Notification groups",
+      "item": "NOTIFICATION_GROUPS (id, visible title): system->\"System Messages\", lsp->\"Language Servers\", vcs->\"Version Control\", run->\"Run and Debug\", tools->\"External Tools\", search->\"Find in Files\", plugins->\"Plugins\", updates->\"IDE Updates\", distractionFree->\"Distraction Free Mode\". Titles are <T> children (source-text keys).",
+      "kind": "setting",
+      "source": "src/workbench/notificationStore.ts:30-41; rendered src/features/settings/pages/behavior.tsx:554-560"
+    },
+    {
+      "area": "Notification groups",
+      "item": "Group inference when no explicit group: groupOf(n) = n.group ?? (key.startsWith(\"app.update\") ? \"updates\" : key.startsWith(\"lsp\") ? \"lsp\" : \"system\").",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:79-84"
+    },
+    {
+      "area": "Group prefs",
+      "item": "notificationPrefs(group) = { balloons: settings.notifications.balloons !== false (default ON), sound: settings.notifications.sound === true (default OFF), display: \"sticky\"|\"none\" only if exactly those, else \"balloon\", log: groups[g].log !== false (default ON) }.",
+      "kind": "setting",
+      "source": "src/workbench/notificationStore.ts:45-58; defaults src/features/settings/model/behaviorSchema.ts:116 (DEFAULT_NOTIFICATIONS = { balloons: true, sound: false, groups: {} }) and validation :185-196"
+    },
+    {
+      "area": "Drop rule",
+      "item": "If the balloon would not show AND the group is not logged, the notification is dropped entirely (returns the id, nothing stored) - IDEA \"No popup\" + unticked \"Show in tool window\".",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:132-135"
+    },
+    {
+      "area": "Sound",
+      "item": "Short chime when a balloon is shown and prefs.sound: WebAudio AudioContext, sine oscillator frequency 880 Hz, gain setValueAtTime 0.08 then exponentialRampToValueAtTime 0.0001 over 0.25 s, osc.stop(currentTime + 0.25); failures swallowed (no audio output).",
+      "kind": "timing",
+      "source": "src/workbench/notificationStore.ts:86-103,155"
+    },
+    {
+      "area": "Notifications tool window (center)",
+      "item": "Registered as a right-anchor stripe tool window: id \"notifications\", title \"Notifications\" (source-text key; zh \u901a\u77e5), icon \"bell\" -> expui/toolwindows/notifications.svg (bell outline, 16x16, stroke #6C707E, plus @20x20 variant used at size>=18), anchor \"right\", order 0, component NotificationsToolWindow, headerActions NotificationsHeaderActions, useBadge useUnreadNotifications.",
+      "kind": "structure",
+      "source": "src/workbench/activate.ts:72-81; src/workbench/Notifications.tsx:122; src/ui/icons.tsx:292 (bell: \"toolwindows/notifications\"); src/platform/locales/text/zh.json:841"
+    },
+    {
+      "area": "Notifications tool window",
+      "item": "List body: full-height flex column, overflow auto, tabIndex -1 with data-autofocus=\"\"; entries are newest first (store order, insert-at-front), filtered to n.logged only.",
+      "kind": "structure",
+      "source": "src/workbench/Notifications.tsx:128-132,139-161; src/workbench/notificationStore.ts:153"
+    },
+    {
+      "area": "Notifications tool window",
+      "item": "History entry styling: width 100%, flex none, no border except 1px solid var(--border) bottom (last-child none), border-radius 0, no box-shadow, transparent background - flat rows instead of floating balloons; each row still shows the level icon, title, body, actions and meta time.",
+      "kind": "style",
+      "source": "src/workbench/Notifications.module.css:29-48; component src/workbench/Notifications.tsx:149-157"
+    },
+    {
+      "area": "Notifications tool window",
+      "item": "Meta timestamp format: HH:MM local 24-hour zero-padded, from new Date(n.time) hours/minutes (no date, no seconds).",
+      "kind": "text",
+      "source": "src/workbench/Notifications.tsx:20-23,154"
+    },
+    {
+      "area": "Notifications tool window",
+      "item": "Empty state: <EmptyState icon=\"bell\"><T>No notifications</T></EmptyState>; EmptyState centres grey text (colour var(--fg-subtle), body max-width 320px) and the icon prop is accepted but NOT rendered (IDEA empty text, no illustration).",
+      "kind": "structure",
+      "source": "src/workbench/Notifications.tsx:141-143; src/ui/Feedback.tsx:109-118; src/ui/Feedback.module.css:87-110; text key src/platform/locales/text/zh.json:826"
+    },
+    {
+      "area": "Notifications tool window",
+      "item": "Opening the list marks everything read: when visible && (any item unread or still ballooning) -> markAllNotificationsRead(): keeps only logged items, sets read=true and balloon=false on each.",
+      "kind": "behavior",
+      "source": "src/workbench/Notifications.tsx:133-137; src/workbench/notificationStore.ts:186-193"
+    },
+    {
+      "area": "Notifications tool window",
+      "item": "Header action: single IconButton icon=\"trash\" (icons.tsx:273 -> general/delete), title/aria-label \"Clear All\" (source-text key; zh \u5168\u90e8\u6e05\u9664), size small, iconSize 16, disabled = (number of logged items === 0), onClick clearNotifications() -> items = [] (wipes history AND balloons).",
+      "kind": "action",
+      "source": "src/workbench/Notifications.tsx:166-178; src/workbench/notificationStore.ts:177-179; src/platform/locales/text/zh.json:298"
+    },
+    {
+      "area": "Notifications tool window",
+      "item": "Stripe badge = unread count: useUnreadNotifications() = items.filter(n => !n.read && n.logged).length; badge renders nothing for 0/\"\"/null and shows \"99+\" above 99; can be switched off by Settings > Appearance > Tool Windows > Show tool window badges.",
+      "kind": "structure",
+      "source": "src/workbench/Notifications.tsx:180-182; src/workbench/toolwindows/ToolWindows.tsx:377-383,428"
+    },
+    {
+      "area": "Notifications tool window",
+      "item": "Window chrome also offers Options (icon \"more\") and Hide (icon \"minus\") buttons next to headerActions; Hide label has shortcut from action toolwindow.hideActive.",
+      "kind": "structure",
+      "source": "src/workbench/toolwindows/ToolWindows.tsx:654-676"
+    },
+    {
+      "area": "Actions / shortcuts",
+      "item": "Action view.notifications: id \"view.notifications\", title \"Notifications\" (source-text key), category \"View\", icon \"bell\", run = activateToolWindow(\"notifications\"). No default shortcut in any bundled keymap (intellij-macos / intellij-windows / vscode-* / eclipse-* contain toolwindow.project/commit/git/... but no toolwindow.notifications and no view.notifications entry).",
+      "kind": "action",
+      "source": "src/workbench/shellActions.ts:8,108-114; grep over src/platform/keymaps/*.ts (no matches for notifications)",
+      "shortcut": "none (menu-only)"
+    },
+    {
+      "area": "Actions / shortcuts",
+      "item": "Per-tool-window action id \"toolwindow.<id>\" is auto-registered for id \"notifications\" with title from the contribution (\"Notifications\"), so the Keymap settings page can bind it; generic tool-window actions toolwindow.hideAll / jumpToLast / hideActive / closeContent / focusEditor / maximize / resize* do have default keys.",
+      "kind": "action",
+      "source": "src/workbench/toolwindows/actions.ts:145-169; src/platform/keymaps/intellij-windows.ts:235-240; src/platform/keymaps/intellij-macos.ts:234-243"
+    },
+    {
+      "area": "Menus",
+      "item": "Native menu entry: View submenu ends with act(\"view.notifications\", \"Notifications\") (after Quick Switch Scheme…, separator, Reset Font Size in All Editors, separator).",
+      "kind": "action",
+      "source": "src-tauri/src/menu.rs:360-361 (\"view\",\"View\"), :394-398"
+    },
+    {
+      "area": "Settings page",
+      "item": "Settings > Appearance & Behavior > Notifications (page id \"notifications\", group \"Appearance & Behavior\", order 2, keywords balloon/popup/sound/alerts). Section 1 toggles: key notifications.balloons label \"Display balloon notifications\" (zh :469), key notifications.sound label \"Play sound\" (zh :909). Section 2 titled \"Groups\" with one custom option labelled \"Popup type\" whose component is NotificationGroupsTable.",
+      "kind": "setting",
+      "source": "src/features/settings/pages/behavior.tsx:42,801-826; zh.json:469,909"
+    },
+    {
+      "area": "Settings page",
+      "item": "Groups table: aria-label \"Notification groups\" (zh :840), header columns <T>Group</T> / <T>Popup type</T> / <T>Show in tool window</T> (zh :608,:913,:1178). Row per NOTIFICATION_GROUPS entry: name via <SearchLabel text={g.title}/>; Select options {value:\"balloon\",label:\"Balloon\"}, {value:\"sticky\",label:\"Sticky balloon\"}, {value:\"none\",label:\"No popup\"} (zh :226,:1235,:828) with aria-label tx`${g.title} popup type`; Checkbox for log with aria-label tx`Show ${g.title} in tool window`.",
+      "kind": "setting",
+      "source": "src/features/settings/pages/behavior.tsx:522-526,528-581"
+    },
+    {
+      "area": "Settings page",
+      "item": "Defaults are not stored: update() deletes the group entry when display===\"balloon\" && log===true, otherwise writes {display, log}.",
+      "kind": "behavior",
+      "source": "src/features/settings/pages/behavior.tsx:530-537"
+    },
+    {
+      "area": "Settings persistence (IPC)",
+      "item": "Settings shape: NotificationSettings = { balloons?: boolean, sound?: boolean, groups?: { [id]: NotificationGroupSettings } }, NotificationGroupSettings = { display?: \"balloon\"|\"sticky\"|\"none\", log?: boolean }; NotifyLevel = \"info\"|\"warning\"|\"error\". Written with command settingsSet(scope,\"notifications.groups\"|\"notifications.balloons\"|\"notifications.sound\", JSON).",
+      "kind": "ipc",
+      "source": "src/bindings.ts:2496-2511; src-tauri/src/commands/app.rs:165 (pub fn settings_set); used src/workbench/notificationStore.ts:72"
+    },
+    {
+      "area": "Backend -> UI events (IPC)",
+      "item": "There is NO notification command. Backend notifications arrive on the single event channel: Tauri event name \"ide://event\" whose payload is IdeEvent; the union member is { type: \"notify\", level: NotifyLevel, title: string, body: string | null }. Rust variant Notify { level: NotifyLevel, title: String, body: Option<String> }.",
+      "kind": "ipc",
+      "source": "src-tauri/src/events.rs:4-5; src/bindings.ts:1957,2511; crates/ide-core/src/event.rs:139-143"
+    },
+    {
+      "area": "Backend -> UI events",
+      "item": "installNotifyEvents(): onIdeEvent(\"notify\", e => notify({ level: e.level, title: txTemplate(e.title), body: e.body ? txTemplate(e.body) : undefined })). txTemplate matches runtime-built text against source-text templates with {name} placeholders (most-literal-first), so backend text carrying paths/names still translates. Installed by activateWorkbench().",
+      "kind": "ipc",
+      "source": "src/workbench/notificationStore.ts:200-206; src/platform/i18n.ts:326-332,289-311; src/workbench/activate.ts:18,66"
+    },
+    {
+      "area": "Backend emitters (message templates)",
+      "item": "Dirty-document warning: level Warning, title = format!(\"{name} changed on disk\") (file name only), body = format!(\"{} was modified externally but has unsaved changes in the editor. Saving will overwrite the external changes.\", full path).",
+      "kind": "template",
+      "source": "crates/ide-workspace/src/documents.rs:929-937"
+    },
+    {
+      "area": "Backend emitters (message templates)",
+      "item": "Missing path from an outside open: level Warning, title \"Cannot open path\", body format!(\"The path does not exist:\\n{paths}\") - one path per line.",
+      "kind": "template",
+      "source": "src-tauri/src/windows.rs:947-956"
+    },
+    {
+      "area": "Backend emitters (message templates)",
+      "item": "devcontainer config rejected: level Warning, title \"devcontainer.json was not applied\", body = the loader error string.",
+      "kind": "template",
+      "source": "crates/ide-host/src/environment.rs:99-109"
+    },
+    {
+      "area": "Backend emitters (message templates)",
+      "item": "Lifecycle failure: level Error, title \"postStartCommand failed\", body = failures joined by newline, plus a blank line then the captured stderr tail when there is one.",
+      "kind": "template",
+      "source": "crates/ide-host/src/environment.rs:262-271"
+    },
+    {
+      "area": "Localisation plumbing",
+      "item": "Two catalogs: keyed messages src/platform/locales/en.json (468 lines, e.g. app.update.*) via t(key, params); source-text catalog src/platform/locales/text/en.json (116 entries) plus text/<locale>.json for other locales, where the KEY IS THE ENGLISH TEXT. Unknown text stays English. verbatim:true makes title/body/own-action labels display as written (plugin text) - VerbatimTextContext.Provider wraps both the balloon and each history row.",
+      "kind": "text",
+      "source": "src/platform/i18n.ts:12-24,150-160,169-226,204; src/ui/Feedback.tsx:161-171; src/workbench/Notifications.tsx:52-63,83,148"
+    },
+    {
+      "area": "Localisation plumbing",
+      "item": "ICU-lite message syntax supported in both catalogs: {name} (numbers locale-formatted), {n, plural, =0{…} one{…} other{…}} with #, {g, select, a {…} other {…}}, {n, number}. t() returns the key itself when no catalog has it.",
+      "kind": "text",
+      "source": "src/platform/i18n.ts:18-25,372-479,156-160"
+    },
+    {
+      "area": "Lifecycle",
+      "item": "Project switch drops the previous project notifications, keeping only group \"updates\": clearProjectNotifications() -> items.filter(x => x.group === \"updates\"); called when a previous project existed. App-wide update balloons therefore survive.",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:181-184; src/workbench/activate.ts:51-56; src/workbench/projectNotifications.test.ts:12-25"
+    },
+    {
+      "area": "Lifecycle",
+      "item": "Secondary windows (Settings window) also get the notification service, so balloons appear there too; before activation the fallback service logs to console.",
+      "kind": "behavior",
+      "source": "src/workbench/activate.ts:40,86-91; src/workbench/contributions.ts:684-685"
+    },
+    {
+      "area": "Per-operation templates: VCS runner",
+      "item": "runOp(title, fn, opts) success balloon: group \"vcs\", level \"info\", title = opts.success (string or fn(value)); failure balloon: group \"vcs\", level \"error\", title = tx`${title} failed` (template key \"{title} failed\"), body = error message, actions = opts.errorActions?.(message). opts.quiet or opts.onError()===true suppresses the error balloon.",
+      "kind": "template",
+      "source": "src/features/vcs/ops.ts:61-103 (notify at :83 and :91-97)"
+    },
+    {
+      "area": "Per-operation templates: remote",
+      "item": "runRemote progress balloon: group vcs, level info, key \"vcs.remote\", title = `${progressTitle}…`, body = detail, sticky: true, actions [{label:\"Cancel\", run: cancelRemote}]. Concurrency guard: warning \"Another remote operation is in progress\".",
+      "kind": "template",
+      "source": "src/features/vcs/ops.ts:162-165,176-184"
+    },
+    {
+      "area": "Per-operation templates: remote",
+      "item": "Progress->done title pairs (REMOTE_TITLE: [running, done]): fetch [\"Fetching\",\"Fetch\"], pull [\"Updating project\",\"Update\"], resetToUpstream [\"Updating project\",\"Update\"], pullFrom [\"Pulling\",\"Pull\"], push [\"Pushing\",\"Push\"], deleteBranch [\"Deleting remote branch\",\"Delete remote branch\"], pushBranch [\"Pushing\",\"Push\"], updateBranch [\"Updating branch\",\"Update\"], pushTag [\"Pushing\",\"Push\"], deleteRemoteTag [\"Deleting remote tag\",\"Delete remote tag\"].",
+      "kind": "template",
+      "source": "src/features/vcs/ops.ts:117-128,166"
+    },
+    {
+      "area": "Per-operation templates: remote",
+      "item": "Remote success (non-update) replaces the progress balloon with key \"vcs.remote\", level info, title = one of: tx`Pushed tag ${tag} to ${remote}` (pushTag) | tx`Pushed ${n} commit to ${to}` / tx`Pushed ${n} commits to ${to}` (single tracked branch with ahead>0) | `${doneTitle} successful` (generic); body = last non-progress console line when it contains no \"%\".",
+      "kind": "template",
+      "source": "src/features/vcs/ops.ts:230-244,314-316"
+    },
+    {
+      "area": "Per-operation templates: remote",
+      "item": "Remote failure: key \"vcs.remote\", level error, title `${doneTitle} failed` (e.g. \"Fetch failed\", \"Push failed\", \"Update failed\"), body = error message. If cancelled or the caller handled it, the balloon is only expired (no message). If an update stopped on conflicts, the balloon is expired and action vcs.resolveConflicts runs instead.",
+      "kind": "template",
+      "source": "src/features/vcs/ops.ts:247-265,252-256"
+    },
+    {
+      "area": "Per-operation templates: Update Project",
+      "item": "IDEA-style update result, key \"vcs.remote\", level info: no incoming range -> \"All files are up-to-date\"; otherwise title = `${filesText(files)} updated in ${commitsText(commits)}` where filesText = tx`${n} file` / tx`${n} files` (and same for commit/commits), with action { label: \"View Commits\" } opening showCommitRange(\"Update Info\", from, to, repo).",
+      "kind": "template",
+      "source": "src/features/vcs/ops.ts:311-312,318-360"
+    },
+    {
+      "area": "Per-operation templates: local git ops",
+      "item": "runGitOperation progress balloon: group vcs, level info, key \"vcs.operation\", title `${progress}…`, sticky true, actions [{label:\"Cancel\"}]. Success: key \"vcs.operation\", level info, title = opts.success (string or fn evaluated after refresh), actions = await opts.successActions(). Failure: expire(\"vcs.operation\") first, then key \"vcs.operation\", level error, title = opts.failure, body = message, actions = opts.errorActions?.(message); cancelled or onError()===true suppress it. Busy guard: warning \"Another Git operation is in progress\".",
+      "kind": "template",
+      "source": "src/features/vcs/ops.ts:366-379,385-452 (notify :391, :404-411, :427, :437-444)"
+    },
+    {
+      "area": "Per-operation templates: continue/skip/abort",
+      "item": "controlOperation progress titles: continue -> rebase \"Continuing rebase\", merge \"Continuing merge\", cherry-pick \"Continuing cherry-pick\", revert \"Continuing revert\", am \"Continuing patch application\"; skip -> \"Skipping commit\"; abort -> \"Aborting rebase|merge|cherry-pick|revert|patch application\". Success titles: \"Rebase continued\", \"Merge continued\", \"Cherry-pick continued\", \"Revert continued\", \"Patch application continued\", \"Commit skipped\", \"Rebase aborted\", \"Merge aborted\", \"Cherry-pick aborted\", \"Revert aborted\", \"Patch application aborted\". Failure title = tx`${controlLabel(op, control)} failed`.",
+      "kind": "template",
+      "source": "src/features/vcs/operations.tsx:165-208"
+    },
+    {
+      "area": "Per-operation templates: continue/skip/abort",
+      "item": "controlLabel(op, control): skip -> \"Skip Commit\"; else `${\"Continue\"|\"Abort\"} ${OP_NOUN}` with OP_NOUN = Rebase / Merge / Cherry-Pick / Revert / Patch Application (e.g. \"Continue Rebase\", \"Abort Cherry-Pick\").",
+      "kind": "text",
+      "source": "src/features/vcs/operations.tsx:35-41,81-84; asserted src/features/vcs/__tests__/historyOps.test.ts:33-35"
+    },
+    {
+      "area": "Per-operation templates: nothing in progress",
+      "item": "Guard balloons (group vcs, info): expected op -> noneInProgress(op) = \"No rebase in progress\" | \"No merge in progress\" | \"No cherry-pick in progress\" | \"No revert in progress\" | \"No patch application in progress\"; no expected op -> \"No merge, rebase, cherry-pick or revert in progress\". Continuing with unresolved conflicts -> warning \"Resolve all conflicts before continuing\" (then opens the conflicts dialog).",
+      "kind": "template",
+      "source": "src/features/vcs/operations.tsx:126-147,161"
+    },
+    {
+      "area": "Per-operation templates: stopped-operation links",
+      "item": "errorActions for a stopped op: always {label:\"Abort\"}; for a rebase held by unstaged changes also {label:\"Stage and Retry\"} (runs stageAndContinue with progress \"Continuing rebase\"/success \"Rebase continued\") and {label:\"Show Files\"}. Conflict links: if conflicts exist or the message matches /conflict/i -> {label:\"Resolve Conflicts…\"}, else for rebase/merge -> {label:\"Abort\"}, else none.",
+      "kind": "action",
+      "source": "src/features/vcs/operations.tsx:94-116; src/features/vcs/branchOps.ts:211-219"
+    },
+    {
+      "area": "Per-operation templates: commit",
+      "item": "Commit validation balloons (group vcs): warning \"Commit message is empty\"; warning \"No changes selected for commit\"; warning \"Resolve merge conflicts before committing\" with body = conflicted base names joined \", \".",
+      "kind": "template",
+      "source": "src/features/vcs/changeOps.tsx:33,42,47-52; text keys zh.json:357,810"
+    },
+    {
+      "area": "Per-operation templates: commit success",
+      "item": "runOp title for commit = \"Commit\" or \"Amend commit\" (so failure text is \"Commit failed\" / \"Amend commit failed\"). Success title (group vcs, info) built by count/repo count: single repo -> tx(\"1 file committed\") | tx`${n} files committed` | amend -> tx(\"1 file amended\") | tx`${n} files amended`; several repos -> tx`1 file committed in ${several} repositories` | tx`${n} files committed in ${several} repositories` (amend variants with \"amended\"); then \": \" + first non-empty line of the commit message when there is one.",
+      "kind": "template",
+      "source": "src/features/vcs/changeOps.tsx:74-105 (templates :88-103), :20-27"
+    },
+    {
+      "area": "Per-operation templates: rollback / add / stash",
+      "item": "Rollback: info \"No changes to roll back\" when nothing applies; runOp(\"Rollback\") success tx(\"Rolled back 1 file\") / tx`Rolled back ${n} files`. Add: info \"Nothing to add: the files are already under version control\"; runOp title tx(\"Add 1 file to Git\") / tx`Add ${n} files to Git` (failure -> \"Add 1 file to Git failed\"). Stash: runOp(tx(\"Stash changes\"), success tx(\"Changes stashed\")). Unstash titles/success: tx`Unstash ${ref} as branch ${branch}` + tx`Unstashed ${ref} on branch ${branch}`; tx`Pop ${ref}` + tx`Unstashed ${ref}`; tx`Apply ${ref}` + tx`Applied ${ref}` (ref = stash@{index}). Drop: runOp tx`Drop ${stash@{index}}` success tx`Dropped ${stash@{index}}`.",
+      "kind": "template",
+      "source": "src/features/vcs/changeOps.tsx:201,218-225,297-306,318-322,389-396,502-504"
+    },
+    {
+      "area": "Per-operation templates: branch",
+      "item": "Checkout: runOp title tx`Checkout ${rev}` -> failure balloon \"Checkout {rev} failed\"; success info title = success() e.g. \"Checked out {branch}\" / \"Checked out {label} (detached HEAD)\"; conflicts variant warning title `${success()}, with conflicts` body = files joined newline + action \"Resolve Conflicts…\"; untracked-blocked variant error title \"Untracked files prevent checkout\" with body tx`The following untracked working tree files would be overwritten by checkout:\\n${files}\\nPlease move or remove them before you switch branches.`.",
+      "kind": "template",
+      "source": "src/features/vcs/branchOps.ts:87-113,140-152"
+    },
+    {
+      "area": "Per-operation templates: branch",
+      "item": "Create: runOp tx`Create branch ${name}`, success `Created and checked out ${name}` or `Created branch ${name}`. Rename: runOp tx`Rename branch ${name}`, success tx`Renamed branch ${name} to ${to}`. Merge: runOp tx`Merge ${branch} into ${current}`, success tx`Merged ${branch} into ${current}`. Rebase: runOp tx`Rebase ${current} onto ${branch}`, success tx`Rebased ${current} onto ${branch}`. Update of a non-current branch without upstream: warning `Branch \u0027${name}\u0027 has no tracked branch`.",
+      "kind": "template",
+      "source": "src/features/vcs/branchOps.ts:190-192,240-241,251-252,271-272,502"
+    },
+    {
+      "area": "Per-operation templates: delete branch/tag with Restore",
+      "item": "Deleted branch: group vcs, level info, key `vcs.deleted.${name}`, title `Deleted branch ${name}`, body = \"Unmerged commits were discarded\" when deleted.unmerged else undefined; actions: {label:\"Restore\"} (then expire the balloon and runOp tx`Restore branch ${name}` success tx`Restored branch ${name}`), conditional {label:\"View Commits\"} (only when unmerged; opens showCommitRange(`Commits of ${name}`, \"HEAD\", tip)), conditional {label:\"Delete Tracked Branch\"} (when it had an upstream no other local branch tracks).",
+      "kind": "template",
+      "source": "src/features/vcs/branchOps.ts:327-374"
+    },
+    {
+      "area": "Per-operation templates: delete branch/tag with Restore",
+      "item": "Deleted tag: key `vcs.deletedTag.${name}`, level info, title tx`Deleted tag ${name}`, actions {label:\"Restore\"} (runOp tx`Restore tag ${name}` success tx`Restored tag ${name}`) and, when remotes exist, {label: remotes.length===1 ? \"Delete on Remote\" : \"Delete on Remotes\"}.",
+      "kind": "template",
+      "source": "src/features/vcs/branchOps.ts:386-422"
+    },
+    {
+      "area": "Per-operation templates: multi-repo",
+      "item": "eachRepo summary balloon: group vcs, level info, title `${title} ${inRepos(done, total)}` where inRepos = `in ${total} repositories` or `in ${done} of ${total} repositories` (title e.g. \"Checked out main\", \"Merged feature\", \"Created and checked out x\", \"Deleted branch x\", \"Rebased onto x\"). Partial failure asks a message dialog (Rollback / Don\u0027t Rollback) whose body is tx`The operation failed in ${failedName}, but succeeded in ${succeeded}. Roll those back (${rollback.undo}) so the repositories don\u0027t diverge?`.",
+      "kind": "template",
+      "source": "src/features/vcs/branchOps.ts:510-513,529-570,586-686"
+    },
+    {
+      "area": "Per-operation templates: push rejections",
+      "item": "Push failure variants (group vcs, level error, key \"vcs.remote\"): single-repo rejection -> title \"Push rejected\", body = raw error; force-with-lease rejection -> title \"Push rejected\", body = tx`Force-with-lease push ${source} to ${target} was rejected. Force-with-lease push prevents overriding remote changes that haven\u0027t been fetched to the local repository. Fetch recent changes to verify that they can be discarded safely and repeat the push operation.`; multi-repo push with some failures -> title \"Push partially failed\" (failed<picked) or \"Push failed\", body tx`Not pushed: ${notPushed}. See the Git console for details.`.",
+      "kind": "template",
+      "source": "src/features/vcs/remoteUi.tsx:866-876,796,302-310"
+    },
+    {
+      "area": "Per-operation templates: conflicts balloons",
+      "item": "Merge conflicts appear (onConflictsAppeared): group vcs, level warning, key \"vcs.conflicts\", title \"Merge conflicts\", sticky: true, body = conflictsBody(names) = tx`${n} file has conflicts: ${list}` / tx`${n} files have conflicts: ${list}` with list = first 3 base names joined \", \" plus \"…\" when more; action {label:\"Resolve…\"}.",
+      "kind": "template",
+      "source": "src/features/vcs/index.ts:180-190,148-153"
+    },
+    {
+      "area": "Per-operation templates: conflicts balloons",
+      "item": "All conflicts resolved (onConflictsCleared): expire(\"vcs.conflicts\"); if an operation is still stopped, notify group vcs, level info, key \"vcs.conflicts\", title \"All conflicts resolved\", sticky: true, actions = merge ? [{label:\"Commit…\"}] : [{label: controlLabel(op,\"continue\")}], plus {label: controlLabel(op,\"abort\")}.",
+      "kind": "template",
+      "source": "src/features/vcs/index.ts:192-215"
+    },
+    {
+      "area": "Per-operation templates: conflicts info balloons",
+      "item": "group vcs level info one-liners: \"No merge conflicts\" (Conflicts dialog with none), \"The caret is not inside a conflict\", \"Select a changed file to show its diff\", \"Open or select a file or folder to compare\", \"Open a file to annotate it\", \"Open a file to show its local history\", \"Open a file to show the history of its selection\", \"Select a commit in the Git log\", \"Select two commits to compare\", \"Select changes to move\", \"Already ignored\", \"No changes to shelve\", \"No changes to create a patch from\", \"Selection is outside Git repositories\" (body = skipped paths joined newline).",
+      "kind": "template",
+      "source": "src/features/vcs/conflictsUi.tsx:36,180; src/features/vcs/actions.tsx:118,344,376,430; src/features/vcs/changeOps.tsx:201; src/features/vcs/selectionHistoryKind.ts:40; src/features/vcs/historyActions.tsx:92,118,323; src/features/vcs/changelistsUi.tsx:206; src/features/vcs/ignore.ts:20; src/features/vcs/shelf.tsx:82; src/features/vcs/patches.tsx:46; src/features/vcs/comparePaths.ts:12-17,45-50"
+    },
+    {
+      "area": "Per-operation templates: warnings/errors",
+      "item": "group vcs warnings: \"Cloning requires the desktop app\"; `\u0027${rev}\u0027 was not found in the log`; `No web URL for remote \u0027${remote}\u0027`. Errors: \"Cannot annotate\" (body error message), \"Cannot open {basename}\" (group search, body String(e)), \"Cloned, but the project could not be opened\", \"Could not open Git log\", \"Cannot read the patch\", \"The active changelist cannot be deleted\" (info, body \"Make another changelist active first.\").",
+      "kind": "template",
+      "source": "src/features/vcs/clone.tsx:111,198-201; src/features/vcs/historyActions.tsx:111,272; src/features/vcs/logPaneActions.ts:143; src/features/vcs/blame.ts:221-226; src/features/vcs/open.ts:24-31,37-42; src/features/vcs/RevisionBrowser.tsx:52; src/features/vcs/patches.tsx:235; src/features/vcs/changelistsUi.tsx:153-158"
+    },
+    {
+      "area": "Per-operation templates: success one-liners",
+      "item": "group vcs info successes: `Created worktree at ${path}`; `Shelved ${n} file${s}` (body = shelf entry name, action \"Show Shelf\"); patch: \"Patch copied to the clipboard\" and `Patch saved to ${baseName}` (runOp success strings); reportApply(outcome, what): warning `${what}: ${n} file${s} with conflicts` (body = first 3 conflict paths joined \", \", action \"Resolve…\") else info `${what}: ${n} file${s} changed`; \"The clipboard does not contain a patch\" / \"The patch file is empty\".",
+      "kind": "template",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:789; src/features/vcs/shelf.tsx:147-156,191-206,296; src/features/vcs/patches.tsx:62,134-146,239-243"
+    },
+    {
+      "area": "Per-operation templates: rebase/undo",
+      "item": "Interactive rebase: runGitOperation progress \"Rebasing\", success = inProgress()===\"rebase\" ? \"Rebase stopped for editing; continue the rebase when done\" : done-string, failure tx(\"Rebase failed\"), successActions = undo link list. Undo link balloon: group vcs, level info, key `vcs.operation`, title = undone string (e.g. tx`Undid commit ${short(id)} \u201c${summary}\u201d`). Reword: key `vcs.reword:${after}`, title tx`Commit message of ${short(id)} changed`, actions = undoLink(..., tx(\"Commit message change undone\"), key).",
+      "kind": "template",
+      "source": "src/features/vcs/rebase.tsx:72-73,146-148,164-175,185-193"
+    },
+    {
+      "area": "Per-operation templates: cherry-pick / revert / reset / tag",
+      "item": "cherryPick: progress \"Cherry-picking\", success tx`Cherry-picked ${label}`, failure tx(\"Cherry-pick failed\"), where label = `${short(id)} \u201c${summary}\u201d` for one commit or `${n} commits`. revert: progress \"Reverting\", success tx`Reverted ${label}`, failure tx(\"Revert failed\"). reset: progress \"Resetting\", success tx`Reset ${head} to ${short(id)|rev} (${mode})`, failure tx(\"Reset failed\"). tag: runOp tx`Create tag ${name}` success tx`Created tag ${name}` / tx`Created tag ${name} on ${short(id)}`.",
+      "kind": "template",
+      "source": "src/features/vcs/operations.tsx:271-311,342-348,426-427,453-455"
+    },
+    {
+      "area": "Per-operation templates: local history",
+      "item": "Local History balloons (default group system, key-scoped): info key \"localHistory.label\" title `Label \u0027${value}\u0027 added to Local History`; info key \"localHistory.revert\" title \"Nothing recorded before this label\"; error \"Cannot put label\" (body errorMessage(e)); error \"Cannot read Local History\". runOp(\"Revert from Local History\") success tx`${baseName} reverted` / tx`${n} files reverted`.",
+      "kind": "template",
+      "source": "src/features/vcs/localHistoryActions.ts:20-27; src/features/vcs/LocalHistory.tsx:99-110,124-128; src/features/vcs/recentChanges.ts:45"
+    },
+    {
+      "area": "Per-operation templates: changelists / staging",
+      "item": "runOp titles built for staging from selection size: tx`Stage ${count} files` / tx`Unstage ${count} files` (a failure yields \"Stage 3 files failed\" via the `${title} failed` template); confirmation add/remove titles tx(\"Add 1 file to Git\")/tx`Add ${n} files to Git` and tx(\"Remove 1 file from Git\")/tx`Remove ${n} files from Git`.",
+      "kind": "template",
+      "source": "src/features/vcs/CommitView.tsx:234,240,349,355; src/features/vcs/confirmations.tsx:94-101"
+    },
+    {
+      "area": "Per-operation templates: merge/diff resolves",
+      "item": "runOp(tx`Accept yours for ${baseName}`)/tx`Accept theirs for ${baseName}`; runOp(tx`Resolve ${baseName}`) success tx`${baseName}: conflicts resolved`; runOp(tx`Stage hunk of ${path}`); runOp(tx(\"Get from Revision\")); runOp(tx(\"Revert selected changes\")); runOp(tx`Apply patch (${source})`); runOp(tx`Unshelve \u201c${name}\u201d`); runOp(tx`Shelve changes \u201c${name}\u201d`).",
+      "kind": "template",
+      "source": "src/features/vcs/conflictsUi.tsx:49-51; src/features/vcs/MergeEditor.tsx:264-270; src/features/vcs/DiffEditor.tsx:798; src/features/vcs/logChanges.ts:284,318; src/features/vcs/patches.tsx:269-272; src/features/vcs/shelf.tsx:147,220-224"
+    },
+    {
+      "area": "Per-operation templates: GitHub PR",
+      "item": "withBusy({title, failure}): info \"Another GitHub operation is still running\" (group vcs, key \"github-busy\") when one already runs; error (group vcs, key \"github-op\") title = failure, body = errorMessage(e). Success: info key \"github-checkout\" title `Checked out pull request #${number}`. Title/failure pairs: tx`Checking out #${number}…`/tx`Couldn\u0027t check out #${number}`, tx`Fetching #${pr.number}…`/tx`Couldn\u0027t fetch #${pr.number}`, tx`Couldn\u0027t create the worktree for #${number}`, tx(\"Committing suggested change\")/tx(\"Couldn\u0027t commit the suggested change\"), tx(\"Applying suggested change\")/tx(\"Couldn\u0027t apply the suggested change\"), tx(\"Resolving thread\")/tx(\"Couldn\u0027t resolve the thread\"). PR-detail failures: error title passed in, body errorMessage(e), key \"github-details\". Review branch update: error tx(\"Pull Request branch update failed\"), key \"github-review-branch-update\".",
+      "kind": "template",
+      "source": "src/features/github/data/local.ts:26-62,70-85,96,195; src/features/github/data/suggestion.ts:35-36,67; src/features/github/details/flow.ts:39; src/features/github/reviewMode/state.ts:107-113"
+    },
+    {
+      "area": "Per-operation templates: updates (keyed messages)",
+      "item": "All update balloons use key \"app.update\" (const UPDATE_KEY) so they replace each other, and titles come from the KEYED catalog src/platform/locales/en.json: app.update.checking \"Checking for updates…\" (:69); app.update.disabled \"Automatic updates are not configured\" (:70) with body app.update.disabledBody \"Set an update endpoint (OPENIDEA_UPDATE_ENDPOINT or plugins.updater.endpoints) to enable update checks.\" (:71); app.update.none \"GitRune {version} is up to date\" (:80); app.update.available \"GitRune {version} is available\" (:66, sticky, action app.update.install \"Install and Restart\" :74); app.update.failed \"Update check failed\" (:73, level error); app.update.downloading \"Downloading GitRune {version}\" (:72, sticky, action app.update.cancel \"Cancel\" :67); app.update.cancelled \"Update cancelled\" (:68, action app.update.retryWith \"Retry with {source}\" :85); app.update.installFailed \"Could not install the update\" (:75, level error, actions app.update.retry \"Retry\" :84 + retryWith); app.update.installed \"GitRune {version} is installed\" (:76, body app.update.installedBody \"It is used after GitRune restarts.\" :77, sticky, action app.update.restart \"Restart\" :83).",
+      "kind": "template",
+      "source": "src/features/app/updates.tsx:26,86-91,96-113,127-134,161-195,200-231; src/platform/locales/en.json:66-85"
+    },
+    {
+      "area": "Per-operation templates: updates",
+      "item": "Progress body text (task message, reused by <UpdateBalloonBody task=\"app.update.install\"/>): app.update.installingMessage \"Installing…\"; determinate app.update.progress \"{done} MB of {total} MB\" (MB = bytes/1024/1024 toFixed(1)); indeterminate app.update.progressUnknown \"{done} MB\". SOURCE_NAMES = { github: \"GitHub\", cnb: \"CNB\" }. When there is no project and no lightEdit (welcome screen) the running check ALSO posts a balloon (level info, not sticky).",
+      "kind": "template",
+      "source": "src/features/app/updates.tsx:42,84-91,141-152,166-174; src/platform/locales/en.json:78-82"
+    },
+    {
+      "area": "Per-operation templates: app / system",
+      "item": "system-group (default) balloons: error title t(\"app.log.failed\") = \"Cannot show the log\" (body errorText(e)); error t(\"app.unsaved.saveFailed\") = \"Could not save all files\" (closeGuard and editor controller); warning t(\"app.window.desktopOnly\") = \"Multiple windows require the desktop app\"; error t(\"app.window.openFailed\", {name}) = \"Cannot open {name}\" with key `app.open:${path}`; error t(\"app.action.newWindow\") = \"New Window\" (title of a new-window failure).",
+      "kind": "template",
+      "source": "src/features/app/appActions.ts:24; src/platform/locales/en.json:52,64,86-87,22; src/features/app/closeGuard.ts:150-154; src/features/app/windows.ts:37,43-48,452; src/editor/core/controller.ts:1219,1507,1525-1530"
+    },
+    {
+      "area": "Per-operation templates: CLI command",
+      "item": "Install/uninstall the openidea shell command, all key \"app.cli\": info tx(\"The openidea command is installed\") with body `${path}` + newline + hint where hint = tx`Add ${pathDirectory} to the beginning of PATH, then open a new terminal.` or tx(\"Open a new terminal to use the openidea command.\"); error tx(\"Cannot install the openidea command\"); info tx(links.length ? \"The openidea command is uninstalled\" : \"The openidea command is not installed\") with body = links joined by newline; error tx(\"Cannot uninstall the openidea command\"). Cancelled errors post nothing.",
+      "kind": "template",
+      "source": "src/features/app/cliCommand.ts:7,13-53; template keys src/platform/locales/text/en.json:66-72"
+    },
+    {
+      "area": "Per-operation templates: settings import/export and caches",
+      "item": "info \"Settings exported\" (body = path, key \"app.settingsExport\"); error \"Cannot export settings\"; info \"Settings imported\" (key \"app.settingsImport\") with body = path, plus a sticky variant body \"Restart to apply imported templates, macros, layouts and view options.\" with action {label:\"Restart\"}; error \"Cannot import settings\"; warning \"No settings GitRune can import were found in this archive\"; info \"Restart is only available in the desktop app\" and error \"Could not invalidate caches\" (key \"app.invalidateCaches\"); error \"Cannot rename project\"; error \"Cannot change Power Save Mode\"; warning \"This needs the desktop app\"; warning \"Opening folders requires the desktop app\" (body \"Run `pnpm tauri dev` to use the file system.\"); error \"Could not open project\"; error \"Window group\" (body String(e)).",
+      "kind": "template",
+      "source": "src/features/app/projectActions.ts:68-75,99-113,135,146,152; src/features/app/jetbrainsSettings.tsx:179-183,197; src/features/app/InvalidateCaches.tsx:33-48; src/workbench/shellActions.ts:16-20,37; src/workbench/WindowGroupTabs.tsx:10; literal template src/platform/locales/text/en.json:44"
+    },
+    {
+      "area": "Per-operation templates: welcome / project tree",
+      "item": "welcome: error \"Cannot remove recent project\"; warning \"Opening projects requires the desktop app\" (body \"Run `pnpm tauri dev` to use the file system.\"); error `Cannot open ${project.name}` key `welcome.open:${project.path}` with action {label:\"Remove from Recent Projects\"}; error \"Cannot save project groups\"; warning `Cannot reopen ${name}` key \"welcome.reopen\"; error \"Cannot save setting\" key `welcome.setting:${key}`. project-tree: error tx`Cannot reveal in ${fileManager}`; warning \"No editor available\" key \"project.noEditor\" (body = path); info \"No files on the clipboard\"; error \"Some items could not be deleted\" / copied / moved (body = error lines joined by newline); warning \"Usage search did not finish; nothing was deleted\" key \"project.safeDelete\"; info `Cannot find usages of \u0027${name}\u0027` / `No usages of \u0027${name}\u0027 found` (group search); warning \"Some items could not be restored\" body tx`Not in Local History: ${names}. They are in the Trash.` key \"project.undoDelete\".",
+      "kind": "template",
+      "source": "src/features/welcome/recent.ts:81,95-99,126-131,206; src/features/welcome/session.ts:156-161; src/features/welcome/CustomizePage.tsx:31-35; src/features/project-tree/filePath.ts:28-31; src/features/project-tree/operations.ts:79,152,416-419,447-454,520,571-576,649,757,788"
+    },
+    {
+      "area": "Per-operation templates: editor",
+      "item": "editor balloons: error tx(\"Cannot copy reference\") / tx(\"Cannot access the clipboard\") / \"Cannot change the setting\"; error \"Could not save\"; error \"Cannot undo refactoring\"; warning \"Editor resynchronised\" with body tx`Some unsaved edits to ${this.path} could not be applied and were replaced by the file\u0027s current content.`; error \"Cannot change line separators\"; error reload ? \"Cannot reload with encoding\" : \"Cannot convert encoding\"; warning group \"lsp\" \"Cannot open library class\" (twice, body String(e)/message); warning `${fileName} has unsaved changes` body \"Save or roll back the changes before reloading it from disk.\"; error \"Cannot reload from disk\"; error tx(\"Cannot insert image\"); error `Cannot make ${basename} ${writable ? \"writable\" : \"read-only\"}`.",
+      "kind": "template",
+      "source": "src/editor/core/actions.ts:484-488,581-585,602-606; src/editor/core/model/document.ts:272-276,815; src/editor/core/model/workspaceHistory.ts:107-111; src/editor/core/view/StatusItems.tsx:227-231,278-282; src/editor/core/controller.ts:1015,1048-1053,1392-1396,1403-1407; src/editor/core/cm/markdownImages.ts:182; src/editor/core/fileAttributes.ts:26-30"
+    },
+    {
+      "area": "Per-operation templates: distraction-free hint",
+      "item": "Its own group so Don\u0027t Show Again only silences the hint: notify({ key: \"distractionFree.hint\", group: \"distractionFree\", level: \"info\", title: \"Distraction Free Mode\", body: distractionFreeHint(), actions: [{ label: \"Exit Distraction Free Mode\" }] }); hint text = `To exit Distraction Free Mode, use View | Appearance | Exit Distraction Free Mode or ${way}.` where way = shortcut of editor.toggleZen, else `Find Action (${shortcut of navigate.findAction})`, else \"Find Action\". Exiting the mode expires it (expireNotification(key)).",
+      "kind": "template",
+      "source": "src/workbench/distractionFree.ts:25,61-67,72-84,95; test src/workbench/distractionFree.test.tsx:169-179"
+    },
+    {
+      "area": "Group assignment table (which group each call uses)",
+      "item": "Explicit groups in code: \"vcs\" for all Git/PR operations (ops.ts:83,91,163,176,233,258,321,346,391,404,427,437; changeOps, branchOps, operations, shelf, patches, remoteUi, conflicts, historyActions, clone, compare, gitMenuDialogs, github/*); \"search\" for open-in-editor and usage-search messages (vcs/open.ts:25, project-tree/operations.ts:447,454); \"lsp\" for library-class failures (editor/core/controller.ts:1015,1052); \"updates\" implicit via key prefix \"app.update\"; \"distractionFree\" only for the mode hint; everything else falls to \"system\".",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:79-84 plus the call sites listed in this line; group ids src/workbench/notificationStore.ts:31-41"
+    },
+    {
+      "area": "Read/unread semantics",
+      "item": "read starts false; a balloon fade does NOT mark it read (it stays unread in history); opening the tool window marks all read AND un-balloons everything; the badge counts !read && logged.",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:145,186-193; src/workbench/Notifications.tsx:133-137,181-182; src/workbench/Workbench.test.tsx:162-172,203-224"
+    },
+    {
+      "area": "Verbatim flag",
+      "item": "verbatim: true means the title/body/own action labels come from outside the IDE and are shown as written; Don\u0027t Show Again is still translated. Implemented via VerbatimTextContext.Provider around both the Toast (balloon) and each history entry, plus useGivenTx() inside Given.",
+      "kind": "behavior",
+      "source": "src/workbench/contributions.ts:629-630; src/workbench/Notifications.tsx:52-63,83,148; src/platform/i18n.ts:199-219; src/ui/T.tsx:8-11"
+    },
+    {
+      "area": "Body content types",
+      "item": "body may be a string (translated via Given) or any ReactNode - e.g. the updater passes <UpdateBalloonBody task={CHECK_TASK_ID|INSTALL_TASK_ID}/> which renders the background-task progress line inside the balloon; many templates pass multi-line strings (newline-joined paths).",
+      "kind": "structure",
+      "source": "src/features/app/updates.tsx:24,89,170; src/ui/Feedback.tsx:124-125,166; src/workbench/notificationStore.ts:16"
+    },
+    {
+      "area": "Accessibility",
+      "item": "Balloons are announced politely (stack div aria-live=\"polite\"); error balloons use role=\"alert\", others role=\"status\"; both close buttons (Dismiss, Clear All) carry aria-label through IconButton; the history list root is focusable (tabIndex -1, data-autofocus).",
+      "kind": "behavior",
+      "source": "src/workbench/Notifications.tsx:114,139; src/ui/Feedback.tsx:153; src/ui/Button.tsx:80"
+    },
+    {
+      "area": "No center elsewhere",
+      "item": "There is no separate notification center popup, no per-balloon group icon, no collapse/expand of groups, and no sound file assets: the history lives only in the right-stripe \"Notifications\" tool window (opened via View > Notifications or the stripe bell), and the chime is synthesised in code.",
+      "kind": "behavior",
+      "source": "src/workbench/notificationStore.ts:86-103; src/workbench/Notifications.tsx:104-183; src/workbench/activate.ts:72-81"
+    },
+    {
+      "area": "Settings shape check",
+      "item": "The notifications subtree is listed among client-side settings keys, and appears in the Settings payload as notifications: NotificationSettings (project settings) / notifications?: NotificationSettings (effective settings).",
+      "kind": "ipc",
+      "source": "src/platform/clientSettings.ts:10; src/bindings.ts:3070,3132"
+    },
+    {
+      "area": "Text catalog coverage",
+      "item": "The notification literals that DO have explicit entries in the small source-text catalog src/platform/locales/text/en.json: \"Checks passed\" (:50), \"Could not load commit checks\" (:51), \"Copied {text}\" (:89), \"Copied\" (:112), the Branch \u0027{name}\u0027 variants (:46,:63), \"Delete the {length} branches \u0027{names}\u0027 on the remote? The remote-tracking branches are removed as well.\" (:31), the worktree-delete confirmation (:105), the openidea CLI strings (:66-72) and \"document is too large or is not a regular file\" (:34). Every other notification string is a bare English literal at the call site (translated for non-English locales via text/<locale>.json).",
+      "kind": "text",
+      "source": "src/platform/locales/text/en.json:34,46,50-51,63,66-72,89,105,112"
+    },
+    {
+      "area": "Catalog enforcement rule to mirror",
+      "item": "Literal notification text counts as translatable: title, body, label, message, hint, okLabel, aria-label, text are TEXT_PROPS passed through tx; notification TITLES built at runtime are matched against {name} templates (txTemplate), so a rebuild must resolve e.g. \"Checkout main\" against key \"Checkout {name}\".",
+      "kind": "behavior",
+      "source": "src/platform/locales/textCatalog.test.ts:8-28,44-60; src/platform/i18n.ts:288-311"
+    },
+    {
+      "area": "Ordering / identity",
+      "item": "Items array is always newest-first (new item unshifted before the slice to 200). Balloon visibility is a per-item flag (item.balloon), not a separate queue: unlogged items exist only while ballooning and are removed from items when their balloon goes.",
+      "kind": "structure",
+      "source": "src/workbench/notificationStore.ts:151-154,159-164,167-171"
+    },
+    {
+      "area": "Non-notification sibling (for fidelity)",
+      "item": "Modal Messages (IDEA Messages API) are NOT balloons: ask()/confirm()/showError() render Dialogs in MessagesHost (OverlayHost), stack newest last, default width 460, icon default \"question\", auto Cancel button unless cancel:false, optional checkbox line; showError uses icon \"error\" and a single primary OK. Title/body/labels honour verbatim the same way.",
+      "kind": "structure",
+      "source": "src/workbench/messages.tsx:23-41,60-75,92-121,123-158; src/workbench/OverlayHost.tsx:18"
+    }
+  ],
+  "behaviors": [
+    "notify() is the single entry point: id = ++seq; group = explicit || key-prefix rule (app.update* -> updates, lsp* -> lsp) else system; read prefs; balloon = prefs.balloons && prefs.display !== \"none\"; sticky = display===\"sticky\" || (n.sticky ?? level===\"error\"); if neither ballooning nor logging, the notification is dropped (notificationStore.ts:128-135).",
+    "One notification per key: a new item with the same key removes all older ones with that key before being prepended, so progress/success/failure of one operation replace each other (notificationStore.ts:151-154; used by keys vcs.remote, vcs.operation, vcs.conflicts, app.update, github-busy/github-op, distractionFree.hint).",
+    "Fade-out delay per balloon: balloonTimeout() = sticky ? (logged ? 5 min : never) : (info 10 s, warning 10 s, error never). Errors are sticky by default (notificationStore.ts:111-124).",
+    "IDEA smart fade: the countdown only advances while document.hasFocus() is true and the pointer is not over the balloon; remaining time is preserved across blur/hover and resumed (Notifications.tsx:65-81).",
+    "A balloon that times out is not marked read - it just stops ballooning and stays unread in history, so the stripe badge grows (notificationStore.ts:159-164; Notifications.tsx:180-182; Workbench.test.tsx:162-172).",
+    "Balloons render only when the Notifications tool window is not visible; max 3 stacked bottom-right, newest at the bottom; extra ones exist only in history (Notifications.tsx:18,104-112).",
+    "Any action click (including Don\u0027t Show Again) dismisses the balloon first, then runs the action (Notifications.tsx:89-95,49).",
+    "Don\u0027t Show Again appears as the LAST action only for non-error notifications whose group still has a popup; it writes notifications.groups[g].display=\"none\" to GLOBAL settings while keeping log=true, and immediately retires that group balloons (notificationStore.ts:60-77; Notifications.tsx:46-50).",
+    "Opening the Notifications tool window marks every logged item read and un-balloons all of them; the Clear All header button (disabled at 0 logged items) empties the whole store; a project switch keeps only group \"updates\" (Notifications.tsx:133-137,166-178; notificationStore.ts:177-193,181-184).",
+    "Backend-sourced notifications ride the single Tauri event \"ide://event\" as { type:\"notify\", level, title, body }, installed once by activateWorkbench(); their text is run through txTemplate so \"{name}\" catalog templates translate values-bearing strings (notificationStore.ts:200-206; src-tauri/src/events.rs:5).",
+    "Titles/labels are English source text translated by tx/useTx; verbatim:true (plugin text) renders as written except the IDE own Don\u0027t Show Again label (Notifications.tsx:46-63; i18n.ts:199-219).",
+    "Error bodies keep full detail: stack traces / multi-line git output are allowed and scroll inside the balloon (max-height 40vh; toast max-height calc(100vh - 48px) so the close button stays reachable) (Feedback.module.css:121-180).",
+    "The chime is a synthesised 880 Hz sine, 0.08 gain decaying exponentially to 0.0001 over 0.25 s, played only when a balloon is actually shown and prefs.sound is true (notificationStore.ts:88-103,155).",
+    "Long operations show a sticky \"X…\" balloon with a Cancel action plus a status-bar task, then replace it on success (past tense) or expire-then-error on failure; a cancelled operation posts nothing at all (ops.ts:176-184,404-444; operations.tsx:199-208).",
+    "Merge/rebase conflicts are not surfaced as an error balloon: the operation error balloon is suppressed via onError, the key \"vcs.operation\"/\"vcs.remote\" balloon is expired, and a sticky warning \"Merge conflicts\" / the Conflicts dialog is used instead; once resolved, an info \"All conflicts resolved\" balloon offers Commit…/Continue and Abort (ops.ts:252-256,433-435; branchOps.ts:221-230; index.ts:180-215).",
+    "Deletion notifications stay actionable: \"Deleted branch {name}\" / \"Deleted tag {name}\" balloons carry Restore (and View Commits when unmerged, Delete Tracked Branch / Delete on Remote(s) when applicable), and running any of them expires the balloon (branchOps.ts:327-422).",
+    "History is capped at 200 entries and level never re-orders them; the tool window shows only logged entries with an HH:MM meta timestamp (notificationStore.ts:125,153; Notifications.tsx:20-23,132,154)."
+  ],
+  "gaps_uncertain": [
+    "src/platform/locales/text/en.json is only 116 lines and contains almost none of the notification literals - the English UI text is the bare literal at the call site and only appears as a KEY in text/<locale>.json (zh/ko/fr/pl/pt/es). I quoted the literal plus the key where it exists (verified zh.json lines); I did not verify every one of those keys exists in the other five locales.",
+    "NotificationService.notify returns void, so callers cannot know whether a balloon was suppressed by group settings; the rune rebuild must reproduce the silent-drop path (notificationStore.ts:135).",
+    "I did not find any notification with level \"success\": Toast supports it (icon \"check\", green tint) but no call site in src/ passes it - confirm before implementing a fourth variant.",
+    "No default keyboard shortcut exists for view.notifications or toolwindow.notifications in any file under src/platform/keymaps/; only the native View menu item (src-tauri/src/menu.rs:398) and the right-stripe bell button open it.",
+    "Backend notify emitters outside the four I read (documents.rs:929, windows.rs:951, environment.rs:103/267) may exist; the grep for IdeEvent::Notify covered all of crates/ and src-tauri/ and found only those plus tests, so this list is believed exhaustive but was not verified against every crate test.",
+    "EmptyState is given icon=\"bell\" but EmptyState does not render icons (src/ui/Feedback.tsx:109-118 documents it as accepted-but-not-shown) - so the empty Notifications view shows only the centred \"No notifications\" text.",
+    "CSS token values quoted for the default dark theme; tokens.css also defines light (:452-495), a high-contrast block (:1021-1155) and a compact override (--h-statusbar: 24px at :1458) which shift the stack offset and colours.",
+    "The notifications.sound setting is validated/defaulted in the settings feature (behaviorSchema.ts:116,185-196) but there is no audio file asset - the chime is WebAudio-synthesised.",
+    "NOT EXHAUSTIVE WARNING: the per-operation template lists cover every notify() call site found by grep in src/features/vcs, src/features/github, src/features/app, src/features/welcome, src/features/project-tree, src/editor and src/workbench, but the grep pattern was notify({ / .notify({ - a call built through a variable or helper wrapper would be missed. GitLog.tsx (116 KB) and logStore.ts (50 KB) were skimmed by grep only, not read line by line.",
+    "settings.json in this same folder currently contains a DIFFERENT worker Settings-screen JSON (122093 bytes); my first copy of this notifications JSON (70737 bytes) was written there on request and then overwritten by that worker. This file is the authoritative copy of the Notification-system spec."
+  ]
+}

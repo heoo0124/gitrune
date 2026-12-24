@@ -1,0 +1,827 @@
+{
+  "screen": "Project tool window (Project view) — IntelliJ-style left tool window: header row [\"Project ▾\" pane switcher | Select Opened File · Expand All · Collapse All · ⋮ Options · — Hide], virtualized file tree with VCS-colored rows, IDEA context menu (New / clipboard / find / Refactor / edit / contributed Run groups / Open In / Local History / Git / Compare / Mark Directory as), ⌘N New popup, keyboard navigation + speed search.",
+  "items": [
+    {
+      "area": "window",
+      "item": "Project tool window registration: id \"project\", title \"Project\" (catalog key menu.toolwindow.project → \"Project\", src/platform/locales/en.json:285), stripe icon \"toolwindow-project\" → SVG toolwindows/project (src/ui/icons.tsx:170), anchor left, order 0, headerActions ProjectHeaderActions, headerMenu useProjectHeaderMenu, titleMenu useProjectTitleMenu",
+      "kind": "container",
+      "source": "src/features/project-tree/index.ts:173-183",
+      "notes": "Left-stripe button: aria-label \"Project\", tooltip \"Project\" + shortcut (ToolWindows.tsx:411,424), icon size 20 (ToolWindows.tsx:427), aria-pressed=active."
+    },
+    {
+      "area": "toolbar",
+      "item": "\"Project ▾\" title switcher button — label = current VIEW_MODE label + chevron-down icon size 12",
+      "kind": "toolbar-button",
+      "source": "src/workbench/toolwindows/ToolWindows.tsx:723-742; src/features/project-tree/HeaderActions.tsx:7-19",
+      "notes": "aria-haspopup=menu; menu aria-label \"Project views\" (ToolWindows.tsx:741, template tx`${title} views`). Double-click on header toggles maximize (ToolWindows.tsx:713); middle-click hides window (ToolWindows.tsx:714-721)."
+    },
+    {
+      "area": "toolbar",
+      "item": "Title-menu item \"Unity\" (id unity)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:12-17; src/features/project-tree/store.ts:74-75",
+      "shortcut": "none",
+      "notes": "Checked when mode==unity; HIDDEN unless project.unity info exists (HeaderActions.tsx:12). setViewMode(unity) store.ts:345-360."
+    },
+    {
+      "area": "toolbar",
+      "item": "Title-menu item \"Project\" (id project)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/store.ts:75 (\"project\",\"Project\"), HeaderActions.tsx:12-17"
+    },
+    {
+      "area": "toolbar",
+      "item": "Title-menu item \"Project Files\" (id projectFiles)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/store.ts:76"
+    },
+    {
+      "area": "toolbar",
+      "item": "Title-menu item \"Open Files\" (id openFiles)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/store.ts:77",
+      "notes": "Filtered pane; folders auto-expand as tabs open (store.ts:84,362-373; ProjectView.tsx:440)."
+    },
+    {
+      "area": "toolbar",
+      "item": "Title-menu item \"All Changed Files\" (id changedFiles)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/store.ts:78",
+      "notes": "Source: localChangedPaths(useLocalChanges) index.ts:151; unversioned/ignored/deleted left out (index.ts:150)."
+    },
+    {
+      "area": "toolbar",
+      "item": "Title-menu item \"Scratches and Consoles\" (id scratches)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/store.ts:79-80"
+    },
+    {
+      "area": "toolbar",
+      "item": "Button \"Select Opened File\" — icon \"locate\" → general/locate (src/ui/icons.tsx:266), action navigate.selectInProjectView, size small (20x20px, icon 14px)",
+      "kind": "toolbar-button",
+      "source": "src/features/project-tree/HeaderActions.tsx:46-52",
+      "shortcut": "none — navigate.selectInProjectView has no keymap entry in any preset (grep src/platform/keymaps/)",
+      "ipc": "none directly; runs selectInProjectView → revealPath (src/features/project-tree/actions.ts:102-108); underlying list load uses fs_read_dir"
+    },
+    {
+      "area": "toolbar",
+      "item": "Button \"Expand All\" — icon \"expand-all\" → general/expandAll (src/ui/icons.tsx:265), action project.expandAll",
+      "kind": "toolbar-button",
+      "source": "src/features/project-tree/HeaderActions.tsx:54",
+      "shortcut": "Win: Ctrl+= (src/platform/keymaps/intellij-windows.ts:220) · Mac: ⌘= (intellij-macos.ts:219)",
+      "ipc": "fs_read_dir per expanded folder (src/features/project-tree/store.ts:662-689 loadDir → fs.ts:25 commands.fsReadDir)",
+      "notes": "Expands below selected folder if a folder is the lead (actions.ts:497-502); cap 400 dirs (store.ts:662); skips ignored/symlink dirs (store.ts:686). Tooltip via tooltipAttrs(label, shortcut) (src/ui/Button.tsx:89), shown after 600ms (src/ui/Tooltip.tsx:13)."
+    },
+    {
+      "area": "toolbar",
+      "item": "Button \"Collapse All\" — icon \"collapse-all\" → general/collapseAll (src/ui/icons.tsx:264), action project.collapseAll",
+      "kind": "toolbar-button",
+      "source": "src/features/project-tree/HeaderActions.tsx:55",
+      "shortcut": "Win: Ctrl+- (intellij-windows.ts:221) · Mac: ⌘- (intellij-macos.ts:220)",
+      "notes": "Keeps root expanded in project/projectFiles modes (store.ts:691-694); then focuses tree (actions.ts:510-513)."
+    },
+    {
+      "area": "toolbar",
+      "item": "Button \"Options\" (⋮) — icon \"more\" → general/moreVertical (src/ui/icons.tsx:217), iconSize 16, size small",
+      "kind": "toolbar-button",
+      "source": "src/workbench/toolwindows/ToolWindows.tsx:658-667",
+      "notes": "Opens menu aria-label \"Project options\" (tx`${titleOf(tw)} options`, ToolWindows.tsx:683), placement bottom-end."
+    },
+    {
+      "area": "toolbar",
+      "item": "Button \"Hide\" (—) — icon \"minus\" → general/remove (src/ui/icons.tsx:215), iconSize 16, size small",
+      "kind": "toolbar-button",
+      "source": "src/workbench/toolwindows/ToolWindows.tsx:668-675",
+      "shortcut": "⇧Esc (Win intellij-windows.ts:239; mac Shift+Escape intellij-macos.ts:242, toolwindow.hideActive)"
+    },
+    {
+      "area": "options-popup",
+      "item": "Section header \"Appearance\"",
+      "kind": "menu-header",
+      "source": "src/features/project-tree/HeaderActions.tsx:71",
+      "notes": "Non-selectable row (Menu.tsx kind header, src/ui/Menu.tsx:76-78,319-321)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Toggle \"Show Meta Files\" (key showUnityMeta)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:74",
+      "notes": "HIDDEN unless mode==\"unity\" (HeaderActions.tsx:69,72-77). Default off (src/features/project-tree/model.ts:30). Hides *.meta under unity root (model.ts:89)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Toggle \"Show Generated Files\" (key showUnityGenerated)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:75",
+      "notes": "Unity-only. Default off (model.ts:31). Hides Library/Temp/Obj/obj/Logs/Build/Builds/UserSettings/.vs/.idea/.vscode and root *.csproj/*.sln/… (model.ts:84-87)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Toggle \"Show Hidden Files\" (key showHidden)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:27,78",
+      "notes": "Default false (model.ts:32). Shows ignored names (.git,.DS_Store…) only (model.ts:97); dotfiles themselves always shown."
+    },
+    {
+      "area": "options-popup",
+      "item": "Toggle \"Show Excluded Files\" (key showExcluded)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:28,78",
+      "notes": "Default true (model.ts:33). false hides entries with entry.ignored (model.ts:98)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Toggle \"Show Members\" (key showMembers)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:29,78",
+      "notes": "Default false (store.ts:62). Loads file outlines (store.ts:527-550 — always empty: language servers removed, store.ts:537-539), so member rows appear only for contributed outline items; file rows expandable only when outline non-empty (ProjectView.tsx:484-493)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Toggle \"Compact Middle Packages\" (key compact)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:30,78",
+      "notes": "Default true (model.ts:34). Merges single-child folder chains into one label joined by \".\" for java|kotlin|scala|groovy roots else \"/\" (model.ts:144-152,203-221); chain stops at src/main/java-style source roots (model.ts:148)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Toggle \"Sort Folders First\" (key foldersFirst)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:31,78",
+      "notes": "Default true (model.ts:35)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Separator, then radio group: \"Sort by Name\" (id sort.name) / \"Sort by Type\" (sort.type) / \"Sort by Modification Time\" (sort.modified)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:60-64,79-85",
+      "notes": "checked = options.sortBy (default \"name\", model.ts:36). type = extension collation; modified = newest first then name (model.ts:116-135); name = Intl.Collator numeric/base (model.ts:102-106)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Separator, header \"Behavior\", then toggles: \"Always Select Opened File\" (autoscrollFromSource) · \"Autoscroll to Source\" (autoscrollToSource) · \"Open Files with Single Click\" (singleClickOpen) · \"Expand Directories with Single Click\" (singleClickExpand) · \"Enable Preview Tab\" (previewTab)",
+      "kind": "menu-item",
+      "source": "src/features/project-tree/HeaderActions.tsx:32-36,87-88",
+      "notes": "All default false (store.ts:56-62). autoscrollFromSource follows active editor (ProjectView.tsx:479-482) and HIDES the \"Select Opened File\" toolbar button (HeaderActions.tsx:42,45). Options persisted to localStorage \"openidea.projectTree.options\" (store.ts:124,405-409)."
+    },
+    {
+      "area": "options-popup",
+      "item": "Separator + \"Move To\" submenu: Left Top / Left Bottom / Bottom Left / Bottom Right / Right Bottom / Right Top (current disabled+checked), separator, \"Restore Default Layout\"",
+      "kind": "menu-item",
+      "source": "src/workbench/toolwindows/ToolWindows.tsx:641-644,94-121"
+    },
+    {
+      "area": "options-popup",
+      "item": "\"Maximize\" / \"Restore Size\" (label dynamic on maximized state), icon \"maximize\"→image/fitContent / \"minimize\"→general/openInToolWindow (src/ui/icons.tsx:244,249)",
+      "kind": "menu-item",
+      "source": "src/workbench/toolwindows/ToolWindows.tsx:645-649"
+    },
+    {
+      "area": "options-popup",
+      "item": "Separator + \"Hide\", icon \"hide\" → general/hide (icons.tsx:255), shortcut ⇧Esc",
+      "kind": "menu-item",
+      "source": "src/workbench/toolwindows/ToolWindows.tsx:650-651",
+      "shortcut": "Win: Shift+Escape (intellij-windows.ts:239) · Mac: ⇧⎋ (intellij-macos.ts:242)"
+    },
+    {
+      "area": "row",
+      "item": "Chevron column: 16px wide, color --fg-muted; icon \"chevron-right\" (collapsed) / \"chevron-down\" (expanded), size 16; empty for leaves; aria-expanded on row",
+      "kind": "row-field",
+      "source": "src/ui/Tree.tsx:727-740; src/ui/Tree.module.css:112-120; icons.tsx:209-211",
+      "notes": "Click chevron toggles without changing selection (Tree.tsx:730-736); compact chain: expanding parent key also opens every key of node.chain (ProjectView.tsx:506-510)."
+    },
+    {
+      "area": "row",
+      "item": "Indentation: 20px per level via padding-left calc(4px + depth * var(--tree-indent, 20px))",
+      "kind": "row-field",
+      "source": "src/ui/Tree.tsx:255 (indent=20), Tree.tsx:667"
+    },
+    {
+      "area": "row",
+      "item": "Row height 24px default (overridable by file-icon-theme rowHeight --oi-tree-icon-size), gap 4px, radius --radius-selection 5px, padding-right 8px, white-space nowrap, color --fg-strong",
+      "kind": "row-field",
+      "source": "src/ui/Tree.tsx:39,330-331; src/ui/Tree.module.css:43-55; src/features/project-tree/ProjectView.module.css:18-26 (content gap 5px)",
+      "notes": "Virtualized, overscan 12 (Tree.tsx:336); horizontalScroll=true so long rows widen the pane (ProjectView.tsx:797, Tree.module.css:57-60)."
+    },
+    {
+      "area": "row",
+      "item": "Icon: size 16, color --fg-muted; folders use role icon; plain folders themedFolderIconName→\"folder\"; project/module roots icon \"module\"→nodes/module",
+      "kind": "row-field",
+      "source": "src/features/project-tree/ProjectView.tsx:123-145,308-317; src/ui/icons.tsx:1111-1142",
+      "ipc": "fs_read_dir (src/features/project-tree/fs.ts:25 → src-tauri/src/commands/fs.rs:42)",
+      "notes": "Folder kinds → icons (icons.tsx:35-48): source→nodes/sourceRoot, test→nodes/testRoot, resources→nodes/resourcesRoot, testResources→openidea/nodes/testResourcesRoot, excluded→nodes/excludeRoot, library→nodes/libraryFolder, github→nodes/folderGithub (.github, folderKind.ts:42), module→nodes/module, package→nodes/package, generatedSource/generatedTest/compiled/javadoc from Maven/Gradle output paths (folderKind.ts:46-60). Placeholder rows: dir→\"folder\" else \"file\" (ProjectView.tsx:132). File icons fileIconName (icons.tsx:1071-1092), JVM presentation icon + runnable-mark overlay size 16 for runnable files (ProjectView.tsx:314-316). Excluded folder icon dimmed opacity .55 (ProjectView.tsx:296,312; ProjectView.module.css:35-37); git-ignored folders keep plain icon (folderKind.ts:19-20)."
+    },
+    {
+      "area": "row",
+      "item": "Label: HighlightedText (speed-search match tone \"accent\"); bold 600 for project root (rootLabel) and Maven/Gradle module folders (moduleLabel); root flex:none max-width 60%",
+      "kind": "row-field",
+      "source": "src/features/project-tree/ProjectView.tsx:326-341; src/features/project-tree/ProjectView.module.css:39-54",
+      "notes": "Root bold only when no custom icon (ProjectView.tsx:331); contributed roots like Scratches not bold. Module bold via isModuleFolder (ProjectView.tsx:290-291)."
+    },
+    {
+      "area": "row",
+      "item": "VCS status color on label (deco.color inline style) — dark theme: modified/renamed #70aeff, added #73bd79, deleted #6f737a, untracked #e88f89, ignored #d69a6b, conflicted #de6a66; light theme: #0033b3 / #067d17 / #6c707e / #b23247 / #8c4f00 / #de1b2e (tokens.css:79-84 dark, 498-503 light)",
+      "kind": "row-field",
+      "source": "src/features/vcs/model.ts:27-35,59-79; src/features/project-tree/ProjectView.tsx:278,294,337",
+      "notes": "Labels: \"Modified\"/\"Renamed\"/\"Added\"/\"Deleted\"/\"Unversioned\"/\"Ignored\"/\"Merge conflict\" (model.ts:37-45; \"Modified\" catalog key text/en.json:104). Tooltip = status label, `Modified (from <old>)` for renames (model.ts:66) — set on row via title= (ProjectView.tsx:303). Ignored files: faded=true (model.ts:68) → label class excluded (--vcs-ignored) only when no deco color (ProjectView.tsx:294,334). Folders inherit most-significant descendant color, precedence conflict>modified>renamed>added>deleted>untracked (model.ts:48,76-77), behind setting vcs.showDirtyDirectories (store.ts:243). Untracked/ignored dir entries decorate whole subtree (model.ts:72)."
+    },
+    {
+      "area": "row",
+      "item": "Ignored/excluded rows: label dimmed --vcs-ignored; whole row background color-mix(--vcs-ignored 14%, transparent) via rowClassName excludedRow",
+      "kind": "row-field",
+      "source": "src/features/project-tree/ProjectView.tsx:809; ProjectView.module.css:56-61"
+    },
+    {
+      "area": "row",
+      "item": "Detail (grey trailing text, color --fg-subtle, margin-left 4px): project root shows tildify(path) (~-shortened, e.g. \"~/dev/repo\"); Unity root shows \"Unity {editorVersion}\" or \"Unity\"; content roots show absolute path; member rows show item.detail",
+      "kind": "row-field",
+      "source": "src/features/project-tree/ProjectView.tsx:762 (detail=node.detail ?? tildify), src/features/project-tree/store.ts:246-247, src/features/project-tree/paths.ts:42-47; ProjectView.module.css:69-76"
+    },
+    {
+      "area": "row",
+      "item": "Badge (right-aligned chip, --fs-tiny, bg --bg-control): deco.badge",
+      "kind": "row-field",
+      "source": "src/features/project-tree/ProjectView.tsx:343; ProjectView.module.css:77-85; src/workbench/contributions.ts:797-808",
+      "notes": "Only the \"vcs\" decoration provider is registered (src/features/vcs/store.ts:243) and it never sets badge → not rendered in practice."
+    },
+    {
+      "area": "row",
+      "item": "State overlays: cut items opacity .45; drop target inset accent ring + --accent-soft bg; selection --bg-tree-selected #2a4371 (focused) / --bg-tree-selected-inactive #33353b, adjacent rows merge into one rounded block; hover --bg-tree-hover #ffffff10",
+      "kind": "row-field",
+      "source": "src/features/project-tree/ProjectView.tsx:299,749; ProjectView.module.css:87-94; src/ui/Tree.module.css:68-88"
+    },
+    {
+      "area": "row",
+      "item": "Loading row: Spinner size 12 + text \"Loading…\", indent +20px, color --fg-faint, role=presentation",
+      "kind": "row-field",
+      "source": "src/ui/Tree.tsx:669-679"
+    },
+    {
+      "area": "row",
+      "item": "Inline editor row (New/Rename): input height 18px, border 1px --accent, radius 4px, min-width 60px; aria-label dynamic \"New file name\"/\"New folder name\"/\"New package name\"/\"New name\"; Enter commits, Esc cancels, blur cancels New but commits valid Rename; rename pre-selects stem without extension",
+      "kind": "row-field",
+      "source": "src/features/project-tree/ProjectView.tsx:150-243; ProjectView.module.css:96-118",
+      "notes": "Error popup below input (role=alert, max-width 320px); messages from validateName: \"Name cannot be empty\" / \"Name contains an invalid character\" / \"Name cannot start with '/'\" / \"Name cannot contain '/'\" / \"'<seg>' is not a valid name\" / \"Name is too long\" / \"'<name>' already exists\" (src/features/project-tree/paths.ts:92-116); package error \"Not a valid package name: '<name>'\" (paths.ts:148)."
+    },
+    {
+      "area": "row",
+      "item": "Member rows (Show Members): SymbolBadge 16px (letter glyph: C I E S T m ƒ c f p v K a M N P T @ k ~ F t when no nodes/* icon), label=item.name, detail=item.detail",
+      "kind": "row-field",
+      "source": "src/features/project-tree/ProjectView.tsx:354-373; src/ui/icons.tsx:830-879; src/ui/symbolKind.ts:2-19",
+      "notes": "Clicking a member opens the editor at selection_range instead of file ops (ProjectView.tsx:515-522,526-528); context menu suppressed for member/group targets (ProjectView.tsx:542)."
+    },
+    {
+      "area": "row",
+      "item": "Empty-state text: \"Nothing to show in {ViewModeLabel}\" e.g. \"Nothing to show in Project\" (txTemplate)",
+      "kind": "text",
+      "source": "src/features/project-tree/ProjectView.tsx:791-795",
+      "notes": "Catalog has only the stem key \"Nothing to show\" (src/platform/locales/text/en.json:78); full template not listed in text/en.json. Unity notice (mode unity, no C# project files): \"C# project files are missing. In Unity, select an external script editor in Preferences > External Tools, then regenerate project files.\" (ProjectView.tsx:786-790)."
+    },
+    {
+      "area": "row",
+      "item": "Drag ghost (portal to body, fixed at cursor+12/+8, height 22px): icon \"list\"→general/listFiles when >1 items else fileIconName(label), size 14; label = file name or dynamic \"{n} items\"; \"plus\" icon (general/add) size 12 when Alt-copy; bg --bg-popup border --border-strong",
+      "kind": "behavior",
+      "source": "src/features/project-tree/ProjectView.tsx:577-661,817-825; ProjectView.module.css:120-136; icons.tsx:214,283",
+      "notes": "Drag threshold 4px (ProjectView.tsx:386); drop inside project opens Move dialog, Alt-drop Copy dialog (operations.ts:798-815); OS drops copy (importExternal operations.ts:818-826); Escape cancels (ProjectView.tsx:641-647)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Remove from Workspace\" — kind:action workspace.removeProject (title \"Remove from Workspace\", src/features/app/windows.ts:255-258)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:155-157",
+      "ipc": "workspace_update (src-tauri/src/commands/workspace.rs:21)",
+      "notes": "Only when single selection is a workspace member root; followed by separator."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"New\" ▸ submenu (no icons in parent list itself; children carry icons)",
+      "kind": "submenu",
+      "source": "src/features/project-tree/contextMenu.ts:159; items src/features/project-tree/contextMenu.ts:54-94",
+      "notes": "Parent folder = folderOf(lead) (contextMenu.ts:146; operations.ts:126-132)."
+    },
+    {
+      "area": "context-menu",
+      "item": "New › \"File\" (icon \"file\" → fileTypes/text)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:71-77",
+      "notes": "In-tree: inline create beginNew(\"file\", parent) (operations.ts:169-176 → IPC fs_create_file fs.rs:50). Outside tree with templates.new.file action registered, it becomes dialog File — GitRune registers no templates actions (src/features/index.ts:21-31), so inline path always used. Then file opens in editor (operations.ts:311)."
+    },
+    {
+      "area": "context-menu",
+      "item": "New › \"Directory\" (icon \"folder\") — replaced by \"Package\" (icon \"package\") inside a Java/Kotlin source root; plus \"Python Package\" (icon \"package\") inside a Python module",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:63-91; flavour detection src/features/project-tree/packages.ts:17-33",
+      "notes": "Package dotted name creates nested folders (operations.ts:184-187); Python package writes __init__.py per folder (operations.ts:300-304). IPC fs_create_dir/fs_create_file (fs.rs:62,50). Contributed `new` group items appended after separator (contextMenu.ts:105-108) — no contributors ship in GitRune."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Cut\" (icon \"cut\" → general/cut)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:162-170; icon icons.tsx:272",
+      "shortcut": "Win: Ctrl+X (also Shift+Del) (intellij-windows.ts:211) · Mac: ⌘X (intellij-macos.ts:210) — fallback LOCAL_KEYS \"project.cut\": Meta+X (contextMenu.ts:40)",
+      "ipc": "clipboard_set_file_list (src/features/project-tree/clipboard.ts:36 → src-tauri/src/commands/clipboard.rs:30)",
+      "notes": "disabled when selection contains only project roots (nonRoot empty, L168)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Copy\" (icon \"copy\" → general/copy)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:171-178",
+      "shortcut": "Win: Ctrl+C (also Ctrl+Ins) · Mac: ⌘C (contextMenu.ts:40 LOCAL_KEYS fallback)",
+      "ipc": "clipboard_set_file_list (clipboard.rs:30)",
+      "notes": "disabled when only roots selected."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Copy Path/Reference…\" ▸ (catalog key text/en.json:87) → \"Absolute Path\" (en.json:100) / \"File Name\" (en.json:98) / \"Path From Content Root\" (en.json:86)",
+      "kind": "submenu",
+      "source": "src/features/project-tree/contextMenu.ts:179-192",
+      "shortcut": "Absolute Path: Win Ctrl+Shift+C (intellij-windows.ts:213) · Mac ⇧⌘C (contextMenu.ts:43 fallback); other two: none",
+      "ipc": "none — navigator.clipboard.writeText (src/features/project-tree/operations.ts:843); hint via editor.showHint \"Copied {text}\" (en.json:89, operations.ts:844)",
+      "notes": "Path From Content Root resolves projectFolder root (operations.ts:831-837)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Paste\" (icon \"paste\" → general/paste)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:193-200",
+      "shortcut": "Win: Ctrl+V (also Shift+Ins) · Mac: ⌘V (contextMenu.ts:42)",
+      "ipc": "fs_read_dir + clipboard_file_list (clipboard.rs:14) then Move/Copy dialog → fs_rename (fs.rs:68)/fs_copy (fs.rs:89)",
+      "notes": "disabled when clipboard empty and no OS files (canPaste operations.ts:622-624; OS check cached on window focus, ProjectView.tsx:694-699)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Jump to Source\" (icon \"edit\" → general/edit)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:206-212",
+      "shortcut": "Win: F4 (intellij-windows.ts:214) · Mac: F4 or ⌘↓ (intellij-macos.ts:213; contextMenu.ts:44 fallback F4)",
+      "notes": "Shown when selection includes files; opens every selected file (openFile operations.ts:149)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Find Usages\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:213-219",
+      "shortcut": "Alt+F7 (intellij-windows.ts:215 / intellij-macos.ts:214 project.findUsages)",
+      "notes": "Only single non-dir selection inside project (inProject L151). fileUsages is a stub returning [] since language servers were removed (operations.ts:17-22) → notification \"No usages of '<name>' found\" (operations.ts:454)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Find in Files…\" (icon \"search\" → general/search) and \"Replace in Files…\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:220-221",
+      "shortcut": "would be find.inPath Ctrl+Shift+F / find.replaceInPath Ctrl+Shift+R (intellij-windows.ts:71-72), mac ⌘⇧F/⌘⇧R (intellij-macos.ts:70-71)",
+      "notes": "delegated(): item is HIDDEN when the action is not registered (contextMenu.ts:116-124 getAction); find feature is not among GitRune's activated features (src/features/index.ts:21-31) so both are hidden in the shipped app. Shown only when a target folder exists."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Refactor\" ▸ submenu (icon none)",
+      "kind": "submenu",
+      "source": "src/features/project-tree/contextMenu.ts:227-254; submenu empty→hidden rule contextMenu.ts:129-133",
+      "notes": "Absent entirely for the project root (Rename needs single non-root; Move/Copy/Safe Delete need nonRoot entries) — test contextMenu.test.ts:177-185."
+    },
+    {
+      "area": "context-menu",
+      "item": "Refactor › \"Rename…\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:228-234",
+      "shortcut": "⇧F6 (intellij-windows.ts:206 / intellij-macos.ts:205 project.rename; contextMenu.ts:37 fallback Shift+F6)",
+      "ipc": "fs_rename (src-tauri/src/commands/fs.rs:68 via fileRefactor.ts:44 → fs.ts:31)",
+      "notes": "Single non-root node only. openRenameDialog (operations.ts:195-206) runs the on-disk refactor (no reference updates, fileRefactor.ts:1-7)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Refactor › dynamic label \"Move Directory…\" | \"Move File…\" | \"Move…\" (1 dir / 1 file / multiple)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:235-240",
+      "shortcut": "F6 (intellij-windows.ts:207; contextMenu.ts:38 fallback)",
+      "ipc": "fs_rename (fs.rs:68)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Refactor › dynamic label \"Copy Directory…\" | \"Copy File…\" | \"Copy…\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:241-246",
+      "shortcut": "Win/Mac: F5 (project.copyElement intellij-windows.ts:209 / intellij-macos.ts:208); fallback keyLabel(\"project.copyElement\")",
+      "ipc": "fs_copy (fs.rs:89)",
+      "notes": "Non-conflicting names \"Foo copy.kt\" / \"Foo copy 2.kt\" (paths.ts:57-64, operations.ts:739)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Refactor › separator + \"Safe Delete…\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:247-253",
+      "shortcut": "Mac: ⌘⌫ (formatBinding Meta+Backspace) · Win/Linux: Del — computed inline, NOT from keymap (contextMenu.ts:251)",
+      "ipc": "fs_delete (fs.rs:83)",
+      "notes": "deleteSelection → confirm dialog title \"Delete\", checkbox \"Safe delete (with usage search)\" (remembered in localStorage openidea.projectTree.safeDelete), body: dynamic question — single file \"Delete '<name>'?\", single folder \"Delete '<name>' and its contents?\", multi \"Delete {n} items?\"/\"Delete {n} items (including folder contents)?\" — plus line \"Items are moved to the Trash.\" (operations.ts:335-342,477-491). Usage search stubbed → plain delete (operations.ts:19-27,391-434). Undo via Ctrl+Z restores from history_list_dir + history_restore (operations.ts:542-578 → src-tauri/src/commands/history.rs:14,33)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Reformat Code\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:259-266",
+      "shortcut": "project.reformatCode: Win Ctrl+Alt+L (intellij-windows.ts:216) / Mac ⌘⌥L (intellij-macos.ts:215)",
+      "notes": "Hidden unless action code.reformatFile is registered (contextMenu.ts:261) — it is not in GitRune → hidden. Single file only."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Optimize Imports\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:267-273",
+      "shortcut": "project.optimizeImports: Ctrl+Alt+O both presets (intellij-windows.ts:217 / intellij-macos.ts:216)",
+      "notes": "Hidden unless code.optimizeImportsFile registered — not in GitRune → hidden."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Delete…\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:274-280",
+      "shortcut": "Del (intellij-windows.ts:208 / intellij-macos.ts:207 also Backspace, ⌘⌫; contextMenu.ts:39 fallback Delete)",
+      "ipc": "fs_delete (fs.rs:83)",
+      "notes": "Always present; disabled when selection is only roots. Same Delete confirm dialog as Safe Delete (without checkbox semantics when >20 files, operations.ts:392). Action id project.delete has icon \"trash\"→general/delete (actions.ts:338) but the menu item sets none."
+    },
+    {
+      "area": "context-menu",
+      "item": "Contributed \"projectView\" group items (IDEA's Run '…' / Debug '…' / More Run/Debug ▸), each non-empty group followed by a separator",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:284-285; group plumbing src/workbench/contributions.ts:1105-1124",
+      "notes": "No menu group contributes to \"projectView\" in shipped GitRune (only editorGutter vcs.gutter src/features/vcs/index.ts:318-332 and editor github.reviewMode src/features/github/reviewMode/index.ts:146-151) → renders nothing. Groups get {paths,dirs} of non-placeholder selection (contextMenu.ts:468-471) and may prepare async with a 200ms budget (ProjectView.tsx:544-547, contributions.ts:1141-1148)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Open In\" ▸ submenu (parent item icon none; children iconed)",
+      "kind": "submenu",
+      "source": "src/features/project-tree/contextMenu.ts:288-298",
+      "notes": "Hidden entirely when all children hidden (submenu rule contextMenu.ts:129-133)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Open In › dynamic reveal label \"Explorer\" (Win) / \"Files\" (Linux) / \"Finder\" (mac), icon \"external-link\" → ide/externalLink (icons.tsx:263)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:290,460-465",
+      "notes": "IPC: none via commands/* — uses Tauri plugin opener revealItemInDir (src/platform/fileManager.ts:34-39). Failure notification \"Cannot reveal in {Explorer|Files|Finder}\" (operations.ts:866)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Open In › \"Terminal\" (icon \"terminal\" → toolwindows/terminal, icons.tsx:345)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:291-293",
+      "notes": "Requires registered action terminal.openAt (getAction guard) — terminal feature not shipped (src/features/index.ts:21-31) → hidden."
+    },
+    {
+      "area": "context-menu",
+      "item": "Open In › contributed openIn group items after separator",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:294-295",
+      "notes": "No contributors in GitRune → nothing."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Local History\" ▸ submenu",
+      "kind": "submenu",
+      "source": "src/features/project-tree/contextMenu.ts:302-306",
+      "notes": "Single node only; hidden if both children missing. Submenu action ids: vcs.localHistory (title \"Show Local History\", src/features/vcs/actions.tsx:422) and localHistory.putLabel (title \"Local History: Put Label…\", src/features/vcs/localHistoryActions.ts:35-39)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Local History › \"Show History\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:304",
+      "shortcut": "none — vcs.localHistory explicitly unbound [] (intellij-windows.ts:309 / intellij-macos.ts:310)",
+      "ipc": "history_list_dir (src-tauri/src/commands/history.rs:14), history_content (src-tauri/src/commands/doc.rs:125), history_restore (history.rs:33) via LocalHistory.tsx:78"
+    },
+    {
+      "area": "context-menu",
+      "item": "Local History › \"Put Label…\"",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:305",
+      "ipc": "history_put_label (src-tauri/src/commands/history.rs:25 via localHistoryActions.ts:19)",
+      "notes": "Dialog title \"Put Label\" (localHistoryActions.ts:12); notification \"Label '<value>' added to Local History\" (localHistoryActions.ts:22)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Reload from Disk\" (icon \"refresh\" → general/refresh, icons.tsx:230)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:307-313",
+      "shortcut": "Win: Ctrl+Alt+Y (project.reloadFromDisk intellij-windows.ts:219) · Mac: ⌘⌥Y (intellij-macos.ts:218)",
+      "ipc": "fs_read_dir (force, store.ts:513-516 → fs.ts:25); open documents refreshed via action file.reloadFromDisk → doc_sync_from_disk (src-tauri/src/commands/doc.rs:64; operations.ts:466)",
+      "notes": "Re-reads loaded folders containing the selection (operations.ts:459-467)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Git\" ▸ submenu (parent icon \"branch\" → general/vcs, icons.tsx:422)",
+      "kind": "submenu",
+      "source": "src/features/project-tree/contextMenu.ts:318-362",
+      "notes": "Only when selection is inside project root AND project.isGit (contextMenu.ts:318,150-151); hidden if every child action missing (submenu rule; test contextMenu.test.ts:201-210,212-223). Items resolve via {kind:\"action\"} so label falls back to action title, shortcut from keymap, disabled from action `when` (isActionEnabled; Menu.tsx:80-92). All VCS actions gated by when:\"vcsAvailable\" (src/features/vcs/actions.tsx:56)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › dynamic label \"Commit…\" (dirs or multi-selection) | \"Commit File…\" (single file) — action vcs.commit (title \"Commit…\", actions.tsx:171-177)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:326",
+      "shortcut": "Win: Ctrl+K (intellij-windows.ts:291) · Mac: ⌘K (intellij-macos.ts:297)",
+      "ipc": "vcs_commit (src-tauri/src/commands/vcs.rs:238)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Add\" — action vcs.addToVcs (title \"Add to VCS\", actions.tsx:524-533; menu label overridden to \"Add\")",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:327",
+      "shortcut": "Win: Ctrl+Alt+A · Mac: ⌘⌥A (intellij-windows.ts:298 / intellij-macos.ts:304)",
+      "ipc": "vcs_stage (src-tauri/src/commands/vcs.rs:203)",
+      "notes": "arg = single path or array of all selected paths (vcsArg operations.ts:882-885)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Add to .gitignore\" ▸ items \".gitignore\" (vcs.ignoreShared, title \"Add to .gitignore\") and \".git/info/exclude\" (vcs.ignoreLocal, title \"Add to .git/info/exclude\")",
+      "kind": "submenu",
+      "source": "src/features/project-tree/contextMenu.ts:328-334; actions src/features/vcs/actions.tsx:515-522",
+      "ipc": "vcs_add_to_ignore (src-tauri/src/commands/vcs.rs:209 via ignore.ts:13)",
+      "notes": "Submenu hidden when selection contains the project root or a placeholder row (contextMenu.ts:328-330; test contextMenu.test.ts:133-134)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › separator + \"Annotate with Git Blame\" — action vcs.annotate (title same, actions.tsx:409)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:336",
+      "shortcut": "none — vcs.annotate unbound [] (intellij-windows.ts:308 / intellij-macos.ts:309)",
+      "ipc": "vcs_blame (src-tauri/src/commands/vcs.rs:70 via blame.ts:109)",
+      "notes": "Single file only."
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Show Diff\" — action vcs.showDiff (actions.tsx:331)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:337",
+      "shortcut": "Win: Ctrl+D · Mac: ⌘D (intellij-windows.ts:299 / intellij-macos.ts:305)",
+      "ipc": "vcs_file_at (src-tauri/src/commands/vcs.rs:44 via diffInput.ts:205) + fs_read_text (fs.rs:97)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Compare with Branch…\" — action vcs.compareWithBranch (title \"Compare with Branch or Revision…\", actions.tsx:368)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:338-340",
+      "ipc": "vcs_compare_scope / vcs_compare_paths (src-tauri/src/commands/vcs.rs:862,872 via comparePaths.ts:10,42 and operations.tsx:596)",
+      "notes": "Hidden when any selected node is a placeholder (contextMenu.ts:338-340)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Show History\" — action vcs.showHistory (title \"Show History for File\", actions.tsx:480)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:341",
+      "ipc": "vcs_log (src-tauri/src/commands/vcs.rs:82 via logStore.ts:928, path-scoped)",
+      "notes": "Hidden when any node is a placeholder."
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Rollback…\" — action vcs.rollback (actions.tsx:300)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:342",
+      "shortcut": "Win: Ctrl+Alt+Z · Mac: ⌘⌥Z (intellij-windows.ts:297 / intellij-macos.ts:303)",
+      "ipc": "vcs_discard (src-tauri/src/commands/vcs.rs:232 via changeOps.tsx:222)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › separator + \"Push…\" — action vcs.push (actions.tsx:219-225)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:344",
+      "shortcut": "Win: Ctrl+Shift+K · Mac: ⇧⌘K (intellij-windows.ts:292 / intellij-macos.ts:298)",
+      "ipc": "vcs_remote (src-tauri/src/commands/vcs.rs:438 via ops.ts:218, streaming channel)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Pull…\" — action vcs.update (title \"Update Project…\", actions.tsx:227-234; label overridden to \"Pull…\")",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:345",
+      "shortcut": "Win: Ctrl+T · Mac: ⌘T (intellij-windows.ts:296 / intellij-macos.ts:302)",
+      "ipc": "vcs_remote (vcs.rs:438)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Fetch\" — action vcs.fetch (actions.tsx:284)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:346",
+      "shortcut": "none (no keymap entry for vcs.fetch in any preset)",
+      "ipc": "vcs_remote {op:\"fetch\"} (src-tauri/src/commands/vcs.rs:438 via incoming.ts:35)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Merge…\" — action vcs.merge (actions.tsx:244)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:347",
+      "ipc": "vcs_merge (vcs.rs:377) / vcs_merge_with (vcs.rs:586 via gitMenuDialogs.tsx:256)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Rebase…\" — action vcs.rebase (actions.tsx:252)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:348",
+      "ipc": "vcs_rebase (vcs.rs:388) / vcs_rebase_with (vcs.rs:599 via gitMenuDialogs.tsx:333)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › separator + \"Branches…\" — action vcs.branches (actions.tsx:437)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:350",
+      "shortcut": "Win: Ctrl+Shift+` (intellij-windows.ts:307) · Mac: none (explicitly [] intellij-macos.ts:308)",
+      "ipc": "vcs_branches (src-tauri/src/commands/vcs.rs:191 via branchOps.ts:168, gitMenuDialogs.tsx:103)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"New Branch…\" — action vcs.newBranch (actions.tsx:446)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:351",
+      "shortcut": "Win: Ctrl+Alt+N · Mac: ⌘⌥N (intellij-windows.ts:171 / intellij-macos.ts:170)",
+      "ipc": "vcs_create_branch (src-tauri/src/commands/vcs.rs:264 via branchOps.ts:189,620)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"New Tag…\" — action vcs.newTag (title \"New Tag…\", src/features/vcs/historyActions.tsx:237)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:352",
+      "ipc": "vcs_create_tag (src-tauri/src/commands/vcs.rs:565 via operations.tsx:425), vcs_tags (vcs.rs:579)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Reset HEAD…\" — action vcs.resetHead (title \"Reset HEAD…\", historyActions.tsx:239-240)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:353",
+      "ipc": "vcs_restore_head (src-tauri/src/commands/vcs.rs:306)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › separator + \"Stash Changes…\" — action vcs.stash (title \"Stash Changes…\", actions.tsx:535-541)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:355",
+      "ipc": "vcs_stash_push (src-tauri/src/commands/vcs.rs:399 via changeOps.tsx:320)"
+    },
+    {
+      "area": "context-menu",
+      "item": "Git › \"Unstash Changes…\" — action vcs.unstash (actions.tsx:543-548)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:356",
+      "ipc": "vcs_stash_apply (vcs.rs:412 via changeOps.tsx:401), vcs_stashes (vcs.rs:197)"
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Compare Directories\" (icon \"diff\" → vcs/diff, icons.tsx:429)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:366-374; action src/features/vcs/compare.tsx:252-264",
+      "ipc": "fs_compare_directories (src-tauri/src/commands/fs.rs:16 via DirectoryCompare.tsx:95)",
+      "notes": "Exactly 2 non-placeholder dirs selected; mixed file/folder selection hides all compare items (contextMenu.test.ts:82-83)."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Compare Files\" (icon \"diff\")",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:375-383; action compare.tsx:266-276",
+      "ipc": "none specific (diff reads via fs_read_text / vcs_file_at)",
+      "notes": "Exactly 2 files."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Compare With…\" (icon \"diff\") — else-branch of the two-file case",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:384-390; action compare.tsx:220-250",
+      "shortcut": "Win: Ctrl+D (project.compareWith intellij-windows.ts:334) · Mac: ⌘D (intellij-macos.ts:336)",
+      "notes": "Dir selection passes {path, directory:true} (contextMenu.ts:365); hidden for placeholder rows."
+    },
+    {
+      "area": "context-menu",
+      "item": "\"Mark Directory as\" ▸ dynamic children: \"Sources Root\" (icon folder-source→nodes/sourceRoot) / \"Test Sources Root\" (folder-test→nodes/testRoot) / \"Resources Root\" (folder-resources→nodes/resourcesRoot) / \"Test Resources Root\" (folder-test-resources→openidea/nodes/testResourcesRoot) / \"Excluded\" (folder-excluded→nodes/excludeRoot), then Unmark row",
+      "kind": "submenu",
+      "source": "src/features/project-tree/contextMenu.ts:392-420; icons icons.tsx:37-41",
+      "ipc": "settings_set (src-tauri/src/commands/app.rs:165) writing projectStructure.* (src/features/project-tree/markDirectory.ts:24-37 → .openidea/settings.toml per AGENTS.md), then settings reload (loadSettings)",
+      "notes": "Shown only: inside project, single dir, not root, not placeholder (L392). Current role filtered out (L405-407). Unmark label: \"Cancel Exclusion\" if excluded else tx\"Unmark as {roleLabel}\" (L411-414, e.g. \"Unmark as Sources Root\")."
+    },
+    {
+      "area": "context-menu",
+      "item": "Read-only (library) menu variant: Copy · Copy Path/Reference… (Absolute Path, File Name) · Find in Files… · Open In ▸ reveal only · Compare With… (single file)",
+      "kind": "context-menu-item",
+      "source": "src/features/project-tree/contextMenu.ts:142,424-458",
+      "notes": "Triggered when any selected node.readOnly (External Libraries sources, model.ts:63,416,450). Note: no \"Path From Content Root\" child here (L435-442)."
+    },
+    {
+      "area": "context-menu",
+      "item": "Menu opening behavior: right-click on empty tree area selects the first root and shows the root's menu; right-click inside selection keeps multi-selection; group/member targets suppressed",
+      "kind": "behavior",
+      "source": "src/features/project-tree/ProjectView.tsx:531-548; src/ui/Tree.tsx:579-582,644-656",
+      "notes": "Right mouse-down selects the row first if not already selected (Tree.tsx:580-583)."
+    },
+    {
+      "area": "new-popup",
+      "item": "⌘N/Alt+Insert popup (IDEA New popup): width 280px; search row height --h-row 24px with icon \"search\" size 14, input placeholder/aria \"Search for file type\"; list rows 24px, section height 9, max-height 420px, list aria-label \"File types\", dialog aria-label \"New\"; empty text \"Nothing found\"; shortcut column font --font-keys color --fg-muted",
+      "kind": "popup",
+      "source": "src/features/project-tree/NewPopup.tsx:45-100; src/features/project-tree/NewPopup.module.css:1-69; model src/features/project-tree/newPopupModel.ts:24-59",
+      "notes": "Type-to-filter: label fuzzy matches first, then non-generic action keywords (newPopupModel.ts:30-58); separators only without query; ArrowUp/Down cycle (wrap), Enter picks, disabled entries filtered out (L47). Opened under the lead row at (left+24, bottom) (ProjectView.tsx:109-118) or at caret in editors (actions.ts:134-145)."
+    },
+    {
+      "area": "keyboard",
+      "item": "Arrow Up / Arrow Down — move selection (Shift extends range); in speed search they cycle matches",
+      "kind": "keybinding",
+      "source": "src/ui/Tree.tsx:516-528,484-496",
+      "notes": "No shortcut labels; Tree keyboard model documented at Tree.tsx:1-8."
+    },
+    {
+      "area": "keyboard",
+      "item": "Arrow Right — expand collapsed row, else select first child; Arrow Left — collapse expanded row, else select parent",
+      "kind": "keybinding",
+      "source": "src/ui/Tree.tsx:529-544"
+    },
+    {
+      "area": "keyboard",
+      "item": "Home / End — first / last row (in speed search: first/last match, no wrap); PageUp / PageDown — page by floor(viewportH/rowH)-1 rows; Shift extends selection",
+      "kind": "keybinding",
+      "source": "src/ui/Tree.tsx:545-561,486"
+    },
+    {
+      "area": "keyboard",
+      "item": "Enter — activate (expand folder or open file); F4 and ⌘↓ also activate (\"Jump to Source\")",
+      "kind": "keybinding",
+      "source": "src/ui/Tree.tsx:498-506,562-566; src/features/project-tree/ProjectView.tsx:731-734",
+      "notes": "F4/Meta+Down handled by ProjectView onKeyDown → openSelection (ProjectView.tsx:162-164 operations.ts)."
+    },
+    {
+      "area": "keyboard",
+      "item": "Ctrl/⌘+A — select all visible rows",
+      "kind": "keybinding",
+      "source": "src/ui/Tree.tsx:567-571"
+    },
+    {
+      "area": "keyboard",
+      "item": "Speed search: typing letters (no modifiers) accumulates a query, highlights matches (tone accent) and jumps; Backspace deletes last char; Escape clears; blur clears; query chip shown top-left (26px, --bg-popup) with search icon 12; no-match query turns red (--danger)",
+      "kind": "behavior",
+      "source": "src/ui/Tree.tsx:487-496,507-515,763-768; src/ui/Tree.module.css:139-166",
+      "notes": "mode \"highlight\" here (default, Tree.tsx:253; ProjectView passes no speedSearchMode)."
+    },
+    {
+      "area": "keyboard",
+      "item": "Delete / ⌘⌫ (Mac) — deleteSelection",
+      "kind": "keybinding",
+      "source": "src/features/project-tree/ProjectView.tsx:705-709",
+      "notes": "Win also Shift+Del is cut (project.cut), handled by keymap dispatch; inline handler catches stroke Delete and Meta+Backspace."
+    },
+    {
+      "area": "keyboard",
+      "item": "⇧F6 rename dialog · F6 move dialog · ⌘Z undo last file op · ⌘C copy · ⌘X cut · ⌘V paste · ⇧⌘C copy absolute path · ⌘N / Ctrl+Enter / Alt+Insert New popup",
+      "kind": "keybinding",
+      "source": "src/features/project-tree/ProjectView.tsx:710-739",
+      "notes": "Handled locally with macStroke normalization (keymap.ts:66); the New-popup aliases Ctrl+Enter and Alt+Insert are tree-local even though keymaps bind project.newFile differently (Win Alt+Insert intellij-windows.ts:204; mac Meta+N intellij-macos.ts:203). Undo: delete→history_restore, move/rename→reverse fs_rename (operations.ts:529-539; fileRefactor.ts:52-62)."
+    },
+    {
+      "area": "keyboard",
+      "item": "DOM clipboard fallback: onCopy/onCut/onPaste → actions project.copy / project.cut / project.paste (native macOS Edit menu path)",
+      "kind": "behavior",
+      "source": "src/features/project-tree/ProjectView.tsx:98-103,781-784",
+      "notes": "Skipped while an inline input has focus (L100)."
+    },
+    {
+      "area": "keyboard",
+      "item": "Click semantics: plain click on file opens nothing unless singleClickOpen or previewTab (preview tab uses preview:true); folder click toggles only with singleClickExpand; double-click opens with focus; pointer drag starts after 4px",
+      "kind": "behavior",
+      "source": "src/features/project-tree/ProjectView.tsx:555-575; mouse modifiers: Shift range, Ctrl/⌘ toggle (Tree.tsx:586-588)"
+    },
+    {
+      "area": "accessibility",
+      "item": "Tree role=tree aria-label \"Project\" (translated via useGivenTx), aria-multiselectable, aria-activedescendant; rows role=treeitem aria-level/aria-posinset/aria-setsize/aria-expanded/aria-selected; focusContext \"projectViewFocus\" drives `when` clauses; tabIndex 0",
+      "kind": "behavior",
+      "source": "src/features/project-tree/ProjectView.tsx:796-816; src/ui/Tree.tsx:628-656,700-709,599-622",
+      "notes": "Row DOM: data-row index, data-project-path, data-project-key, data-dir (ProjectView.tsx:298-306)."
+    },
+    {
+      "area": "mouse",
+      "item": "Middle-click on tool-window header hides the window; double-click header toggles maximize",
+      "kind": "behavior",
+      "source": "src/workbench/toolwindows/ToolWindows.tsx:713-721"
+    }
+  ],
+  "behaviors": [
+    "Rendering: virtualized tree, rowHeight 24px (Tree.tsx:39,330-331; overridable by icon theme rowHeight via useIconRowHeight, iconAppearance.ts:11,68), indent 20px (Tree.tsx:255,667), overscan 12 rows (Tree.tsx:336), horizontal scroll for wide rows with measured content width (Tree.tsx:129-217; ProjectView.tsx:797), rows inset by --tree-inset 6px with floating rounded selection (Tree.module.css:8-15,52,80-88).",
+    "Lazy loading: folders fetched on first expand via fs_read_dir (ProjectView.tsx:442-445 → store.ts:421-460 → fs.ts:25 → commands/fs.rs:42); expanded-but-unloaded key shows 'Loading…' spinner row (Tree.tsx:669-679); fsChanged events incrementally reload/drop listings (store.ts:463-504; index.ts:199). Backend entries carry name/path/kind/size/mtimeMs/ignored/excluded/hidden; folders arrive pre-sorted folders-first natural (fs.ts:140 model.ts:140-141).",
+    "Filtering/sorting client-side: ignored-name entries hidden unless Show Hidden; gitignored hidden unless Show Excluded (model.ts:94-100); sort name|type|modified with folders-first switch (model.ts:116-142); Compact Middle Packages merges single-child chains, joined with '.' under java|kotlin|scala|groovy roots and broken by mixed ignored/excluded flags or an inline-editor placeholder (model.ts:203-221).",
+    "Persistence: view options under localStorage key \"openidea.projectTree.options\", mode \"openidea.projectTree.mode\", per-project expansion \"openidea.projectTree.expanded:{root}\" (cap 3000, 300ms debounce; persist only in project/unity modes) (store.ts:124-127,317-342,405-409).",
+    "Selection ops: keys are paths (project) or namespaced '\\0lib:/\\0group:/\\0sym:' prefixes (model.ts:284-322); placeholders never selectable for ops (ProjectView.tsx:540).",
+    "Internal clipboard + OS hand-off: Copy/Cut also write real file URLs so Explorer can paste; external OS copies invalidate our clipboard on window focus (operations.ts:583-624; clipboard.ts; IPC clipboard_file_list/clipboard_has_files/clipboard_set_file_list, commands/clipboard.rs:14,21,30). Paste from Explorer always copies (operations.ts:663-667).",
+    "Drag & drop: pointer-based (HTML5 DnD unreliable in WebView), 4px threshold, Alt = copy ghost shows plus icon, invalid targets (self/descendant/read-only) clear drop ring; dropping files onto editor/agent carries 'path/' for dirs (ProjectView.tsx:386,577-661; operations.ts:798-815). OS file drops handled via Tauri webview onDragDropEvent → importExternal copy (ProjectView.tsx:664-691; operations.ts:818-826).",
+    "Delete UX: confirm dialog with remembered \"Safe delete (with usage search)\" checkbox (≤20 files, 15s budget) — usage search stubbed to always-delete in GitRune (operations.ts:17-27,373-434,477-500); next/previous row reselected after delete (operations.ts:360-370); Undo (⌘Z) restores from Local History via history_list_dir + history_restore (operations.ts:541-578; commands/history.rs:14,33).",
+    "Menus: items resolve through the action registry — {kind:\"action\"} rows hide when the action is unregistered and disable when its `when` context fails (isActionEnabled), with shortcut from the keymap and check from action.toggled (Menu.tsx:80-93; contextMenu.ts:111-124); empty submenus never render (contextMenu.ts:128-133); leading/trailing/duplicate separators pruned (Menu.tsx:68-103); checked rows render \"check\" icon general/checked (Menu.tsx:352; icons.tsx:216).",
+    "Shortcuts display: first keyboard binding of the action via shortcutLabel, formatted per OS — macOS symbols ⌃⌥⇧⌘ (e.g. ⇧⌘C), Windows plain (Ctrl+Shift+C); contextMenu.keyLabel falls back to LOCAL_KEYS map with hostBinding conversion when the action has no keymap entry (keymap.ts:394-402,369-392; contextMenu.ts:35-48).",
+    "Tooltips: attribute-driven via tooltipAttrs — row title attr = VCS decoration tooltip; toolbar buttons show label + shortcut after 600ms hover (400ms warm), hidden on pointerdown/key/scroll (Tooltip.tsx:13,82-95; Button.tsx:89).",
+    "Text catalog: most project-view strings are English literals passed through tx(); resolvable entries in src/platform/locales/text/en.json include \"Copy Path/Reference…\" (87), \"Absolute Path\" (100), \"File Name\" (98), \"Path From Content Root\" (86), \"Path From Source Root\" (96), \"Copied {text}\" (89), \"Nothing to show\" (78), \"Modified\" (104), \"Copy Path From Source Root\" (82), \"Resolving reference…\" (90). Toolbar labels, Options item labels, VIEW_MODES and most context-menu labels are hardcoded literals absent from text/en.json (they surface only via t()/tx identity in English).",
+    "Localization plumbing: source-text catalog lookup exact → remembered built-templates → regex templates with {name} slots (i18n.ts:221-332).",
+    "Undo handler registered for the tree: Edit›Undo runs project undo when focused role=tree inside [data-project-view] (index.ts:186-193).",
+    "Context menu groups get a bounded 200ms prepare() await before opening (ProjectView.tsx:543-547; contributions.ts:1141-1148).",
+    "Unity pane: auto-switch project↔unity when project gains/loses Unity info (index.ts:43-49; store.ts:291-293); Unity mode forces compact=false and root detail \"Unity {version}\" (store.ts:196-198,246-247); missing C# files banner (ProjectView.tsx:786-790).",
+    "Workspace projects: multiple linked roots shown as sibling top-level roots sorted by name; removing offers the action-gated item (store.ts:221-227; contextMenu.ts:155-157).",
+    "Content roots from Project Structure are registered as extra roots above the project folder, icon folderIconName(\"module\"), detail=absolute path (index.ts:105-131); Gradle module groups outside the project dir fold under qualified-name group nodes with icons gradle-project/gradle-module (moduleGroups.ts:28-99; icons.tsx:57-58)."
+  ],
+  "gaps_uncertain": [
+    "Several context-menu delegations reference actions GitRune never registers (features are project-trust/editor/app/welcome/project-tree/vcs/github/settings only — src/features/index.ts:21-31): find.inPath, find.replaceInPath, terminal.openAt, code.reformatFile, code.optimizeImportsFile, templates.new.file and any run/debug or openIn/selectIn menu groups. The code paths exist (contextMenu.ts:220-221,260-273,291-293) but these items are hidden at runtime in the shipped app; a fidelity rebuild must decide whether to include them.",
+    "\"Show History\" appears twice with different ids: Local History › \"Show History\" = vcs.localHistory (actions.tsx:422, IPC history_list_dir) and Git › \"Show History\" = vcs.showHistory (actions.tsx:480, IPC vcs_log).",
+    "IPC mapping for some Git submenu items goes through dialog code paths, not a direct 1:1 command: e.g. vcs.showDiff opens a diff whose sides are fetched with vcs_file_at (vcs.rs:44) + fs_read_text (fs.rs:97); vcs.merge/rebase route to vcs_merge_with/vcs_rebase_with (vcs.rs:586,599) depending on dialog choice — labels quoted from code, exact command chosen at runtime.",
+    "deco.badge (row right chip) has no provider that sets it in this build; the field is spec'd from the type + CSS only.",
+    "zh/other locale files were read via console with mangled glyphs (encoding artifact, files are UTF-8); text catalog mapping itself (identity English→English for en) was verified directly from text/en.json.",
+    "viewModes/option/toolbar labels bypass `t()` keys: they are literal strings wrapped by tx()/useGivenTx, so there are no dotted keys like \"vcs.commit.…\" in src/platform/locales/text/en.json for them; quoted pairs use the source text as key.",
+    "Drag to agent composer and editor drop integration (files referenced with trailing slash for dirs) is implemented in ProjectView.tsx:594-617 but its receiving targets live outside this screen."
+  ]
+}

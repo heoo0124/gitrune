@@ -1,0 +1,1860 @@
+{
+  "screen": "Settings > Keymap (page id \"keymap\", title \"Keymap\" @ src/features/settings/pages/builtins.tsx:36-37) + default keymap intellij-macos / intellij-windows",
+  "items": [
+    {
+      "area": "infra",
+      "item": "Preset registry: PRESETS = {intellij-macos, intellij-windows, vscode-macos, vscode-windows, eclipse-macos, eclipse-windows}",
+      "kind": "data",
+      "source": "src/platform/keymap.ts:36-43",
+      "notes": "defaultPreset() = isMacHost()?\"intellij-macos\":\"intellij-windows\" @ src/platform/keymap.ts:32-34; isMacHost() = usePlatform.getState().os===\"macos\" @ :29. PRESET_TITLES (menu order) @ :46-53: \"intellij-macos\"->\"macOS\", \"intellij-windows\"->\"Windows\", \"vscode-macos\"->\"VS Code (macOS)\", \"vscode-windows\"->\"VS Code (Windows)\", \"eclipse-macos\"->\"Eclipse (macOS)\", \"eclipse-windows\"->\"Eclipse\". PRESETS order is the Keymap dropdown order @ src/features/settings/keymap/KeymapPage.tsx:207-212."
+    },
+    {
+      "area": "infra",
+      "item": "Binding syntax / canonical form",
+      "kind": "rule",
+      "source": "src/platform/keymap.ts:1-12,101-126,256-272",
+      "notes": "mods Meta Ctrl Alt Shift joined by '+' to a key; space separates chord strokes (\"Meta+K Meta+C\", max 2 strokes, isValidBinding @ :117-126); double-modifier \"Shift Shift\" / held \"Alt Alt+Up\" (DOUBLE_RE @ :105, parseDoubleModifier @ :109-114); mouse \"Button4\"/\"Alt+Button4\" single stroke (MOUSE_KEY_RE @ :80, isMouseBinding @ :83-86); swipe \"SwipeLeft\"/\"SwipeRight\". normalizeBinding(): mods reordered Ctrl,Alt,Shift,Meta; single-char keys uppercased @ :256-272. Keys matched by physical KeyboardEvent.code (strokeOf @ :321-337; CODE_NAMES map @ :274-306 maps ArrowUp->Up, BracketLeft->[, Equal->=, Backquote->`, etc.)."
+    },
+    {
+      "area": "infra",
+      "item": "Cmd/Ctrl platform mapping",
+      "kind": "rule",
+      "source": "src/platform/keymap.ts:28-34,60-68",
+      "notes": "macOS spells the primary modifier as Meta; the Windows preset spells the SAME actions with Ctrl (never Meta — enforced by keymaps/windows.test.ts:18-21). hostBinding() rewrites Meta+->Ctrl+ off macOS @ :61-63; macStroke() rewrites Ctrl+->Meta+ for tables @ :66-68. Dispatcher matches bindings literally, so both files must list every id (windows.test.ts:13-15 checks identical key sets). Non-modifier keys (F2, Tab, Escape, Insert, Enter, Delete, Backspace, Alt+…) are identical in both files."
+    },
+    {
+      "area": "infra",
+      "item": "Effective-binding precedence",
+      "kind": "rule",
+      "source": "src/platform/keymap.ts:197-207,216-235",
+      "notes": "bindingsFor(id) = overrides[id] ?? PRESETS[preset][id] ?? plugin-extension bindings ?? [] @ :197-200. effectiveBindings() = {...usableExtensionBindings(extensions), ...PRESETS[preset], ...overrides} @ :203-207. Plugin defaults only fill keystrokes nothing else uses and actions the preset+user leave unbound @ :211-235. applyKeymapSettings(preset, overrides, customKeymaps) @ :133-154: unknown preset -> defaultPreset(), invalid bindings dropped; a user keymap = parent preset + its own overrides."
+    },
+    {
+      "area": "infra",
+      "item": "Dispatcher timings + tie-breaking",
+      "kind": "rule",
+      "source": "src/platform/keymap.ts:404-599",
+      "notes": "CHORD_TIMEOUT=2000ms for 2nd stroke @ :408; DOUBLE_TAP_STEP_MS=300 @ :410; DOUBLE_TAP_TYPING_GUARD_MS=100 @ :412. Later entries in the object literal WIN a shared stroke (exact.matches reversed @ :573-584) — this is why scoped actions are listed after generic ones (e.g. vcs.newBranch:170 before refactor.inline:171 on Meta+Alt+N; code.splitLine:121 before http.runRequest:354/db.execute:357 on Meta+Enter; editor.copyPathReference:200 before project.copyAbsolutePath:212 on Meta+Shift+C). Unbound: overrides[id]===[] removes the default @ :72-73/148. Chord 2nd stroke that completes nothing is swallowed, not typed @ :593-597. Bare keystrokes in plain input/textarea/contenteditable are skipped unless they carry Cmd/Ctrl/Alt or are F-keys/Escape @ :423-428,556. AltGr typing wins over Ctrl+Alt shortcuts on Windows/Linux @ :441-452. IME keys skipped @ :549 (isImeKey, src/platform/ime.ts)."
+    },
+    {
+      "area": "infra",
+      "item": "formatBinding display: macOS symbols vs Windows words",
+      "kind": "glyphs",
+      "source": "src/platform/keymap.ts:339-392",
+      "notes": "SYMBOLS @ :339-356: Meta=⌘ Ctrl=⌃ Alt=⌥ Shift=⇧ Enter=↵ Escape=⎋ Tab=⇥ Backspace=⌫ Delete=⌦ Up=↑ Down=↓ Left=← Right=→ Space=\"Space\" PageUp=⇞ PageDown=⇟. macOS order is ⌃⌥⇧⌘ then key, no separators @ :383-391; double mod repeated (\"Shift Shift\"->⇧⇧, \"Alt Alt+Up\"->⌥⌥↑) @ :382. Windows/Linux: literal words, chords joined by \", \" (\"Ctrl+K, Ctrl+I\"), double-tap \"Shift, Shift\" / \"Ctrl, Ctrl+Up\" @ :376-380; KEY_LABELS @ :358-363 NumpadAdd=\"NumPad +\" etc. Mouse: Button1=\"Left Click\", else \"Button4 Click\" @ :370-374 (\"⌥⇧Left Click\" mac / \"Alt+Shift+Left Click\" win). primaryKeyBinding/shortcutLabel skip mouse+swipe @ :394-402. Kbd renders <kbd> with var(--font-keys), --fs-small 12px, letter-spacing .02em, color --fg-muted @ src/ui/Kbd.module.css:1-7."
+    },
+    {
+      "area": "keymap header (mouse)",
+      "item": "editor.addOrRemoveCaret = \"Add or Remove Caret\"",
+      "kind": "mouse",
+      "shortcut": "mac ⌥⇧Left Click | win Alt+Shift+Left Click | raw both [Alt+Shift+Button1]",
+      "source": "src/platform/keymaps/intellij-macos.ts:6 + src/platform/keymaps/intellij-windows.ts:7",
+      "notes": "ACTION T:\"Add or Remove Caret\", cat:Editor Actions, when:\"textEditorActive\" @src/editor/core/actions.ts:784; no menu.* key (label from Action.title, tx-catalog passthrough; \"Add or Remove Caret\" IS in src/platform/locales/text/en.json:33). Dispatch via dispatchMouseShortcut @keymap.ts:462-477."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.searchEverywhere = \"Search Everywhere\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⇧ | win Shift, Shift | raw both [Shift Shift]",
+      "source": "src/platform/keymaps/intellij-macos.ts:8 + src/platform/keymaps/intellij-windows.ts:9",
+      "notes": "menu.navigate.searchEverywhere@src/platform/locales/en.json:236 | DEAD: no registerAction with this id in this build (double-Shift gesture still recognized by keymap.ts:613-616, then no enabled action). Toolbar hard-codes the ⇧⇧ hint @src/workbench/TitleBar.tsx:266 and src/workbench/mainToolbar.ts:16."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.gotoClass = \"Class…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘O | win Ctrl+N | rawM [Meta+O] rawW [Ctrl+N]",
+      "source": "src/platform/keymaps/intellij-macos.ts:9 + src/platform/keymaps/intellij-windows.ts:10",
+      "notes": "menu.navigate.gotoClass@src/platform/locales/en.json:227 | DEAD (code-dev surface removed)."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.gotoFile = \"File…\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘O | win Ctrl+Shift+N | rawM [Meta+Shift+O] rawW [Ctrl+Shift+N]",
+      "source": "src/platform/keymaps/intellij-macos.ts:10 + src/platform/keymaps/intellij-windows.ts:11",
+      "notes": "menu.navigate.gotoFile@src/platform/locales/en.json:228 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.gotoSymbol = \"Symbol…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘O | win Ctrl+Alt+Shift+N | rawM [Meta+Alt+O] rawW [Ctrl+Alt+Shift+N]",
+      "source": "src/platform/keymaps/intellij-macos.ts:11 + src/platform/keymaps/intellij-windows.ts:12",
+      "notes": "menu.navigate.gotoSymbol@src/platform/locales/en.json:230 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.findAction = \"Find Action…\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘A | win Ctrl+Shift+A | rawM [Meta+Shift+A] rawW [Ctrl+Shift+A]",
+      "source": "src/platform/keymaps/intellij-macos.ts:12 + src/platform/keymaps/intellij-windows.ts:13",
+      "notes": "menu.navigate.findAction@src/platform/locales/en.json:225 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.searchText",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧⌘E | win Ctrl+Alt+Shift+E | rawM [Meta+Alt+Shift+E] rawW [Ctrl+Alt+Shift+E]",
+      "source": "src/platform/keymaps/intellij-macos.ts:13 + src/platform/keymaps/intellij-windows.ts:14",
+      "notes": "no menu.navigate.searchText key@src/platform/locales/en.json | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.navigationBar = \"Jump to Navigation Bar\" (menu: no key)",
+      "kind": "chord",
+      "shortcut": "mac ⌘↑ , ⌥Home | win Alt+Home | rawM [Meta+Up Alt+Home] rawW [Alt+Home]",
+      "source": "src/platform/keymaps/intellij-macos.ts:14 + src/platform/keymaps/intellij-windows.ts:15",
+      "notes": "ACTION T:\"Jump to Navigation Bar\", cat:Navigate, when:\"projectOpen\", keyWhen:\"!popupOpen\" @src/editor/core/actions.ts:975 (keywords \"breadcrumbs\")."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.switcher",
+      "kind": "chord",
+      "shortcut": "mac ⌃⇥ | win Ctrl+Tab | raw both [Ctrl+Tab]",
+      "source": "src/platform/keymaps/intellij-macos.ts:15 + src/platform/keymaps/intellij-windows.ts:16",
+      "notes": "DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.switcherBack",
+      "kind": "chord",
+      "shortcut": "mac ⌃⇧⇥ | win Ctrl+Shift+Tab | raw both [Ctrl+Shift+Tab]",
+      "source": "src/platform/keymaps/intellij-macos.ts:16 + src/platform/keymaps/intellij-windows.ts:17",
+      "notes": "DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.recentFiles = \"Recent Files\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘E | win Ctrl+E | rawM [Meta+E] rawW [Ctrl+E]",
+      "source": "src/platform/keymaps/intellij-macos.ts:17 + src/platform/keymaps/intellij-windows.ts:18",
+      "notes": "menu.navigate.recentFiles@src/platform/locales/en.json:234 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.recentLocations = \"Recent Locations\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘E | win Ctrl+Shift+E | rawM [Meta+Shift+E] rawW [Ctrl+Shift+E]",
+      "source": "src/platform/keymaps/intellij-macos.ts:18 + src/platform/keymaps/intellij-windows.ts:19",
+      "notes": "menu.navigate.recentLocations@src/platform/locales/en.json:235 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.back = \"Back\"",
+      "kind": "chord+mouse",
+      "shortcut": "mac ⌘[ , ⌥⌘← , Button4 Click , SwipeRight | win Ctrl+Alt+Left , Button4 Click | rawM [Meta+[ Meta+Alt+Left Button4 SwipeRight] rawW [Ctrl+Alt+Left Button4]",
+      "source": "src/platform/keymaps/intellij-macos.ts:19 + src/platform/keymaps/intellij-windows.ts:20",
+      "notes": "menu.navigate.back@src/platform/locales/en.json:219 | ACTION T:\"Back\", cat:Navigate, icon:arrow-left @src/editor/core/actions.ts:961 (no when). macOS-only extra strokes: Meta+[ and the two trackpad swipes (src/platform/pageSwipe.ts:5 PAGE_SWIPE_EVENT=\"ide:page-swipe\", handled keymap.ts:659-668). Side buttons Button4/5 swallowed on mouseup/auxclick @:645-649."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.forward = \"Forward\"",
+      "kind": "chord+mouse",
+      "shortcut": "mac ⌘] , ⌥⌘→ , Button5 Click , SwipeLeft | win Ctrl+Alt+Right , Button5 Click | rawM [Meta+] Meta+Alt+Right Button5 SwipeLeft] rawW [Ctrl+Alt+Right Button5]",
+      "source": "src/platform/keymaps/intellij-macos.ts:20 + src/platform/keymaps/intellij-windows.ts:21",
+      "notes": "menu.navigate.forward@src/platform/locales/en.json:226 | ACTION T:\"Forward\", cat:Navigate, icon:arrow-right @src/editor/core/actions.ts:968."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.gotoLine = \"Line/Column…\" (Action.title \"Go to Line:Column…\")",
+      "kind": "chord",
+      "shortcut": "mac ⌘L | win Ctrl+G | rawM [Meta+L] rawW [Ctrl+G]",
+      "source": "src/platform/keymaps/intellij-macos.ts:21 + src/platform/keymaps/intellij-windows.ts:22",
+      "notes": "menu.navigate.gotoLine@src/platform/locales/en.json:229 | ACTION T:\"Go to Line:Column…\", cat:Navigate, when EDITOR_WHEN=\"textEditorActive && (editorFocus || popupOpen || !toolWindowFocus)\" @src/editor/core/actions.ts:94 -> registration @:954."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.declaration = \"Declaration or Usages\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘B | win Ctrl+B | rawM [Meta+B] rawW [Ctrl+B]",
+      "source": "src/platform/keymaps/intellij-macos.ts:22 + src/platform/keymaps/intellij-windows.ts:23",
+      "notes": "menu.navigate.declaration@src/platform/locales/en.json:223 | DEAD (only referenced as a context-menu item label @src/editor/core/controller.ts:767)."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.implementation = \"Implementation(s)\"",
+      "kind": "chord+mouse",
+      "shortcut": "mac ⌥⌘B , ⌥⌘Left Click | win Ctrl+Alt+B , Ctrl+Alt+Left Click | rawM [Meta+Alt+B Meta+Alt+Button1] rawW [Ctrl+Alt+B Ctrl+Alt+Button1]",
+      "source": "src/platform/keymaps/intellij-macos.ts:23 + src/platform/keymaps/intellij-windows.ts:24",
+      "notes": "menu.navigate.implementation@src/platform/locales/en.json:231 | DEAD. Note mouse mod order normalizes to Alt+Meta+Button1 (keymap.ts:265) but the file spells Meta+Alt+."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.typeDeclaration = \"Type Declaration\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘B , ⌃⇧B | win Ctrl+Shift+B | rawM [Meta+Shift+B Ctrl+Shift+B] rawW [Ctrl+Shift+B]",
+      "source": "src/platform/keymaps/intellij-macos.ts:24 + src/platform/keymaps/intellij-windows.ts:25",
+      "notes": "menu.navigate.typeDeclaration@src/platform/locales/en.json:240 | DEAD; parity asserted keymaps/ideaParity.test.ts:40."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.fileStructure = \"File Structure\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘F12 | win Ctrl+F12 | rawM [Meta+F12] rawW [Ctrl+F12]",
+      "source": "src/platform/keymaps/intellij-macos.ts:25 + src/platform/keymaps/intellij-windows.ts:26",
+      "notes": "menu.navigate.fileStructure@src/platform/locales/en.json:224 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.nextError = \"Next Highlighted Error\"",
+      "kind": "chord",
+      "shortcut": "mac F2 == win F2 [F2]",
+      "source": "src/platform/keymaps/intellij-macos.ts:26 + src/platform/keymaps/intellij-windows.ts:27",
+      "notes": "menu.navigate.nextError@src/platform/locales/en.json:232 | DEAD. Shares F2 with vcs.changelist.edit (M:317 W:315) and debug.setValue — later entry wins."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.prevError = \"Previous Highlighted Error\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧F2 == win Shift+F2 [Shift+F2]",
+      "source": "src/platform/keymaps/intellij-macos.ts:27 + src/platform/keymaps/intellij-windows.ts:28",
+      "notes": "menu.navigate.prevError@src/platform/locales/en.json:233 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.callHierarchy = \"Call Hierarchy\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌥H == win Ctrl+Alt+H [Ctrl+Alt+H]",
+      "source": "src/platform/keymaps/intellij-macos.ts:28 + src/platform/keymaps/intellij-windows.ts:29",
+      "notes": "menu.navigate.callHierarchy@src/platform/locales/en.json:222 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.typeHierarchy = \"Type Hierarchy\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃H == win Ctrl+H [Ctrl+H]",
+      "source": "src/platform/keymaps/intellij-macos.ts:29 + src/platform/keymaps/intellij-windows.ts:30",
+      "notes": "menu.navigate.typeHierarchy@src/platform/locales/en.json:241 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.toggleBookmark = \"Toggle Bookmark\"",
+      "kind": "chord",
+      "shortcut": "mac F3 | win F11 | rawM [F3] rawW [F11]",
+      "source": "src/platform/keymaps/intellij-macos.ts:30 + src/platform/keymaps/intellij-windows.ts:31",
+      "notes": "menu.navigate.toggleBookmark@src/platform/locales/en.json:239 | DEAD (bookmarks gutter exists @src/editor/core/cm/prefs.ts:441 but no action)."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.showBookmarks = \"Show Bookmarks\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘F3 | win Shift+F11 | rawM [Meta+F3] rawW [Shift+F11]",
+      "source": "src/platform/keymaps/intellij-macos.ts:31 + src/platform/keymaps/intellij-windows.ts:32",
+      "notes": "menu.navigate.showBookmarks@src/platform/locales/en.json:238 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.toggleBookmarkWithMnemonic = \"Toggle Bookmark with Mnemonic\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥F3 | win Ctrl+F11 | rawM [Alt+F3] rawW [Ctrl+F11]",
+      "source": "src/platform/keymaps/intellij-macos.ts:32 + src/platform/keymaps/intellij-windows.ts:33",
+      "notes": "menu.navigate.toggleBookmarkWithMnemonic@src/platform/locales/en.json:389 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.toggleBookmark0…9 (10 entries)",
+      "kind": "chord",
+      "shortcut": "both: ⌃⇧0…⌃⇧9 / Ctrl+Shift+0…9 | raw both [Ctrl+Shift+0 … Ctrl+Shift+9]",
+      "source": "src/platform/keymaps/intellij-macos.ts:33-42 + src/platform/keymaps/intellij-windows.ts:34-43",
+      "notes": "no menu.* keys@src/platform/locales/en.json | DEAD. Identical in both presets (macOS file lines 33-42, Windows 34-43)."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.gotoBookmark0…9 (10 entries)",
+      "kind": "chord",
+      "shortcut": "both: ⌃0…⌃9 / Ctrl+0…9 | raw both [Ctrl+0 … Ctrl+9]",
+      "source": "src/platform/keymaps/intellij-macos.ts:43-52 + src/platform/keymaps/intellij-windows.ts:44-53",
+      "notes": "no menu.* keys@src/platform/locales/en.json | DEAD. Identical in both presets."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.selectIn = \"Select In…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥F1 == win Alt+F1 [Alt+F1]",
+      "source": "src/platform/keymaps/intellij-macos.ts:53 + src/platform/keymaps/intellij-windows.ts:54",
+      "notes": "menu.navigate.selectIn@src/platform/locales/en.json:237 | ACTION T:\"Select In…\", cat:Navigate, when OPEN=\"projectOpen\" @src/features/project-tree/actions.ts:51 -> registration @:200."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.showFilePath = \"File Path\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘F12 | win Ctrl+Alt+F12 | rawM [Meta+Alt+F12] rawW [Ctrl+Alt+F12]",
+      "source": "src/platform/keymaps/intellij-macos.ts:54 + src/platform/keymaps/intellij-windows.ts:55",
+      "notes": "menu.navigate.showFilePath@src/platform/locales/en.json:429 | ACTION T:\"File Path\", cat:Navigate, when OPEN=\"projectOpen\", keywords reveal-in-finder/show-in-explorer/path-popup @src/features/project-tree/actions.ts:361."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.lastEditLocation = \"Last Edit Location\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘⌫ | win Ctrl+Shift+Backspace | rawM [Meta+Shift+Backspace] rawW [Ctrl+Shift+Backspace]",
+      "source": "src/platform/keymaps/intellij-macos.ts:55 + src/platform/keymaps/intellij-windows.ts:56",
+      "notes": "menu.navigate.lastEditLocation@src/platform/locales/en.json:220 | ACTION T:\"Last Edit Location\", cat:Navigate, when:\"projectOpen\" @src/editor/core/actions.ts:990."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.nextEditLocation = \"Next Edit Location\"",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both (explicit [] in both files)",
+      "source": "src/platform/keymaps/intellij-macos.ts:56 + src/platform/keymaps/intellij-windows.ts:57",
+      "notes": "menu.navigate.nextEditLocation@src/platform/locales/en.json:221 | ACTION T:\"Next Edit Location\", cat:Navigate, when:\"projectOpen\" @src/editor/core/actions.ts:997. Listed unbound because IDEA leaves it unbound (comment keymaps/intellij-macos.ts:1-4 of windows file)."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.gotoTest = \"Test\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘T | win Ctrl+Shift+T | rawM [Meta+Shift+T] rawW [Ctrl+Shift+T]",
+      "source": "src/platform/keymaps/intellij-macos.ts:57 + src/platform/keymaps/intellij-windows.ts:58",
+      "notes": "menu.navigate.gotoTest@src/platform/locales/en.json:243 | DEAD. Sole owner of Meta+Shift+T in the macOS preset (asserted keymaps/navExtras.test.ts:6-11)."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.superMethod = \"Super Method\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘U | win Ctrl+U | rawM [Meta+U] rawW [Ctrl+U]",
+      "source": "src/platform/keymaps/intellij-macos.ts:58 + src/platform/keymaps/intellij-windows.ts:59",
+      "notes": "menu.navigate.superMethod@src/platform/locales/en.json:242 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.nextMethod = \"Next Method\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⇧↓ | win Alt+Down | rawM [Ctrl+Shift+Down] rawW [Alt+Down]",
+      "source": "src/platform/keymaps/intellij-macos.ts:59 + src/platform/keymaps/intellij-windows.ts:60",
+      "notes": "menu.navigate.nextMethod@src/platform/locales/en.json:244 | DEAD (Windows reuses Alt+Down, also code.extendSelection W:95 — the later project-view/editor entries win per :573-584 order)."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.previousMethod = \"Previous Method\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⇧↑ | win Alt+Up | rawM [Ctrl+Shift+Up] rawW [Alt+Up]",
+      "source": "src/platform/keymaps/intellij-macos.ts:60 + src/platform/keymaps/intellij-windows.ts:61",
+      "notes": "menu.navigate.previousMethod@src/platform/locales/en.json:245 | DEAD."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.nextOccurrence = \"Next Occurrence\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘↓ | win Ctrl+Alt+Down | rawM [Meta+Alt+Down] rawW [Ctrl+Alt+Down]",
+      "source": "src/platform/keymaps/intellij-macos.ts:61 + src/platform/keymaps/intellij-windows.ts:62",
+      "notes": "ACTION T:\"Next Occurrence\", cat:Navigate, when:\"projectOpen\", icon:arrow-down, keywords usage/result/find @src/workbench/toolwindows/actions.ts:218-225. Windows comment M:144/W:144-146: navigate.nextHighlightedUsage (M:143 W:145, DEAD) is listed AFTER it so the usage stepper wins the shared Ctrl+Alt+Down."
+    },
+    {
+      "area": "Navigate",
+      "item": "navigate.prevOccurrence = \"Previous Occurrence\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘↑ | win Ctrl+Alt+Up | rawM [Meta+Alt+Up] rawW [Ctrl+Alt+Up]",
+      "source": "src/platform/keymaps/intellij-macos.ts:62 + src/platform/keymaps/intellij-windows.ts:63",
+      "notes": "ACTION T:\"Previous Occurrence\", cat:Navigate, when:\"projectOpen\", icon:arrow-up @src/workbench/toolwindows/actions.ts:227-234. Shares Ctrl+Alt+Up with toolwindow.resizeUp (W:305, live, when toolWindowFocus)."
+    },
+    {
+      "area": "Find",
+      "item": "find.inFile = \"Find…\" (Action.title \"Find\")",
+      "kind": "chord",
+      "shortcut": "mac ⌘F | win Ctrl+F | rawM [Meta+F] rawW [Ctrl+F]",
+      "source": "src/platform/keymaps/intellij-macos.ts:65 + src/platform/keymaps/intellij-windows.ts:66",
+      "notes": "menu.find.inFile@src/platform/locales/en.json:187 | ACTION T:\"Find\", cat:Find, when EDITOR_WHEN, icon:search @src/editor/core/actions.ts:922. Shared with agents.findInConversation (M:66 W:67, DEAD) and vcs.log.goToRef (M:319 W:317, live, keyWhen IN_GIT_LOG) — vcs.log.goToRef is listed later so it wins inside the Git log (order asserted ideaParity.test.ts:107)."
+    },
+    {
+      "area": "Find",
+      "item": "agents.findInConversation",
+      "kind": "chord",
+      "shortcut": "mac ⌘F | win Ctrl+F | rawM [Meta+F] rawW [Ctrl+F]",
+      "source": "src/platform/keymaps/intellij-macos.ts:66 + src/platform/keymaps/intellij-windows.ts:67",
+      "notes": "DEAD: no Action registered with this id in this build (code-development surface removed)."
+    },
+    {
+      "area": "Find",
+      "item": "find.replaceInFile = \"Replace…\" (Action.title \"Replace\")",
+      "kind": "chord",
+      "shortcut": "mac ⌘R | win Ctrl+R | rawM [Meta+R] rawW [Ctrl+R]",
+      "source": "src/platform/keymaps/intellij-macos.ts:67 + src/platform/keymaps/intellij-windows.ts:68",
+      "notes": "menu.find.replaceInFile@src/platform/locales/en.json:189 | ACTION T:\"Replace\", cat:Find, when EDITOR_WHEN, icon:replace @src/editor/core/actions.ts:930. In macOS Meta+R is ALSO run.rerun/debug.rerun/find.rerun/usages.rerun/db.refresh/github.refresh (all Meta+R, lines 266-271, 373-378) — the later db/github entries win in their tool windows (when/keyWhen)."
+    },
+    {
+      "area": "Find",
+      "item": "find.next = \"Find Next Occurrence\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌘G | win F3 , Ctrl+L | rawM [Meta+G] rawW [F3 Ctrl+L]",
+      "source": "src/platform/keymaps/intellij-macos.ts:68 + src/platform/keymaps/intellij-windows.ts:69",
+      "notes": "ACTION T:\"Find Next Occurrence\", cat:Find, when EDITOR_WHEN, icon:arrow-down @src/editor/core/actions.ts:938. Windows uses two bindings (F3 and Ctrl+L; Ctrl+L is editor.scrollToCenter on macOS)."
+    },
+    {
+      "area": "Find",
+      "item": "find.previous = \"Find Previous Occurrence\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘G | win Shift+F3 , Ctrl+Shift+L | rawM [Meta+Shift+G] rawW [Shift+F3 Ctrl+Shift+L]",
+      "source": "src/platform/keymaps/intellij-macos.ts:69 + src/platform/keymaps/intellij-windows.ts:70",
+      "notes": "ACTION T:\"Find Previous Occurrence\", cat:Find, when EDITOR_WHEN, icon:arrow-up @src/editor/core/actions.ts:946."
+    },
+    {
+      "area": "Find",
+      "item": "find.inPath = \"Find in Files…\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘F | win Ctrl+Shift+F | rawM [Meta+Shift+F] rawW [Ctrl+Shift+F]",
+      "source": "src/platform/keymaps/intellij-macos.ts:70 + src/platform/keymaps/intellij-windows.ts:71",
+      "notes": "menu.find.inPath@src/platform/locales/en.json:188 | DEAD."
+    },
+    {
+      "area": "Find",
+      "item": "find.replaceInPath = \"Replace in Files…\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘R | win Ctrl+Shift+R | rawM [Meta+Shift+R] rawW [Ctrl+Shift+R]",
+      "source": "src/platform/keymaps/intellij-macos.ts:71 + src/platform/keymaps/intellij-windows.ts:72",
+      "notes": "menu.find.replaceInPath@src/platform/locales/en.json:190 | DEAD (shares Ctrl+Shift+R with run.runContext and web.openInBrowser on Windows)."
+    },
+    {
+      "area": "Find",
+      "item": "find.usages = \"Find Usages\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥F7 == win Alt+F7 [Alt+F7]",
+      "source": "src/platform/keymaps/intellij-macos.ts:72 + src/platform/keymaps/intellij-windows.ts:73",
+      "notes": "menu.find.usages@src/platform/locales/en.json:192 | DEAD as an Action; only a context-menu label @src/editor/core/controller.ts:773. Shares Alt+F7 with project.findUsages (M:214 W:215, live) and find.openInWindow (M:410 W:408, live, keyWhen findBarFocus, listed last so it wins in the find bar)."
+    },
+    {
+      "area": "Find",
+      "item": "find.showUsages = \"Show Usages\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘F7 | win Ctrl+Alt+F7 | rawM [Meta+Alt+F7] rawW [Ctrl+Alt+F7]",
+      "source": "src/platform/keymaps/intellij-macos.ts:73 + src/platform/keymaps/intellij-windows.ts:74",
+      "notes": "menu.find.showUsages@src/platform/locales/en.json:191 | DEAD."
+    },
+    {
+      "area": "Find",
+      "item": "find.highlightUsages",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘F7 | win Ctrl+Shift+F7 | rawM [Meta+Shift+F7] rawW [Ctrl+Shift+F7]",
+      "source": "src/platform/keymaps/intellij-macos.ts:74 + src/platform/keymaps/intellij-windows.ts:75",
+      "notes": "DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "code.completion = \"Basic\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃Space == win Ctrl+Space [Ctrl+Space]",
+      "source": "src/platform/keymaps/intellij-macos.ts:77 + src/platform/keymaps/intellij-windows.ts:78",
+      "notes": "menu.code.completion@src/platform/locales/en.json:110 | DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "editor.inlineCompletion.trigger / .accept / .acceptWord / .dismiss / .next / .previous (6 entries, all DEAD, no menu keys)",
+      "kind": "chord",
+      "shortcut": "trigger ⌥\\ == Alt+\\ [Alt+\\]; accept ⇥ == Tab [Tab]; acceptWord mac ⌘→ | win Ctrl+Right [Meta+Right | Ctrl+Right]; dismiss ⎋ == Escape [Escape]; next ⌥] == Alt+] [Alt+]]; previous ⌥[ == Alt+[ [Alt+[]",
+      "source": "src/platform/keymaps/intellij-macos.ts:78-83 + src/platform/keymaps/intellij-windows.ts:79-84",
+      "notes": "DEAD: no registerAction with these ids in this build (inline completion handled inside CodeMirror)."
+    },
+    {
+      "area": "Code",
+      "item": "code.parameterInfo = \"Parameter Info\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘P | win Ctrl+P | rawM [Meta+P] rawW [Ctrl+P]",
+      "source": "src/platform/keymaps/intellij-macos.ts:84 + src/platform/keymaps/intellij-windows.ts:85",
+      "notes": "menu.code.parameterInfo@src/platform/locales/en.json:128 | DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "code.quickDocumentation = \"Quick Documentation\"",
+      "kind": "chord",
+      "shortcut": "mac F1 , ⌃J | win Ctrl+Q | rawM [F1 Ctrl+J] rawW [Ctrl+Q]",
+      "source": "src/platform/keymaps/intellij-macos.ts:85 + src/platform/keymaps/intellij-windows.ts:86",
+      "notes": "menu.code.quickDocumentation@src/platform/locales/en.json:129 | DEAD. Shares F1 with db.quickDoc (M:383 W:381, DEAD)."
+    },
+    {
+      "area": "Code",
+      "item": "code.quickDefinition = \"Quick Definition\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥Space , ⌘Y | win Ctrl+Shift+I | rawM [Alt+Space Meta+Y] rawW [Ctrl+Shift+I]",
+      "source": "src/platform/keymaps/intellij-macos.ts:86 + src/platform/keymaps/intellij-windows.ts:87",
+      "notes": "menu.code.quickDefinition@src/platform/locales/en.json:397 | DEAD (Windows Ctrl+Shift+I = agents.newTask W:361)."
+    },
+    {
+      "area": "Code",
+      "item": "code.showIntentions = \"Show Context Actions\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥↵ == win Alt+Enter [Alt+Enter]",
+      "source": "src/platform/keymaps/intellij-macos.ts:87 + src/platform/keymaps/intellij-windows.ts:88",
+      "notes": "menu.code.showIntentions@src/platform/locales/en.json:131 | DEAD (intentions handled by the editor popup, not an Action)."
+    },
+    {
+      "area": "Code",
+      "item": "code.applyQuickFix",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧↵ == win Alt+Shift+Enter [Alt+Shift+Enter]",
+      "source": "src/platform/keymaps/intellij-macos.ts:88 + src/platform/keymaps/intellij-windows.ts:89",
+      "notes": "DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "code.reformat = \"Reformat Code\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘L | win Ctrl+Alt+L | rawM [Meta+Alt+L] rawW [Ctrl+Alt+L]",
+      "source": "src/platform/keymaps/intellij-macos.ts:89 + src/platform/keymaps/intellij-windows.ts:90",
+      "notes": "menu.code.reformat@src/platform/locales/en.json:130 | DEAD; shared with project.reformatCode (M:215 W:216, live, hidden, keyWhen projectViewFocus)."
+    },
+    {
+      "area": "Code",
+      "item": "code.reformatDialog",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧⌘L | win Ctrl+Alt+Shift+L | rawM [Meta+Alt+Shift+L] rawW [Ctrl+Alt+Shift+L]",
+      "source": "src/platform/keymaps/intellij-macos.ts:90 + src/platform/keymaps/intellij-windows.ts:91",
+      "notes": "DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "code.optimizeImports = \"Optimize Imports\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌥O == win Ctrl+Alt+O [Ctrl+Alt+O]",
+      "source": "src/platform/keymaps/intellij-macos.ts:91 + src/platform/keymaps/intellij-windows.ts:92",
+      "notes": "menu.code.optimizeImports@src/platform/locales/en.json:127 | DEAD; shared with project.optimizeImports (M:216 W:217, live, hidden, keyWhen projectViewFocus)."
+    },
+    {
+      "area": "Code",
+      "item": "code.commentLine = \"Comment with Line Comment\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘/ | win Ctrl+/ | rawM [Meta+/] rawW [Ctrl+/]",
+      "source": "src/platform/keymaps/intellij-macos.ts:92 + src/platform/keymaps/intellij-windows.ts:93",
+      "notes": "menu.code.commentLine@src/platform/locales/en.json:109 | ACTION T:\"Comment with Line Comment\", cat:Code, when TEXT_WHEN=\"editorTextFocus || textEditorActive && popupOpen\" @src/editor/core/actions.ts:665. Shares ⌘/ with image.actualSize (M:347, DEAD)."
+    },
+    {
+      "area": "Code",
+      "item": "code.commentBlock = \"Comment with Block Comment\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘/ , ⌃⇧/ | win Ctrl+Shift+/ | rawM [Meta+Alt+/ Ctrl+Shift+/] rawW [Ctrl+Shift+/]",
+      "source": "src/platform/keymaps/intellij-macos.ts:93 + src/platform/keymaps/intellij-windows.ts:94",
+      "notes": "menu.code.commentBlock@src/platform/locales/en.json:108 | ACTION T:\"Comment with Block Comment\", cat:Code, when TEXT_WHEN @src/editor/core/actions.ts:666. macOS carries IDEA's extra Ctrl+Shift+/ alias (parity ideaParity.test.ts:39)."
+    },
+    {
+      "area": "Code",
+      "item": "code.extendSelection = \"Extend Selection\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥↑ | win Ctrl+W | rawM [Alt+Up] rawW [Ctrl+W]",
+      "source": "src/platform/keymaps/intellij-macos.ts:94 + src/platform/keymaps/intellij-windows.ts:95",
+      "notes": "menu.code.extendSelection@src/platform/locales/en.json:113 | ACTION T:\"Extend Selection\", cat:Edit (override @src/editor/core/actions.ts:680), when TEXT_WHEN, @:679. On macOS Alt+Up is also navigate.prevOccurrence (M:62, live) — extendSelection is listed later so it wins in a text editor (order ideaParity.test.ts:105)."
+    },
+    {
+      "area": "Code",
+      "item": "code.shrinkSelection = \"Shrink Selection\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥↓ | win Ctrl+Shift+W | rawM [Alt+Down] rawW [Ctrl+Shift+W]",
+      "source": "src/platform/keymaps/intellij-macos.ts:95 + src/platform/keymaps/intellij-windows.ts:96",
+      "notes": "menu.code.shrinkSelection@src/platform/locales/en.json:132 | ACTION T:\"Shrink Selection\", cat:Edit, when TEXT_WHEN @src/editor/core/actions.ts:682."
+    },
+    {
+      "area": "Code",
+      "item": "code.duplicateLine = \"Duplicate Line or Selection\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘D | win Ctrl+D | rawM [Meta+D] rawW [Ctrl+D]",
+      "source": "src/platform/keymaps/intellij-macos.ts:96 + src/platform/keymaps/intellij-windows.ts:97",
+      "notes": "menu.code.duplicateLine@src/platform/locales/en.json:112 | ACTION T:\"Duplicate Line or Selection\", cat:Code, when TEXT_WHEN @src/editor/core/actions.ts:667. Shares ⌘D/Ctrl+D with vcs.showDiff (M:305 W:299, live, keyWhen !editorTextFocus), project.compareWith (M:336 W:334, live, hidden) and db.duplicateSource (M:391 W:389, DEAD)."
+    },
+    {
+      "area": "Code",
+      "item": "code.deleteLine = \"Delete Line\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘⌫ | win Ctrl+Y | rawM [Meta+Backspace] rawW [Ctrl+Y]",
+      "source": "src/platform/keymaps/intellij-macos.ts:97 + src/platform/keymaps/intellij-windows.ts:98",
+      "notes": "menu.code.deleteLine@src/platform/locales/en.json:111 | ACTION T:\"Delete Line\", cat:Code, when TEXT_WHEN @src/editor/core/actions.ts:668. macOS Meta+Backspace shared with project.delete (M:207, live, keyWhen !popupOpen, listed later) and db.drop (M:385, DEAD)."
+    },
+    {
+      "area": "Code",
+      "item": "code.moveLineUp = \"Move Line Up\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧↑ == win Alt+Shift+Up [Alt+Shift+Up]",
+      "source": "src/platform/keymaps/intellij-macos.ts:98 + src/platform/keymaps/intellij-windows.ts:99",
+      "notes": "menu.code.moveLineUp@src/platform/locales/en.json:126 | ACTION T:\"Move Line Up\", cat:Code, when TEXT_WHEN @src/editor/core/actions.ts:669."
+    },
+    {
+      "area": "Code",
+      "item": "code.moveLineDown = \"Move Line Down\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧↓ == win Alt+Shift+Down [Alt+Shift+Down]",
+      "source": "src/platform/keymaps/intellij-macos.ts:99 + src/platform/keymaps/intellij-windows.ts:100",
+      "notes": "menu.code.moveLineDown@src/platform/locales/en.json:125 | ACTION T:\"Move Line Down\", cat:Code, when TEXT_WHEN @src/editor/core/actions.ts:670."
+    },
+    {
+      "area": "Code",
+      "item": "code.moveStatementUp = \"Move Statement Up\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘↑ | win Ctrl+Shift+Up | rawM [Meta+Shift+Up] rawW [Ctrl+Shift+Up]",
+      "source": "src/platform/keymaps/intellij-macos.ts:100 + src/platform/keymaps/intellij-windows.ts:101",
+      "notes": "menu.code.moveStatementUp@src/platform/locales/en.json:434 | ACTION T:\"Move Statement Up\", cat:Edit, when TEXT_WHEN @src/editor/core/actions.ts:677. Windows Ctrl+Shift+Up also = navigate.previousMethod (W:61, DEAD)."
+    },
+    {
+      "area": "Code",
+      "item": "code.moveStatementDown = \"Move Statement Down\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘↓ | win Ctrl+Shift+Down | rawM [Meta+Shift+Down] rawW [Ctrl+Shift+Down]",
+      "source": "src/platform/keymaps/intellij-macos.ts:101 + src/platform/keymaps/intellij-windows.ts:102",
+      "notes": "menu.code.moveStatementDown@src/platform/locales/en.json:435 | ACTION T:\"Move Statement Down\", cat:Edit, when TEXT_WHEN @src/editor/core/actions.ts:678."
+    },
+    {
+      "area": "Code",
+      "item": "code.moveElementLeft = \"Move Element Left\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧⌘← | win Ctrl+Alt+Shift+Left | rawM [Meta+Alt+Shift+Left] rawW [Ctrl+Alt+Shift+Left]",
+      "source": "src/platform/keymaps/intellij-macos.ts:102 + src/platform/keymaps/intellij-windows.ts:103",
+      "notes": "menu.code.moveElementLeft@src/platform/locales/en.json:436 | ACTION T:\"Move Element Left\", cat:Code, when TEXT_WHEN, keywords \"swap argument\",\"move parameter\" @src/editor/core/actions.ts:671. Windows Ctrl+Alt+Shift+Left also = toolwindow.resizeLeft (W:303, live, when toolWindowFocus)."
+    },
+    {
+      "area": "Code",
+      "item": "code.moveElementRight = \"Move Element Right\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧⌘→ | win Ctrl+Alt+Shift+Right | rawM [Meta+Alt+Shift+Right] rawW [Ctrl+Alt+Shift+Right]",
+      "source": "src/platform/keymaps/intellij-macos.ts:103 + src/platform/keymaps/intellij-windows.ts:104",
+      "notes": "menu.code.moveElementRight@src/platform/locales/en.json:437 | ACTION T:\"Move Element Right\", cat:Code, when TEXT_WHEN, keywords \"swap argument\",\"move parameter\" @src/editor/core/actions.ts:674."
+    },
+    {
+      "area": "Code",
+      "item": "code.completeStatement = \"Complete Current Statement\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘↵ | win Ctrl+Shift+Enter | rawM [Meta+Shift+Enter] rawW [Ctrl+Shift+Enter]",
+      "source": "src/platform/keymaps/intellij-macos.ts:104 + src/platform/keymaps/intellij-windows.ts:105",
+      "notes": "ACTION T:\"Complete Current Statement\", cat:Code, when TEXT_WHEN @src/editor/core/actions.ts:736. macOS Meta+Shift+Enter also = find.field.newLine (M:411, live, hidden, when searchFieldNewLine — listed later so it wins in search fields)."
+    },
+    {
+      "area": "Code",
+      "item": "code.surroundWith = \"Surround With…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘T | win Ctrl+Alt+T | rawM [Meta+Alt+T] rawW [Ctrl+Alt+T]",
+      "source": "src/platform/keymaps/intellij-macos.ts:105 + src/platform/keymaps/intellij-windows.ts:106",
+      "notes": "menu.code.surroundWith@src/platform/locales/en.json:133 | DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "code.insertLiveTemplate = \"Insert Live Template…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘J | win Ctrl+J | rawM [Meta+J] rawW [Ctrl+J]",
+      "source": "src/platform/keymaps/intellij-macos.ts:106 + src/platform/keymaps/intellij-windows.ts:107",
+      "notes": "menu.code.insertLiveTemplate@src/platform/locales/en.json:124 | DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "code.surroundWithLiveTemplate = \"Surround with Live Template…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘J | win Ctrl+Alt+J | rawM [Meta+Alt+J] rawW [Ctrl+Alt+J]",
+      "source": "src/platform/keymaps/intellij-macos.ts:107 + src/platform/keymaps/intellij-windows.ts:108",
+      "notes": "menu.code.surroundWithLiveTemplate@src/platform/locales/en.json:432 | DEAD."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.fold = \"Collapse\" (menu key menu.code.foldToggle=\"Expand/Collapse\"@en.json:115 is a DIFFERENT id)",
+      "kind": "chord",
+      "shortcut": "mac ⌘- | win Ctrl+- | rawM [Meta+-] rawW [Ctrl+-]",
+      "source": "src/platform/keymaps/intellij-macos.ts:108 + src/platform/keymaps/intellij-windows.ts:109",
+      "notes": "no menu.code.fold key@src/platform/locales/en.json | ACTION T:\"Collapse\", cat:Folding, when TEXT_WHEN, keywords fold @src/editor/core/actions.ts:685. Shared: image.zoomOut (M:346 W:344, DEAD); on Windows Ctrl+- also project.collapseAll (W:221, live, hidden, keyWhen projectViewFocus, listed later wins in the tree)."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.unfold = \"Expand\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘= | win Ctrl+= | rawM [Meta+=] rawW [Ctrl+=]",
+      "source": "src/platform/keymaps/intellij-macos.ts:109 + src/platform/keymaps/intellij-windows.ts:110",
+      "notes": "no menu.code.unfold key@src/platform/locales/en.json | ACTION T:\"Expand\", cat:Folding, when TEXT_WHEN @src/editor/core/actions.ts:686. Shared with project.expandAll (M:219 W:220, live, listed later -> wins in project view; order asserted ideaParity.test.ts:100) and image.zoomIn (M:345 W:343, DEAD)."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.foldAll = \"Collapse All\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘- | win Ctrl+Shift+- | rawM [Meta+Shift+-] rawW [Ctrl+Shift+-]",
+      "source": "src/platform/keymaps/intellij-macos.ts:110 + src/platform/keymaps/intellij-windows.ts:111",
+      "notes": "menu.code.foldAll@src/platform/locales/en.json:114 | ACTION T:\"Collapse All\", cat:Folding, when TEXT_WHEN, icon:collapse-all @src/editor/core/actions.ts:724. Icon collapse-all -> general/collapseAll @src/ui/icons.tsx:264."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.unfoldAll = \"Expand All\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘= | win Ctrl+Shift+= | rawM [Meta+Shift+=] rawW [Ctrl+Shift+=]",
+      "source": "src/platform/keymaps/intellij-macos.ts:111 + src/platform/keymaps/intellij-windows.ts:112",
+      "notes": "menu.code.unfoldAll@src/platform/locales/en.json:135 | ACTION T:\"Expand All\", cat:Folding, when TEXT_WHEN, icon:expand-all @src/editor/core/actions.ts:725 (expand-all -> general/expandAll @src/ui/icons.tsx:265)."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.collapseRecursively = \"Collapse Recursively\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘- | win Ctrl+Alt+- | rawM [Meta+Alt+-] rawW [Ctrl+Alt+-]",
+      "source": "src/platform/keymaps/intellij-macos.ts:112 + src/platform/keymaps/intellij-windows.ts:113",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Collapse Recursively\", cat:Folding, when TEXT_WHEN, keywords fold @src/editor/core/actions.ts:726. Windows Ctrl+Alt+- also = view.zoomOut (W:320, live, listed later)."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.expandRecursively = \"Expand Recursively\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘= | win Ctrl+Alt+= | rawM [Meta+Alt+=] rawW [Ctrl+Alt+=]",
+      "source": "src/platform/keymaps/intellij-macos.ts:113 + src/platform/keymaps/intellij-windows.ts:114",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Expand Recursively\", cat:Folding, when TEXT_WHEN, keywords unfold @src/editor/core/actions.ts:730. Windows Ctrl+Alt+= also = view.zoomIn (W:319, live, later)."
+    },
+    {
+      "area": "Code",
+      "item": "code.addCaretNextOccurrence = \"Add Selection for Next Occurrence\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃G | win Alt+J | rawM [Ctrl+G] rawW [Alt+J]",
+      "source": "src/platform/keymaps/intellij-macos.ts:114 + src/platform/keymaps/intellij-windows.ts:115",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Add Selection for Next Occurrence\", cat:Edit, when \"editorTextFocus || textEditorActive && popupOpen || findBarFocus || findBarOpen && popupOpen\" (occurrence() factory @src/editor/core/actions.ts:641-653) -> @:734."
+    },
+    {
+      "area": "Code",
+      "item": "code.selectAllOccurrences = \"Select All Occurrences\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌘G | win Ctrl+Alt+Shift+J | rawM [Ctrl+Meta+G] rawW [Ctrl+Alt+Shift+J]",
+      "source": "src/platform/keymaps/intellij-macos.ts:115 + src/platform/keymaps/intellij-windows.ts:116",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION via occurrence() @src/editor/core/actions.ts:735. Raw mac order is Ctrl+Meta+G but normalizes to Ctrl+Meta+G -> ⌃⌘G (keymap.ts:265)."
+    },
+    {
+      "area": "Code",
+      "item": "code.unselectOccurrence = \"Unselect Occurrence\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⇧G | win Alt+Shift+J | rawM [Ctrl+Shift+G] rawW [Alt+Shift+J]",
+      "source": "src/platform/keymaps/intellij-macos.ts:116 + src/platform/keymaps/intellij-windows.ts:117",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION via occurrence() @src/editor/core/actions.ts:811."
+    },
+    {
+      "area": "Code",
+      "item": "code.addCaretsToLineEnds = \"Add Carets to Ends of Selected Lines\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧G == win Alt+Shift+G [Alt+Shift+G]",
+      "source": "src/platform/keymaps/intellij-macos.ts:117 + src/platform/keymaps/intellij-windows.ts:118",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Add Carets to Ends of Selected Lines\", cat:Edit, when TEXT_WHEN @src/editor/core/actions.ts:808."
+    },
+    {
+      "area": "Code",
+      "item": "code.startNewLine = \"Start New Line\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac ⇧↵ == win Shift+Enter [Shift+Enter]",
+      "source": "src/platform/keymaps/intellij-macos.ts:118 + src/platform/keymaps/intellij-windows.ts:119",
+      "notes": "ACTION T:\"Start New Line\", cat:Editor Actions, when TEXT_WHEN @src/editor/core/actions.ts:737. Shares Shift+Enter with db.properties (M:377 W:375, DEAD)."
+    },
+    {
+      "area": "Code",
+      "item": "code.startNewLineBefore = \"Start New Line Before Current\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘↵ | win Ctrl+Alt+Enter | rawM [Meta+Alt+Enter] rawW [Ctrl+Alt+Enter]",
+      "source": "src/platform/keymaps/intellij-macos.ts:119 + src/platform/keymaps/intellij-windows.ts:120",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Start New Line Before Current\", cat:Editor Actions, when TEXT_WHEN @src/editor/core/actions.ts:738."
+    },
+    {
+      "area": "Code",
+      "item": "code.splitLine = \"Split Line\" — must stay BEFORE the console run keys",
+      "kind": "chord",
+      "shortcut": "mac ⌘↵ | win Ctrl+Enter | rawM [Meta+Enter] rawW [Ctrl+Enter]",
+      "source": "src/platform/keymaps/intellij-macos.ts:121 + src/platform/keymaps/intellij-windows.ts:122",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Split Line\", cat:Editor Actions, when TEXT_WHEN @src/editor/core/actions.ts:739. File comment M:120/W:121: \"Before the HTTP / SQL consoles' ⌘↵ (Run), which wins there\" — http.runRequest (M:354 W:352), graphql.runQuery (M:355 W:353), db.execute (M:357 W:355), db.submitChanges (M:360 W:358) all reuse Meta+Enter/Ctrl+Enter later in the file; all DEAD in this build. Order asserted ideaParity.test.ts:96-97."
+    },
+    {
+      "area": "Code",
+      "item": "editor.scrollToCenter = \"Scroll to Center\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃L | win Ctrl+M | rawM [Ctrl+L] rawW [Ctrl+M]",
+      "source": "src/platform/keymaps/intellij-macos.ts:122 + src/platform/keymaps/intellij-windows.ts:123",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Scroll to Center\", cat:Editor Actions, when TEXT_WHEN @src/editor/core/actions.ts:740. macOS Ctrl+L is find.next's Windows alias (W:69) — parity ideaParity.test.ts:9."
+    },
+    {
+      "area": "Code",
+      "item": "editor.codeBlockStart / codeBlockEnd",
+      "kind": "chord",
+      "shortcut": "Start: mac ⌥⌘[ | win Ctrl+[ | rawM [Meta+Alt+[] rawW [Ctrl+[]; End: mac ⌥⌘] | win Ctrl+] | rawM [Meta+Alt+]] rawW [Ctrl+]]",
+      "source": "src/platform/keymaps/intellij-macos.ts:123-124 + src/platform/keymaps/intellij-windows.ts:124-125",
+      "notes": "no menu keys@src/platform/locales/en.json | ACTIONS T:\"Move Caret to Code Block Start\"/\"…End\", cat:Editor Actions, when TEXT_WHEN @src/editor/core/actions.ts:741,744. Windows Ctrl+[ / Ctrl+] also = window.previous / window.next (W:197/196, live, listed earlier at 196-197)."
+    },
+    {
+      "area": "Code",
+      "item": "editor.codeBlockStartWithSelection / codeBlockEndWithSelection",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧⌘[ , ⌥⇧⌘] | win Ctrl+Shift+[ , Ctrl+Shift+] | rawM [Meta+Alt+Shift+[ / Meta+Alt+Shift+]] rawW [Ctrl+Shift+[ / Ctrl+Shift+]]",
+      "source": "src/platform/keymaps/intellij-macos.ts:125-126 + src/platform/keymaps/intellij-windows.ts:126-127",
+      "notes": "no menu keys@src/platform/locales/en.json | ACTIONS T:\"Move Caret to Code Block Start with Selection\"/\"…End with Selection\", cat:Code, when TEXT_WHEN, via multi-line text() @src/editor/core/actions.ts:747,753."
+    },
+    {
+      "area": "Code",
+      "item": "editor.contextInfo = \"Context Info\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⇧Q | win Alt+Q | rawM [Ctrl+Shift+Q] rawW [Alt+Q]",
+      "source": "src/platform/keymaps/intellij-macos.ts:127 + src/platform/keymaps/intellij-windows.ts:128",
+      "notes": "menu.editor.contextInfo@src/platform/locales/en.json:462 | ACTION T:\"Context Info\", cat:View, when TEXT_WHEN, keywords \"enclosing method\",\"enclosing class\",\"where am I\" @src/editor/core/actions.ts:761."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "navigate.customRegion = \"Custom Folding…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘. | win Ctrl+Alt+. | rawM [Meta+Alt+.] rawW [Ctrl+Alt+.]",
+      "source": "src/platform/keymaps/intellij-macos.ts:128 + src/platform/keymaps/intellij-windows.ts:129",
+      "notes": "menu.navigate.customRegion@src/platform/locales/en.json:430 | ACTION T:\"Custom Folding…\", cat:Navigate, when TEXT_WHEN, keywords region/editor-fold/go to region @src/editor/core/actions.ts:765 (id prefix navigate.* but sits in the Code block of the file)."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.expandToLevel1…5 (5 entries)",
+      "kind": "chord",
+      "shortcut": "mac ⌘* 1 … ⌘* 5 | win Ctrl+*, 1 … Ctrl+*, 5 | rawM [Meta+* N] rawW [Ctrl+* N]",
+      "source": "src/platform/keymaps/intellij-macos.ts:129-133 + src/platform/keymaps/intellij-windows.ts:130-134",
+      "notes": "DYNAMIC LABELS: menu.code.expandToLevelN@src/platform/locales/en.json:452,454,456,458,460 — all render as just \"1\"…\"5\" (submenu \"Expand to Level\" @en.json:450). Actions built as id `code.expandToLevel${level}` with titles \"Expand to Level N\" from FOLD_LEVELS @src/editor/core/actions.ts:371-377 -> registered @:770 (cat:Folding, when TEXT_WHEN, keywords unfold/fold level). Raw binding is a 2-stroke chord: Mod+* then digit."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.expandAllToLevel1…5 (5 entries)",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘* 1 … ⇧⌘* 5 | win Ctrl+Shift+*, 1 … | rawM [Meta+Shift+* N] rawW [Ctrl+Shift+* N]",
+      "source": "src/platform/keymaps/intellij-macos.ts:134-138 + src/platform/keymaps/intellij-windows.ts:135-139",
+      "notes": "DYNAMIC LABELS: menu.code.expandAllToLevelN@src/platform/locales/en.json:453,455,457,459,461 = \"1\"…\"5\" (submenu \"Expand All to Level\" @en.json:451). Actions id `code.expandAllToLevel${level}`, titles \"Expand All to Level N\" @src/editor/core/actions.ts:774 (FOLD_LEVELS @:371-377)."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.collapseBlock = \"Fold Code Block\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘. | win Ctrl+Shift+. | rawM [Meta+Shift+.] rawW [Ctrl+Shift+.]",
+      "source": "src/platform/keymaps/intellij-macos.ts:139 + src/platform/keymaps/intellij-windows.ts:140",
+      "notes": "menu.code.collapseBlock@src/platform/locales/en.json:438 | ACTION T:\"Fold Code Block\", cat:Folding, when TEXT_WHEN, keywords fold @src/editor/core/actions.ts:779."
+    },
+    {
+      "area": "Code",
+      "item": "code.autoIndentLines = \"Auto-Indent Lines\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌥I == win Ctrl+Alt+I [Ctrl+Alt+I]",
+      "source": "src/platform/keymaps/intellij-macos.ts:140 + src/platform/keymaps/intellij-windows.ts:141",
+      "notes": "menu.code.autoIndentLines@src/platform/locales/en.json:433 | ACTION T:\"Auto-Indent Lines\", cat:Code, when TEXT_WHEN, keywords reindent/fix indentation @src/editor/core/actions.ts:780."
+    },
+    {
+      "area": "Code",
+      "item": "analyze.inspectFile = \"Inspect Current File\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧I == win Alt+Shift+I [Alt+Shift+I]",
+      "source": "src/platform/keymaps/intellij-macos.ts:141 + src/platform/keymaps/intellij-windows.ts:142",
+      "notes": "menu.analyze.inspectFile@src/platform/locales/en.json:439 | DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "code.showErrorDescription = \"Error Description\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘F1 | win Ctrl+F1 | rawM [Meta+F1] rawW [Ctrl+F1]",
+      "source": "src/platform/keymaps/intellij-macos.ts:142 + src/platform/keymaps/intellij-windows.ts:143",
+      "notes": "menu.code.showErrorDescription@src/platform/locales/en.json:431 | DEAD."
+    },
+    {
+      "area": "Code",
+      "item": "navigate.nextHighlightedUsage / prevHighlightedUsage",
+      "kind": "chord",
+      "shortcut": "both: ⌃⌥↓ , ⌃⌥↑ / Ctrl+Alt+Down , Ctrl+Alt+Up | raw both [Ctrl+Alt+Down] [Ctrl+Alt+Up]",
+      "source": "src/platform/keymaps/intellij-macos.ts:143-144 + src/platform/keymaps/intellij-windows.ts:145-146",
+      "notes": "no menu keys@src/platform/locales/en.json | DEAD. Listed AFTER navigate.next/prevOccurrence (same raw keys) so they would win in a text editor if registered (comments M:144/W:144; order ideaParity.test.ts:105)."
+    },
+    {
+      "area": "Code",
+      "item": "editor.cloneCaretAbove / cloneCaretBelow (double-modifier + held key)",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌥↑ , ⌥⌥↓ | win Ctrl, Ctrl+Up / Ctrl, Ctrl+Down | rawM [Alt Alt+Up / Alt Alt+Down] rawW [Ctrl Ctrl+Up / Ctrl Ctrl+Down]",
+      "source": "src/platform/keymaps/intellij-macos.ts:146-147 + src/platform/keymaps/intellij-windows.ts:148-149",
+      "notes": "no menu keys@src/platform/locales/en.json | ACTIONS T:\"Clone Caret Above\"/\"Below\", cat:Editor Actions, when TEXT_WHEN @src/editor/core/actions.ts:791,792. Gesture: second press held while the key is pressed fires (runHeldGesture @keymap.ts:518-536); file comment M:145/W:147 explains the platform difference."
+    },
+    {
+      "area": "Code",
+      "item": "editor.matchBrace = \"Move Caret to Matching Brace\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌃M | win Ctrl+Shift+M | rawM [Ctrl+M] rawW [Ctrl+Shift+M]",
+      "source": "src/platform/keymaps/intellij-macos.ts:148 + src/platform/keymaps/intellij-windows.ts:150",
+      "notes": "ACTION T:\"Move Caret to Matching Brace\", cat:Editor Actions, when TEXT_WHEN, keyWhen:\"editorTextFocus\" @src/editor/core/actions.ts:793-797 (comment: \"⌃M is Show Commit Message History in the commit window\"). macOS Ctrl+M collides with vcs.showMessageHistory (M:301, live, keyWhen IN_COMMIT_WINDOW, listed later and wins in the Commit window)."
+    },
+    {
+      "area": "Code",
+      "item": "editor.toggleInsertState = \"Toggle Insert/Overwrite\"",
+      "kind": "chord",
+      "shortcut": "mac Insert == win Insert [Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:149 + src/platform/keymaps/intellij-windows.ts:151",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Toggle Insert/Overwrite\", cat:Editor Actions, when TEXT_WHEN, toggled(isOverwrite), keywords overwrite mode/overtype @src/editor/core/actions.ts:798-805."
+    },
+    {
+      "area": "Code",
+      "item": "code.joinLines = \"Join Lines\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⇧J == win Ctrl+Shift+J [Ctrl+Shift+J]",
+      "source": "src/platform/keymaps/intellij-macos.ts:150 + src/platform/keymaps/intellij-windows.ts:152",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Join Lines\", cat:Edit, when TEXT_WHEN @src/editor/core/actions.ts:806."
+    },
+    {
+      "area": "Code",
+      "item": "code.toggleCase = \"Toggle Case\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘U | win Ctrl+Shift+U | rawM [Meta+Shift+U] rawW [Ctrl+Shift+U]",
+      "source": "src/platform/keymaps/intellij-macos.ts:151 + src/platform/keymaps/intellij-windows.ts:153",
+      "notes": "no menu key@src/platform/locales/en.json | ACTION T:\"Toggle Case\", cat:Edit, when TEXT_WHEN, keywords upper/lower @src/editor/core/actions.ts:807."
+    },
+    {
+      "area": "Code",
+      "item": "code.pasteFromHistory = \"Paste from History…\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘V | win Ctrl+Shift+V | rawM [Meta+Shift+V] rawW [Ctrl+Shift+V]",
+      "source": "src/platform/keymaps/intellij-macos.ts:152 + src/platform/keymaps/intellij-windows.ts:154",
+      "notes": "menu.code.pasteFromHistory@src/platform/locales/en.json:159 | ACTION T:\"Paste from History…\", cat:Edit, when TEXT_WHEN, keywords clipboard/paste multiple @src/editor/core/actions.ts:812. Opens the Paste History popup whose own actions are editor.pasteHistory.* (M:413-414)."
+    },
+    {
+      "area": "Code",
+      "item": "code.sortLines = \"Sort Lines\"",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([])",
+      "source": "src/platform/keymaps/intellij-macos.ts:153 + src/platform/keymaps/intellij-windows.ts:155",
+      "notes": "menu.code.sortLines@src/platform/locales/en.json:164 | ACTION T:\"Sort Lines\", cat:Edit, when TEXT_WHEN @src/editor/core/actions.ts:816. Deliberately unbound in both presets."
+    },
+    {
+      "area": "Code",
+      "item": "code.reverseLines = \"Reverse Lines\"",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([])",
+      "source": "src/platform/keymaps/intellij-macos.ts:154 + src/platform/keymaps/intellij-windows.ts:156",
+      "notes": "menu.code.reverseLines@src/platform/locales/en.json:165 | ACTION T:\"Reverse Lines\", cat:Edit, when TEXT_WHEN @src/editor/core/actions.ts:817."
+    },
+    {
+      "area": "Code",
+      "item": "code.unwrap = \"Unwrap/Remove…\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘⌦ | win Ctrl+Shift+Delete | rawM [Meta+Shift+Delete] rawW [Ctrl+Shift+Delete]",
+      "source": "src/platform/keymaps/intellij-macos.ts:155 + src/platform/keymaps/intellij-windows.ts:157",
+      "notes": "menu.code.unwrap@src/platform/locales/en.json:134 | ACTION T:\"Unwrap/Remove…\", cat:Code, when TEXT_WHEN, keywords unwrap/remove if @src/editor/core/actions.ts:818; popup title \"Choose the Statement to Unwrap/Remove\" @src/editor/core/extras.ts:85."
+    },
+    {
+      "area": "Code (Folding)",
+      "item": "code.foldSelection = \"Fold Selection / Remove Region\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘. | win Ctrl+. | rawM [Meta+.] rawW [Ctrl+.]",
+      "source": "src/platform/keymaps/intellij-macos.ts:156 + src/platform/keymaps/intellij-windows.ts:158",
+      "notes": "menu.code.foldSelection@src/platform/locales/en.json:195 | ACTION T:\"Fold Selection / Remove Region\", cat:Folding, when TEXT_WHEN @src/editor/core/actions.ts:821."
+    },
+    {
+      "area": "Edit",
+      "item": "editor.toggleColumnSelection = \"Column Selection Mode\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘8 | win Alt+Shift+Insert | rawM [Meta+Shift+8] rawW [Alt+Shift+Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:157 + src/platform/keymaps/intellij-windows.ts:159",
+      "notes": "menu.editor.toggleColumnSelection@src/platform/locales/en.json:166 | ACTION T:\"Column Selection Mode\", cat:Edit, when:\"textEditorActive\", toggled(isColumnMode), keywords block/rectangular selection @src/editor/core/actions.ts:823-833. Windows Shift+Insert also = project.paste (W:212) — toggleColumnSelection listed earlier (159<212) so it wins unless projectViewFocus."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.thisMenu = \"Refactor This…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃T | win Ctrl+Alt+Shift+T | rawM [Ctrl+T] rawW [Ctrl+Alt+Shift+T]",
+      "source": "src/platform/keymaps/intellij-macos.ts:160 + src/platform/keymaps/intellij-windows.ts:162",
+      "notes": "menu.refactor.thisMenu@src/platform/locales/en.json:261 | DEAD (only referenced as a context-menu item @src/editor/core/controller.ts:795)."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.rename = \"Rename…\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧F6 == win Shift+F6 [Shift+F6]",
+      "source": "src/platform/keymaps/intellij-macos.ts:161 + src/platform/keymaps/intellij-windows.ts:163",
+      "notes": "menu.refactor.rename@src/platform/locales/en.json:259 | DEAD. Shift+F6 shared with project.rename (M:205 W:206, live), vcs.changelist.edit (M:317 W:315, live, keyWhen IN_COMMIT) and db.rename (M:384 W:382, DEAD); collision family accepted @keymaps/eclipse.test.ts:55."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.changeSignature = \"Change Signature…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘F6 | win Ctrl+F6 | rawM [Meta+F6] rawW [Ctrl+F6]",
+      "source": "src/platform/keymaps/intellij-macos.ts:162 + src/platform/keymaps/intellij-windows.ts:164",
+      "notes": "menu.refactor.changeSignature@src/platform/locales/en.json:249 | DEAD (shares with db.modifyTable M:387 W:385, DEAD)."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.extractVariable = \"Introduce Variable…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘V | win Ctrl+Alt+V | rawM [Meta+Alt+V] rawW [Ctrl+Alt+V]",
+      "source": "src/platform/keymaps/intellij-macos.ts:163 + src/platform/keymaps/intellij-windows.ts:165",
+      "notes": "menu.refactor.extractVariable@src/platform/locales/en.json:254 | DEAD."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.extractMethod = \"Extract Method…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘M | win Ctrl+Alt+M | rawM [Meta+Alt+M] rawW [Ctrl+Alt+M]",
+      "source": "src/platform/keymaps/intellij-macos.ts:164 + src/platform/keymaps/intellij-windows.ts:166",
+      "notes": "menu.refactor.extractMethod@src/platform/locales/en.json:252 | DEAD."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.extractConstant = \"Introduce Constant…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘C | win Ctrl+Alt+C | rawM [Meta+Alt+C] rawW [Ctrl+Alt+C]",
+      "source": "src/platform/keymaps/intellij-macos.ts:165 + src/platform/keymaps/intellij-windows.ts:167",
+      "notes": "menu.refactor.extractConstant@src/platform/locales/en.json:250 | DEAD."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.extractField = \"Introduce Field…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘F | win Ctrl+Alt+F | rawM [Meta+Alt+F] rawW [Ctrl+Alt+F]",
+      "source": "src/platform/keymaps/intellij-macos.ts:166 + src/platform/keymaps/intellij-windows.ts:168",
+      "notes": "menu.refactor.extractField@src/platform/locales/en.json:251 | DEAD."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.extractParameter = \"Introduce Parameter…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘P | win Ctrl+Alt+P | rawM [Meta+Alt+P] rawW [Ctrl+Alt+P]",
+      "source": "src/platform/keymaps/intellij-macos.ts:167 + src/platform/keymaps/intellij-windows.ts:169",
+      "notes": "menu.refactor.extractParameter@src/platform/locales/en.json:253 | DEAD."
+    },
+    {
+      "area": "Refactor/Git",
+      "item": "vcs.newBranch = \"New Branch…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘N | win Ctrl+Alt+N | rawM [Meta+Alt+N] rawW [Ctrl+Alt+N]",
+      "source": "src/platform/keymaps/intellij-macos.ts:170 + src/platform/keymaps/intellij-windows.ts:171",
+      "notes": "menu.vcs.newBranch@src/platform/locales/en.json:297 | ACTION T:\"New Branch…\", cat:Git, when VCS=\"vcsAvailable\" @src/features/vcs/actions.tsx:56 -> registration @:446, icon:plus. FILE COMMENT M:168-169: \"Git.CreateNewBranch shares Inline's key in IDEA. Listed first, so Inline wins in a text editor; New Branch runs where Inline is disabled (tool windows) and in the Branches popup.\" (Inline is DEAD here, so New Branch owns it.)"
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.inline = \"Inline…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘N | win Ctrl+Alt+N | rawM [Meta+Alt+N] rawW [Ctrl+Alt+N]",
+      "source": "src/platform/keymaps/intellij-macos.ts:171 + src/platform/keymaps/intellij-windows.ts:172",
+      "notes": "menu.refactor.inline@src/platform/locales/en.json:255 | DEAD. Listed after vcs.newBranch so it would win; parity ideaParity.test.ts:26,109."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.move = \"Move…\"",
+      "kind": "chord",
+      "shortcut": "mac F6 == win F6 [F6]",
+      "source": "src/platform/keymaps/intellij-macos.ts:172 + src/platform/keymaps/intellij-windows.ts:173",
+      "notes": "menu.refactor.move@src/platform/locales/en.json:256 | DEAD; shared with project.move (M:206 W:207, live)."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.safeDelete = \"Safe Delete…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘⌦ | win Alt+Delete | rawM [Meta+Delete] rawW [Alt+Delete]",
+      "source": "src/platform/keymaps/intellij-macos.ts:173 + src/platform/keymaps/intellij-windows.ts:174",
+      "notes": "menu.refactor.safeDelete@src/platform/locales/en.json:260 | DEAD."
+    },
+    {
+      "area": "Refactor",
+      "item": "refactor.pullMembersUp = \"Pull Members Up…\" / refactor.pushMembersDown = \"Push Members Down…\"",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([])",
+      "source": "src/platform/keymaps/intellij-macos.ts:174-175 + src/platform/keymaps/intellij-windows.ts:175-176",
+      "notes": "menu.refactor.pullMembersUp@src/platform/locales/en.json:257, menu.refactor.pushMembersDown@en.json:258 | both DEAD and unbound (IDEA also leaves them unbound; windows file header comment lines 1-5)."
+    },
+    {
+      "area": "File / editor tabs",
+      "item": "file.save = \"Save All\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘S | win Ctrl+S | rawM [Meta+S] rawW [Ctrl+S]",
+      "source": "src/platform/keymaps/intellij-macos.ts:178 + src/platform/keymaps/intellij-windows.ts:179",
+      "notes": "menu.file.save@src/platform/locales/en.json:183 | ACTION T:\"Save All\", cat:File @src/editor/core/actions.ts:1170. IPC: commands.docSaveAll -> doc_save_all @src-tauri/src/commands/doc.rs:58; doc_save @doc.rs:52."
+    },
+    {
+      "area": "File",
+      "item": "file.settings = \"Settings…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘, | win Ctrl+Alt+S | rawM [Meta+,] rawW [Ctrl+Alt+S]",
+      "source": "src/platform/keymaps/intellij-macos.ts:179 + src/platform/keymaps/intellij-windows.ts:180",
+      "notes": "menu.file.settings@src/platform/locales/en.json:185 | ACTION T:\"Settings…\", cat:File, icon:settings, keywords preferences/options/configure @src/features/settings/index.ts:56 -> opens Settings (window via commands.windowOpenSettings = window_open_settings @src-tauri/src/commands/window.rs:67, else dialog). executeAction(\"file.settings\", \"keymap\") opens this page directly @src/features/settings/index.ts:10."
+    },
+    {
+      "area": "File",
+      "item": "file.projectStructure = \"Project Structure…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘; | win Ctrl+Alt+Shift+S | rawM [Meta+;] rawW [Ctrl+Alt+Shift+S]",
+      "source": "src/platform/keymaps/intellij-macos.ts:180 + src/platform/keymaps/intellij-windows.ts:181",
+      "notes": "menu.file.projectStructure@src/platform/locales/en.json:184 | ACTION T:\"Project Structure…\", cat:File, icon:folder @src/features/settings/index.ts:116 (title also present in src/platform/locales/text/en.json:64)."
+    },
+    {
+      "area": "File",
+      "item": "file.openProject = \"Open…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧⌘O | win UNBOUND | rawM [Meta+Shift+Alt+O] rawW []",
+      "source": "src/platform/keymaps/intellij-macos.ts:181 + src/platform/keymaps/intellij-windows.ts:182",
+      "notes": "menu.file.openProject@src/platform/locales/en.json:182 | ACTION T:\"Open…\", cat:File, icon:folder-open @src/workbench/shellActions.ts:57. Windows preset deliberately leaves [] (IDEA on Windows has no default; header comment of the windows file lines 1-5)."
+    },
+    {
+      "area": "File",
+      "item": "file.newScratchFile = \"New Scratch File…\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘N | win Ctrl+Alt+Shift+Insert | rawM [Meta+Shift+N] rawW [Ctrl+Alt+Shift+Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:182 + src/platform/keymaps/intellij-windows.ts:183",
+      "notes": "menu.file.newScratchFile@src/platform/locales/en.json:180 | DEAD (no scratch files in this build)."
+    },
+    {
+      "area": "Window / editor tabs",
+      "item": "editor.closeTab = \"Close Tab\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘W | win Ctrl+F4 | rawM [Meta+W] rawW [Ctrl+F4]",
+      "source": "src/platform/keymaps/intellij-macos.ts:183 + src/platform/keymaps/intellij-windows.ts:184",
+      "notes": "menu.editor.closeTab@src/platform/locales/en.json:421 | ACTION T:\"Close Tab\", cat:Window, when:\"(editorTabsOpen || editorSplit) && !toolWindowFocus\", icon:close @src/editor/core/actions.ts:1004. Shares ⌘W/Ctrl+F4 with toolwindow.closeContent (M:184 W:185, live, when toolWindowFocus && !popupOpen) — listed later so it wins inside tool windows (accepted collision eclipse.test.ts:58)."
+    },
+    {
+      "area": "Window / editor tabs",
+      "item": "toolwindow.closeContent = \"Close Active Tab\" (Action.title \"Close Tool Window Tab\")",
+      "kind": "chord",
+      "shortcut": "mac ⌘W , ⌃⇧F4 | win Ctrl+F4 , Ctrl+Shift+F4 | rawM [Meta+W Ctrl+Shift+F4] rawW [Ctrl+F4 Ctrl+Shift+F4]",
+      "source": "src/platform/keymaps/intellij-macos.ts:184 + src/platform/keymaps/intellij-windows.ts:185",
+      "notes": "menu.toolwindow.closeContent@src/platform/locales/en.json:414 | ACTION T:\"Close Tool Window Tab\", cat:Window, when:\"toolWindowFocus && !popupOpen\" @src/workbench/toolwindows/actions.ts:200-209 (closes the selected content tab, else hides the window)."
+    },
+    {
+      "area": "Window / editor tabs",
+      "item": "editor.reopenClosedTab = \"Reopen Closed Tab\"",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([])",
+      "source": "src/platform/keymaps/intellij-macos.ts:185 + src/platform/keymaps/intellij-windows.ts:186",
+      "notes": "menu.editor.reopenClosedTab@src/platform/locales/en.json:424 | ACTION T:\"Reopen Closed Tab\", cat:Window @src/editor/core/actions.ts:1044. Intentional: ⇧⌘T belongs to Go to Test here (keymaps/navExtras.test.ts:6-11); the VS Code preset binds it (keymaps/vscode-macos.ts:12)."
+    },
+    {
+      "area": "File",
+      "item": "file.toggleReadOnly = \"Make File Read-only / Writable\" (Action.title \"Toggle Read-only Attribute\")",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([])",
+      "source": "src/platform/keymaps/intellij-macos.ts:186 + src/platform/keymaps/intellij-windows.ts:187",
+      "notes": "menu.file.toggleReadOnly@src/platform/locales/en.json:175 | ACTION T:\"Toggle Read-only Attribute\", cat:File, when:\"textEditorActive\", keywords make file writable/read-only/lock @src/editor/core/actions.ts:895. IPC: fs_set_writable @src-tauri/src/commands/fs.rs:76."
+    },
+    {
+      "area": "Window / editor tabs",
+      "item": "editor.nextTab = \"Select Next Tab\" / editor.prevTab = \"Select Previous Tab\"",
+      "kind": "chord",
+      "shortcut": "Next: mac ⌃→ , ⇧⌘] | win Alt+Right | rawM [Ctrl+Right Meta+Shift+]] rawW [Alt+Right]; Prev: mac ⌃← , ⇧⌘[ | win Alt+Left | rawM [Ctrl+Left Meta+Shift+[] rawW [Alt+Left]",
+      "source": "src/platform/keymaps/intellij-macos.ts:187-188 + src/platform/keymaps/intellij-windows.ts:188-189",
+      "notes": "menu.editor.nextTab@src/platform/locales/en.json:418, menu.editor.prevTab@en.json:419 | ACTIONS cat:Window, when TABS_WHEN=\"editorTabsOpen && !toolWindowFocus\" @src/editor/core/actions.ts:95 -> registrations @:1049,1051. macOS Ctrl+Right also = editor.inlineCompletion.acceptWord (M:80, DEAD, earlier) — acceptWord listed first so the editor wins while typing."
+    },
+    {
+      "area": "Window / editor tabs",
+      "item": "editor.splitRight = \"Split Right\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘\\ | win UNBOUND | rawM [Meta+\\] rawW []",
+      "source": "src/platform/keymaps/intellij-macos.ts:189 + src/platform/keymaps/intellij-windows.ts:190",
+      "notes": "menu.editor.splitRight@src/platform/locales/en.json:168 | ACTION T:\"Split Right\", cat:Window, when:\"editorTabsOpen\", icon:split @src/editor/core/actions.ts:1058 (unbound on Windows, as in IDEA)."
+    },
+    {
+      "area": "Window / editor tabs",
+      "item": "editor.nextSplitter = \"Go to Next Splitter\" / editor.prevSplitter = \"Go to Previous Splitter\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇥ , ⌥⇧⇥ | win Alt+Tab , Alt+Shift+Tab | raw both [Alt+Tab] [Alt+Shift+Tab]",
+      "source": "src/platform/keymaps/intellij-macos.ts:190-191 + src/platform/keymaps/intellij-windows.ts:191-192",
+      "notes": "menu.editor.nextSplitter@src/platform/locales/en.json:448, prevSplitter@en.json:449 | ACTIONS cat:Window, when:\"editorSplit\" @src/editor/core/actions.ts:1074,1082. NOTE navigate.switcher (Ctrl+Tab, M:15 W:16, DEAD) uses Ctrl not Alt, so no clash."
+    },
+    {
+      "area": "Window",
+      "item": "window.toggleFullScreen = \"Toggle Full Screen\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌘F | win UNBOUND | rawM [Meta+Ctrl+F] rawW []",
+      "source": "src/platform/keymaps/intellij-macos.ts:192 + src/platform/keymaps/intellij-windows.ts:193",
+      "notes": "menu.window.toggleFullScreen@src/platform/locales/en.json:328 | ACTION dynamic title t(\"app.action.toggleFullScreen\") -> \"Toggle Full Screen\" = key app.action.toggleFullScreen@en.json:21 @src/features/app/windows.ts:469, icon:maximize. IPC window_toggle_fullscreen @src-tauri/src/commands/window.rs:113. Whitelisted while a project is opening @src/platform/actions.ts:126-133."
+    },
+    {
+      "area": "Window",
+      "item": "window.nextTab / window.previousTab (no menu keys)",
+      "kind": "chord",
+      "shortcut": "Next: mac ⌥⌘⇟ | win Ctrl+Alt+PageDown | rawM [Meta+Alt+PageDown] rawW [Ctrl+Alt+PageDown]; Prev: mac ⌥⌘⇞ | win Ctrl+Alt+PageUp | rawM [Meta+Alt+PageUp] rawW [Ctrl+Alt+PageUp]",
+      "source": "src/platform/keymaps/intellij-macos.ts:193-194 + src/platform/keymaps/intellij-windows.ts:194-195",
+      "notes": "ACTIONS T:\"Next Project Tab\"/\"Previous Project Tab\", when:\"windowGrouped\" @src/features/app/windows.ts:363,370. IPC: commands.windowGroupCurrent = window_group_current @src-tauri/src/commands/window_group.rs:7 (+ merge/select/detach/close/close_tabs/cancel_close/reorder/restore :13-68)."
+    },
+    {
+      "area": "Window",
+      "item": "window.next = \"Next Project Window\" / window.previous = \"Previous Project Window\"",
+      "kind": "chord",
+      "shortcut": "Next: mac ⌥⌘` | win Ctrl+Alt+] | rawM [Meta+Alt+`] rawW [Ctrl+Alt+]]; Prev: mac ⌥⇧⌘` | win Ctrl+Alt+[ | rawM [Meta+Alt+Shift+`] rawW [Ctrl+Alt+[]",
+      "source": "src/platform/keymaps/intellij-macos.ts:195-196 + src/platform/keymaps/intellij-windows.ts:196-197",
+      "notes": "menu.window.next@src/platform/locales/en.json:326, menu.window.previous@en.json:327 | ACTIONS use dynamic titles t(\"app.action.nextWindow\")/t(\"app.action.previousWindow\") @src/features/app/windows.ts:457,463 resolving to the same strings @en.json:24,27. Both whitelisted during project opening @src/platform/actions.ts:129. macOS comment ideaParity.test.ts:20: ⇧⌘` removed from Git.Branches on macOS because it cycles windows there. IPC window_cycle @src-tauri/src/commands/window.rs:107."
+    },
+    {
+      "area": "File",
+      "item": "file.reloadFromDisk = \"Reload from Disk\" (no menu key; menu.file.reloadAllFromDisk@en.json:334 is a different id)",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘Y | win Ctrl+Alt+Y | rawM [Meta+Alt+Y] rawW [Ctrl+Alt+Y]",
+      "source": "src/platform/keymaps/intellij-macos.ts:197 + src/platform/keymaps/intellij-windows.ts:198",
+      "notes": "ACTION T:\"Reload from Disk\", cat:File, when:\"projectOpen\", icon:refresh, keywords synchronize/refresh/revert @src/editor/core/actions.ts:835-851. IPC doc_sync_from_disk @src-tauri/src/commands/doc.rs:64. Listed BEFORE project.reloadFromDisk (M:218 W:219) which wins in the project view (file comment M:217; order ideaParity.test.ts:99)."
+    },
+    {
+      "area": "Edit",
+      "item": "editor.copyPath = \"Copy Path\" (Action.title \"Absolute Path\")",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([])",
+      "source": "src/platform/keymaps/intellij-macos.ts:199 + src/platform/keymaps/intellij-windows.ts:200",
+      "notes": "menu.editor.copyPath@src/platform/locales/en.json:163 | ACTION T:\"Absolute Path\", cat:Edit, when:\"textEditorActive\", keyWhen:\"editorFocus || !toolWindowFocus\", icon:copy @src/editor/core/actions.ts:1133. Intentionally unbound (file comment M:198/W:199: \"Before the project view's ⇧⌘C (Copy Absolute Path), which wins there\")."
+    },
+    {
+      "area": "Edit",
+      "item": "editor.copyPathReference = \"Copy Path/Reference…\" (no menu key; tx catalog)",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘C | win Ctrl+Shift+C | rawM [Meta+Shift+C] rawW [Ctrl+Shift+C]",
+      "source": "src/platform/keymaps/intellij-macos.ts:200 + src/platform/keymaps/intellij-windows.ts:201",
+      "notes": "no menu.editor.copyPathReference key@en.json; title IS a text-catalog key src/platform/locales/text/en.json:87 | ACTION cat:Edit, when:\"textEditorActive\", keyWhen:\"editorFocus || !toolWindowFocus\", icon:copy @src/editor/core/actions.ts:1146. Opens the flavour popup @:502-515 whose items carry ids project.copyAbsolutePath (\"Absolute Path\"@text/en.json:100), project.copyFileName (\"File Name\":98), project.copyRelativePath (\"Path From Content Root\":86), project.copySourceRootPath (\"Copy Path From Source Root\":82), editor.copyPathWithLineNumber (\"Path with line number\":92) + editor.copyReference (\"Reference\":99, disabled label \"Resolving reference…\":90). Order vs project.copyAbsolutePath ideaParity.test.ts:98."
+    },
+    {
+      "area": "Project view",
+      "item": "project.newFile = \"New File\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac ⌘N | win Alt+Insert | rawM [Meta+N] rawW [Alt+Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:203 + src/platform/keymaps/intellij-windows.ts:204",
+      "notes": "ACTION T:\"New File\", cat:File, when OPEN=\"projectOpen\" @src/features/project-tree/actions.ts:51 -> @:230, icon:file. Shares ⌘N with code.generate (M:402, DEAD, listed last), github.createPullRequest (M:372, live), db.new (M:369, DEAD), services.addService (M:370, DEAD) — the GitHub one is later so it wins in the Pull Requests window."
+    },
+    {
+      "area": "Project view",
+      "item": "project.newInThisDirectory = \"New in This Directory…\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌥N | win Ctrl+Alt+Insert | rawM [Ctrl+Alt+N] rawW [Ctrl+Alt+Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:204 + src/platform/keymaps/intellij-windows.ts:205",
+      "notes": "ACTION T:\"New in This Directory…\", cat:File, when OPEN, icon:plus @src/features/project-tree/actions.ts:248."
+    },
+    {
+      "area": "Project view",
+      "item": "project.rename = \"Rename File…\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac ⇧F6 == win Shift+F6 [Shift+F6]",
+      "source": "src/platform/keymaps/intellij-macos.ts:205 + src/platform/keymaps/intellij-windows.ts:206",
+      "notes": "ACTION T:\"Rename File…\", cat:Project View, when OPEN, keyWhen FOCUS=\"projectViewFocus\", icon:edit @src/features/project-tree/actions.ts:292."
+    },
+    {
+      "area": "Project view",
+      "item": "project.move = \"Move File…\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac F6 == win F6 [F6]",
+      "source": "src/platform/keymaps/intellij-macos.ts:206 + src/platform/keymaps/intellij-windows.ts:207",
+      "notes": "ACTION T:\"Move File…\", cat:Project View, when FOCUS=\"projectViewFocus\" @src/features/project-tree/actions.ts:315."
+    },
+    {
+      "area": "Project view",
+      "item": "project.delete = \"Delete…\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac ⌦ , ⌫ , ⌘⌫ | win Delete | rawM [Delete Backspace Meta+Backspace] rawW [Delete]",
+      "source": "src/platform/keymaps/intellij-macos.ts:207 + src/platform/keymaps/intellij-windows.ts:208",
+      "notes": "ACTION T:\"Delete…\", cat:Project View, when FOCUS, keyWhen:\"!popupOpen\" (not while speed search owns ⌫ — comment :340), icon:trash, keywords remove/trash @src/features/project-tree/actions.ts:335. Bare Delete/Backspace only fire outside plain text fields (keymap.ts:556). Parity ideaParity.test.ts:31."
+    },
+    {
+      "area": "Project view",
+      "item": "project.copyElement = \"Copy…\"",
+      "kind": "chord",
+      "shortcut": "mac F5 == win F5 [F5]",
+      "source": "src/platform/keymaps/intellij-macos.ts:208 + src/platform/keymaps/intellij-windows.ts:209",
+      "notes": "menu.project.copyElement@src/platform/locales/en.json:440 | ACTION T:\"Copy…\", cat:Project View, when OPEN, keyWhen \"projectViewFocus || editorFocus\" (@:352), icon:copy @src/features/project-tree/actions.ts:347. IDEA F5 = CopyElement (comment :346)."
+    },
+    {
+      "area": "Project view",
+      "item": "project.copy / project.cut / project.paste (menu: none)",
+      "kind": "chord",
+      "shortcut": "copy mac ⌘C | win Ctrl+C , Ctrl+Insert [Meta+C | Ctrl+C Ctrl+Insert]; cut mac ⌘X | win Ctrl+X , Shift+Delete [Meta+X | Ctrl+X Shift+Delete]; paste mac ⌘V | win Ctrl+V , Shift+Insert [Meta+V | Ctrl+V Shift+Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:209-211 + src/platform/keymaps/intellij-windows.ts:210-212",
+      "notes": "ACTIONS T:\"Copy\"/\"Cut\"/\"Paste\", cat:Project View, when FOCUS=\"projectViewFocus\" @src/features/project-tree/actions.ts:372,373,374. Parity ideaParity.test.ts:44-46. Windows Shift+Insert also collides with editor.toggleColumnSelection (W:159, listed earlier)."
+    },
+    {
+      "area": "Project view",
+      "item": "project.copyAbsolutePath (no menu key; Action.title \"Copy Absolute Path\")",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘C | win Ctrl+Shift+C | rawM [Meta+Shift+C] rawW [Ctrl+Shift+C]",
+      "source": "src/platform/keymaps/intellij-macos.ts:212 + src/platform/keymaps/intellij-windows.ts:213",
+      "notes": "ACTION via copyPath factory @src/features/project-tree/actions.ts:156-164 -> call :386: T:\"Copy Absolute Path\", cat:Project View, when:\"projectOpen || textEditorActive\", keyWhen FOCUS=\"projectViewFocus\", keywords path/clipboard. Sibling ids from the same factory: project.copyRelativePath :387 \"Copy Path From Content Root\", project.copyFileName :388 \"Copy File Name\", project.copySourceRootPath :389 \"Copy Path From Source Root\" (none of them bound in these presets). Hard-coded context-menu hint \"project.copyAbsolutePath\":\"Meta+Shift+C\" @src/features/project-tree/contextMenu.ts:43."
+    },
+    {
+      "area": "Project view",
+      "item": "project.open = \"Jump to Source\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac F4 , ⌘↓ | win F4 | rawM [F4 Meta+Down] rawW [F4]",
+      "source": "src/platform/keymaps/intellij-macos.ts:213 + src/platform/keymaps/intellij-windows.ts:214",
+      "notes": "ACTION T:\"Jump to Source\", cat:Project View, when FOCUS @src/features/project-tree/actions.ts:285. Shares F4 with debug.jumpToSource (M:290 W:284, DEAD), diff.jumpToSource (M:329 W:327, live, when diffEditorFocus, later) and db.editData (M:381 W:379, DEAD). Parity ideaParity.test.ts:30."
+    },
+    {
+      "area": "Project view",
+      "item": "project.findUsages = \"Find Usages of File\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac ⌥F7 == win Alt+F7 [Alt+F7]",
+      "source": "src/platform/keymaps/intellij-macos.ts:214 + src/platform/keymaps/intellij-windows.ts:215",
+      "notes": "ACTION T:\"Find Usages of File\", cat:Project View, when FOCUS @src/features/project-tree/actions.ts:433."
+    },
+    {
+      "area": "Project view",
+      "item": "project.reformatCode = \"Reformat File\" / project.optimizeImports = \"Optimize Imports in File\"",
+      "kind": "chord",
+      "shortcut": "reformat: mac ⌥⌘L | win Ctrl+Alt+L | rawM [Meta+Alt+L] rawW [Ctrl+Alt+L]; optimize: mac ⌃⌥O == win Ctrl+Alt+O [Ctrl+Alt+O]",
+      "source": "src/platform/keymaps/intellij-macos.ts:215-216 + src/platform/keymaps/intellij-windows.ts:216-217",
+      "notes": "ACTIONS cat:Project View, when FOCUS=\"projectViewFocus\", hidden:true @src/features/project-tree/actions.ts:444,455. hidden => out of Search Everywhere and out of the Keymap tree unless bound (KeymapPage.tsx:110; actions.ts:48-49) but they remain listed here because they ARE bound. They win the shared keys over code.reformat/code.optimizeImports by being listed later (comments M:217)."
+    },
+    {
+      "area": "Project view",
+      "item": "project.reloadFromDisk = \"Reload from Disk\" (menu: none)",
+      "kind": "chord",
+      "shortcut": "mac ⌥⌘Y | win Ctrl+Alt+Y | rawM [Meta+Alt+Y] rawW [Ctrl+Alt+Y]",
+      "source": "src/platform/keymaps/intellij-macos.ts:218 + src/platform/keymaps/intellij-windows.ts:219",
+      "notes": "ACTION T:\"Reload from Disk\", cat:Project View, when OPEN, keyWhen FOCUS, icon:refresh @src/features/project-tree/actions.ts:482."
+    },
+    {
+      "area": "Project view",
+      "item": "project.expandAll = \"Expand All\" / project.collapseAll = \"Collapse All\"",
+      "kind": "chord",
+      "shortcut": "Expand: mac ⌘= | win Ctrl+= | rawM [Meta+=] rawW [Ctrl+=]; Collapse: mac ⌘- | win Ctrl+- | rawM [Meta+-] rawW [Ctrl+-]",
+      "source": "src/platform/keymaps/intellij-macos.ts:219-220 + src/platform/keymaps/intellij-windows.ts:220-221",
+      "notes": "ACTIONS cat:Project View, when OPEN, keyWhen FOCUS, icons expand-all / collapse-all @src/features/project-tree/actions.ts:492,504. Listed after code.unfold/code.fold so they win in the tree (comments M:217; order ideaParity.test.ts:100-101)."
+    },
+    {
+      "area": "Tool windows",
+      "item": "toolwindow.project = \"Project\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘1 | win Alt+1 | rawM [Meta+1] rawW [Alt+1]",
+      "source": "src/platform/keymaps/intellij-macos.ts:223 + src/platform/keymaps/intellij-windows.ts:224",
+      "notes": "menu.toolwindow.project@src/platform/locales/en.json:285 | DYNAMIC ACTION: id `toolwindow.${id}` registered per tool window @src/workbench/toolwindows/actions.ts:158-170 (cat:\"Tool Windows\", keywords tool window/show/hide, icon = contribution's icon, run activateToolWindow(id)). Contribution id \"project\" @src/features/project-tree/index.ts:173-174. Live. Only tool windows actually contributed exist in this build: project, commit, git, pullRequests (@src/features/github/index.ts:29,270-271) and notifications (@src/workbench/activate.ts:73)."
+    },
+    {
+      "area": "Tool windows",
+      "item": "toolwindow.bookmarks / find / run / debug / problems / structure / services / terminal — menu labels \"Bookmarks\",\"Find\",\"Run\",\"Debug\",\"Problems\",\"Structure\",\"Services\",\"Terminal\"",
+      "kind": "chord",
+      "shortcut": "bookmarks mac ⌘2 | win Alt+2; find ⌘3|Alt+3; run ⌘4|Alt+4; debug ⌘5|Alt+5; problems ⌘6|Alt+6; structure ⌘7|Alt+7; services ⌘8|Alt+8; terminal mac ⌥F12 == win Alt+F12 | raw Meta+N / Alt+N identical per id",
+      "source": "src/platform/keymaps/intellij-macos.ts:224-230,233 + src/platform/keymaps/intellij-windows.ts:225-231,234",
+      "notes": "menu keys@src/platform/locales/en.json:278,281,286,280,284,287,368,288 | DEAD for these ids (no such tool window contributed in this build; terminal surface removed)."
+    },
+    {
+      "area": "Tool windows",
+      "item": "toolwindow.git = \"Git\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘9 | win Alt+9 | rawM [Meta+9] rawW [Alt+9]",
+      "source": "src/platform/keymaps/intellij-macos.ts:231 + src/platform/keymaps/intellij-windows.ts:232",
+      "notes": "menu.toolwindow.git@src/platform/locales/en.json:282 | DYNAMIC ACTION via `toolwindow.${id}` @src/workbench/toolwindows/actions.ts:160; contribution id \"git\", title \"Git\", icon \"toolwindow-git\" -> toolwindows/vcs @src/features/vcs/index.ts:254-257 + src/ui/icons.tsx:177. Live."
+    },
+    {
+      "area": "Tool windows",
+      "item": "toolwindow.commit = \"Commit\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘0 | win Alt+0 | rawM [Meta+0] rawW [Alt+0]",
+      "source": "src/platform/keymaps/intellij-macos.ts:232 + src/platform/keymaps/intellij-windows.ts:233",
+      "notes": "menu.toolwindow.commit@src/platform/locales/en.json:279 | DYNAMIC ACTION @src/workbench/toolwindows/actions.ts:160; contribution id \"commit\", title \"Commit\", icon \"toolwindow-commit\" -> toolwindows/commit @src/ui/icons.tsx:176, registered @src/features/vcs/index.ts:115-123 ONLY while the non-modal commit interface is on (trackCommitWindow @:107-135; with the modal interface the action is absent and Commit… opens a dialog)."
+    },
+    {
+      "area": "Tool windows",
+      "item": "toolwindow.hideAll = \"Hide All Tool Windows\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘F12 | win Ctrl+Shift+F12 | rawM [Meta+Shift+F12] rawW [Ctrl+Shift+F12]",
+      "source": "src/platform/keymaps/intellij-macos.ts:234 + src/platform/keymaps/intellij-windows.ts:235",
+      "notes": "menu.toolwindow.hideAll@src/platform/locales/en.json:283 | ACTION T:\"Hide All Tool Windows\", cat:Window @src/workbench/toolwindows/actions.ts:181."
+    },
+    {
+      "area": "Tool windows",
+      "item": "toolwindow.maximize = \"Maximize Tool Window\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘' | win Ctrl+Shift+' | rawM [Meta+Shift+'] rawW [Ctrl+Shift+']",
+      "source": "src/platform/keymaps/intellij-macos.ts:235 + src/platform/keymaps/intellij-windows.ts:236",
+      "notes": "menu.toolwindow.maximize@src/platform/locales/en.json:413 | ACTION T:\"Maximize Tool Window\", cat:Window, when:\"toolWindowFocus\" @src/workbench/toolwindows/actions.ts:237-246 (targets focused ?? lastActive)."
+    },
+    {
+      "area": "Tool windows",
+      "item": "toolwindow.resizeLeft / resizeRight / resizeUp / resizeDown (dynamic ids)",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌥← ⌃⌥→ ⌃⌥↑ ⌃⌥↓ / win Ctrl+Alt+Shift+Left … Shift+Down | rawM [Ctrl+Alt+Left, Ctrl+Alt+Right, Ctrl+Alt+Up, Ctrl+Alt+Down] rawW [Ctrl+Alt+Shift+Left, …Right, …Up, …Down]",
+      "source": "src/platform/keymaps/intellij-macos.ts:236-239 + src/platform/keymaps/intellij-windows.ts:303-306",
+      "notes": "menu keys: resizeLeft@src/platform/locales/en.json:444 \"Stretch to Left\", resizeRight@en.json:445, resizeUp@en.json:446, resizeDown@en.json:447 | ACTIONS built by .map((dir)=>({id:`toolwindow.resize${Dir}`…})) @src/workbench/toolwindows/actions.ts:247-256 (cat:Window, when:\"toolWindowFocus\", keywords resize tool window/tool window size). NOTE the Windows file places these in the VCS block (W:302 comment: \"After Next / Previous Change: these win the shared keys in a tool window\") whereas macOS keeps them with the tool windows — file ORDER differs between presets; line numbers above are exact."
+    },
+    {
+      "area": "Tool windows",
+      "item": "layout.restoreDefault = \"Restore Default Layout\"",
+      "kind": "chord",
+      "shortcut": "mac ⇧F12 == win Shift+F12 [Shift+F12]",
+      "source": "src/platform/keymaps/intellij-macos.ts:240 + src/platform/keymaps/intellij-windows.ts:237",
+      "notes": "menu.layout.restoreDefault@src/platform/locales/en.json:408 | ACTION T:\"Restore Default Layout\", cat:Window, when:\"projectOpen\", keywords tool window layout/reset @src/workbench/toolwindows/actions.ts:95 (layoutActions() @:50). Sibling ids layout.save (menu@en.json:407), layout.restore, layout.rename, layout.delete are registered @:64,82 but absent from both keymap files."
+    },
+    {
+      "area": "Tool windows",
+      "item": "toolwindow.jumpToLast / hideActive / focusEditor",
+      "kind": "chord",
+      "shortcut": "jumpToLast mac F12 == win F12 [F12]; hideActive mac ⇧⎋ == win Shift+Escape [Shift+Escape]; focusEditor mac ⎋ == win Escape [Escape]",
+      "source": "src/platform/keymaps/intellij-macos.ts:241-243 + src/platform/keymaps/intellij-windows.ts:238-240",
+      "notes": "menu.toolwindow.jumpToLast@src/platform/locales/en.json:415, hideActive@en.json:412, focusEditor@en.json:416 | ACTIONS cat:Window: jumpToLast when:\"projectOpen\" @src/workbench/toolwindows/actions.ts:183 (keywords tool window/focus); hideActive when:\"projectOpen && !popupOpen\" @:192 (IDEA: also from the editor, comment :191); focusEditor when:\"toolWindowFocus && !popupOpen\" @:211. Bare Escape/Shift+Escape bypass the plain-text guard (keymap.ts:556 allows Escape/F-keys)."
+    },
+    {
+      "area": "View / appearance",
+      "item": "editor.toggleZen = IDEA menu label is the select expression \"{distractionFree, select, on {Exit Distraction Free Mode} other {Enter Distraction Free Mode}}\"",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([])",
+      "source": "src/platform/keymaps/intellij-macos.ts:247 + src/platform/keymaps/intellij-windows.ts:241",
+      "notes": "menu.editor.toggleZen@src/platform/locales/en.json:169 | DYNAMIC ACTION id from const DISTRACTION_FREE_ACTION=\"editor.toggleZen\" @src/workbench/distractionFree.ts:21, registered @:104-106 with title distractionFreeTitle(active) = \"Enter Distraction Free Mode\"/\"Exit Distraction Free Mode\" (@:40-42), cat:\"View\"; re-registered on mode change @:118-122. INTENTIONALLY UNBOUND: comment M:244-246 \"unbound, as in IDEA… ⌃⌘D is macOS's system-wide Look Up hotkey, which never reaches the webview\". Reachable via Quick Switch View Mode @src/workbench/quickSwitch.ts:119; the mode hint shows shortcutLabel @:63. Tests src/workbench/distractionFree.test.tsx:118-143."
+    },
+    {
+      "area": "Build",
+      "item": "build.buildProject = \"Build Project\", build.buildModule = \"Build Module\", build.rebuildProject = \"Rebuild Project\", build.buildArtifacts = \"Build Artifacts\"",
+      "kind": "chord",
+      "shortcut": "buildProject mac ⌘F9 | win Ctrl+F9; buildModule mac ⇧⌘F9 | win Ctrl+Shift+F9; rebuildProject UNBOUND both; buildArtifacts UNBOUND both",
+      "source": "src/platform/keymaps/intellij-macos.ts:250-253 + src/platform/keymaps/intellij-windows.ts:244-247",
+      "notes": "menu keys@src/platform/locales/en.json:357,358,359,360 | ALL FOUR DEAD (build surface removed; ids only echoed by menu.toolwindow.build@en.json:361)."
+    },
+    {
+      "area": "Run / debug",
+      "item": "run.run = \"Run\", run.debug = \"Debug\", run.runContext = \"Run Context Configuration\", web.openInBrowser (no menu key), run.debugContext = \"Debug Context Configuration\", run.stop = \"Stop\"",
+      "kind": "chord",
+      "shortcut": "run.run mac ⌃R | win Shift+F10; run.debug mac ⌃D | win Shift+F9; run.runContext mac ⌃⇧R | win Ctrl+Shift+F10; web.openInBrowser mac ⌃⇧R | win Ctrl+Shift+F10; run.debugContext mac ⌃⇧D | win UNBOUND; run.stop mac ⌘F2 | win Ctrl+F2 | rawM [Ctrl+R/Ctrl+D/Ctrl+Shift+R/Ctrl+Shift+R/Ctrl+Shift+D/Meta+F2] rawW [Shift+F10/Shift+F9/Ctrl+Shift+F10/Ctrl+Shift+F10/(none)/Ctrl+F2]",
+      "source": "src/platform/keymaps/intellij-macos.ts:256-262 + src/platform/keymaps/intellij-windows.ts:250-256",
+      "notes": "menu keys@src/platform/locales/en.json:274,264,275,-,265,276 | ALL DEAD (run/debug surface removed). File comments M:259/W:253: web.openInBrowser listed AFTER run.runContext on purpose (HTML editors, keyWhen) so it would win."
+    },
+    {
+      "area": "Window / tasks",
+      "item": "workbench.stopBackgroundProcesses = \"Stop Background Processes…\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘F2 | win Ctrl+Shift+F2 | rawM [Meta+Shift+F2] rawW [Ctrl+Shift+F2]",
+      "source": "src/platform/keymaps/intellij-macos.ts:263 + src/platform/keymaps/intellij-windows.ts:257",
+      "notes": "ACTION T:\"Stop Background Processes…\", cat:Window @src/workbench/shellActions.ts:80. IPC: cancel_task @src-tauri/src/commands/app.rs:262; quit-confirm strings app.terminateProcesses.* @src/platform/locales/en.json:58-62."
+    },
+    {
+      "area": "Run / debug",
+      "item": "run.updateApplication, run.rerun, coverage.manageReports, debug.rerun, find.rerun, usages.rerun (no menu keys)",
+      "kind": "chord",
+      "shortcut": "updateApplication mac ⌘F10 | win Ctrl+F10; the rerun family all mac ⌘R | win Ctrl+F5 (run.rerun M:266/W:260, debug.rerun M:268/W:262, find.rerun M:270/W:264, usages.rerun M:271/W:265); coverage.manageReports mac ⌥⌘F6 | win Ctrl+Alt+F6 | rawM [Meta+F10/Meta+R x4/Meta+Alt+F6] rawW [Ctrl+F10/Ctrl+F5 x4/Ctrl+Alt+F6]",
+      "source": "src/platform/keymaps/intellij-macos.ts:264-271 + src/platform/keymaps/intellij-windows.ts:259-266",
+      "notes": "ALL DEAD. Comments M:265/W:258 (Rerun only in the Run/Debug tool window; Meta+R/Ctrl+F5 stays with the editor elsewhere) and M:269/W:263 (Rerun in Find / Find Usages tool windows only, when); parity ideaParity.test.ts:56-57. The ⌘R family also collides with find.replaceInFile (M:67, live, earlier) and db.refresh/github.refresh (later)."
+    },
+    {
+      "area": "Run / debug",
+      "item": "run.chooseConfig = \"Run…\", run.chooseDebugConfig = \"Debug…\", run.editConfigs = \"Edit Configurations…\"",
+      "kind": "chord",
+      "shortcut": "chooseConfig mac ⌃⌥R | win Alt+Shift+F10; chooseDebugConfig mac ⌃⌥D | win Alt+Shift+F9; editConfigs mac ⌃⌥⇧R | win UNBOUND | rawM [Ctrl+Alt+R/Ctrl+Alt+D/Ctrl+Alt+Shift+R] rawW [Alt+Shift+F10/Alt+Shift+F9/(none)]",
+      "source": "src/platform/keymaps/intellij-macos.ts:272-274 + src/platform/keymaps/intellij-windows.ts:266-268",
+      "notes": "menu.run.chooseConfig@src/platform/locales/en.json:263, menu.run.chooseDebugConfig@en.json:441, menu.run.editConfigs@en.json:273 | ALL DEAD."
+    },
+    {
+      "area": "Run / debug",
+      "item": "debug.toggleBreakpoint = \"Toggle Line Breakpoint\", debug.viewBreakpoints = \"View Breakpoints…\", debug.resume = \"Resume Program\", debug.stepOver = \"Step Over\", debug.stepInto = \"Step Into\", debug.stepOut = \"Step Out\", debug.runToCursor = \"Run to Cursor\"",
+      "kind": "chord",
+      "shortcut": "⌘F8|Ctrl+F8; ⇧⌘F8|Ctrl+Shift+F8; ⌥⌘R , F9|F9; F8|F8; F7|F7; ⇧F8|Shift+F8; ⌥F9|Alt+F9 | rawM [Meta+F8/Meta+Shift+F8/Meta+Alt+R F9/F8/F7/Shift+F8/Alt+F9] rawW [Ctrl+F8/Ctrl+Shift+F8/F9/F8/F7/Shift+F8/Alt+F9]",
+      "source": "src/platform/keymaps/intellij-macos.ts:275-281 + src/platform/keymaps/intellij-windows.ts:269-275",
+      "notes": "menu keys@src/platform/locales/en.json:143,144,138,142,140,141,139 | ALL DEAD. macOS adds Meta+Alt+R for resume (Windows F9 only) — parity ideaParity.test.ts:27."
+    },
+    {
+      "area": "Run / debug",
+      "item": "debug.forceRunToCursor = \"Force Run to Cursor\", debug.forceStepOver, debug.forceStepInto, debug.smartStepInto, debug.showExecutionPoint, debug.toggleTemporaryBreakpoint, debug.attachToProcess",
+      "kind": "chord",
+      "shortcut": "⌥⌘F9|Ctrl+Alt+F9; ⌥⇧F8|Alt+Shift+F8; ⌥⇧F7|Alt+Shift+F7; ⇧F7|Shift+F7; ⌥F10|Alt+F10; ⌥⇧⌘F8|Ctrl+Alt+Shift+F8; ⌥⇧F5|Ctrl+Alt+F5 | rawM [Meta+Alt+F9/Alt+Shift+F8/Alt+Shift+F7/Shift+F7/Alt+F10/Meta+Alt+Shift+F8/Alt+Shift+F5] rawW [Ctrl+Alt+F9/Alt+Shift+F8/Alt+Shift+F7/Shift+F7/Alt+F10/Ctrl+Alt+Shift+F8/Ctrl+Alt+F5]",
+      "source": "src/platform/keymaps/intellij-macos.ts:282-288 + src/platform/keymaps/intellij-windows.ts:276-282",
+      "notes": "menu keys@src/platform/locales/en.json:149,146,147,148,150,152,145 | ALL DEAD. ⇧F7 also = diff.prevDifference (M:328 W:326, live, listed later so the diff wins when focused; file comment M:326/W:324)."
+    },
+    {
+      "area": "Run / debug",
+      "item": "debug.setValue (no menu key), debug.jumpToSource (no menu key), debug.evaluate = \"Evaluate Expression…\", debug.quickEvaluate = \"Quick Evaluate Expression\", debug.browseConsoleHistory (no menu key)",
+      "kind": "chord+mouse",
+      "shortcut": "setValue mac F2 == win F2 [F2]; jumpToSource mac F4 , ⌘↓ | win F4 | rawM [F4 Meta+Down] rawW [F4]; evaluate ⌥F8|Alt+F8; quickEvaluate mac ⌥⌘F8 , ⌥Left Click | win Ctrl+Alt+F8 , Alt+Left Click | rawM [Meta+Alt+F8 Alt+Button1] rawW [Ctrl+Alt+F8 Alt+Button1]; browseConsoleHistory ⌥⌘E|Ctrl+Alt+E",
+      "source": "src/platform/keymaps/intellij-macos.ts:289-293 + src/platform/keymaps/intellij-windows.ts:283-287",
+      "notes": "menu keys for evaluate@src/platform/locales/en.json:136 and quickEvaluate@en.json:442 only | ALL DEAD. quickEvaluate is the only keymap-mouse entry besides editor.addOrRemoveCaret (raw \"Alt+Button1\" both presets). F2 also owned by navigate.nextError (M:26, earlier) and vcs.changelist.edit (M:317, later wins)."
+    },
+    {
+      "area": "VCS / Git",
+      "item": "vcs.operations = \"VCS Operations Popup…\" (Action.title \"VCS Operations…\")",
+      "kind": "chord",
+      "shortcut": "mac ⌃V | win Alt+` | rawM [Ctrl+V] rawW [Alt+`]",
+      "source": "src/platform/keymaps/intellij-macos.ts:296 + src/platform/keymaps/intellij-windows.ts:290",
+      "notes": "menu.vcs.operations@src/platform/locales/en.json:312 | ACTION T:\"VCS Operations…\", cat:Git, when:\"projectOpen\", icon:branch -> general/vcs @src/ui/icons.tsx:422, keywords git/quick list @src/features/vcs/actions.tsx:162-169. macOS Ctrl+V coincides with the universal paste glyph but project.paste on macOS is Meta+V (M:211)."
+    },
+    {
+      "area": "VCS / Git",
+      "item": "vcs.commit = \"Commit…\"  (\"Commit…\" = key menu.vcs.commit)",
+      "kind": "chord",
+      "shortcut": "mac ⌘K | win Ctrl+K | rawM [Meta+K] rawW [Ctrl+K]",
+      "source": "src/platform/keymaps/intellij-macos.ts:297 + src/platform/keymaps/intellij-windows.ts:291",
+      "notes": "menu.vcs.commit@src/platform/locales/en.json:294 = \"Commit…\" | ACTION T:\"Commit…\", cat:Git, when VCS=\"vcsAvailable\" @src/features/vcs/actions.tsx:56 -> registration @:171-177, icon:commit -> vcs/commit @src/ui/icons.tsx:419, run openCommit. NOTE an unrelated Settings PAGE shares the id string \"vcs.commit\" @src/features/settings/pages/vcs.tsx:359 (page id, not an action). IPC: vcs_commit @src-tauri/src/commands/vcs.rs:238, vcs_stage :203, vcs_stage_patch :226, vcs_unstage :220, vcs_discard :232, vcs_undo_commit :280, vcs_reword :293, vcs_stage_hunks :483."
+    },
+    {
+      "area": "VCS / Git",
+      "item": "vcs.push = \"Push…\" / vcs.commitAndPush = \"Commit and Push…\" / vcs.toggleAmend = \"Amend Commit\" / vcs.showMessageHistory = \"Show Commit Message History\"",
+      "kind": "chord",
+      "shortcut": "push mac ⇧⌘K | win Ctrl+Shift+K | rawM [Meta+Shift+K] rawW [Ctrl+Shift+K]; commitAndPush mac ⌥⌘K | win Ctrl+Alt+K | rawM [Meta+Alt+K] rawW [Ctrl+Alt+K]; toggleAmend mac ⌃⌥M | win Alt+M | rawM [Ctrl+Alt+M] rawW [Alt+M]; showMessageHistory mac ⌃M == win Ctrl+M [Ctrl+M]",
+      "source": "src/platform/keymaps/intellij-macos.ts:298-301 + src/platform/keymaps/intellij-windows.ts:292-295",
+      "notes": "menu.vcs.push@src/platform/locales/en.json:298; NO menu keys for commitAndPush/toggleAmend/showMessageHistory@en.json. ACTIONS @src/features/vcs/actions.tsx: push :219 (cat:Git, icon git-push -> vcs/push @icons.tsx:424), commitAndPush :179 (cat:Git, when VCS, icon git-push; falls back to openCommit when modal or the message is empty :186-187), toggleAmend :193 (cat:Git, when VCS, keyWhen IN_COMMIT_WINDOW=\"vcsAvailable && activeToolWindow == commit\" @:57, TOGGLED -> useCommit.amend so Search Everywhere shows an ON/OFF switch @src/platform/actions.ts:50-54), showMessageHistory :202 (cat:Git, when VCS, keyWhen IN_COMMIT_WINDOW, icon history). ⌃M/Ctrl+M collides with editor.matchBrace (M:148, keyWhen editorTextFocus, listed earlier)."
+    },
+    {
+      "area": "VCS / Git",
+      "item": "vcs.update = \"Update Project…\" / vcs.rollback = \"Rollback…\" / vcs.addToVcs = \"Add to VCS\" / vcs.showDiff = \"Show Diff\"",
+      "kind": "chord",
+      "shortcut": "update mac ⌘T | win Ctrl+T | rawM [Meta+T] rawW [Ctrl+T]; rollback mac ⌥⌘Z | win Ctrl+Alt+Z | rawM [Meta+Alt+Z] rawW [Ctrl+Alt+Z]; addToVcs mac ⌥⌘A | win Ctrl+Alt+A | rawM [Meta+Alt+A] rawW [Ctrl+Alt+A]; showDiff mac ⌘D | win Ctrl+D | rawM [Meta+D] rawW [Ctrl+D]",
+      "source": "src/platform/keymaps/intellij-macos.ts:302-305 + src/platform/keymaps/intellij-windows.ts:296-299",
+      "notes": "menu.vcs.update@src/platform/locales/en.json:304, rollback@en.json:299, addToVcs@en.json:352, showDiff@en.json:300 | ACTIONS cat:Git, when VCS=\"vcsAvailable\": update @src/features/vcs/actions.tsx:227 (icon git-pull -> vcs/update @icons.tsx:423, keywords pull), rollback :300 (icon undo, keywords revert/discard), addToVcs :524 (icon plus, keywords git add/stage), showDiff :331 (icon diff -> vcs/diff @icons.tsx:429, keyWhen:\"!editorTextFocus\" @:337, info hint when nothing selected @:344). ⌘T also = terminal.new (M:399, DEAD, listed later — comment M:398). ⌥⌘Z also = db.revertChanges (M:361 W:359). Ctrl+Alt+A also = diff.applyRightSide (W:329, live, listed later wins in a diff; parity ideaParity.test.ts:25,110). IPC: vcs_remote @src-tauri/src/commands/vcs.rs:438, vcs_merge_with :586, vcs_rebase_with :599."
+    },
+    {
+      "area": "VCS / Git",
+      "item": "vcs.nextChange / vcs.prevChange (no menu keys)",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌥⇧↓ , ⌃⌥⇧↑ | win Ctrl+Alt+Shift+Down , Ctrl+Alt+Shift+Up | raw both [Ctrl+Alt+Shift+Down] [Ctrl+Alt+Shift+Up]",
+      "source": "src/platform/keymaps/intellij-macos.ts:306-307 + src/platform/keymaps/intellij-windows.ts:300-301",
+      "notes": "ACTIONS T:\"Next Change\"/\"Previous Change\", cat:Git, when VCS, icons arrow-down / arrow-up @src/features/vcs/actions.tsx:383,396. On Windows these raw keys equal toolwindow.resizeDown/resizeUp (W:306/305) which are listed LATER and win when toolWindowFocus (comment W:302)."
+    },
+    {
+      "area": "VCS / Git",
+      "item": "vcs.branches = \"Branches…\" — deliberate macOS/Windows difference",
+      "kind": "chord",
+      "shortcut": "mac UNBOUND [] | win Ctrl+Shift+` | rawM [] rawW [Ctrl+Shift+`]",
+      "source": "src/platform/keymaps/intellij-macos.ts:308 + src/platform/keymaps/intellij-windows.ts:307",
+      "notes": "menu.vcs.branches@src/platform/locales/en.json:293 | ACTION T:\"Branches…\", cat:Git, when VCS, icon:branch, keywords checkout/git branches @src/features/vcs/actions.tsx:437. Deliberately unbound on macOS because ⇧⌘` cycles windows there (test ideaParity.test.ts:20-21); reachable from the Branches popup / BranchWidget @src/features/vcs/BranchWidget.tsx:132. Also surfaced as menu item in project-tree context menu @src/features/project-tree/contextMenu.ts:350."
+    },
+    {
+      "area": "VCS / Git",
+      "item": "vcs.annotate = \"Annotate with Git Blame\", vcs.localHistory = \"Local History\" (Action.title \"Show Local History\")",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([]) for both ids",
+      "source": "src/platform/keymaps/intellij-macos.ts:309-310 + src/platform/keymaps/intellij-windows.ts:308-309",
+      "notes": "menu.vcs.annotate@src/platform/locales/en.json:292, menu.vcs.localHistory@en.json:296 | ACTIONS: annotate T:\"Annotate with Git Blame\", cat:Git, when VCS, icon:history, keywords blame/annotations @src/features/vcs/actions.tsx:409 (info notification \"Open a file to annotate it\" @:118); localHistory T:\"Show Local History\", cat:Git, when:\"projectOpen\", icon:clock -> general/history @icons.tsx:291 @:422 (hint \"Open a file to show its local history\" @:430). Both reachable only from menus. IPC: vcs_blame @src-tauri/src/commands/vcs.rs:70, history_list @src-tauri/src/commands/doc.rs:119, history_list_dir @history.rs:14, history_restore :33, history_put_label :25 (menu label menu.localHistory.putLabel@en.json:406)."
+    },
+    {
+      "area": "VCS / Git",
+      "item": "localHistory.recentChanges = \"Recent Changes\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧C == win Alt+Shift+C [Alt+Shift+C]",
+      "source": "src/platform/keymaps/intellij-macos.ts:311 + src/platform/keymaps/intellij-windows.ts:310",
+      "notes": "menu.localHistory.recentChanges@src/platform/locales/en.json:399 | ACTION T:\"Recent Changes\", cat:View, when:\"projectOpen\", icon:history @src/features/vcs/localHistoryActions.ts:44 (UI @src/features/vcs/recentChanges.ts)."
+    },
+    {
+      "area": "VCS",
+      "item": "runAnything.show = \"Run Anything…\" (double Ctrl)",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌃ | win Ctrl, Ctrl | raw both [Ctrl Ctrl]",
+      "source": "src/platform/keymaps/intellij-macos.ts:313 + src/platform/keymaps/intellij-windows.ts:312",
+      "notes": "menu.runAnything.show@src/platform/locales/en.json:404 | DEAD as an action, though referenced as a gear-menu item @src/workbench/TitleBar.tsx:164 and providers exist @src/workbench/contributions.ts:1469-1479. Bare double-modifier fires on the second release, cancelled by clicks/other keys or typing within 100ms (keymap.ts:506-515,601-617; tests keymap.test.ts:156-198). File comment M:312/W:311 pairs it with View › Quick Switch Scheme… (⌃`)."
+    },
+    {
+      "area": "VCS",
+      "item": "view.quickSwitchScheme = \"Quick Switch Scheme…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃` == win Ctrl+` [Ctrl+`]",
+      "source": "src/platform/keymaps/intellij-macos.ts:314 + src/platform/keymaps/intellij-windows.ts:313",
+      "notes": "menu.view.quickSwitchScheme@src/platform/locales/en.json:401 | ACTION T:\"Quick Switch Scheme…\", cat:View @src/workbench/shellActions.ts:95. Popup built by quickSwitchItems() @src/workbench/quickSwitch.ts:134-144 including the submenu item {id:\"qs.keymap\", label:\"Keymap\", submenu:keymapItems(...)}."
+    },
+    {
+      "area": "VCS / Commit window",
+      "item": "vcs.changelist.move = \"Move to Another Changelist…\", vcs.changelist.edit = \"Edit Changelist…\" (no menu keys)",
+      "kind": "chord",
+      "shortcut": "move mac ⇧⌘M | win Alt+Shift+M | rawM [Meta+Shift+M] rawW [Alt+Shift+M]; edit mac F2 , ⇧F6 | win F2 , Shift+F6 | raw both [F2 Shift+F6]",
+      "source": "src/platform/keymaps/intellij-macos.ts:316-317 + src/platform/keymaps/intellij-windows.ts:314-315",
+      "notes": "ACTIONS cat:Git, when VCS=\"vcsAvailable\", keyWhen IN_COMMIT=\"vcsAvailable && activeToolWindow == commit\" @src/features/vcs/historyActions.tsx:66 -> registrations :498 (move) and :467 (edit). File comment M:315/W:313: keyWhen limits them to the Commit tool window (change lists) and the Git log. Parity ideaParity.test.ts:17-18 and order 102-103 (listed after navigate.nextError/debug.setValue so they win F2 in the commit window). IPC: vcs_changelists_load @src-tauri/src/commands/vcs.rs:816, vcs_changelists_save :822."
+    },
+    {
+      "area": "Git log",
+      "item": "vcs.log.copyRevision = \"Copy Revision Number\", vcs.log.goToRef = \"Go to Hash/Branch/Tag\" (no menu keys)",
+      "kind": "chord",
+      "shortcut": "copyRevision mac ⌥⇧⌘C | win Ctrl+Alt+Shift+C | rawM [Meta+Alt+Shift+C] rawW [Ctrl+Alt+Shift+C]; goToRef mac ⌘F | win Ctrl+F | rawM [Meta+F] rawW [Ctrl+F]",
+      "source": "src/platform/keymaps/intellij-macos.ts:318-319 + src/platform/keymaps/intellij-windows.ts:316-317",
+      "notes": "ACTIONS cat:\"Git Log\", when:\"vcsAvailable || projectOpen || vcsLogFocus\", keyWhen IN_GIT_LOG=\"(vcsAvailable || projectOpen) && (activeToolWindow == git || vcsLogFocus)\" @src/features/vcs/historyActions.tsx:65 -> :278 (icon copy) and :255 (icon search -> general/search @icons.tsx:219, keywords find commit/jump). goToRef listed AFTER find.inFile so it wins ⌘F inside the log (order ideaParity.test.ts:107, collision note eclipse.test.ts:45). Also vcs.log.editMessage exists in the same file (collision list eclipse.test.ts:55) but is NOT present in either IntelliJ preset. IPC: vcs_log @src-tauri/src/commands/vcs.rs:82, vcs_log_details :123, vcs_log_details_batch :134, vcs_revision_children :145, vcs_revision_files :157, vcs_commit_files :168, vcs_commits_changes :180, vcs_log_refs :93, vcs_log_users :103, vcs_open_external_log :113."
+    },
+    {
+      "area": "Zoom / font size",
+      "item": "view.zoomIn = \"Zoom In IDE\", view.zoomOut = \"Zoom Out IDE\", view.resetZoom = \"Reset IDE Zoom\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⌥= , ⌃⌥- , ⌃⌥0 | win Alt+Shift+= , Alt+Shift+- , Alt+Shift+0 | rawM [Ctrl+Alt+= / Ctrl+Alt+- / Ctrl+Alt+0] rawW [Alt+Shift+= / Alt+Shift+- / Alt+Shift+0]",
+      "source": "src/platform/keymaps/intellij-macos.ts:321-323 + src/platform/keymaps/intellij-windows.ts:319-321",
+      "notes": "menu.view.zoomIn@src/platform/locales/en.json:393, zoomOut@en.json:394, resetZoom@en.json:395 | ACTIONS cat:View @src/features/settings/appearanceRuntime.ts:97,104,111. Settings hint uses them: \"Change with {zoomIn} or {zoomOut}. Set to 100% with {reset}\" = key settings.zoom.hint @src/platform/locales/en.json. Parity ideaParity.test.ts:12-14. macOS keys duplicate code.collapseRecursively/expandRecursively? no (those are Meta+Alt). Windows Alt+Shift+= collides with editor.increaseFontSize? no (Alt+Shift+.)."
+    },
+    {
+      "area": "Zoom / font size",
+      "item": "editor.increaseFontSize = \"Increase Font Size\" / editor.decreaseFontSize = \"Decrease Font Size\" (no menu keys; sibling menu.editor.resetFontSize@en.json:403 for the absent id editor.resetFontSize)",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧. , ⌥⇧, | win Alt+Shift+. , Alt+Shift+, | raw both [Alt+Shift+.] [Alt+Shift+,]",
+      "source": "src/platform/keymaps/intellij-macos.ts:324-325 + src/platform/keymaps/intellij-windows.ts:322-323",
+      "notes": "ACTIONS cat:View, when EDITOR_WHEN, keywords zoom/font size @src/editor/core/actions.ts:879,887 (stepFontZoom ±1). Parity ideaParity.test.ts:15-16. editor.resetFontSize is registered @src/editor/core/actions.ts:868 but bound in neither preset."
+    },
+    {
+      "area": "Diff viewer",
+      "item": "diff.nextDifference = \"Next Difference\", diff.prevDifference = \"Previous Difference\", diff.jumpToSource = \"Jump to Source\", diff.showSettings = \"Diff Settings\"",
+      "kind": "chord",
+      "shortcut": "F7|F7; ⇧F7|Shift+F7; F4|F4; mac ⇧⌘D | win Ctrl+Shift+D | rawM [F7/Shift+F7/F4/Meta+Shift+D] rawW [F7/Shift+F7/F4/Ctrl+Shift+D]",
+      "source": "src/platform/keymaps/intellij-macos.ts:327-329,334 + src/platform/keymaps/intellij-windows.ts:325-327,332",
+      "notes": "no menu.* keys for these ids@src/platform/locales/en.json (menu.diff.compareWithClipboard@en.json:400 is a different id) | ACTIONS cat:\"Diff\", when:\"diffEditorFocus\" @src/features/vcs/compare.tsx: nextDifference :153 icon arrow-down, prevDifference :161 icon arrow-up, showSettings :169 icon settings (keywords ignore whitespace/highlighting/side-by-side/unified), jumpToSource :212 icon external-link. File comment M:326/W:324: they come AFTER the debug block so F7/⇧F7/F4 keep winning there while a diff is focused. IPC: vcs_diff_text @src-tauri/src/commands/vcs.rs:463, vcs_diff_hunks :475, vcs_diff_with_worktree :664, vcs_diff_revisions :676, vcs_diff_numstat :690."
+    },
+    {
+      "area": "Diff viewer",
+      "item": "diff.applyLeftSide = \"Accept Left Side\", diff.applyRightSide = \"Accept Right Side\", diff.nextFile = \"Compare Next File\", diff.prevFile = \"Compare Previous File\"",
+      "kind": "chord",
+      "shortcut": "applyLeft mac ⌃⌘→ | win Ctrl+Alt+R | rawM [Ctrl+Meta+Right] rawW [Ctrl+Alt+R]; applyRight mac ⌃⌘← | win Ctrl+Alt+A | rawM [Ctrl+Meta+Left] rawW [Ctrl+Alt+A]; nextFile mac ⌃⇧→ | win Alt+Shift+Right | rawM [Ctrl+Shift+Right] rawW [Alt+Shift+Right]; prevFile mac ⌃⇧← | win Alt+Shift+Left | rawM [Ctrl+Shift+Left] rawW [Alt+Shift+Left]",
+      "source": "src/platform/keymaps/intellij-macos.ts:330-333 + src/platform/keymaps/intellij-windows.ts:328-331",
+      "notes": "no menu keys@src/platform/locales/en.json | ACTIONS cat:\"Diff\", when:\"diffEditorFocus\" @src/features/vcs/compare.tsx: applyLeftSide :194 (icon arrow-right, desc \"Copies the change at the caret from the left side to the right one\"), applyRightSide :203 (icon arrow-left), nextFile :178 (icon arrow-right), prevFile :186 (icon arrow-left). Windows Ctrl+Alt+A also = vcs.addToVcs (W:298, live, earlier) — applyRightSide wins while a diff is focused (comment W:333, parity ideaParity.test.ts:110)."
+    },
+    {
+      "area": "Diff / project view",
+      "item": "project.compareWith = \"Compare With…\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌘D | win Ctrl+D | rawM [Meta+D] rawW [Ctrl+D]",
+      "source": "src/platform/keymaps/intellij-macos.ts:336 + src/platform/keymaps/intellij-windows.ts:334",
+      "notes": "ACTION cat:Project View, when FOCUS, hidden:true @src/features/project-tree/actions.ts:466. Comments M:335/W:333: listed AFTER vcs.showDiff so ⌘D is Compare With… in the project view. Related menu label menu.vcs.compareWithBranch@en.json:351 (id vcs.compareWithBranch @src/features/vcs/actions.tsx:368, bound in neither preset)."
+    },
+    {
+      "area": "Editing extras",
+      "item": "code.cyclicExpandWord = \"Cyclic Expand Word\" / code.cyclicExpandWordBackward = \"Cyclic Expand Word (Backward)\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥/ , ⌥⇧/ | win Alt+/ , Alt+Shift+/ | raw both [Alt+/] [Alt+Shift+/]",
+      "source": "src/platform/keymaps/intellij-macos.ts:338-339 + src/platform/keymaps/intellij-windows.ts:336-337",
+      "notes": "menu keys@src/platform/locales/en.json:119,120 | ACTIONS via text() @src/editor/core/actions.ts:688 (cat:Code, when TEXT_WHEN, keywords hippie/complete word/dabbrev) and the multi-line call @:691. Note the forward/backward run arguments are swapped on purpose (@:688 passes \"backward\")."
+    },
+    {
+      "area": "Editing extras",
+      "item": "editor.copyReference = \"Copy Reference\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧⌘C | win Ctrl+Alt+Shift+C | rawM [Meta+Alt+Shift+C] rawW [Ctrl+Alt+Shift+C]",
+      "source": "src/platform/keymaps/intellij-macos.ts:340 + src/platform/keymaps/intellij-windows.ts:338",
+      "notes": "menu.editor.copyReference@src/platform/locales/en.json:118 | ACTION T:\"Copy Reference\", cat:Edit, when TEXT_WHEN, keywords fully qualified name/fqn/copy path @src/editor/core/actions.ts:700 (also a popup item id @:533). Shares the raw stroke with vcs.log.copyRevision (M:318, live) and db.copyReference (M:390, DEAD) — separated by when/context."
+    },
+    {
+      "area": "Editing extras",
+      "item": "code.pasteAsPlainText = \"Paste as Plain Text\"",
+      "kind": "chord",
+      "shortcut": "mac ⌥⇧⌘V | win Ctrl+Alt+Shift+V | rawM [Meta+Alt+Shift+V] rawW [Ctrl+Alt+Shift+V]",
+      "source": "src/platform/keymaps/intellij-macos.ts:341 + src/platform/keymaps/intellij-windows.ts:339",
+      "notes": "menu.code.pasteAsPlainText@src/platform/locales/en.json:117 | ACTION via text() @src/editor/core/actions.ts:710 (cat:Edit, icon paste). Implementation @src/editor/core/extras.ts:101 (\"Edit › Paste as Plain Text (⌥⇧⌘V)\" doc comment)."
+    },
+    {
+      "area": "Editing extras",
+      "item": "code.expressionTypeInfo = \"Expression Type Info\", code.implementMethods = \"Implement Methods…\", code.overrideMethods = \"Override Methods…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌃⇧P | win Ctrl+Shift+P; ⌃I == Ctrl+I [Ctrl+I]; ⌃O == Ctrl+O [Ctrl+O]",
+      "source": "src/platform/keymaps/intellij-macos.ts:342-344 + src/platform/keymaps/intellij-windows.ts:340-342",
+      "notes": "menu keys@src/platform/locales/en.json:121,123,122 | ALL DEAD (code-development surface)."
+    },
+    {
+      "area": "Image viewer",
+      "item": "image.zoomIn, image.zoomOut, image.actualSize, image.fitToWindow, image.toggleChessboard (no labels, no menu keys)",
+      "kind": "chord",
+      "shortcut": "zoomIn mac ⌘= | win Ctrl+= ; zoomOut mac ⌘- | win Ctrl+- ; actualSize mac ⌘/ | win Ctrl+/ ; fitToWindow UNBOUND both ; toggleChessboard UNBOUND both | rawM [Meta+=/Meta+-/Meta+/] rawW [Ctrl+=/Ctrl+-/Ctrl+/]",
+      "source": "src/platform/keymaps/intellij-macos.ts:345-349 + src/platform/keymaps/intellij-windows.ts:343-347",
+      "notes": "ALL DEAD (no image editor kind registered in this build; file comment M:337 says keyWhen: image focused). Their keys collide with code.unfold/code.fold (M:108-109, live, earlier -> the editor wins) and code.completion no clash."
+    },
+    {
+      "area": "Markdown editor",
+      "item": "markdown.editorOnly / markdown.editorAndPreview / markdown.previewOnly (no menu keys)",
+      "kind": "unbound",
+      "shortcut": "UNBOUND both ([] x3)",
+      "source": "src/platform/keymaps/intellij-macos.ts:350-352 + src/platform/keymaps/intellij-windows.ts:348-350",
+      "notes": "ALL DEAD (markdown layout toggles unbound as in IDEA; preview rendering @src/editor/core/markdownParser.ts)."
+    },
+    {
+      "area": "HTTP / GraphQL / Database",
+      "item": "http.runRequest, graphql.runQuery, db.execute, db.submitChanges (all Meta+Enter / Ctrl+Enter); http.runAll + db.showToolWindow (unbound, label \"Database\")",
+      "kind": "chord",
+      "shortcut": "runRequest/query/execute/submitChanges mac ⌘↵ | win Ctrl+Enter | raw both [Meta+Enter]/[Ctrl+Enter]; runAll UNBOUND both; showToolWindow UNBOUND both | menu.db.showToolWindow@src/platform/locales/en.json:321 = \"Database\"",
+      "source": "src/platform/keymaps/intellij-macos.ts:354-357,360,362 + src/platform/keymaps/intellij-windows.ts:352-355,358,360",
+      "notes": "ALL DEAD (HTTP/SQL consoles removed). Comments M:353/W:351 and M:358/W:356 explain the deliberate ordering after code.splitLine and vcs.rollback. Unregistered menu labels for the same family: menu.http.newRequest@en.json:320, menu.http.showToolWindow@en.json:319, menu.db.newDataSource@en.json:322, menu.db.openConsole@en.json:323."
+    },
+    {
+      "area": "HTTP / GraphQL / Database",
+      "item": "db.goToColumn (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌘F12 | win Ctrl+F12 | rawM [Meta+F12] rawW [Ctrl+F12]",
+      "source": "src/platform/keymaps/intellij-macos.ts:359 + src/platform/keymaps/intellij-windows.ts:357",
+      "notes": "DEAD. Shares ⌘F12 with navigate.fileStructure (M:25, DEAD) — collision accepted @keymaps/eclipse.test.ts:44."
+    },
+    {
+      "area": "Agents / Services",
+      "item": "agents.newTask, agents.showToolWindow, agents.sendToAgent (no menu keys)",
+      "kind": "chord",
+      "shortcut": "newTask mac ⇧⌘I | win Ctrl+Alt+Shift+I | rawM [Meta+Shift+I] rawW [Ctrl+Alt+Shift+I]; showToolWindow UNBOUND both; sendToAgent UNBOUND both",
+      "source": "src/platform/keymaps/intellij-macos.ts:363-365 + src/platform/keymaps/intellij-windows.ts:361-363",
+      "notes": "ALL DEAD (Agents surface removed)."
+    },
+    {
+      "area": "Database",
+      "item": "db.* remaining 20 ids — db.openConsole (menu \"Open Query Console\"@en.json:323), db.newDataSource (unbound, menu@en.json:322), db.new, db.properties, db.refresh, db.disconnect, db.jumpToConsole, db.editData, db.goToDdl, db.quickDoc, db.rename, db.drop, db.truncate, db.modifyTable, db.newTable, db.newColumn, db.copyReference, db.duplicateSource, db.ddlToClipboard, db.ddlToConsole, db.runSqlScript, db.sqlScript, db.goToReferencedTable, db.collapseAll",
+      "kind": "chord",
+      "shortcut": "openConsole mac ⇧⌘L | win Ctrl+Shift+Q | rawM [Meta+Shift+L] rawW [Ctrl+Shift+Q]; db.new mac ⌘N | win Alt+Insert; properties mac ⇧↵ == Shift+Enter; refresh mac ⌘R | win Ctrl+F5; disconnect mac ⌘F2 | win Ctrl+F2; jumpToConsole mac ⇧⌘F10 | win Ctrl+Shift+F10; editData F4|F4; goToDdl mac ⌘B | win Ctrl+B; quickDoc mac F1 | win Ctrl+Q; rename ⇧F6|Shift+F6; drop mac ⌦ , ⌘⌫ | win Delete | rawM [Delete Meta+Backspace] rawW [Delete]; modifyTable mac ⌘F6 | win Ctrl+F6; copyReference ⌥⇧⌘C|Ctrl+Alt+Shift+C; duplicateSource ⌘D|Ctrl+D; ddlToClipboard ⌥⇧⌘G|Ctrl+Alt+Shift+G; ddlToConsole ⌥⇧⌘B|Ctrl+Alt+Shift+B; truncate/newTable/newColumn/runSqlScript/sqlScript/goToReferencedTable/collapseAll UNBOUND both",
+      "source": "src/platform/keymaps/intellij-macos.ts:359-397 + src/platform/keymaps/intellij-windows.ts:357-395",
+      "notes": "existing menu keys only for db.showToolWindow@src/platform/locales/en.json:321, db.newDataSource@en.json:322, db.openConsole@en.json:323 — the rest have NO menu.* key@en.json | ALL of these ids are DEAD (Database surface removed). File comments M:366/W:364 (tree-focus-only vs db.openConsole anywhere) and M:358/W:356 (after vcs.rollback so Ctrl+Alt+Z reverts the table's edits there)."
+    },
+    {
+      "area": "Services",
+      "item": "services.addService (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌘N | win Alt+Insert | rawM [Meta+N] rawW [Alt+Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:370 + src/platform/keymaps/intellij-windows.ts:368",
+      "notes": "DEAD. Related menu label menu.toolwindow.services@en.json:368 (tool window not contributed in this build)."
+    },
+    {
+      "area": "GitHub",
+      "item": "github.createPullRequest = \"Create Pull Request…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘N | win Alt+Insert | rawM [Meta+N] rawW [Alt+Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:372 + src/platform/keymaps/intellij-windows.ts:370",
+      "notes": "menu.github.createPullRequest@src/platform/locales/en.json:371 | ACTION T:\"Create Pull Request…\", cat:GitHub, icon:plus, when WHEN=\"projectOpen\" @src/features/github/index.ts:31, keyWhen IN_WINDOW=\"activeToolWindow == 'pullRequests'\" @:33 -> declaration @:72 (no literal run; the real handler is injected at registerActions time @:290). File comment M:371/W:369: \"Pull Requests tool window (Create in its title bar…)\"."
+    },
+    {
+      "area": "GitHub",
+      "item": "github.refresh = \"Refresh Pull Requests List\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘R | win Ctrl+F5 | rawM [Meta+R] rawW [Ctrl+F5]",
+      "source": "src/platform/keymaps/intellij-macos.ts:373 + src/platform/keymaps/intellij-windows.ts:371",
+      "notes": "no menu.github.refresh key@src/platform/locales/en.json | ACTION T:\"Refresh Pull Requests List\", cat:GitHub, icon:refresh, when WHEN=\"projectOpen\"@:31, keyWhen=\"activeToolWindow == 'pullRequests' && githubPrTab == 'list'\" @:105 -> declaration @:99."
+    },
+    {
+      "area": "GitHub",
+      "item": "github.pullRequest.refresh = \"Refresh Pull Request\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘R | win Ctrl+F5 | rawM [Meta+R] rawW [Ctrl+F5]",
+      "source": "src/platform/keymaps/intellij-macos.ts:374 + src/platform/keymaps/intellij-windows.ts:372",
+      "notes": "ACTION T:\"Refresh Pull Request\", cat:GitHub, icon:refresh, when CONNECTED=\"projectOpen && githubConnected\" @src/features/github/index.ts:32, keyWhen=\"activeToolWindow == 'pullRequests' && githubPrTab == 'pr'\" @:148 -> declaration @:143."
+    },
+    {
+      "area": "GitHub",
+      "item": "github.pullRequest.timeline.refresh = \"Refresh Timeline\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘R | win Ctrl+F5 | rawM [Meta+R] rawW [Ctrl+F5]",
+      "source": "src/platform/keymaps/intellij-macos.ts:375 + src/platform/keymaps/intellij-windows.ts:373",
+      "notes": "ACTION T:\"Refresh Timeline\", cat:GitHub, icon:refresh, desc \"Check for new timeline events\", when CONNECTED + githubTimelineActive @src/features/github/index.ts:157, keyWhen:\"editorAreaFocus\" @:158 -> declaration @:152."
+    },
+    {
+      "area": "GitHub",
+      "item": "github.pullRequest.toggleViewed = \"Toggle viewed/not viewed state\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⇧⌘S | win Ctrl+Shift+S | rawM [Meta+Shift+S] rawW [Ctrl+Shift+S]",
+      "source": "src/platform/keymaps/intellij-macos.ts:376 + src/platform/keymaps/intellij-windows.ts:374",
+      "notes": "ACTION T:\"Toggle viewed/not viewed state\", cat:GitHub, icon:toolwindow-pull-requests -> declared @src/features/github/index.ts:215. File comment M:371/W:369 covers it (\"…and the review's viewed toggle\"). IPC used by the review: gh_pr_review @src-tauri/src/commands/github.rs:143, gh_pr_review_comments :82, gh_pr_prepare_diff :185."
+    },
+    {
+      "area": "Terminal",
+      "item": "terminal.new (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌘T | win Ctrl+Shift+T | rawM [Meta+T] rawW [Ctrl+Shift+T]",
+      "source": "src/platform/keymaps/intellij-macos.ts:399 + src/platform/keymaps/intellij-windows.ts:397",
+      "notes": "DEAD (embedded terminal surface removed; only delegate call \"terminal.openAt\" @src/features/project-tree/contextMenu.ts:292 and provideEmbeddedTerminal @src/workbench/contributions.ts:680). Comment M:398/W:396: \"Terminal (keyWhen terminalFocus); after VCS Update / Go to Test so it wins there\"."
+    },
+    {
+      "area": "Generate",
+      "item": "code.generate = \"Generate…\"",
+      "kind": "chord",
+      "shortcut": "mac ⌘N | win Alt+Insert | rawM [Meta+N] rawW [Alt+Insert]",
+      "source": "src/platform/keymaps/intellij-macos.ts:402 + src/platform/keymaps/intellij-windows.ts:400",
+      "notes": "menu.code.generate@src/platform/locales/en.json:116 | DEAD. Positioned as the LAST New-family entry on purpose — comment M:400-401/W:398-399: \"later bindings win, so ⌘N is Generate in editors with Generate actions (keyWhen) and New elsewhere (the project view, other editors: the New popup for the file)\"."
+    },
+    {
+      "area": "Find in Files popup",
+      "item": "find.popup.nextResult / previousResult / openResult / recentSearches (no menu keys)",
+      "kind": "chord",
+      "shortcut": "nextResult mac ⌘G | win F3 , Ctrl+L | rawM [Meta+G] rawW [F3 Ctrl+L]; previousResult mac ⇧⌘G | win Shift+F3 , Ctrl+Shift+L | rawM [Meta+Shift+G] rawW [Shift+F3 Ctrl+Shift+L]; openResult mac F4 , ⌘↓ | win F4 | rawM [F4 Meta+Down] rawW [F4]; recentSearches mac ⌥↓ == win Alt+Down [Alt+Down]",
+      "source": "src/platform/keymaps/intellij-macos.ts:405-408 + src/platform/keymaps/intellij-windows.ts:403-406",
+      "notes": "ALL DEAD. Comment M:403-404/W:401-402: gated by context key findPopupOpen and listed after the editor's Find Next / Jump to Source / selection keys so they win while the popup is open."
+    },
+    {
+      "area": "Search fields",
+      "item": "find.openInWindow = \"Open Results in Find Window\" (no menu key)",
+      "kind": "chord",
+      "shortcut": "mac ⌥F7 == win Alt+F7 [Alt+F7]",
+      "source": "src/platform/keymaps/intellij-macos.ts:410 + src/platform/keymaps/intellij-windows.ts:408",
+      "notes": "ACTION T:\"Open Results in Find Window\", cat:Find, when:\"findBarHasResults\", keyWhen:\"findBarFocus\" @src/editor/core/actions.ts:906-912. Last Alt+F7 entry so it wins inside the find bar (comment M:409/W:407)."
+    },
+    {
+      "area": "Search fields",
+      "item": "find.field.newLine = \"New Line in Search Field\" / find.field.recentSearches = \"Recent Searches\" (no menu keys)",
+      "kind": "chord",
+      "shortcut": "newLine mac ⇧⌘↵ | win Ctrl+Shift+Enter | rawM [Meta+Shift+Enter] rawW [Ctrl+Shift+Enter]; recentSearches mac ⌥↓ == win Alt+Down [Alt+Down]",
+      "source": "src/platform/keymaps/intellij-macos.ts:411-412 + src/platform/keymaps/intellij-windows.ts:409-410",
+      "notes": "ACTIONS cat:Find, hidden:true, when:\"searchFieldNewLine\" @src/workbench/shellActions.ts:117-123 and when:\"searchFieldHistory\" @:125-131 (file comment :115 \"Keys of search fields (find bar, Find in Files) that are editor shortcuts elsewhere\"). Field UI reads the shortcut: shortcutLabel(\"find.field.newLine\") @src/ui/Input.tsx:257."
+    },
+    {
+      "area": "Paste history popup",
+      "item": "editor.pasteHistory.paste = \"Paste\" / editor.pasteHistory.remove = \"Delete\" (no menu keys)",
+      "kind": "chord",
+      "shortcut": "paste mac ↵ == win Enter [Enter]; remove mac ⌦ , ⌫ == win Delete , Backspace [Delete Backspace]",
+      "source": "src/platform/keymaps/intellij-macos.ts:413-414 + src/platform/keymaps/intellij-windows.ts:411-412",
+      "notes": "ACTIONS when:\"pasteHistoryOpen\", keyWhen:\"pasteHistoryListFocus\", hidden:true @src/editor/core/view/PasteHistoryDialog.tsx:42,50; the dialog consumes strokes itself via bindingsFor+normalizeBinding+strokeOf @:10,133. Dialog labels are text-catalog keys: \"Clipboard history\" @src/platform/locales/text/en.json:93, \"Filter clipboard history\":102, \"Nothing to paste: the clipboard history is empty\":101, \"Paste preview\":97."
+    },
+    {
+      "area": "IPC (screen-relevant)",
+      "item": "Settings round-trip used by this page: settings_get, settings_get_global, settings_set",
+      "kind": "ipc",
+      "source": "src-tauri/src/commands/app.rs:147,156,165",
+      "notes": "Generated wrappers @src/bindings.ts:57 (settingsGet), :62 (settingsGetGlobal), :68 settingsSet(scope,key,value) -> __TAURI_INVOKE(\"settings_set\", { scope, key, value }). Keymap page writes via useSetting -> stage() @src/features/settings/components/context.ts:28-34 and staging.ts:367 (call(commands.settingsSet(scope, key, json))); keys are \"keymap\", \"keymapOverrides\", \"customKeymaps\" (global scope) @src/features/settings/keymap/KeymapPage.tsx:148-150; schema @src/features/settings/model/schema.ts:65,82-83 (CustomKeymapSettings @:40-41), defaults keymap:\"intellij-macos\" @:144, keymapOverrides:{} @:157, customKeymaps:{} @:158; validation normalizes bindings @:213-218,248,265-266. All three are CLIENT settings keys @src/platform/clientSettings.ts:5-8. AssignShortcut saves immediately: call(commands.settingsSet(\"global\", key, JSON.stringify(value))) @src/features/settings/keymap/AssignShortcut.tsx:59. Changing them emits IdeEvent::SettingsChanged (app.rs:174) -> applyKeymapSettings @src/platform/keymap.ts:133. Other window/menu IPC used from the gear + quick switch: window_open_settings @src-tauri/src/commands/window.rs:67, menu_configure :241, menu_refresh :256, menu_model :263, menu_set_disabled :277, window_cycle :107, window_toggle_fullscreen :113, window_group_* @src-tauri/src/commands/window_group.rs:7-68. NOTE: there is no keymap-specific command — the keymap is plain settings."
+    },
+    {
+      "area": "Keymap page UI",
+      "item": "Preset row: label \"Keymap:\" + Select (aria-label \"Keymap\") + gear IconButton icon \"settings\" title \"Show Scheme Actions\"",
+      "kind": "ui",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:290-309",
+      "notes": "Select options = the 6 presets labelled by PRESET_TITLES then user keymaps sorted by name, each custom with detail tx`based on ${PRESET_TITLES[parent] ?? parent}` @:207-212. Modified badge at the right: tx`${n} modified action` / tx`${n} modified actions` @:311-315 (singular for 1). Changing the selection re-bases overrides onto the new preset (switchPreset @src/features/settings/keymap/model.ts:65-69, page :195-205). CSS @src/features/settings/keymap/Keymap.module.css:1-28: .page min-height 420px; .presetRow flex gap 10px min-height 30px margin-bottom 6px; .presetLabel nowrap var(--fg); .presetSelect min-width 220px; .modifiedNote var(--fg-subtle) font-size var(--fs-small)."
+    },
+    {
+      "area": "Keymap page UI",
+      "item": "Gear menu: Duplicate… (icon copy) / Rename… (icon edit, disabled unless a user keymap) / Restore Defaults (icon undo, disabled when no overrides) / separator + Delete (icon trash, danger) only for user keymaps",
+      "kind": "ui",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:228-248",
+      "notes": "Comment :241 \"Bundled keymaps cannot be deleted (IDEA hides the item for them)\". Delete confirms via confirm({title:\"Delete Keymap\", message: tx`Delete keymap '${keymapName}'?`, ok:\"Delete\"}) @:214-226. Glyph resolution @src/ui/icons.tsx: copy->general/copy :270, edit->general/edit :274, undo->general/undo :279, trash->general/delete :273, settings->general/settings :232, keyboard->general/keyboard :284, minus->general/remove :215, close->general/close :213, plus->general/add :214, filter->general/filter :229, expand-all->general/expandAll :264, collapse-all->general/collapseAll :265, warning->status/warning :351, layout->general/layout :238, list->general/listFiles :283, plugin->nodes/plugin :288, folder + folder-open->nodes/folder :35-36."
+    },
+    {
+      "area": "Keymap page UI",
+      "item": "Toolbar: search field (placeholder + aria \"Search actions\") OR the shortcut recorder row; then IconButtons Find Actions by Shortcut (icon keyboard, pressed state), Clear Filtering (icon filter, disabled unless filtering), separator, Expand All (icon expand-all), Collapse All (icon collapse-all), spacer, Add Keyboard Shortcut (icon plus, disabled unless an action row is selected)",
+      "kind": "ui",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:318-376",
+      "notes": "Recorder row: leading Icon keyboard 14px + StrokeRecorder chord autoFocus placeholder \"Press a shortcut to find actions\" aria \"Find actions by shortcut\"; a Clear IconButton (icon close, size small, iconSize 12) appears only while a shortcut is recorded @:331-333. CSS @Keymap.module.css:30-69,228-233: .toolbar flex gap 2px margin-bottom 6px; .search/.shortcutFilter flex 1 max-width 360px; .shortcutFilter height var(--h-control) (24px) padding 0 2px 0 8px inset border-strong, focus-within inset --accent; .filterRecorder box-shadow none; .toolbarSep 1x16px var(--border) margin 0 4px. Filtering forces every group expanded @:183-186."
+    },
+    {
+      "area": "Keymap page UI",
+      "item": "Action tree (aria-label \"Actions\")",
+      "kind": "ui",
+      "source": "src/features/settings/keymap/KeymapPage.tsx:378-441",
+      "notes": "Tree aria-label \"Actions\", empty state <T>Nothing to show</T> @:413-417 (text-catalog key src/platform/locales/text/en.json:78). Group row = Icon groupIcon(path, expanded) 14px + name in var(--fg-emphasis) @:419-423; group icons: Main Menu->\"list\", Editor Actions->\"edit\", Tool Windows->\"layout\", Plugins->\"plugin\", otherwise \"folder-open\"/\"folder\" @src/features/settings/keymap/groups.ts:83-91. Action row = icon slot 14px (--fg-subtle) + HighlightedText title + one <Kbd> per binding @:425-437. Sorting: actions alphabetically by title, then subgroups by groupRank then name; the group's own actions precede its submenus @:71-81. Top-level order Main Menu, Editor Actions, Tool Windows, Other, Plugins; Main Menu submenus File, Edit, View, Navigate, Code, Refactor, Run, Tools, Git, Window, Help @groups.ts:9-31; category->path map @:34-60 (Find->Main Menu>Edit>Find, Bookmarks->Navigate>Bookmarks, Folding->Code>Folding, \"Code Completion\"->Code>Code Completion, Debug->Run>Debugging Actions, Test->Run>Testing, VCS->Git, Editor/\"Editor Actions\"->Editor Actions, \"Tool Windows\"->Tool Windows, Terminal->Plugins>Terminal, \"Project View\"->Other>Project View Popup Menu, unknown category->Other>category); id prefix plugin.* -> Plugins; no category: editor.* -> Editor Actions else Other @:63-68."
+    },
+    {
+      "area": "Keymap page CSS (tree)",
+      "item": "Row metrics + modified styling",
+      "kind": "ui",
+      "source": "src/features/settings/keymap/Keymap.module.css:71-124",
+      "notes": ".treeWrap flex 1, inset 1px var(--border), radius var(--radius-small) 4px, padding 2px 0; .empty padding 8px 12px --fg-subtle; .catRow/.actionRow flex gap 6px; .actionIcon width 14px --fg-subtle; .actionTitle flex 1 ellipsis nowrap; .modified color var(--accent) (applied to the title when the action has an override); .bindings inline-flex gap 4px padding-right 10px; .kbd color var(--fg-muted); .catIcon --fg-subtle."
+    },
+    {
+      "area": "Keymap page dialogs",
+      "item": "RecordShortcutDialog — title \"Keyboard Shortcut: <action title>\" / tx`Mouse Shortcut: ${action.title}`, width 440",
+      "kind": "ui",
+      "source": "src/features/settings/keymap/RecordShortcutDialog.tsx:30-124",
+      "notes": "Keyboard body: row \"First stroke:\" + StrokeRecorder; Checkbox \"Second stroke:\" + a second recorder (disabled until checked; disabled when the first stroke is a swipe); hint \"Keys are recorded as pressed, including Tab and Esc. Use the buttons to finish.\" @:157-181. Mouse body: pad role=textbox aria-label \"Mouse shortcut\", placeholder \"Click here with Ctrl, Alt or Command held, or use a mouse side button\", 72px tall @:184-211. Conflicts section: label \"Conflicts:\" then one of \"Press a shortcut\" / \"No conflicts\" / \"The action already has this shortcut\" / warning icon + <Kbd> + \"is already assigned to:\" + conflict list (title, \"(group path joined by ' | ')\", tag \"chord prefix\", Kbd) @:90-146. Buttons OK (role default, disabled when the recording is empty or already assigned) / Cancel (role cancel). OK while conflicts asks ask({title:\"Warning\", icon:\"warning\", body:\"The shortcut is already assigned to other actions. Do you want to remove other assignments?\", buttons: Remove (primary) / Leave}) @:46-64. Recording suspends the global dispatcher (suspendKeyboardDispatch @src/platform/keymap.ts:187-195); mouse pad does the same on mount @:185. CSS @Keymap.module.css:126-241: .recordBody flex column gap 8px padding 14px; .recordRow grid 120px + minmax(0,1fr) gap 8px; .mousePad height 72px inset border-strong radius 4px centered user-select none; .recorder height var(--h-control) inset border-strong, focus inset --accent, .recorderDisabled opacity .5; .recorded font-family var(--font-keys) letter-spacing .04em; .conflicts min-height 72px inset border padding 6px 8px; .conflictList padding-left 20px max-height 120px overflow auto, li height var(--h-row) gap 8px; .conflictIcon color var(--warning); .conflictsLabel padding-top 4px."
+    },
+    {
+      "area": "Keymap page dialogs",
+      "item": "StrokeRecorder behaviour",
+      "kind": "ui",
+      "source": "src/features/settings/keymap/StrokeRecorder.tsx:25-101",
+      "notes": "CHORD_MS = 1200 @:25: with chord=true a second stroke is appended only within 1200ms of the first, max 2 @:63-65; role=textbox aria-readonly tabIndex 0, placeholder default \"Press a shortcut\" @:28,80-97; onFocus/onBlur suspend/resume the dispatcher @:83-90; repeats ignored @:59; trackpad swipes recorded through PAGE_SWIPE_EVENT @:46-53. Displays the value through formatBinding @:93."
+    },
+    {
+      "area": "Keymap page dialogs",
+      "item": "KeymapNameDialog — title \"Duplicate Keymap\" or \"Rename Keymap\", width 380, field label \"Name:\", buttons OK / Cancel",
+      "kind": "ui",
+      "source": "src/features/settings/keymap/KeymapDialogs.tsx:26-60 + KeymapPage.tsx:459-477",
+      "notes": "Validation @src/features/settings/keymap/model.ts:220-226: empty -> \"Keymap name cannot be empty\"; clashing with a PRESET_TITLE or another custom name -> \"Keymap '<n>' already exists\" (rendered in .nameError, color var(--danger), --fs-small, padding-left 128px @Keymap.module.css:238-242; shown only once the field is non-empty @:57). Duplicate suggestion \"<name> copy\", then \"<name> copy 2\"… @model.ts:212-217; new ids slugified to `custom.<slug>` (+`-2`…) @:228-237. Enter submits, input auto-selects on focus, OK disabled while invalid. Renaming only allowed for user keymaps; deleting a user keymap falls back to its parent preset @:258-261."
+    },
+    {
+      "area": "Keymap page rules",
+      "item": "Conflict detection and shortcut search",
+      "kind": "rule",
+      "source": "src/features/settings/keymap/model.ts:95-186",
+      "notes": "findConflicts() @:154-172 marks kind \"same\" (identical normalized binding) or \"prefix\" (one is the first stroke of the other's chord), kept only when whensOverlap() @:95-139 says the two when clauses can hold simultaneously (enumerates referenced context keys — true/unset/each compared literal/other — MAX_COMBINATIONS=4096, focus keys modelled as one focus location among none/editor/toolWindow/<viewKey>; unparsable clause => overlap). Sorted same-before-prefix then title. removeConflicts() implements IDEA's \"Remove other assignments\" @:175-179. Shortcut filter matches binding equal-or-prefix @:182-186; name filter uses wordMatch on the title, else id/keywords @KeymapPage.tsx:107-121. hidden:true actions with no bindings are omitted from the tree @:110. A Settings-dialog search phrase matching an action title pre-fills the page query @:158-167."
+    },
+    {
+      "area": "Keymap page rules",
+      "item": "Settings-page registration + actions that open this screen",
+      "kind": "rule",
+      "source": "src/features/settings/pages/builtins.tsx:34-42",
+      "notes": "PageSpec { id:\"keymap\", title:\"Keymap\", order:10, keywords [shortcut, keyboard, hotkey, binding, preset, \"vs code\", intellij], component: KeymapPage, dynamicLabels: keymapSearchLabels } — no group => top of the Settings tree (nesting rules @src/features/settings/model/pages.ts:25-57). dynamicLabels returns every non-hidden action title @KeymapPage.tsx:63-67, so searching an action name routes here (dialog chrome documented @src/features/settings/dialog/SettingsDialog.tsx:1-8). Opening ids: settings.keymap {T:\"Keymap…\", cat:\"File\", icon:\"keyboard\", keywords shortcuts/keyboard/bindings, run open(\"keymap\")} @src/features/settings/index.ts:72-78 — it has NO default shortcut in either preset; file.settings with arg \"keymap\" @:56-62; also linked from Welcome @src/features/welcome/WelcomeView.tsx:30,33 and the Customize page @src/features/welcome/CustomizePage.tsx:175-181 (select of defaultPreset + PRESET_TITLES + customs)."
+    },
+    {
+      "area": "Keymap Reference overlay",
+      "item": "help.keymapReference — \"Keymap Reference\" dialog (width 720, position top), separate from Settings › Keymap",
+      "kind": "ui",
+      "source": "src/features/app/KeymapReference.tsx:79-136",
+      "notes": "Dialog title t(\"app.keymap.title\")=\"Keymap Reference\" @src/platform/locales/en.json:49; the action is appActions() entry id \"help.keymapReference\", title t(\"app.action.keymapReference\")=\"Keymap Reference\" @en.json:20, cat t(\"app.category.help\")=\"Help\" @en.json:33, icon keyboard, keywords shortcuts/keyboard/keymap/cheat sheet @src/features/app/appActions.ts:85-91; menu label menu.help.keymapReference=\"Keymap Reference\" @en.json:203; reachable from About @src/features/app/AboutDialog.tsx:106-107. Filter SearchField placeholder+aria t(\"app.keymap.filter\")=\"Filter by action or shortcut\" @en.json:46 (clearable, data-autofocus). Meta line: t(\"app.keymap.preset\",\"Keymap: {preset}\")@en.json:48 + \" · \" + t(\"app.keymap.count\",\"{count, plural, one {# shortcut} other {# shortcuts}}\")@en.json:44. Empty: t(\"app.keymap.empty\",\"No matching shortcuts\")@en.json:45. Groups: category from the Action, else id-prefix map (navigate->Navigate, find->Find, code->Code, refactor->Refactor, file->File, editor->Editor, project->Project View, toolwindow->Tool Windows, run->Run, debug->Debug, vcs->Git) @:23-35, else t(\"app.keymap.other\",\"Other\")@en.json:47; unknown ids get humanized last-segment titles (camelCase split + capitalize) @:37-40; hidden actions skipped @:62; each row = title + one <Kbd> per formatBinding'd shortcut with the raw id as the title attribute @:121-127; sections sorted locale-wise with Other last, entries by title @:74-76; filter haystack = title+id+formatted+raw @:66. Source of bindings: effectiveBindings() @src/platform/keymap.ts:203-207. Test contract @src/features/app/__tests__/shell.test.tsx:23-64."
+    },
+    {
+      "area": "Assign shortcut",
+      "item": "settings.assignShortcut — \"Assign Shortcut…\" (hidden action, arg = action id)",
+      "kind": "ui",
+      "source": "src/features/settings/index.ts:124-140",
+      "notes": "cat:\"Settings\", hidden:true, opened from Search Everywhere's ⌥↵ on an action @:132 comment; overlay lazily mounted when the store's actionId !== null @:104,125-129; AssignShortcutOverlay @src/features/settings/keymap/AssignShortcut.tsx:63-85 reuses RecordShortcutDialog against activeDraft(validateSettings(settings)) and persists with assignedSetting() -> key \"keymapOverrides\" for bundled presets or \"customKeymaps\" for user keymaps @:36-51, then commands.settingsSet(\"global\", …) @:59. No default shortcut bound for it in either preset."
+    },
+    {
+      "area": "Title bar gear",
+      "item": "Gear ▸ \"Keymap\" submenu = live keymap switcher (not part of Settings)",
+      "kind": "ui",
+      "source": "src/workbench/TitleBar.tsx:178-187 + src/workbench/quickSwitch.ts:88-96",
+      "notes": "Item {id:\"gear.keymap\", label:\"Keymap\", submenu:[…keymapItems(keymapId, customIds), separator, {kind:\"action\", action:\"settings.keymap\", label:\"Configure Keymap…\"}]}. keymapItems: one entry per PRESET_TITLES key in registry order (macOS, Windows, VS Code (macOS), VS Code (Windows), Eclipse (macOS), Eclipse) then user keymap ids, id `keymap.${presetId}`, label PRESET_TITLES[id] ?? id, verbatim for user keymaps (so the IDE catalog does not translate them @src/platform/i18n.ts:200-204), checked = current, run selectKeymap(id); onActive restores the theme preview. Current id = settings.keymap else useKeymap.preset @TitleBar.tsx:221-227; keymapState() @quickSwitch.ts:124-131. Test asserts the checked label is \"macOS\" and that customs (\"Mine\") appear @src/workbench/TitleBar.test.tsx:39-41."
+    }
+  ],
+  "behaviors": [
+    "Both default presets define EXACTLY the same 362 action ids (intellij-macos.ts lines 6-414, intellij-windows.ts lines 7-412); this is CI-enforced by src/platform/keymaps/windows.test.ts:13-15. macOS spells the primary modifier Meta (⌘), the Windows preset spells the SAME actions with Ctrl, and the Windows files never bind the Windows/Meta key (windows.test.ts:18-21).",
+    "Non-modifier strokes (F-keys, Tab, Escape, Enter, Insert, Delete, Backspace, Shift+Enter…) are byte-identical in both presets; only Meta<->Ctrl substitutions and a handful of genuinely different IDEA bindings differ: gotoClass ⌘O/Ctrl+N, gotoFile ⇧⌘O/Ctrl+Shift+N, gotoSymbol ⌥⌘O/Ctrl+Alt+Shift+N, gotoLine ⌘L/Ctrl+G, quickDocumentation F1+⌃J/Ctrl+Q, quickDefinition ⌥Space+⌘Y/Ctrl+Shift+I, extendSelection ⌥↑/Ctrl+W, shrinkSelection ⌥↓/Ctrl+Shift+W, deleteLine ⌘⌫/Ctrl+Y, scrollToCenter ⌃L/Ctrl+M, matchBrace ⌃M/Ctrl+Shift+M, cloneCaretAbove/Below ⌥⌥↑↓ vs Ctrl Ctrl+Up/Down, toggleColumnSelection ⇧⌘8/Alt+Shift+Insert, settings ⌘,/Ctrl+Alt+S, projectStructure ⌘;/Ctrl+Alt+Shift+S, closeTab ⌘W/Ctrl+F4, nextTab ⌃→+⇧⌘]/Alt+Right, splitRight ⌘\\/unbound, toggleFullScreen ⌃⌘F/unbound, openProject ⌥⇧⌘O/unbound, debugContext ⌃⇧D/unbound, editConfigs ⌃⌥⇧R/unbound, newScratchFile ⇧⌘N/Ctrl+Alt+Shift+Insert, run ⌃R/Shift+F10, debug ⌃D/Shift+F9, stop ⌘F2/Ctrl+F2, rerun family ⌘R/Ctrl+F5, branches UNBOUND/Ctrl+Shift+`, resizeLeft..Down ⌃⌥dir/Ctrl+Alt+Shift+dir, toolwindows ⌘1..⌘0/Alt+1..Alt+0, project.newFile ⌘N/Alt+Insert, project.delete three strokes/one, terminal.new ⌘T/Ctrl+Shift+T, db.openConsole ⇧⌘L/Ctrl+Shift+Q, find.next/previous ⌘G,⇧⌘G/F3+Ctrl+L,Shift+F3+Ctrl+Shift+L.",
+    "31 of the 362 entries are explicitly unbound ([] in one or both presets) — they are still rows in the Keymap tree so a user can add a shortcut: navigate.nextEditLocation, editor.reopenClosedTab, file.toggleReadOnly, editor.copyPath, file.newScratchFile(macOS bound/windows []), window.toggleFullScreen(macOS only), editor.splitRight(win only), file.openProject(win only), run.debugContext(win only), run.editConfigs(win only), refactor.pullMembersUp, refactor.pushMembersDown, code.sortLines, code.reverseLines, editor.toggleZen, build.rebuildProject, build.buildArtifacts, vcs.branches(macOS only), vcs.annotate, vcs.localHistory, image.fitToWindow, image.toggleChessboard, markdown.editorOnly/editorAndPreview/previewOnly, http.runAll, db.showToolWindow, agents.showToolWindow, agents.sendToAgent, db.newDataSource, db.truncate, db.newTable, db.newColumn, db.runSqlScript, db.sqlScript, db.goToReferencedTable, db.collapseAll.",
+    "213 of the 362 ids have NO registerAction() anywhere in this build (dead for IDEA parity): every navigate.* except navigationBar/back/forward/gotoLine/selectIn/showFilePath/lastEditLocation/nextEditLocation/nextOccurrence/prevOccurrence, all refactor.*, code.reformat/reformatDialog/optimizeImports/completion/surroundWith/insertLiveTemplate/surroundWithLiveTemplate/expressionTypeInfo/implementMethods/overrideMethods/parameterInfo/quickDocumentation/quickDefinition/showIntentions/applyQuickFix, all editor.inlineCompletion.*, find.inPath/replaceInPath/usages/showUsages/highlightUsages, all build./run./debug./coverage., all db./http./graphql./image./markdown./agents./services./terminal., code.generate, runAnything.show, navigate.searchEverywhere, agents.findInConversation, web.openInBrowser, find.popup.*, project.copyRelativePath-style extras. Pressing those chords still matches in the keymap and is swallowed by the dispatcher (src/platform/keymap.ts:573-598) but runs nothing.",
+    "Enablement is a two-level `when`/`keyWhen` check: isActionEnabled(action, ctx) -> false for everything except app.quit/window.next/window.previous/window.toggleFullScreen while ctx.projectOpening, then evaluateWhen(action.when) @src/platform/actions.ts:126-133; keyboard dispatch additionally requires evaluateWhen(action.keyWhen) @:136-138. The when-clause grammar (or/and/not/parentheses/key==literal) is compiled+cached @src/platform/context.ts:70-131. Context keys published around this screen: projectOpen, editorTextFocus, textEditorActive, editorFocus, editorTabsOpen, editorSplit, toolWindowFocus, popupOpen, projectViewFocus, activeToolWindow, diffEditorFocus, findBarFocus, findBarOpen, findBarHasResults, searchFieldNewLine, searchFieldHistory, pasteHistoryOpen, pasteHistoryListFocus, windowGrouped, vcsAvailable, vcsLogFocus, githubConnected, githubPrTab, githubTimelineActive, distractionFree.",
+    "Later entries in the preset object literal win a shared stroke (the exact-match list is reversed before running, src/platform/keymap.ts:573-584); this is the documented mechanism for ⌘N (project.newFile -> … -> code.generate last), ⌘D, F2/⇧F6, Alt+F7, Ctrl+Alt+dir, ⌘↵, ⌘R, ⌃M, ⌥Up/Down. The Windows preset uses a DIFFERENT physical order for toolwindow.resize* (W:303-306, inside the VCS block) than macOS (M:236-239) precisely so vcs.nextChange/prevChange lose those keys in tool windows.",
+    "Chords are at most 2 strokes, matched space-separated against the joined stroke sequence; a first stroke that is a chord prefix is preventDefault'd and waits 2000ms (src/platform/keymap.ts:408,585-592). The recorder uses a shorter 1200ms window for appending its second stroke (StrokeRecorder.tsx:25). Numeric keypad aliases (+ - * /) are substituted only when no preset distinguishes the physical key @keymap.ts:563-571, which is why \"Meta+* 1\" (expand-to-level) still fires from NumpadMultiply.",
+    "Mouse shortcuts are single strokes; mouseStrokeOf() produces Button1..N (1-based) only for side buttons or a left click already holding Ctrl/Alt/Meta (Shift-only left click keeps selection) @src/platform/keymap.ts:92-99. Bound mouse chords in the default preset: editor.addOrRemoveCaret (both), navigate.implementation, debug.quickEvaluate, navigate.back (Button4) and navigate.forward (Button5) on both, plus macOS-only SwipeRight/SwipeLeft trackpad swipes. Side buttons never reach the target (mousedown + mouseup/auxclick are swallowed @:619-649); left-click shortcuts let the editor set the caret first (dispatchMouseShortcut prepare hook @:462-477, cm-content skip @:627).",
+    "macOS force clicks are cancelled over the webview (webkitmouseforcewillbegin preventDefault @src/platform/keymap.ts:652,675) so IDEA's editor handles navigation instead of the system Look Up popover.",
+    "Double-modifier gestures (Shift Shift = Search Everywhere, Ctrl Ctrl = Run Anything) need press/release/press within 300ms each, fire on the second release, and are cancelled by a mousedown or any other key while the modifier is held, or by a modifier tap within 100ms after typing (src/platform/keymap.ts:410-412,506-515,601-617; behaviour tests keymap.test.ts:156-197). Held variants (\"Alt Alt+Up\") fire on each key press while the second press is held @:518-536.",
+    "Bare keystrokes with no Cmd/Ctrl/Alt never enter the keymap while a plain input/textarea/contenteditable has focus (F-keys and Escape excepted) @src/platform/keymap.ts:556 — but they DO fire once a chord is pending @:553. AltGr characters typing into a text target win over Ctrl+Alt shortcuts on Windows/Linux @:441-452; this rule is skipped on macOS where ⌥ types symbols.",
+    "Feature components can veto the keymap: registerKeyClaim(claim) makes the dispatcher leave the stroke to the focused component (only checked for the first stroke) @src/platform/keymap.ts:163-181,558 — used e.g. by the branch widget @src/features/vcs/BranchWidget.tsx:9. suspendKeyboardDispatch() pauses everything while recording a shortcut or mouse gesture (nesting-safe) @:187-195.",
+    "Labels shown for these ids come from src/platform/locales/en.json key `menu.<actionId>` (192 of the 362 ids have such a key; e.g. \"Commit…\" = menu.vcs.commit @en.json:294); the other 170 fall back to the Action's source title translated through the text catalog tx() @src/platform/actions.ts:79-91 (exact-key lookup in src/platform/locales/text/en.json, then placeholder-template matching, else shown as written — that file has only 114 entries, so e.g. \"Commit…\", \"Amend Commit\", \"Stretch to Left\" are displayed verbatim). Dynamic titles: window.toggleFullScreen/next/previous use t(\"app.action.*\") @src/features/app/windows.ts:457-469; editor.toggleZen returns Enter/Exit Distraction Free Mode @src/workbench/distractionFree.ts:40-42; toolwindow.<id> titles equal their contributed tool-window titles @src/workbench/toolwindows/actions.ts:160-162; code.expandToLevelN titles come from FOLD_LEVELS @src/editor/core/actions.ts:371-377 while their menu labels are just \"1\"…\"5\".",
+    "Hidden rules on this screen: Rename… disabled unless a user keymap is selected, Restore Defaults disabled when overrideCount===0, Delete hidden for bundled presets, \"Remove <shortcut>\" replaced by a disabled plain Remove when unbound, Reset Shortcuts disabled unless that action is modified, plus-button disabled with no selected action, Clear Filtering disabled with no filter, second-stroke recorder disabled until its checkbox is ticked or the first stroke is a swipe, OK disabled when the recording is empty or that shortcut is already on the action @src/features/settings/keymap/KeymapPage.tsx:228-284,318-375 + RecordShortcutDialog.tsx:73. Hidden:true actions vanish from Search Everywhere and from the Keymap tree unless bound @KeymapPage.tsx:110.",
+    "Menu bar and native macOS menu mirror the same shortcuts via shortcutLabel()/formatBinding, and the native menu keeps its own label catalog keys menu.* (src/platform/locales/en.json) pushed by src/features/app/menuBridge.ts:63 for toolwindow.<id> items; IPC menu_refresh/menu_set_disabled @src-tauri/src/commands/window.rs:256,277."
+  ],
+  "gaps_uncertain": [
+    "NOT EXHAUSTIVE — other presets: only the two DEFAULT presets (intellij-macos / intellij-windows) were enumerated entry-by-entry. src/platform/keymaps/vscode-macos.ts (13.8KB), vscode-windows.ts, eclipse-macos.ts, eclipse-windows.ts were read only partially (grep/first lines) — their full chord->command tables are NOT captured here.",
+    "NOT EXHAUSTIVE — 213 dead ids: for each I verified absence of a registerAction() by whole-src text search (double-quoted id with an enclosing object containing run:), but the per-item list above groups many of them (bookmark0-9, gotoBookmark0-9, debug.*, db.*, build.*, run.*, expandToLevelN) into single aggregate items rather than one JSON item each.",
+    "NOT EXHAUSTIVE — non-keymap surfaces of the app: full SettingsDialog chrome (sidebar/search/Apply-OK-Cancel order), tool window stripes, Git log / commit / diff / merge / shelf / worktree screens and their context menus were not extracted; only the Keymap screen and its IPC/label plumbing.",
+    "Icon SVG path data: I resolved icon NAMES to their expui/openidea source paths in src/ui/icons.tsx (e.g. keyboard -> general/keyboard @:284, collapse-all -> general/collapseAll @:265) but did not open the .svg files, so the literal glyph geometry/viewBox is unverified.",
+    "Colour/metric values: CSS was quoted from Keymap.module.css, Kbd.module.css and a grep of src/styles/tokens.css (--font-keys @:244, --fs-small @:247, --h-row @:262, --radius-small @:271, --h-control @:321, --border-strong light/dark @:46,466,751); --fg-muted/--fg-emphasis/--fg-subtle/--fg-faint/--accent/--danger/--warning token values were read by name only, not verified per theme.",
+    "The exact 31-vs-30 count of unbound entries: keymap.ts-derived list above contains a few ids unbound on only one platform (file.openProject, window.toggleFullScreen, editor.splitRight, run.debugContext, run.editConfigs, vcs.branches) — counted as unbound per-side, not as preset-absent.",
+    "Locale coverage beyond English (es/fr/ko/pl/pt/zh) not checked for this screen; src/platform/locales/text/*.json are 168-179KB each and were only used via the en.json key set and textCatalog.test.ts.",
+    "Whether plugin-supplied bindings (useKeymap.extensions @keymap.ts:75, registerExtensionBindings @:242-251) ever contribute defaults in this build — no caller was traced; plugin.* id routing exists in groups.ts:64 but no plugin action registration was found in src/features/**."
+  ]
+}

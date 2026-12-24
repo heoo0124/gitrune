@@ -1,0 +1,779 @@
+{
+  "items": [
+    {
+      "area": "toolwindow-shell",
+      "item": "Tool window registration: id \"pullRequests\", title \"Pull Requests\", icon \"toolwindow-pull-requests\", anchor left, order 2, stripe \"onUse\"",
+      "kind": "state",
+      "source": "src/features/github/index.ts:270-281",
+      "notes": "title text \"Pull Requests\" = catalog identity (zh.json:957 \"Pull Requests\"→\"拉取请求\"); headerContent=PullRequestsTabs, headerActions=PullRequestsHeaderActions, headerMenu from useGithubShell"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Loading state while availability unknown / connecting: Spinner size 14 + text \"Connecting to GitHub…\"",
+      "kind": "label",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:206-219",
+      "notes": "\"Connecting to GitHub…\" = key \"Connecting to GitHub…\" → zh \"正在连接 GitHub…\" (text/zh.json:383); .loading is centered, gap 6px, color var(--fg-secondary) (ToolWindow.module.css:35-42)"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Header content tabs (variant \"compact\", aria-label \"Pull requests tabs\"): list tab + one closable tab per open PR + one \"New Pull Request\" tab",
+      "kind": "state",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:244-267",
+      "notes": "Tabs only render while connected (returns null at :241)"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "List tab label = repositoryDisplayName(remotes, connection.coordinates) (name, or owner/name when owners differ); tooltip = owner/name; closable: false",
+      "kind": "label",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:254",
+      "notes": "display rule: src/features/github/data/model.ts:407-414"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Details tab label dynamic format `#${number}` (e.g. \"#7\"), tooltip = cached PR title if loaded, closable: true",
+      "kind": "label",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:258-262",
+      "notes": "tab id format `pr:${number}` (toolwindow/store.ts:22)"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Create tab label dynamic format `New Pull Request at ${repo}`, closable: true",
+      "kind": "label",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:263",
+      "notes": "key \"New Pull Request at {repo}\" → zh \"在 {repo} 新建拉取请求\" (text/zh.json:2353); tab id \"create\""
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Tab context menu: \"Close Tab\", \"Close Other Tabs\"",
+      "kind": "menu-item",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:224-233",
+      "notes": "\"Close Tab\" disabled when id === \"list\" (:226); \"Close Other Tabs\" disabled when no other closable tab exists (:229). Keys: \"Close Tab\"→zh:320 \"关闭标签页\"; \"Close Other Tabs\"→zh:318 \"关闭其他标签页\""
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Header action: IconButton icon \"plus\", size small, iconSize 16, action github.createPullRequest",
+      "kind": "icon",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:276",
+      "notes": "hidden entirely while not connected (:272-273)"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Header action: IconButton icon \"locate\", size small, iconSize 16, action github.selectOpenedPullRequest",
+      "kind": "icon",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:277",
+      "notes": "action when-clause `${CONNECTED} && githubTimelineActive` (index.ts:121)"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "⋮ header menu item: \"Change Repository or Account…\" → executeAction(\"github.changeRepository\")",
+      "kind": "menu-item",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:288-290",
+      "notes": "shown only when connected AND remotes.length > 1 (:284); changeRepository = disconnect({forget:true}) (:293-295)"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Repository selector (multi-GitHub-remote projects, not yet connected): Select (aria-label \"Repository\") + primary Button \"View Pull Requests\" + Spinner 14 while connecting; error line under it",
+      "kind": "field",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:111-132",
+      "notes": "options label = repositoryDisplayName(remotes, r, true) i.e. always owner/name (:116); value preselected = gh's defaultRemote else first remote (:107-109); Button disabled when !target || connecting (:123); \"View Pull Requests\"→zh:1370 \"查看拉取请求\"; layout .selector padding 12px gap 8px, .selectorRow gap 8px (ToolWindow.module.css:61-71); error color var(--danger) (:72-75)"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Busy banner (role=\"status\"): Spinner 12 + busy.title + busy.line (last gh/git output line) + IconButton icon \"close\" title \"Cancel\"",
+      "kind": "state",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:135-146",
+      "notes": "rendered only while a long op runs; Cancel → commands.cancel_request (data/local.ts:64-67); CSS .banner min-height 26px, padding 0 6px 0 10px, border-bottom, bg var(--bg-elev), font-size var(--fs-small) (ToolWindow.module.css:78-88)"
+    },
+    {
+      "area": "toolwindow-shell",
+      "item": "Tab content switching: list div kept mounted with hidden attr; DetailsPanel keyed by pr.number; CreatePanel for kind \"create\"",
+      "kind": "state",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:177-194",
+      "notes": "list tab has padding-top 8px (.listTab, ToolWindow.module.css:18-20)"
+    },
+    {
+      "area": "gh-missing-errors",
+      "item": "EmptyState title \"GitHub CLI is not installed\" + body \"Pull requests use the `gh` command line tool. Install it, then run `gh auth login`.\" + buttons \"Install gh…\" (opens https://cli.github.com) and \"Retry\"",
+      "kind": "label",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:37-53",
+      "notes": "keys→zh: \"GitHub CLI is not installed\"→zh:599 \"未安装 GitHub CLI\"; \"Install gh…\"→zh:659 \"安装 gh…\"; \"Pull requests use the\"→zh:961 \"拉取请求使用\"; \"command line tool. Install it, then run\"→zh:1393 \"命令行工具。请安装它，然后运行\"; \"Retry\"→zh:1066 \"重试\"; `gh` and `gh auth login` rendered as literal <code> spans (:50-51); shown when GhAvailability.kind === \"notInstalled\" (crates/ide-github/src/model.rs:16)"
+    },
+    {
+      "area": "gh-missing-errors",
+      "item": "EmptyState title \"Not logged in to GitHub\" + body \"Run `gh auth login` in a terminal, then retry.\" + primary Button \"Run gh auth login\" + \"Retry\"",
+      "kind": "label",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:54-79",
+      "notes": "\"Run gh auth login\" executes action terminal.runCommand {program:\"gh\", args:[\"auth\",\"login\"], name:\"gh auth login\"} (:64-68); keys→zh: \"Not logged in to GitHub\"→zh:834 \"未登录 GitHub\"; \"Run\"→zh:1084 \"运行\"; \"Run gh auth login\"→zh:1089 \"运行 gh auth login\"; \"in a terminal, then retry.\"→zh:1395 \"（在终端中），然后重试。\""
+    },
+    {
+      "area": "gh-missing-errors",
+      "item": "EmptyState title \"No GitHub repository\" + body \"This project has no remote on GitHub.\" + second grey line = availability.message (raw gh stderr) + \"Retry\"",
+      "kind": "label",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:80-88",
+      "notes": "keys→zh: \"No GitHub repository\"→zh:804 \"没有 GitHub 仓库\"; \"This project has no remote on GitHub.\"→zh:1284 \"此项目在 GitHub 上没有远程仓库。\"; .hint = margin-top 4px, var(--fg-secondary), var(--fs-small) (ToolWindow.module.css:43-47)"
+    },
+    {
+      "area": "gh-missing-errors",
+      "item": "EmptyState title \"Could not reach GitHub\" + body = availability.message + \"Retry\"",
+      "kind": "label",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:89-94",
+      "notes": "\"Could not reach GitHub\"→zh:406 \"无法连接到 GitHub\"; backend messages: \"unexpected gh output: {e}\" / \"gh check panicked\" (crates/ide-github/src/lib.rs:122,126); \"gh executable not found; install the GitHub CLI\" (lib.rs:47)"
+    },
+    {
+      "area": "gh-missing-errors",
+      "item": "gh-failure classification into notLoggedIn / notGitHub / error",
+      "kind": "rule",
+      "source": "crates/ide-github/src/model.rs:578-598",
+      "notes": "notLoggedIn when stderr contains \"gh auth login\"|\"not logged in\"|\"authentication required\"|\"bad credentials\"|\"http 401\"; notGitHub when contains \"none of the git remotes\"|\"no git remotes\"|\"not a git repository\"|\"could not determine base repo\"|\"unable to determine base repository\"; else error. GhAvailability serde tag is camelCase \"kind\" (model.rs:8)"
+    },
+    {
+      "area": "list-card",
+      "item": "List row layout: fixed row height 49px; first line 24px (left group + right group, gap 6px); second info line line-height 16px; row padding 4px 0 5px; selection inset --list-inset: 13px",
+      "kind": "layout",
+      "source": "src/features/github/list/ListPanel.tsx:28",
+      "notes": "List.module.css:148-183 (.row/.line/.left/.right), .info var(--fg-secondary) var(--fs-small) (:219-226)"
+    },
+    {
+      "area": "list-card",
+      "item": "Row field: unread dot — 6px circle, color var(--gh-unread), margin-left 2px, aria-hidden, data-unread",
+      "kind": "state",
+      "source": "src/features/github/list/PullRequestRow.tsx:82",
+      "notes": "hidden when seen; rule data/model.ts:247-256 (lastSeen+5000ms >= updatedAt, only for PRs authored by / requested from me); tokens --gh-unread #548af7 dark / #3574f0 light (ui/palette.css:3,30)"
+    },
+    {
+      "area": "list-card",
+      "item": "Row field: PR title, ellipsized, min-width 30px, color var(--fg-strong); tooltip = full title only while cut off",
+      "kind": "label",
+      "source": "src/features/github/list/PullRequestRow.tsx:83-85",
+      "notes": "tooltip logic titleTooltip (:31-35); .title List.module.css:192-199"
+    },
+    {
+      "area": "list-card",
+      "item": "Row field: labels icon (only when labels exist) — Icon \"branch-label\" size 16 inside HoverBalloon titled \"Label\"/\"Labels\"",
+      "kind": "icon",
+      "source": "src/features/github/list/PullRequestRow.tsx:86-90",
+      "notes": "icon name \"branch-label\" = asset vcs/branchLabel (src/ui/icons.tsx:452); balloon title rule list/model.ts:162-164; balloon rows show branch-label tinted with label colour (#RRGGBB) + name (PullRequestRow.tsx:50-58)"
+    },
+    {
+      "area": "list-card",
+      "item": "Row field: state tag StateTag — text \"DRAFT\" | \"CLOSED\" | \"MERGED\", nothing rendered for open non-draft",
+      "kind": "label",
+      "source": "src/features/github/list/PullRequestRow.tsx:93",
+      "notes": "rule data/model.ts:269-273; pill 16px high, padding 0 4px, radius 4px, bg var(--gh-tag-bg) #43454a (dark)/#dfe1e5 (light), fg var(--gh-tag-fg) #868a91/#6c707e, font-size var(--fs-tiny) (ui/chips.tsx:21-23, ui/ui.module.css:48-58, ui/palette.css:4-5,31-32)"
+    },
+    {
+      "area": "list-card",
+      "item": "Row field: conflict icon — Icon \"review-non-mergeable\" size 16, tooltip \"Pull request cannot be merged\", shown only when mergeable === \"CONFLICTING\"",
+      "kind": "icon",
+      "source": "src/features/github/list/PullRequestRow.tsx:94-98",
+      "notes": "icon = github/review/nonMergeable (src/ui/icons.tsx:478); \"Pull request cannot be merged\"→zh:2475 \"无法合并拉取请求\""
+    },
+    {
+      "area": "list-card",
+      "item": "Row field: assignee avatar stack — max 2 avatars of size 20 (AVATAR_SIZE.BASE), shown only when assignees exist, wrapped in HoverBalloon titled \"Assignee\"/\"Assignees\"",
+      "kind": "icon",
+      "source": "src/features/github/list/PullRequestRow.tsx:99-108",
+      "notes": "MAX_AVATARS = 2 (:28); sizes ui/Avatar.tsx:13-23; stack overlap = size/3 rounded (Avatar.tsx:116); balloon rows = avatar 20 + login"
+    },
+    {
+      "area": "list-card",
+      "item": "Row field: reviewer avatar stack — max 2 avatars of size 18 (AVATAR_SIZE.OUTLINED) with review-state ring, only when reviewers exist, HoverBalloon titled \"Reviewer\"/\"Reviewers\"",
+      "kind": "icon",
+      "source": "src/features/github/list/PullRequestRow.tsx:109-123",
+      "notes": "ring colours APPROVED var(--gh-review-approved) #57965c, CHANGES_REQUESTED var(--gh-review-changes) #e08855, else var(--gh-review-neutral) #6f737a (ui/Avatar.tsx:26-30, palette.css:6-8,33-35); ring = 2px with 1px gap (ui.module.css:24 + comment); display order approved→changes requested→commented→re-requested→needs review (data/model.ts:217-228)"
+    },
+    {
+      "area": "list-card",
+      "item": "Row field: unresolved-comments counter — Icon \"review-comment\" size 16 + count, tabular numerals, tooltip by count",
+      "kind": "label",
+      "source": "src/features/github/list/PullRequestRow.tsx:124-127",
+      "notes": "tooltip texts list/model.ts:173-176: 0 → \"No unresolved comments\"(zh:2500 \"没有未解决的评论\"); 1 → \"{count} unresolved comment\"(zh:2501); n → \"{count} unresolved comments\"(zh:2502); count = threads not resolved and not outdated (data/model.ts:231-233); icon = github/comment (icons.tsx:471); .comments gap 4px, padding-right 1px (List.module.css:210-218)"
+    },
+    {
+      "area": "list-card",
+      "item": "Row second line dynamic format `{id} · created {date}, by {author}` (author omitted when null) where id = `#${number}`",
+      "kind": "label",
+      "source": "src/features/github/list/model.ts:179-182",
+      "notes": "keys \"{id} · created {date}, by {author}\"→zh:2503 \"{id} · 创建于 {date}，作者 {author}\"; \"{id} · created {date}\"→zh:2504; date = prettyDate: \"just now\" | \"1 minute ago\" | \"{n} minutes ago\" | \"1 hour ago\" | \"{n} hours ago\" | \"yesterday\" | \"{n} days ago\" | \"on {Mon D[, yyyy]}\" (ui/prettyDate.ts:34-53); call site PullRequestRow.tsx:130"
+    },
+    {
+      "area": "list-card",
+      "item": "HoverBalloon (row): opens after TOOLTIP_DELAY, placement right, offset 6, role=\"tooltip\", title line + 24px icon/text rows; stays open while pointer is over trigger or balloon (hide grace 120ms)",
+      "kind": "state",
+      "source": "src/features/github/list/HoverBalloon.tsx:17-74",
+      "notes": ".balloon padding 8px 10px 6px, bg var(--bg-tooltip); .balloonTitle var(--fg-secondary) var(--fs-small); .balloonRow gap 4px height 24px (List.module.css:249-265)"
+    },
+    {
+      "area": "list-card",
+      "item": "Row activation: Enter or double-click opens the PR (`detail !== 2` single clicks ignored)",
+      "kind": "rule",
+      "source": "src/features/github/list/ListPanel.tsx:144-148",
+      "notes": "openPullRequest opens `#N` tab + timeline editor without focus, and refreshes details+mergeability when cached (toolwindow/open.ts:22-30)"
+    },
+    {
+      "area": "filters",
+      "item": "Search field (SearchField, aria-label \"Search pull requests\", clearable: false, leading icon becomes history button) — Enter applies the text",
+      "kind": "field",
+      "source": "src/features/github/list/SearchPanel.tsx:64-78",
+      "notes": "key \"Search pull requests\"→zh:1112 \"搜索拉取请求\"; clearable=false (:70); history button = icon \"search-history\" (icons.tsx:228; Input.tsx:199-208); SearchField history shortcut action find.field.recentSearches, Alt+Down, when \"searchFieldHistory\" (src/workbench/shellActions.ts:125-130; keymaps/intellij-windows.ts:410, intellij-macos.ts:412)"
+    },
+    {
+      "area": "filters",
+      "item": "Search-field history popup: last 10 searches rendered verbatim as `\"{query}\" state:\"Open\" label:x assignee:y reviewState:\"Awaiting review\" author:z sort:\"Newest\"`; empty → disabled item \"Nothing to show\"",
+      "kind": "menu-item",
+      "source": "src/features/github/list/SearchPanel.tsx:51-63",
+      "notes": "format builder list/model.ts:95-105 (only set parts, in that order); MAX_HISTORY=10 (data/searchHistory.ts:9); key \"Nothing to show\" IS in text/en.json:78 (identity) → zh:839 \"没有可显示的内容\"; popup anchored at field left+2, bottom (SearchPanel.tsx:62)"
+    },
+    {
+      "area": "filters",
+      "item": "Query composition sent to GitHub: `type:pr repo:{owner}/{name}` + `({text}) is:open|is:closed|is:merged assignee:x review:<term> author:y label:\"{l}\" sort:<term>`",
+      "kind": "rule",
+      "source": "src/features/github/data/model.ts:119-136",
+      "notes": "typed text is parenthesised to keep OR inside the repo; term maps data/model.ts:66-83 (review:none / review:required / review:approved / review:changes-requested / reviewed-by:@me / -reviewed-by:@me / review-requested:@me; sort:created-desc … updated-asc); page size PR_PAGE_SIZE = 50 (api/requests.ts:40)"
+    },
+    {
+      "area": "filters",
+      "item": "Quick Filters funnel button: IconButton icon \"filter\", title \"Quick Filters\", pressed state while open; 6px badge dot (top/right 3px, ring shadow var(--bg-elev)) when filters are set",
+      "kind": "icon",
+      "source": "src/features/github/list/SearchPanel.tsx:100-106",
+      "notes": "icon \"filter\" = general/filter (icons.tsx:229); \"Quick Filters\"→zh:2476 \"快速筛选\"; .badge List.module.css:29-39"
+    },
+    {
+      "area": "filters",
+      "item": "Quick Filters menu: header \"Quick Filters\", then \"Open\", \"Your pull requests\", \"Assigned to you\", \"Review requests\" (checkmark = search equals the filter exactly), separator, \"Clear {count} Filters\"",
+      "kind": "menu-item",
+      "source": "src/features/github/list/model.ts:33-40",
+      "notes": "filters: OPEN={state:OPEN}; YOURS={state:OPEN,author:login}; ASSIGNED={state:OPEN,assignee:login}; REVIEW_REQUESTS={state:OPEN,reviewState:AWAITING_REVIEW}; checked rule list/model.ts:46; menu built SearchPanel.tsx:89-99; \"Clear {count} Filters\"→zh:2477 \"清除 {count} 个筛选条件\"; filterCount counts set fields incl. text (data/model.ts:86-88)"
+    },
+    {
+      "area": "filters",
+      "item": "Filter chips row (role=\"toolbar\", aria-label \"Filters\"): State, Author, Label, Assignee, Review, Sort — horizontally scrolling, 4px gap, 10px edge fade, vertical wheel scrolls sideways",
+      "kind": "state",
+      "source": "src/features/github/list/SearchPanel.tsx:345-385",
+      "notes": "chip titles :347/355/360/366/372/380; aria-label \"Filters\" (:325) has NO catalog entry (stays English); .chips padding 2px 10px 4px, scrollbar 4px, mask-image fades (List.module.css:41-74)"
+    },
+    {
+      "area": "filters",
+      "item": "Chip rendering: unset = filter name + chevron-down 12 (grey var(--fg-icon)); set = value text (color var(--fg-strong)) + reset button Icon \"close\" 12 with aria-label dynamic `Reset {name}`",
+      "kind": "state",
+      "source": "src/features/github/list/SearchPanel.tsx:137-161",
+      "notes": "chip height 24px, .chipMain max-width 200px, padding 0 4px 0 6px (2px right when set); tooltip = untranslated filter name; icons close = general/close (icons.tsx:213); key \"Reset {name}\"→zh:2478 \"重置{name}\""
+    },
+    {
+      "area": "filters",
+      "item": "Chip popups are single-choice choosers (ChooserPopup mode=\"single\"): 44 + min(n,7)*28 + 4 px height for option lists; closing without choosing resets the chip (value → undefined)",
+      "kind": "rule",
+      "source": "src/features/github/list/SearchPanel.tsx:171-211",
+      "notes": "ROW=28, optionsHeight :172-173; reset-on-close via done(undefined) (Chooser wrapper :207-208 + FilterChip :162-166); Delete/Backspace on a chip also resets (:131-136); chooser CSS 250×300 default, resizable (ui.module.css:101-118) and ui/ChooserPopup.tsx:60-61"
+    },
+    {
+      "area": "filters",
+      "item": "State chip options: \"Open\" / \"Closed\" / \"Merged\"",
+      "kind": "field",
+      "source": "src/features/github/list/model.ts:59-63",
+      "notes": "chip text and history text use `text`; zh: \"Open\"→844 \"打开\"(!), \"Closed\"→2485 \"已关闭\", \"Merged\"→2486 \"已合并\""
+    },
+    {
+      "area": "filters",
+      "item": "Review chip options: \"No reviews\", \"Review required\", \"Approved review\", \"Changes requested\", \"Reviewed\" (popup label \"Reviewed by you\"), \"Not reviewed\" (\"Not reviewed by you\"), \"Awaiting review\" (\"Awaiting review from you\")",
+      "kind": "field",
+      "source": "src/features/github/list/model.ts:65-73",
+      "notes": "popup shows `label ?? text` (:237 OptionChip present); zh: 830/2043/2487/2042/2488+2489/2490+2491/2492+2493"
+    },
+    {
+      "area": "filters",
+      "item": "Sort chip options: \"Newest\", \"Oldest\", \"Most commented\", \"Least commented\", \"Recently updated\", \"Least recently updated\"",
+      "kind": "field",
+      "source": "src/features/github/list/model.ts:75-82",
+      "notes": "zh: 2494/2495/2496/2497/2498/2499"
+    },
+    {
+      "area": "filters",
+      "item": "Author chip popup: users, presentation login + grey full name + avatar 20; source = collaborators with push when viewer has WRITE, else contributors; incremental paging",
+      "kind": "field",
+      "source": "src/features/github/list/SearchPanel.tsx:249-262",
+      "notes": "title \"Author\" (zh:1641 \"作者\"); presentUser :246; candidates rule data/repository.ts:365-369; batches loader repository.ts:314-331"
+    },
+    {
+      "area": "filters",
+      "item": "Assignee chip popup: repository assignees list (login + name + avatar)",
+      "kind": "field",
+      "source": "src/features/github/list/SearchPanel.tsx:264-277",
+      "notes": "title \"Assignee\"→zh:2479 \"被指派者\"; useRepositoryList(\"assignees\") repository.ts:317"
+    },
+    {
+      "area": "filters",
+      "item": "Label chip popup: repository labels with 16px colour swatch leading (LabelSwatch, radius 3px, bg #RRGGBB)",
+      "kind": "field",
+      "source": "src/features/github/list/SearchPanel.tsx:279-292",
+      "notes": "title \"Label\"→zh:2480 \"标签\"; swatch ui/chips.tsx:49-52 + ui.module.css:77-82; label colour = `#${color}` (chips.tsx:35)"
+    },
+    {
+      "area": "filters",
+      "item": "Search persistence rules: every change saved as last search; history keeps filter-bearing searches ≠ \"Open\" at once when text changed, else after 10s unless changed again",
+      "kind": "rule",
+      "source": "src/features/github/list/model.ts:117-156",
+      "notes": "CHIP_ONLY_SAVE_DELAY_MS = 10000 (:117); default filter {state:OPEN} never stored (:147); storage keys openidea.github.prSearchHistory.v2:{root} / openidea.github.prLastSearch.v2:{root} (data/searchHistory.ts:10-11); initial search = last else {state:\"OPEN\"} (:67-69)"
+    },
+    {
+      "area": "list-refresh",
+      "item": "Empty/error states of the list: \"Loading…\" title while loading; `No pull requests in {name}` when no filters set; \"No pull requests matching filters\" + link-button \"Clear filters\" when filters set; error replaces list with EmptyState title \"Can't load pull requests\" + body error text + link \"Retry\"",
+      "kind": "label",
+      "source": "src/features/github/list/ListPanel.tsx:115-128",
+      "notes": "keys: \"Loading…\"→zh:719 \"正在加载…\"; \"No pull requests in {name}\"→zh:2472 \"{name} 中没有拉取请求\"; \"No pull requests matching filters\"→zh:2473; \"Clear filters\"→zh:2474; \"Can't load pull requests\"→zh:2350; .emptyLink color var(--link) + underline on hover (List.module.css:228-234)"
+    },
+    {
+      "area": "list-refresh",
+      "item": "Indeterminate progress stripe: ProgressBar over the list's top edge, aria-label \"Loading…\", while a page loads",
+      "kind": "state",
+      "source": "src/features/github/list/ListPanel.tsx:134",
+      "notes": ".stripe absolute top/left/right 0 z-index 1 (List.module.css:140-146)"
+    },
+    {
+      "area": "list-refresh",
+      "item": "Paging: 50 per page cursor-paged; next page requested when scroll reaches 70% of content, re-checked after each page (requestAnimationFrame)",
+      "kind": "rule",
+      "source": "src/features/github/list/model.ts:205-209",
+      "notes": "pastThreshold default 0.7, returns true when scrollHeight<=0; call sites ListPanel.tsx:94-105; data/list.ts:79-83 loadMore, :86-89 reloadList (keeps rows until first page arrives)"
+    },
+    {
+      "area": "list-refresh",
+      "item": "\"Refresh List\" (list context menu, action github.refresh relabelled) → refreshConnection() then reloadList()",
+      "kind": "action",
+      "source": "src/features/github/list/ListPanel.tsx:39",
+      "notes": "override label \"Refresh List\"→zh:2471 \"刷新列表\"; canonical action title \"Refresh Pull Requests List\" (index.ts:100); impl runtime.ts:58-61; keyWhen `activeToolWindow == 'pullRequests' && githubPrTab == 'list'` (index.ts:105)"
+    },
+    {
+      "area": "list-refresh",
+      "item": "Auto-refresh on show: list reloads (reloadList) whenever the list tab becomes visible / tool window shown, only if already loaded",
+      "kind": "rule",
+      "source": "src/features/github/toolwindow/PullRequestsToolWindow.tsx:172-175",
+      "notes": "visibility via ResizeObserver + offsetParent (useOnShown :149-166)"
+    },
+    {
+      "area": "list-refresh",
+      "item": "Row list aria-label \"Pull requests\"; keyed by pr.id; selection stored as listSelection (PR number)",
+      "kind": "state",
+      "source": "src/features/github/list/ListPanel.tsx:150",
+      "notes": "selection store toolwindow/store.ts:57-59; contextPullRequest = active `#N` tab else list selection (:62-66)"
+    },
+    {
+      "area": "list-refresh",
+      "item": "List context menu (`Github.PullRequest.ToolWindow.List.Popup`): View Pull Request, Checkout Branch, Open in Worktree, View Pull Request in Browser, Copy Pull Request URL, separator, Refresh List",
+      "kind": "menu-item",
+      "source": "src/features/github/list/ListPanel.tsx:31-41",
+      "notes": "right-click also selects the row first (:111); item titles from action registry index.ts:126-193 — \"View Pull Request\"(zh:2331)/desc \"View pull request information and timeline\", \"Checkout Branch\"(zh:2339)/\"Fetch and checkout the pull request branch\", \"Open in Worktree\"(zh:2341)/\"Fetch and open the pull request branch in a Git worktree\", \"View Pull Request in Browser\"(zh:2337), \"Copy Pull Request URL\"(zh:2338)"
+    },
+    {
+      "area": "details-header",
+      "item": "Details `#N` tab top-to-bottom order: title panel (title + `#N` link + state tag, then \"View Timeline\" link), commits row + head branch widget, selected-commit info, changes tree, status section (merge box), review action buttons",
+      "kind": "layout",
+      "source": "src/features/github/details/DetailsPanel.tsx:126-212",
+      "notes": ".titlePanel padding 16px 14px 16px 16px gap 8px; .title font-size calc(var(--fs-ui) + 5px) weight 600; .number var(--fg-secondary) (Details.module.css:73-101)"
+    },
+    {
+      "area": "details-header",
+      "item": "Title row: `{pr.title}` + non-breaking space + anchor `#{pr.number}` styled as link, tooltip \"View in browser\", click → openInBrowser(pr.url)",
+      "kind": "label",
+      "source": "src/features/github/details/DetailsPanel.tsx:129-143",
+      "notes": "\"View in browser\"→zh:2327 \"在浏览器中查看\""
+    },
+    {
+      "area": "details-header",
+      "item": "State tag in details header shown only when reviewRequestState !== \"OPENED\" (i.e. CLOSED / MERGED / DRAFT; draft renders as DRAFT pill over OPEN state)",
+      "kind": "rule",
+      "source": "src/features/github/details/DetailsPanel.tsx:144-150",
+      "notes": "state rule details/model.ts:39-44 (isDraft wins over state)"
+    },
+    {
+      "area": "details-header",
+      "item": "\"View Timeline\" link button under the title → opens the timeline editor with focus (action github.pullRequest.showTimeline)",
+      "kind": "label",
+      "source": "src/features/github/details/DetailsPanel.tsx:152-154",
+      "notes": "\"View Timeline\"→zh:2326 \"查看时间线\"; action index.ts:134-140 title \"View Timeline\", desc \"View pull request timeline\", icon \"github-timeline\" (=github/timeline, icons.tsx:462)"
+    },
+    {
+      "area": "details-header",
+      "item": "Details panel context menu (`Github.PullRequest.Details.Popup`): Refresh Pull Request, View Pull Request in Browser, Copy Pull Request URL",
+      "kind": "menu-item",
+      "source": "src/features/github/details/DetailsPanel.tsx:32-36",
+      "notes": "skipped when a child already handled the event (DetailsPanel.tsx:49); inner changes-tree menu stops propagation (ChangesTree.tsx:141)"
+    },
+    {
+      "area": "details-header",
+      "item": "Details loading/error: centred Spinner 16 while details load; on error the raw message (var(--danger)) + link \"Retry\" → reloadPullRequestData(number,\"details\")",
+      "kind": "state",
+      "source": "src/features/github/details/DetailsPanel.tsx:57-74",
+      "notes": "\"Retry\"→zh:1066; .centered gap 6px padding 12px var(--fg-secondary) (Details.module.css:13-22)"
+    },
+    {
+      "area": "details-commits",
+      "item": "Commit picker bold label dynamic: `Changes` for 1 commit, else `Changes from` (commitsTitle)",
+      "kind": "label",
+      "source": "src/features/github/details/model.ts:324",
+      "notes": "\"Changes\"→zh:277 \"更改\"; \"Changes from\"→zh:2367 \"更改来自\"; rendered .bold font-weight 600 (Details.module.css:31-32)"
+    },
+    {
+      "area": "details-commits",
+      "item": "Commit dropdown link text: selected commit's abbreviatedOid, else `1 commit` / `{n} commits`; chevron-down 12; disabled when commits.length <= 1",
+      "kind": "field",
+      "source": "src/features/github/details/CommitPicker.tsx:64-83",
+      "notes": "keys \"1 commit\"→zh:2414, \"{count} commits\"→zh:2413; link min-width `calc({longest}ch + 20px)` once a hash is shown so arrows don't shift (:73)"
+    },
+    {
+      "area": "details-commits",
+      "item": "Commit popup: 360×340, search field placeholder/aria \"Search commits\", rows: \"All commits ({n})\" + separator + commit rows (headline with fuzzy highlight, grey `{author}, {date}`), row height 52, \"All commits\" row 26px, 16px check column",
+      "kind": "field",
+      "source": "src/features/github/details/CommitPicker.tsx:156-213",
+      "notes": "key \"All commits ({count})\"→zh:2415 \"所有提交 ({count})\"; author = commit.author.user name||login, ghost user when absent (data/model.ts:177-184); date = prettyDate(committedDate); .commitsPopup CSS :176-181; aria-label \"Commits\"→zh:359 \"提交\""
+    },
+    {
+      "area": "details-commits",
+      "item": "Next / Previous commit arrows: IconButton icon \"chevron-down\" title \"Next Commit\", IconButton icon \"chevron-up\" title \"Previous Commit\", size small; only shown when >1 commit AND one is selected; disabled at either end or while showing all commits",
+      "kind": "icon",
+      "source": "src/features/github/details/CommitPicker.tsx:84-101",
+      "notes": "step rule details/model.ts:327-331; icons chevron-down/chevron-up = general/chevronDown, general/chevronUp (icons.tsx:210-211); keys→zh:2368 \"下一个提交\", :2369 \"上一个提交\""
+    },
+    {
+      "area": "details-commits",
+      "item": "Selected-commit info block: headline (single line + title tooltip), link \"Show details\"/\"Hide details\"; when open → message body (max-height 120px, scrollable) and `{author}, {date}` in grey",
+      "kind": "label",
+      "source": "src/features/github/details/CommitPicker.tsx:218-241",
+      "notes": "\"Show details\"→zh:1173 \"显示详细信息\"; \"Hide details\"→zh:2371; .commitInfo padding 0 14px 12px 16px gap 8px (Details.module.css:234-239)"
+    },
+    {
+      "area": "details-branch",
+      "item": "Head branch widget: icon button (aria-label \"Branches\") — Icon \"branch-label\" size 16, or \"current-branch-label\" when the head branch is checked out — plus a dropdown link showing `headBranchLabel` with chevron-down 12",
+      "kind": "icon",
+      "source": "src/features/github/details/BranchWidget.tsx:52-66",
+      "notes": "icon names → vcs/branchLabel, vcs/currentBranchLabel (icons.tsx:452-453); \"Branches\"→zh:240 \"分支\"; label format: `owner:branch` when head repo is a fork or head/base names equal, else bare `branch` (details/model.ts:286-290); checked-out rule details/model.ts:307-318"
+    },
+    {
+      "area": "details-branch",
+      "item": "Branch popup (placement bottom-start, min-width 200px, row height 24): \"Checkout\" (or \"Checkout as detached HEAD\" when no remote branch), \"Open in Worktree\" (only when the branch is NOT already checked out), \"Show in Git Log\", \"Copy Branch Name\"; footer note `{base} ← {head}`, or warning icon + \"Remote branches are not available for private forks\"",
+      "kind": "menu-item",
+      "source": "src/features/github/details/BranchWidget.tsx:36-98",
+      "notes": "actions list order :37; keys→zh: \"Checkout\"→281 \"签出\", \"Checkout as detached HEAD\"→2402, \"Open in Worktree\"→2341, \"Show in Git Log\"→2403, \"Copy Branch Name\"→2404, \"Remote branches are not available for private forks\"→2405; .advertiser gap 4px, padding 5px 10px, border-top, var(--fs-small) (:162-171); checkout = gh pr checkout via commands.gh_pr_checkout (data/local.ts:70-85)"
+    },
+    {
+      "area": "details-changes",
+      "item": "Changes tree: files in VCS status colour (added/copied→added, removed→deleted, else modified), grouped by directory (default on) or flat with grey dir name; folder rows show folder icon + file count",
+      "kind": "state",
+      "source": "src/features/github/details/ChangesTree.tsx:198-213",
+      "notes": "kind rule details/model.ts:399-403; grouping toggle aria/menu ChangesTree.tsx:131, storage key openidea.github.changesGrouping.v1 (details/state.ts:50); icons \"folder\"=nodes/folder (icons.tsx:35), file icon = fileIconName(name); .fileRow gap 6px (Details.module.css:278-282); .changes flex 1 1 0 min-height 60px (:261-265)"
+    },
+    {
+      "area": "details-changes",
+      "item": "File row right side: unresolved-discussion counter (icon \"review-comment\" when read, \"review-comment-unread\" when unread + number), edit-source icon shown on hover when the file is editable, unread dot icon \"review-file-unread\", and viewed checkbox for the all-commits list",
+      "kind": "icon",
+      "source": "src/features/github/details/ChangesTree.tsx:214-238",
+      "notes": "icon paths: review-comment=github/comment (icons.tsx:471), review-comment-unread=github/review/commentUnread (:472), review-file-unread=github/review/fileUnread (:476), edit-source=actions/editSource (:482); checkbox 14×14 radius 3px border var(--border-checkbox), checked bg var(--accent) + Icon \"check\" 12 (Details.module.css:322-336); on-hover slot rules .onHover/.noHover (:342-354); folder counter = sum of children, read only if all read (details/model.ts:352-366)"
+    },
+    {
+      "area": "details-changes",
+      "item": "Viewed checkbox aria-label dynamic: single file → \"Mark as Viewed\" / \"Mark as Not Viewed\"; menu/toggle text for a selection → \"Mark All as Viewed\" / \"Mark All as Not Viewed\"",
+      "kind": "label",
+      "source": "src/features/github/details/model.ts:406-409",
+      "notes": "zh: \"Mark as Viewed\"→2408, \"Mark as Not Viewed\"→2409, \"Mark All as Viewed\"→2410, \"Mark All as Not Viewed\"→2411; only VIEWED counts as viewed, absent state = read (details/model.ts:350); checkbox only for commitSha===null (cumulative) list (ChangesTree.tsx:54)"
+    },
+    {
+      "area": "details-changes",
+      "item": "Changes tree context menu (`Github.PullRequest.Changes.Popup`): \"Show Diff\" (icon \"diff\"), \"Show Diff in a New Tab or Window\", \"Jump to Source\" (icon \"edit-source\"), Toggle-viewed action item, separator, \"View Options\" (icon \"eye\") ▸ header \"Group By\" + checkbox item \"Directory\", \"Expand All\" (icon \"expand-all\"), \"Collapse All\" (icon \"collapse-all\"), separator, Refresh Pull Request / View Pull Request in Browser / Copy Pull Request URL",
+      "kind": "menu-item",
+      "source": "src/features/github/details/ChangesTree.tsx:107-140",
+      "notes": "first three disabled when nothing selected; \"Jump to Source\" disabled unless canEdit (not removed and (checkedOut or not added/copied) :82-83); viewed item only when the all-commits list has a selection; icons: diff=vcs/diff (icons.tsx:429), eye=general/show (:257), expand-all=general/expandAll (:264), collapse-all=general/collapseAll (:265); zh: \"Show Diff\"→1151, \"Show Diff in a New Tab or Window\"→2406, \"Jump to Source\"→680, \"View Options\"→1409, \"Group By\"→1412, \"Directory\"→457, \"Expand All\"→334, \"Collapse All\"→334 area (:525/:334)"
+    },
+    {
+      "area": "details-changes",
+      "item": "Empty changes list: \"Pull request does not contain any changes\" (var(--fg-faint), centred)",
+      "kind": "label",
+      "source": "src/features/github/details/ChangesTree.tsx:145-150",
+      "notes": "key→zh:2407 \"拉取请求不包含任何更改\"; .treeEmpty Details.module.css:271-276"
+    },
+    {
+      "area": "details-changes",
+      "item": "Changes load failure inside the details panel: \"Can't load changes\" (danger) + grey raw error + link \"Retry\"",
+      "kind": "label",
+      "source": "src/features/github/details/DetailsPanel.tsx:172-185",
+      "notes": "\"Failed to load changes\"→zh:2372 is the CREATE-tab variant; here literal \"Can't load changes\" (DetailsPanel.tsx:175)"
+    },
+    {
+      "area": "merge-box",
+      "item": "Status section container: column, max-height 149px, vertical scroll only, rows padding 5px 0 gap 8px (reviewer rows 3px)",
+      "kind": "layout",
+      "source": "src/features/github/details/StatusSection.tsx:76-105",
+      "notes": "Details.module.css:356-376; status glyph = Icon size 16 flex-none (.statusIcon)"
+    },
+    {
+      "area": "merge-box",
+      "item": "First line while mergeability loads: status icon \"pending\" + \"Loading pull request status\"",
+      "kind": "label",
+      "source": "src/features/github/details/StatusSection.tsx:66-74",
+      "notes": "key→zh:2427 \"正在加载拉取请求状态\"; icon name for pending = \"ci-pending\" = run/testNotRunYet (details/model.ts:182; icons.tsx:485)"
+    },
+    {
+      "area": "merge-box",
+      "item": "Access line (icon \"error\" = status/error): one of \"Repository access required to manage pull requests\", \"Repository write access required to merge pull requests\", \"Merging is disabled for this project\"",
+      "kind": "label",
+      "source": "src/features/github/details/model.ts:208-222",
+      "notes": "order: !canClose→access; !canMarkReady && isDraft OR !canMerge && !isDraft→write; mergeForbidden && !isDraft→disabled (mergeForbidden param default false, wired to the project setting per data/model.ts:363,369-372); zh: 2468/2469/2470; rendered StatusSection.tsx:57-65"
+    },
+    {
+      "area": "merge-box",
+      "item": "CI line: icon + one of \"All required checks have passed\" / \"Checks in progress, and some already failed…\" / \"Checks in progress…\" / \"Checks failed\", plus \"Details…\" link; hidden when there are no jobs",
+      "kind": "label",
+      "source": "src/features/github/details/model.ts:196-205",
+      "notes": "icon rule: all required SUCCESS→\"success\"; pending&&failed→\"failedInProgress\" (status/failedInProgress, icons.tsx:488); pending→\"pending\"; else \"failed\" (ci-failed = run/testError, icons.tsx:486); zh: 2451/2452/2453/2454; \"Details…\"→zh:2431 \"详细信息…\"; StatusSection.tsx:108-139"
+    },
+    {
+      "area": "merge-box",
+      "item": "Checks chooser (from \"Details…\"): placement top-start, rows = job name + per-status icon, height min(300, 40 + n*28), aria-label \"Open in Browser\"; choosing opens the job's detailsUrl in the browser",
+      "kind": "field",
+      "source": "src/features/github/details/StatusSection.tsx:123-136",
+      "notes": "job icon map details/model.ts:188-193 (FAILED→ci-failed, PENDING→ci-pending, SKIPPED→ci-skipped, SUCCESS→success); \"Open in Browser\"→zh:858 \"在浏览器中打开\""
+    },
+    {
+      "area": "merge-box",
+      "item": "Conflicts line: hidden once GitHub reports no conflicts; while unknown icon \"pending\" + \"Checking branch for conflicts\"; with conflicts icon \"failed\" + \"Branch has conflicts that must be resolved\" + link \"Resolve\"",
+      "kind": "label",
+      "source": "src/features/github/details/StatusSection.tsx:141-170",
+      "notes": "zh: \"Checking branch for conflicts\"→2432, \"Branch has conflicts that must be resolved\"→2433, \"Resolve\"→2434 \"解决\"; Resolve disabled while flow busy or when a resolve error applies, and the reason is the button tooltip (:161-163)"
+    },
+    {
+      "area": "merge-box",
+      "item": "\"Resolve\" disabled reasons (tooltip text): \"Merge is already in progress\", \"Details have not finished loading\", `{Source|Target} repository not found`, `Source remote not found: {url}`, `Target remote not found: {url}`, \"Already resolved locally, push your changes to resolve\"",
+      "kind": "rule",
+      "source": "src/features/github/details/model.ts:261-280",
+      "notes": "zh: 2465/2466/2463 \"{side} repository not found\"→\"未找到{side}仓库\" (Source→zh:1216 \"来源\", Target→zh:2277 \"目标\")/2464 \"{side} remote not found: {url}\"→\"未找到{side}远程：{url}\"/2467; head/base remote lookup details/model.ts:254-258; Resolve action = checkout head then merge `<baseRemote>/<baseRefName>` into it (details/flow.ts:115-127)"
+    },
+    {
+      "area": "merge-box",
+      "item": "Required-reviews line (icon \"failed\"), shown only when requiredApprovingReviewsCount > 0 and not a draft, dynamic format: `At least {required} approving review is required by reviewers with write access`",
+      "kind": "label",
+      "source": "src/features/github/details/StatusSection.tsx:86-90",
+      "notes": "catalog key uses placeholder name count: \"At least {count} approving review is required by reviewers with write access\"→zh:2428 \"至少需要 {count} 个具有写入权限的审查者批准\"; required count derivation data/model.ts:331-332 (BLOCKED, not restricted, checks not blocking-failing)"
+    },
+    {
+      "area": "merge-box",
+      "item": "Restriction line (icon \"failed\"), shown when mergeability.isRestricted and not a draft: \"You are not authorized to merge request into this branch\"",
+      "kind": "label",
+      "source": "src/features/github/details/StatusSection.tsx:91-95",
+      "notes": "key→zh:2429 \"你无权将请求合并到此分支\"; isRestricted = base ref rule viewerCanPush false (data/model.ts:301)"
+    },
+    {
+      "area": "merge-box",
+      "item": "\"Missing reviewer\" line (icon \"warning\" = status/warning) when the PR has no reviewers",
+      "kind": "label",
+      "source": "src/features/github/details/StatusSection.tsx:96-100",
+      "notes": "key→zh:2430 \"缺少审查者\"; reviewers computed from reviews + pending requests, PR author's own review excluded (data/model.ts:191-215)"
+    },
+    {
+      "area": "merge-box",
+      "item": "Reviewer rows: state icon + 18px avatar with state ring + text — \"APPROVED\"→\"{name} approved review\" (icon success), \"CHANGES_REQUESTED\"→\"{name} is waiting for updates\" (icon error), \"NEEDS_REVIEW\"→\"Waiting for review from {name}\" (icon warning), \"RE_REQUESTED\"→\"Re-requested review from {name}\" (warning), \"COMMENTED\"→\"{name} left comments\" (icon \"review-comment\")",
+      "kind": "label",
+      "source": "src/features/github/details/model.ts:225-246",
+      "notes": "zh: 2458/2459/2460/2461/2462; name = getPresentableName (user name||login; team teamName||org/slug) details/model.ts:167-170; row order approved→changes requested→commented→re-requested→needs review (data/model.ts:217-228); StatusSection.tsx:101-103, 172-213"
+    },
+    {
+      "area": "merge-box",
+      "item": "Reviewer row context menu (only when canManage = TRIAGE permission or author): \"Re-request Review from {name}\" (only if not already awaiting review), \"Remove {name} from reviewers\"",
+      "kind": "menu-item",
+      "source": "src/features/github/details/StatusSection.tsx:178-204",
+      "notes": "zh: 2435/2436; menu suppressed entirely when !canManage (:179); both run the reviewers delta with progress text \"Adjusting reviewers…\"→zh:2448 (details/flow.ts:56-64)"
+    },
+    {
+      "area": "merge-box",
+      "item": "Review action bar: flex-wrap row, gap 10px, padding 0 14px 16px 14px, plus inline progress text (Spinner 12 + message) while an action runs",
+      "kind": "layout",
+      "source": "src/features/github/details/ReviewActions.tsx:117-183",
+      "notes": "Details.module.css:393-409; progress state per PR details/flow.ts:24-36"
+    },
+    {
+      "area": "merge-box",
+      "item": "Button set by state: MERGED → nothing at all; CLOSED → \"Reopen Pull Request\"; DRAFT → \"Post Pull Request\"; OPEN → role-dependent buttons + always the \"More Actions\" (⋯) button",
+      "kind": "rule",
+      "source": "src/features/github/details/ReviewActions.tsx:69-91",
+      "notes": "state rule details/model.ts:39-44; reopen/mark-ready disabled unless canManage; zh: \"Reopen Pull Request\"→2417, \"Post Pull Request\"→2418"
+    },
+    {
+      "area": "merge-box",
+      "item": "Open-PR controls per role: AUTHOR → \"Request Review…\" (NEED_REVIEW, or WAIT_FOR_UPDATES with reviewers already requested), \"Re-request Review…\" (WAIT_FOR_UPDATES and none requested), \"Merge…\"-split only when ACCEPTED; REVIEWER → \"Submit Review…\" unless already approved, Merge only when ACCEPTED and not awaiting review; GUEST → \"Set Myself as Reviewer\"",
+      "kind": "rule",
+      "source": "src/features/github/details/model.ts:91-122",
+      "notes": "role rule details/model.ts:47-55; overall state ACCEPTED when approvals reach required count (1 if none required) or reviewDecision APPROVED (details/model.ts:61-71); buttons ReviewActions.tsx:119-138; zh: \"Request Review…\"→2419, \"Re-request Review…\"→2420, \"Set Myself as Reviewer\"→2425"
+    },
+    {
+      "area": "merge-box",
+      "item": "Submit Review button label dynamic: `Submit Review ({comments})…` when a pending review has comments, else \"Submit Review…\"",
+      "kind": "label",
+      "source": "src/features/github/details/ReviewActions.tsx:131",
+      "notes": "keys: \"Submit Review ({count})…\"→zh:2424 \"提交审查 ({count})…\", \"Submit Review…\"→zh:2344"
+    },
+    {
+      "area": "merge-box",
+      "item": "Merge split button: main Button label = MERGE_METHOD_LABEL of the first allowed method; attached arrow button 22px wide, Icon \"chevron-down\" size 12, aria-label \"More merge options\", opens menu of the two other methods",
+      "kind": "field",
+      "source": "src/features/github/details/model.ts:127-140",
+      "notes": "labels: merge→\"Merge…\", squash→\"Squash and Merge…\", rebase→\"Rebase\" (no ellipsis); zh: 752/2422/975; main = mergeCommitAllowed ? merge : squashMergeAllowed ? squash : rebase; menu rendered at button rect left, bottom+2; per-method enabled = canMerge/canSquashMerge/canRebaseMerge && !busy (ReviewActions.tsx:54-58, 95-100, 139-167); .optionMain square right corners (Details.module.css:415-417)"
+    },
+    {
+      "area": "merge-box",
+      "item": "Merge permission rules: canManage = TRIAGE or viewerDidAuthor; canWrite = WRITE and merging not forbidden; merge needs state OPEN, write access, mergeability present, base unrestricted; merge/squash additionally mergeability.canBeMerged (mergeStateStatus ∈ CLEAN|HAS_HOOKS|UNSTABLE, or BLOCKED|BEHIND for admins) plus repo.allowX; rebase needs repo.rebaseMergeAllowed && canBeRebased",
+      "kind": "rule",
+      "source": "src/features/github/data/model.ts:365-381",
+      "notes": "CAN_MERGE/ADMIN_CAN_MERGE sets data/model.ts:278-279; enabled flags ReviewActions.tsx:54-58; all buttons disabled while the PR’s flow is busy"
+    },
+    {
+      "area": "merge-box",
+      "item": "Merge dialogs: \"Merge…\"/\"Squash and Merge…\" open the commit-message dialog titled \"Merge Review\" / \"Squash and Merge Review\"; \"Rebase\" merges without a dialog",
+      "kind": "rule",
+      "source": "src/features/github/details/flow.ts:76-91",
+      "notes": "squash pre-fills commit headlines; then ops.mergePullRequest with splitCommitMessage (data/model.ts:397-401); failures notified as \"Pull request action failed\"→zh:2447 (flow.ts:43-53)"
+    },
+    {
+      "area": "merge-dialog",
+      "item": "Merge commit message dialog: title `Merge Review` or `Squash and Merge Review`, width 540, label \"Merge commit message:\", autofocus textarea aria-label \"Merge commit message\", rows 6 / min-height 85px, buttons [\"Merge\" (default, disabled while the message is blank), \"Cancel\"]",
+      "kind": "field",
+      "source": "src/features/github/ui/dialogs.tsx:58-87",
+      "notes": "keys→zh: \"Merge commit message:\"→2355 \"合并提交消息:\", \"Merge commit message\"→2356, \"Merge\"→749 \"合并\", \"Cancel\"→253 \"取消\", \"Squash and Merge Review\"→2450, \"Merge Review\"→2449; prefilled message format `Merge pull request #{number}` + blank line + body = PR title, or `* headline` lines joined by blank lines when squashing (data/model.ts:387-394)"
+    },
+    {
+      "area": "checkout-dialog",
+      "item": "Checkout Pull Request… number prompt: action github.checkoutPullRequest → shows the tool window, uses the selected/context PR, else opens dialog titled \"Checkout Pull Request\" (width 360) with label \"Pull request number:\", monospace Input placeholder \"#123\" aria-label \"Pull request number\", buttons [\"OK\" default disabled unless an integer > 0 (a leading \"#\" is stripped), \"Cancel\"]",
+      "kind": "field",
+      "source": "src/features/github/ui/dialogs.tsx:92-132",
+      "notes": "call site runtime.ts:47-51 (numberDialog(\"Checkout Pull Request\")); keys→zh: \"Pull request number:\"→959 \"拉取请求编号：\", \"Pull request number\"→958, \"OK\"→842 \"确定\", \"Cancel\"→253; placeholder \"#123\" is a literal with no catalog entry (zh.json has none); action title \"Checkout Pull Request…\" index.ts:81-88, menu key menu.github.checkoutPullRequest = \"Checkout Pull Request…\" (src/platform/locales/en.json:372), zh menu.github.checkoutPullRequest→zh:372 \"签出拉取请求…\""
+    },
+    {
+      "area": "submit-review",
+      "item": "Submit Review popup: 500×200 (min 320×160), padding 12px, placement top-start above the anchor (centred fallback x=innerWidth/2-250, y=innerHeight/3); header = bold \"Submit Review\" + `{count} pending comment(s)` + optional \"Discard pending comments\" (icon \"trash\") + \"Close\" (icon \"close\"); body = autofocus textarea placeholder/aria \"Review comment\"; error block \"Failed to submit review\" + grey detail; footer buttons \"Approve\" (primary), \"Request Changes\", \"Comment\"",
+      "kind": "field",
+      "source": "src/features/github/details/SubmitReviewPopup.tsx:78-142",
+      "notes": "CSS vars --submit-width/--submit-height set at :90; approve/request-changes hidden when viewerDidAuthor (:123); Request Changes/Comment disabled unless busy-free AND (typed text or pending comments) (:128,134); \"Comment\" tooltip \"Submit general feedback without explicit approval\"→zh:2446; discard asks confirm dialog \"Discard Pending Review\"/\"Are you sure you want to delete all pending comments?\" with buttons Yes/No, cancel:false (:56-76); a click outside is ignored while submitting (:83-86); zh: \"Submit Review\"→2439, \"{count} pending comment\"→2440/2441, \"Discard pending comments\"→2442, \"Review comment\"→1074, \"Failed to submit review\"→2443, \"Approve\"→2444, \"Request Changes\"→2445, \"Close\"→313 \"关闭\", icons trash=general/delete (icons.tsx:273)"
+    },
+    {
+      "area": "reviewer-picker",
+      "item": "Request/Re-request reviewer picker: ChooserPopup mode=\"multi\", placement top-start, above the button; teams first then collaborators-with-push (contributors when no WRITE), PR author excluded; rows = avatar + login/slug + grey full name",
+      "kind": "field",
+      "source": "src/features/github/details/ReviewActions.tsx:186-215",
+      "notes": "aria-label \"Reviewers\"→zh:1075 \"审查者\"; candidates rule data/repository.ts:374-382; multi mode applies on close, Escape included (ui/ChooserPopup.tsx:72-78); chosen-at-open items listed first (chooserItems :93-104)"
+    },
+    {
+      "area": "create-pr",
+      "item": "New Pull Request tab layout: vertical SplitGroup id \"github-create-pull-request\", top SplitPanel id \"top\" defaultSize 50% minSize 90px (direction selector + commits/changes box), SplitHandle, bottom id \"bottom\" defaultSize 50% minSize 160px (title/description + metadata grid + footer status/create button)",
+      "kind": "layout",
+      "source": "src/features/github/create/CreatePanel.tsx:80-101",
+      "notes": "Create.module.css: .direction padding 8px 12px gap 6px (:72-78), .metadata grid-template-columns max-content / minmax(0,1fr), padding 8px 12px (:271-276), .footer padding 10px gap 10px (:304-310), .commits max-height 50% padding 2px 12px 8px (:156-162)"
+    },
+    {
+      "area": "create-pr",
+      "item": "Create tab init failure: centred error text + Button size small \"Retry\" (resetCreate + initCreate); spinner 14 while not ready",
+      "kind": "state",
+      "source": "src/features/github/create/CreatePanel.tsx:58-78",
+      "notes": "\"Retry\"→zh:1066; init error string comes from errorMessage() of vcsBranches/vcsBranchInfo/findRepository (create/store.ts:146-173)"
+    },
+    {
+      "area": "create-pr",
+      "item": "Direction selector: two link dropdowns joined by a literal \"←\"; base text `repo:branch` (or `owner/repo:branch` when head repo differs), head text `repo:branch` where a remote head shows as `origin/branch`; empty selection renders \"Select…\"",
+      "kind": "field",
+      "source": "src/features/github/create/DirectionSelector.tsx:51-64",
+      "notes": "formats create/model.ts:129-140; \"Select…\"→zh:1129 \"选择…\"; aria-labels \"Base branch\"→zh:227 \"基础分支\", \"Head branch\"→zh:2385 \"头分支\"; arrow glyph ← in an aria-hidden span (:57-59); .direction > .link max-width calc(50% - 12px) (Create.module.css:81-83)"
+    },
+    {
+      "area": "create-pr",
+      "item": "Base branch popup: single chooser of the base repo's remote branches (name + \"branch-label\" icon), search placeholder \"Search branches\"; the repository's `HEAD` ref is excluded; list sorted by name",
+      "kind": "field",
+      "source": "src/features/github/create/DirectionSelector.tsx:65-77",
+      "notes": "options build create/model.ts:52-60; \"Search branches\"→zh:1108"
+    },
+    {
+      "area": "create-pr",
+      "item": "Head branch popup: 300×340; optional Repository Select (only when the project has >1 GitHub remotes) with option label dynamic `${owner}/${name} (${remote})` and label \"Repository:\"; search field placeholder/aria \"Search branches\" with fuzzy highlight; section headers \"Local\" then \"Remote\" (section row 22px, item rows 24px); branch icon \"current-branch-label\" for the currently chosen head else \"branch-label\"; empty → hint \"Nothing to show\"",
+      "kind": "field",
+      "source": "src/features/github/create/DirectionSelector.tsx:130-194",
+      "notes": "keys→zh: \"Repository:\"→2386 \"仓库:\", \"Local\"→720, \"Remote\"→1004, \"Nothing to show\"→839; .headPopup width/height Create.module.css:89-93; page-size 7 navigation (:121)"
+    },
+    {
+      "area": "create-pr",
+      "item": "Default direction on open: base = default branch of the connected repository's remote (else master, else main); head = current local branch in the repository of its tracked remote (else the base repo)",
+      "kind": "rule",
+      "source": "src/features/github/create/model.ts:107-124",
+      "notes": "default branch precedence create/model.ts:74-82; store wiring create/store.ts:146-173"
+    },
+    {
+      "area": "create-pr",
+      "item": "Create tab commits/changes header: bold label `Changes` (1 commit) or `Changes from` (n>1) + commit dropdown link (shortId when a commit is selected, else `1 commit`/`{n} commits`, chevron-down 12 and chooser enabled only when n>1) + \"Next Commit\"/\"Previous Commit\" icon buttons (icons \"arrow-down\"/\"arrow-up\", size small) shown only when n>1 and a commit is selected",
+      "kind": "field",
+      "source": "src/features/github/create/ChangesPanel.tsx:64-92",
+      "notes": "icons arrow-up/arrow-down = general/up, general/down (src/ui/icons.tsx:277-278); keys zh: \"Changes\"→277, \"Changes from\"→2367, \"1 commit\"→2414, \"{count} commits\"→2413, \"Next Commit\"→2368, \"Previous Commit\"→2369; .commitsHeader min-height 28px gap 4px (Create.module.css:165-169)"
+    },
+    {
+      "area": "create-pr",
+      "item": "Create-tab commit chooser: single ChooserPopup width 360, rows = commit summary + grey `{author}, {prettyDate}` + icon \"check\" when selected else \"commit\"; first row `All commits ({n})`; placeholder/aria \"Search commits\"; key for all-commits row = \"all\"",
+      "kind": "field",
+      "source": "src/features/github/create/ChangesPanel.tsx:112-132",
+      "notes": "\"All commits ({count})\"→zh:2415; icon commit=vcs/commit (icons.tsx:419), check=actions/checked (:216); commits come from git log `{remote}/{base}..{head}` limit 10000 (create/store.ts:253-263; range format create/model.ts:143-144)"
+    },
+    {
+      "area": "create-pr",
+      "item": "Create-tab commit details: subject (+\"Show details\"/\"Hide details\" text link) then body (message split on the first blank line) and `{author}, {prettyDate}`",
+      "kind": "label",
+      "source": "src/features/github/create/ChangesPanel.tsx:138-158",
+      "notes": "body rule create/model.ts:214-216; keys→zh: \"Show details\"→1173, \"Hide details\"→2371"
+    },
+    {
+      "area": "create-pr",
+      "item": "Create-tab placeholders: no base/head chosen → \"Select pull request base and head to view changes\"; loading → Spinner 14; commits error → \"Failed to load commits\" + error detail; no commits → grey \"Pull request does not contain any commits\"; changes error → \"Failed to load changes\" + detail; empty changes → \"Commit does not contain any changes\"",
+      "kind": "label",
+      "source": "src/features/github/create/ChangesPanel.tsx:24-56",
+      "notes": "keys→zh: 2364/2365/2366/2372/2373 (\"Pull request does not contain any changes\"→2407 is the details-tab variant)"
+    },
+    {
+      "area": "create-pr",
+      "item": "Create-tab changes tree: file tree rows height 22px, aria-label \"Changes\", multi-select, speed search, all dirs expanded by default; folder rows = \"folder\" icon + name + file count; file rows = fileIconName + name in status colour (untracked treated as added) + grey `renamed from {baseName}`; title tooltip `oldPath → path`; double-click/Enter opens diff chain; context menu has only \"Show Diff\" (icon \"diff\", disabled when nothing openable)",
+      "kind": "field",
+      "source": "src/features/github/create/ChangesPanel.tsx:200-257",
+      "notes": "keys→zh: \"renamed from {name}\"→1976 \"已从 {name} 重命名\", \"Show Diff\"→1151; diff sides labelled \"(does not exist)\"→zh:154 \"（不存在）\" and \"(deleted)\"→zh:1727 \"（已删除）\" (create/store.ts:304-308)"
+    },
+    {
+      "area": "create-pr",
+      "item": "New Remote Branch for Pull Request dialog (push target missing): title \"New Remote Branch for Pull Request\", label \"Remote branch name:\", Input prefilled with the local branch name and sanitized on typing, comment line \"Your changes will be pushed to the remote repository to create the pull request\", buttons OK (default, disabled while blank) / Cancel; width 420",
+      "kind": "field",
+      "source": "src/features/github/create/RemoteBranchDialog.tsx:13-50",
+      "notes": "keys→zh: \"New Remote Branch for Pull Request\"→2396, \"Remote branch name:\"→2397 \"远程分支名称:\", \"Your changes will be pushed to the remote repository to create the pull request\"→2399, \"OK\"→842, \"Cancel\"→253; sanitizer cleanUpBranchNameOnTyping (src/platform/gitRefName.ts) drops git-illegal chars and turns whitespace runs into \"-\" (BRANCH_CLEANUP_SYMBOL); pushed value then runRemote op \"pushBranch\" with label `{branch} → {remote}/{target}` and error `Push failed: {error}`→zh:2401 (create/store.ts:372-405)"
+    }
+  ],
+  "screen": "Pull Requests tool window (GitHub PR window): gh-availability states + repository selector + content tabs (list / #N details / New Pull Request), PR list card fields, search panel with Quick Filters and filter chips, Refresh behaviour, details merge box (status section + review flow buttons + Merge split button), Checkout Pull Request number dialog, Create-PR panel (direction selector, commits/changes, title/description, metadata grid, status line, Create button) and the New Remote Branch dialog.",
+  "behaviors": [
+    "Text resolution: src/platform/locales/text/en.json (114 keys) contains almost none of the GitHub strings — PR-window text is written in English at the call site and `tx()`/`<T>` resolves it through the per-locale source-text catalog, so the English string IS the catalog key; the key→translation pairs live in text/zh.json (quoted above with line numbers). `verbatim: true` items (search-history rows, \"Clear {count} Filters\", reviewer context-menu rows) are shown as written and NOT translated (SearchPanel.tsx:58/98, StatusSection.tsx:187/194).",
+    "Availability gate order in the window body (PullRequestsToolWindow.tsx:203-220): no availability → \"Connecting to GitHub…\"; availability.kind !== \"ready\" → Unavailable panel (notInstalled/notLoggedIn/notGitHub/error); connected → Connected (banner + tabs content); connecting → \"Connecting to GitHub…\"; else RepositorySelector. refreshConnection() runs once on mount when availability is null (:203-205).",
+    "Auto-connect rule (data/repository.ts:157-205): a project with exactly one GitHub remote connects immediately; with several, the still-valid current connection else the saved choice (`openidea.github.repository.v1:{root}` localStorage, :81) is used; otherwise the selector is shown. Only a choice made among several repositories is remembered (:203). gh runs in the local repository of the chosen remote (`connection.root`, :130).",
+    "List paging/loading: 50 rows per `issueSearch` page (api/requests.ts:40); loadMore when the visible part reaches 70% of scrollHeight, plus a requestAnimationFrame re-check after each page so short lists still fill (ListPanel.tsx:94-105; list/model.ts:205-209); reloadList restarts from page one and keeps rows visible until the first page arrives (data/list.ts:86-89); rows are patched in place when details load (data/list.ts:92-100).",
+    "Search lifecycle: initial search = last used per project else `{state:\"OPEN\"}` (data/searchHistory.ts:67-69); every applied search is saved as the last search; a search is added to the 10-entry history immediately when its text changed, otherwise after a 10s quiet period, and never when it has no filters or equals the default (list/model.ts:117-156, data/searchHistory.ts:35-42).",
+    "Chip behaviour: unset chip = name + chevron-down, set chip = value + reset ✕; Delete/Backspace or the ✕ clears it; closing a chip popup without choosing clears it too; a patch removes undefined keys so `state:\"OPEN\"` vs absent are distinct (SearchPanel.tsx:131-136, 162-166, 335-339).",
+    "Refresh coverage: github.refresh = refreshConnection() + reloadList() (runtime.ts:58-61) and is labelled \"Refresh List\" in the list context menu; github.pullRequest.refresh = reloadPullRequest(number) which reloads every already-loaded slice (details first) + the timeline if started (data/pullRequest.ts:328-337); github.pullRequest.timeline.refresh reloads the active PR’s data; the list tab also reloads whenever it becomes visible (PullRequestsToolWindow.tsx:172-175). DetailsPanel provides the `submitReview` handler and ChangesTree the `toggleViewed` handler only while shown (DetailsPanel.tsx:42-46, ChangesTree.tsx:100), which is what the actions’ `when` clauses read (toolwindow/handlers.ts:30-41).",
+    "Merge-box single-flight: one review-flow action per PR at a time (useFlowBusy); every button in the row plus Resolve becomes disabled while it runs and the progress string is shown next to the buttons (ReviewActions.tsx:44-67, 170; flow.ts:24-53). Failures are surfaced as a notification titled \"Pull request action failed\" with the raw message (flow.ts:38-40, 49).",
+    "Mergeability polling: GitHub computes mergeability asynchronously, so `mergeable: \"UNKNOWN\"` is re-requested up to 10 times every 3000ms (data/pullRequest.ts:130-147); while `hasConflicts === null` the conflicts line shows the pending variant, and it disappears entirely once false (StatusSection.tsx:149).",
+    "Create-PR enablement and flow: Create is enabled only when the branches check is ok and nothing is running or the last attempt failed (create/store.ts:368-370). Creating = collecting → push local head if needed (asking for the remote branch name when there is no push target, then `Push failed: {error}` on failure) → creating → metadata (\"Updating pull request fields\") → open the new `#N` tab and close the create tab; a blank title falls back to the head branch name and a blank body is sent as null (create/store.ts:372-441, data/operations.ts:370-400).",
+    "Branches-check status line (only rendered when there is something to say, CreatePanel.tsx:221): loading → \"Checking pull request branches\"; error → \"Failed to check pull request branches\" + \"Details\" popup + refresh IconButton; alreadyExists → \"Pull request already exists\" + \"View\" link; noChanges → `No changes between '{base}' and '{head}'` (check rule create/model.ts:189-211).",
+    "Create form field auto-fill: title = the only commit's subject else the head branch name until the user edits it; description = the repository's first non-blank pull_request_template body until edited, and the textarea is disabled while the template loads (create/store.ts:163-172, 268, CreatePanel.tsx:119-131; data/repository.ts:387-393).",
+    "Unread/seen model: a PR is unread only for PRs I authored or that request my review, and only until `lastSeen + 5000ms >= updatedAt` (data/model.ts:239-256); \"last seen\" is recorded when the timeline finishes loading fully (data/pullRequest.ts:258-262) under key `openidea.github.lastSeen.v1:{root}`; entries older than 14 days are dropped (data/model.ts:241, data/interaction.ts:66-70).",
+    "Reviewer state derivation: newest review wins (APPROVED / CHANGES_REQUESTED / DISMISSED→COMMENTED / COMMENTED→COMMENTED; PENDING ignored), author's own reviews excluded, then pending requests turn existing reviewers RE_REQUESTED and new ones NEEDS_REVIEW (data/model.ts:155-215); a deleted author renders as the ghost user \"Deleted user\" (data/model.ts:177-184).",
+    "Head-checked-out detection drives both the branch icon (current-branch-label) and the branch popup contents: upstream repo+branch match, or branch short name equals headRefName and sits on headRefOid (details/model.ts:307-318; BranchWidget.tsx:37).",
+    "Data slices cached per PR (details, mergeability, commits, changes, viewedState, threads, pendingReview, participants + cursor-paged timeline); values stay visible while reloading, and everything is dropped when the connected repository changes (data/pullRequest.ts:106-128, 155-201, 348-352; toolwindow/store.ts:69-71 resets tabs to list only).",
+    "Long local operations (checkout, fetch-for-diff, worktree) run one at a time and stream output into the banner; a second attempt notifies info \"Another GitHub operation is still running\" instead of starting (data/local.ts:30-62)."
+  ],
+  "behaviorsNote": "n/a",
+  "gaps_uncertain": [
+    "text/en.json does not catalogue PR-window strings at all (its 114 keys are other surfaces; only \"Nothing to show\" (en.json:78) overlaps). So a \"Commit…\"-style key→value pair could only be quoted as source-text-key→translation, and the authoritative translation pairs had to be read from text/zh.json; the other locales (es/fr/ko/pl/pt) were not opened.",
+    "Two literals have no catalog entry in zh.json and therefore render in English in every locale: the chips toolbar aria-label \"Filters\" (SearchPanel.tsx:325) and the input placeholder \"#123\" (dialogs.tsx:127); likewise the raw error strings built in code (\"Repository {owner}/{name} not found\" repository.ts:225, \"Could not connect to repository {…}: {…}\" :240, \"Not connected to a GitHub repository\" :266, \"Pull request #{n} not found\" data/pullRequest.ts:102/109/115) have no zh keys.",
+    "gh-missing/not-logged-in/not-github *body* messages partly come from gh's own stderr (availability.message, PullRequestsToolWindow.tsx:86/92) — not reproducible verbatim; only the classification keywords were captured (crates/ide-github/src/model.rs:578-598).",
+    "Design-token values were not resolved (var(--fs-ui), --fs-small, --fs-tiny, --fg-strong, --bg-toolbar-hover, --link, --h-button, --radius-small/--radius-control/--radius-selection, --bg-tooltip, --scrollbar-thumb, --danger, --accent) — they live in src/styles/tokens.css, which was out of this task's read scope; only --gh-* literals were captured (src/features/github/ui/palette.css:3-39).",
+    "The `action.<id>` / `action.<id>.description` / `action.category.GitHub` catalog keys were checked for github.* and are ABSENT from src/platform/locales/en.json (no \"action.github\" hits) and zh.json, so action titles/descriptions resolve through the source-text catalog; the Git › GitHub menu titles come from src/platform/locales/en.json:369-373 (menu.gitHub / menu.github.*).",
+    "No default shortcut exists for github.checkoutPullRequest, github.pullRequests, github.openInBrowser, github.pullRequest.show/copyUrl/checkoutBranch/openInWorktree/openInBrowser in any keymap file under src/platform/keymaps/ — only the five github.* bindings quoted in `shortcut` fields exist; vscode-windows.ts has no github block at all (only vscode-macos.ts:360-364 clears them).",
+    "Icon SVG glyph paths were resolved to asset ids (src/ui/icons.tsx) but the underlying SVG files were not opened, so exact glyph shapes/sizes beyond the size props (12/14/16/18/20px) are unverified; `fileIconName()` mapping (src/ui) was not enumerated.",
+    "Surfaces explicitly out of the stated FOCUS were skimmed only for labels reachable from the PR window and not exhaustively spec'd: the timeline editor (timeline/), review mode (reviewMode/), review diff inlays/toolbar (diff/), the GitHub clone source, and Settings › Version Control › GitHub (single checkbox \"Automatically mark opened files as viewed\", diff/GithubSettingsPage.tsx:13-18, page title \"GitHub\" settingsPages.ts:7).",
+    "The PR list rows' state icon function pullRequestStateIcon (data/model.ts:262-266 → github-pr-open/closed/draft/merged, icons.tsx:455-458) is used for the timeline editor tab icon, not for a list card row; no list-row state icon is rendered (rows use the text StateTag).",
+    "src/bindings.ts is generated (AGENTS.md:35) — the gh IPC surface was cross-checked there (lines 469-482) and matches the Rust fn names, but PrListQuery/PullRequestSummary/CreatePullRequest/PrDiffRevisions field-level shapes were not enumerated here."
+  ]
+}

@@ -1,0 +1,460 @@
+{
+  "screen": "NATIVE MENU BAR (application menu) — GitRune, Tauri 2 + React 19",
+  "builder": {
+    "file": "src-tauri/src/menu.rs",
+    "spec_fn": "pub fn spec(os: Os) -> Vec<Entry>  // src-tauri/src/menu.rs:177-846",
+    "pipeline": "spec(os) -> prepared_spec (menu.rs:1082, drops app.checkForUpdates if no updater endpoint) -> render_bar (menu.rs:1091) -> build/build_rendered (menu.rs:1166/1176) -> app.set_menu (menu.rs:1460)",
+    "install_callsites": ["src-tauri/src/lib.rs:155-156 (setup)", "src-tauri/src/commands/window.rs:247-249 (menu_configure)", "src-tauri/src/commands/window.rs:257 (menu_refresh)"],
+    "native_menu_bar": "cfg!(target_os = \"macos\") only — src-tauri/src/menu.rs:1427-1429; install() returns early elsewhere (menu.rs:1438-1440)",
+    "frontend_drawn_bar": "Windows/Linux are frameless and draw the same spec in the JS title bar: IPC menu_model -> src/workbench/MainMenu.tsx:68-71, item mapping MainMenu.tsx:22-35, hamburger icon name=\"main-menu\" size 16 (MainMenu.tsx:208 -> src/ui/icons.tsx:250 \"openidea/general/mainMenu\")",
+    "macos_role_hooks": "submenu id \"window\" -> set_as_windows_menu_for_nsapp, \"help\" -> set_as_help_menu_for_nsapp (menu.rs:1185-1190)"
+  },
+  "top_level": {
+    "macos_order_13": ["app(GitRune)", "File", "Edit", "View", "Navigate", "Code", "Refactor", "Build", "Run", "Git", "Tools", "Window", "Help"],
+    "windows_linux_order_12": ["File", "Edit", "View", "Navigate", "Code", "Refactor", "Build", "Run", "Git", "Tools", "Window", "Help"],
+    "source": "src-tauri/src/menu.rs:186-208 (app, `if mac`), 258, 357, 359, 402, 439, 535, 560, 572, 621, 746, 833, 844; order asserted by test menu.rs:1616-1631",
+    "titles_catalog_keys": "menu.<id> — en.json: app 100 \"GitRune\", file 171, edit 155, view 313, navigate 218, code 107, refactor 248, build 356, run 262, git 196, tools 318, window 317, help 197"
+  },
+  "counts_per_menu": {
+        "note": "direct = rows in that menu, total = incl. nested submenus; verified by parsing src-tauri/src/menu.rs",
+        "app": {
+            "platform": "macOS only",
+            "direct": 15,
+            "total": 15,
+            "actions": 6,
+            "native_roles": 4,
+            "separators": 5
+        },
+        "file": {
+            "mac": {
+                "direct": 30,
+                "total": 37,
+                "actions": 20,
+                "submenus": 4,
+                "separators": 6
+            },
+            "winlinux": {
+                "direct": 34,
+                "total": 41,
+                "actions": 22,
+                "submenus": 4,
+                "separators": 8
+            }
+        },
+        "edit": {
+            "both_direct": 19,
+            "both_total": 19,
+            "mac": {
+                "actions": 7,
+                "native_roles": 6,
+                "separators": 6
+            },
+            "winlinux": {
+                "actions": 13,
+                "separators": 6
+            },
+            "nested": {
+                "find": {
+                    "direct": 10,
+                    "actions": 8,
+                    "separators": 2
+                },
+                "macros": {
+                    "direct": 6,
+                    "actions": 5,
+                    "separators": 1
+                },
+                "bookmarks": {
+                    "direct": 6,
+                    "actions": 5,
+                    "separators": 1
+                }
+            }
+        },
+        "view": {
+            "direct": 17,
+            "total": 30,
+            "actions": 9,
+            "submenus": 2,
+            "separators": 6,
+            "nested": {
+                "toolWindows": {
+                    "direct": 3,
+                    "actions": 1,
+                    "dynamic": 1,
+                    "separators": 1
+                },
+                "appearance": {
+                    "direct": 10,
+                    "actions": 8,
+                    "separators": 2
+                }
+            }
+        },
+        "navigate": {
+            "direct": 30,
+            "total": 30,
+            "actions": 24,
+            "separators": 6
+        },
+        "code": {
+            "direct": 40,
+            "total": 64,
+            "actions": 51,
+            "separators": 8,
+            "submenus": [
+                "completion(4)",
+                "folding(8)",
+                "expandToLevel(5)",
+                "expandAllToLevel(5)",
+                "analyzeCode(2)"
+            ]
+        },
+        "refactor": {
+            "direct": 18,
+            "total": 18,
+            "actions": 14,
+            "separators": 4
+        },
+        "build": {
+            "direct": 5,
+            "total": 5,
+            "actions": 4,
+            "separators": 1
+        },
+        "run": {
+            "direct": 38,
+            "total": 39,
+            "actions": 34,
+            "separators": 4,
+            "submenus": [
+                "debuggingActions(1)"
+            ]
+        },
+        "git": {
+            "direct": 37,
+            "total": 59,
+            "actions": 46,
+            "separators": 9,
+            "submenus": [
+                "gitPatch(3)",
+                "gitUncommittedChanges(5)",
+                "gitCurrentFile(10)",
+                "gitHub(4)"
+            ]
+        },
+        "tools": {
+            "mac": {
+                "direct": 13,
+                "total": 24,
+                "actions": 8,
+                "submenus": 1,
+                "dynamic": 1,
+                "separators": 3
+            },
+            "winlinux": {
+                "direct": 16,
+                "total": 27,
+                "actions": 10,
+                "submenus": 1,
+                "dynamic": 1,
+                "separators": 4
+            },
+            "nested": {
+                "deployment": {
+                    "direct": 11,
+                    "actions": 10,
+                    "separators": 1
+                }
+            }
+        },
+        "window": {
+            "mac": {
+                "direct": 17,
+                "total": 53,
+                "native_roles": 3,
+                "submenus": 4,
+                "separators": 9
+            },
+            "winlinux": {
+                "direct": 12,
+                "total": 48,
+                "native_roles": 0,
+                "submenus": 4,
+                "separators": 7
+            },
+            "nested": [
+                "toolWindowLayouts(7, 1 dynamic)",
+                "activeToolWindow(7)",
+                "resizeToolWindow(4)",
+                "editorTabs(18)"
+            ]
+        },
+        "help": {
+            "mac": {
+                "direct": 4,
+                "actions": 3,
+                "separators": 1
+            },
+            "winlinux": {
+                "direct": 7,
+                "actions": 5,
+                "separators": 2
+            }
+        },
+        "aggregate": "310 distinct action ids, 21 submenu ids, 13 native roles, 87 separator rows, 1 dynamic recent list, 3 dynamic slots"
+    },
+  "items": [
+    {"menu":"app","label":"\"GitRune\"","action":"submenu id=app","source":"menu.rs:186-188","label_key":"menu.app (en.json:100)"},
+    {"menu":"app","label":"\"About GitRune\"","action":"app.about","source":"menu.rs:191","label_key":"menu.app.about (en.json:101)","shortcut":"none","def":"src/features/app/appActions.ts:82"},
+    {"menu":"app","label":"\"Check for Updates…\"","action":"app.checkForUpdates","source":"menu.rs:192","label_key":"menu.app.checkForUpdates (en.json:102)","notes":"REMOVED when no updater endpoint (menu.rs:1082-1088 <- commands/window.rs:376-378: plugins.updater.endpoints or GITRUNE_UPDATE_ENDPOINT)","def":"appActions.ts:63"},
+    {"menu":"app","item":"separator","source":"menu.rs:193"},
+    {"menu":"app","label":"\"Install 'gitrune' Command\"","action":"app.installCli","source":"menu.rs:194","label_key":"menu.app.installCli (en.json:103)","def":"src/features/app/cliCommand.ts:59"},
+    {"menu":"app","label":"Rust default \"Uninstall 'openidea' Command\" vs catalog \"Uninstall 'gitrune' Command\"","action":"app.uninstallCli","source":"menu.rs:195","label_key":"menu.app.uninstallCli (en.json:105)","notes":"LABEL DRIFT: frontend replaces the Rust default; raw string also in locales/text/en.json:65","def":"cliCommand.ts:66"},
+    {"menu":"app","item":"separator","source":"menu.rs:196"},
+    {"menu":"app","label":"\"Settings…\"","action":"file.settings","source":"menu.rs:197","label_key":"menu.file.settings (en.json:185)","shortcut":"mac ⌘, (intellij-macos.ts:179) / win Ctrl+Alt+S","def":"src/features/settings/index.ts:56"},
+    {"menu":"app","item":"separator","source":"menu.rs:198"},
+    {"menu":"app","label":"\"Services\"","action":"native role services (no event)","source":"menu.rs:199; native_text menu.rs:1232","label_key":"menu.native.services (en.json:214)"},
+    {"menu":"app","item":"separator","source":"menu.rs:200"},
+    {"menu":"app","label":"\"Hide GitRune\"","action":"native hide (implicit ⌘H)","source":"menu.rs:201; menu.rs:1233, implicit_accel menu.rs:122","label_key":"menu.native.hide (en.json:208)"},
+    {"menu":"app","label":"\"Hide Others\"","action":"native hide_others (implicit ⌥⌘H)","source":"menu.rs:202; menu.rs:1234","label_key":"menu.native.hideOthers (en.json:209)"},
+    {"menu":"app","label":"\"Show All\"","action":"native show_all","source":"menu.rs:203; menu.rs:1235","label_key":"menu.native.showAll (en.json:215)"},
+    {"menu":"app","item":"separator","source":"menu.rs:204"},
+    {"menu":"app","label":"ICU: \"Quit GitRune\"/\"Exit\"","action":"app.quit","source":"menu.rs:205","label_key":"menu.app.quit (en.json:104 \"{os, select, macos {Quit GitRune} other {Exit}}\")","accel":"NATIVE \"CmdOrCtrl+Q\"","def":"appActions.ts:83","notes":"no window left -> handled natively app.exit(0) (lib.rs:298)"},
+    {"menu":"File","label":"\"New Project…\"","action":"file.newProject","source":"menu.rs:211","label_key":"menu.file.newProject (en.json:374)","when":"projectOpen","def":"src/features/app/projectActions.ts:158"},
+    {"menu":"File","label":"\"New Workspace…\"","action":"workspace.create","source":"menu.rs:212","label_key":"NONE (no menu.workspace.create key) -> Rust default","def":"src/features/app/windows.ts:272"},
+    {"menu":"File","label":"\"Open Workspace…\"","action":"workspace.open","source":"menu.rs:213","label_key":"NONE","def":"windows.ts:281"},
+    {"menu":"File","label":"\"Manage Workspace…\"","action":"workspace.manage","source":"menu.rs:214","label_key":"NONE","when":"workspaceOpen","def":"windows.ts:292"},
+    {"menu":"File","label":"\"New…\"","action":"file.new","source":"menu.rs:215","label_key":"menu.file.new (en.json:179)","when":"projectOpen (const OPEN, features/project-tree/actions.ts:51)","def":"project-tree/actions.ts:261"},
+    {"menu":"File","label":"\"New Scratch File…\"","action":"file.newScratchFile","source":"menu.rs:216","label_key":"menu.file.newScratchFile (en.json:180)","shortcut":"mac ⇧⌘N (intellij-macos.ts:182) / win Ctrl+Alt+Shift+Insert (intellij-windows.ts:183)"},
+    {"menu":"File","label":"\"Open…\"","action":"file.openProject","source":"menu.rs:217","label_key":"menu.file.openProject (en.json:182)","shortcut":"mac ⌥⇧⌘O (intellij-macos.ts:181)","def":"src/features/welcome/ProjectPopup.tsx:17","notes":"no window -> windows::spawn_window (lib.rs:299)"},
+    {"menu":"File","label":"\"Open File…\"","action":"file.openFile","source":"menu.rs:218","label_key":"NONE","def":"src/features/app/windows.ts:389"},
+    {"menu":"File","label":"\"Open in New Window…\"","action":"file.openInNewWindow","source":"menu.rs:219","label_key":"menu.file.openInNewWindow (en.json:181)","def":"windows.ts:377"},
+    {"menu":"File > Open Recent","label":"\"Open Recent\"","action":"submenu id=openRecent","source":"menu.rs:220-224","label_key":"menu.openRecent (en.json:246)"},
+    {"menu":"File > Open Recent","label":"DYNAMIC up to 15: \"{name}  —  {~/rel|abs path}\"","action":"file.openRecentProject (arg=absolute path)","source":"menu.rs:223 (Entry::RecentProjects); format menu.rs:1042; MAX_RECENT=15 menu.rs:36; render menu.rs:1132-1140","notes":"native id \"recent:<path>\" -> route() menu.rs:859-861; empty state = permanently disabled placeholder \"No Recent Projects\" menu.recent.none (menu.rs:1128-1131; en.json:247; forced disabled menu.rs:997-999)"},
+    {"menu":"File > Open Recent","item":"separator","source":"menu.rs:223"},
+    {"menu":"File > Open Recent","label":"\"Manage Projects…\"","action":"welcome.recentProjects","source":"menu.rs:223","label_key":"menu.welcome.recentProjects (en.json:316)","def":"src/features/welcome/index.ts:17"},
+    {"menu":"File","label":"\"Close Project\"","action":"file.closeProject","source":"menu.rs:225","label_key":"menu.file.closeProject (en.json:176)","when":"projectOpen","def":"src/workbench/shellActions.ts:65"},
+    {"menu":"File","label":"\"Rename Project…\"","action":"file.renameProject","source":"menu.rs:226","label_key":"menu.file.renameProject (en.json:375)","when":"projectOpen","def":"projectActions.ts:166"},
+    {"menu":"File","item":"separator","source":"menu.rs:227"},
+    {"menu":"File","label":"\"Remote Development…\"","action":"remote.connect","source":"menu.rs:228","label_key":"NONE"},
+    {"menu":"File","label":"\"Reopen in Container\"","action":"remote.reopenInContainer","source":"menu.rs:229","label_key":"menu.remote.reopenInContainer (en.json:177)","notes":"also locales/text/en.json:77"},
+    {"menu":"File","label":"\"Disconnect from Remote Host\"","action":"remote.disconnect","source":"menu.rs:230","label_key":"NONE"},
+    {"menu":"File","label":"\"Reload Environment\"","action":"remote.reloadEnvironment","source":"menu.rs:231","label_key":"menu.remote.reloadEnvironment (en.json:178)"},
+    {"menu":"File","item":"separator","source":"menu.rs:232"},
+    {"menu":"File","label":"\"Save All\"","action":"file.save","source":"menu.rs:233","label_key":"menu.file.save (en.json:183)","shortcut":"mac ⌘S / win Ctrl+S","notes":"doc header uses this row as the tab-append example `Save All\\t⌘S` (menu.rs:14)","def":"src/editor/core/actions.ts:1170"},
+    {"menu":"File","label":"\"Reload All from Disk\"","action":"file.reloadAllFromDisk","source":"menu.rs:234","label_key":"menu.file.reloadAllFromDisk (en.json:376)","when":"projectOpen","def":"editor/core/actions.ts:854"},
+    {"menu":"File > File Properties","label":"\"File Properties\"","action":"submenu id=fileProperties","source":"menu.rs:235","label_key":"menu.fileProperties (en.json:172)"},
+    {"menu":"File > File Properties","label":"\"Make File Read-only / Writable\"","action":"file.toggleReadOnly","source":"menu.rs:235","label_key":"menu.file.toggleReadOnly (en.json:175)","when":"textEditorActive","def":"editor/core/actions.ts:895"},
+    {"menu":"File","item":"separator","source":"menu.rs:236"},
+    {"menu":"File","label":"\"Project Structure…\"","action":"file.projectStructure","source":"menu.rs:237","label_key":"menu.file.projectStructure (en.json:184)","shortcut":"mac ⌘; (intellij-macos.ts:180) / win Ctrl+Alt+Shift+S","def":"src/features/settings/index.ts:116"},
+    {"menu":"File","item":"separator","source":"menu.rs:238"},
+    {"menu":"File","label":"\"Invalidate Caches…\"","action":"file.invalidateCaches","source":"menu.rs:239","label_key":"menu.file.invalidateCaches (en.json:377)","def":"src/features/app/InvalidateCaches.tsx:127"},
+    {"menu":"File","item":"separator","source":"menu.rs:240"},
+    {"menu":"File > Manage IDE Settings","label":"\"Manage IDE Settings\"","action":"submenu id=manageIdeSettings","source":"menu.rs:241-245","label_key":"menu.manageIdeSettings (en.json:378)","children":["Export Settings… = file.exportSettings (menu.rs:244, en.json:379, def projectActions.ts:174)","Import Settings… = file.importSettings (menu.rs:244, en.json:380, def projectActions.ts:181)"]},
+    {"menu":"File > New Projects Setup","label":"\"New Projects Setup\"","action":"submenu id=newProjectsSetup","source":"menu.rs:246-250","label_key":"menu.newProjectsSetup (en.json:173)","children":["Settings for New Projects… = file.newProjectsSettings (menu.rs:249, en.json:174, def settings/index.ts:64)"]},
+    {"menu":"File","item":"separator","source":"menu.rs:251"},
+    {"menu":"File","label":"\"Power Save Mode\"","action":"file.togglePowerSave","source":"menu.rs:252","label_key":"menu.file.togglePowerSave (en.json:381)","def":"projectActions.ts:188"},
+    {"menu":"File","label":"[Windows/Linux ONLY] separator, \"Settings…\" (file.settings, menu.rs:256), separator, \"Exit\" (app.quit, NATIVE accel \"Ctrl+Q\", menu.rs:256)","action":"file.settings / app.quit","source":"menu.rs:254-257","notes":"macOS keeps Settings/Quit in the app menu (comment menu.rs:255)"},
+    {"menu":"Edit","label":"macOS rows 1-11 (menu.rs:306-314): native Undo / native Redo / separator / native Cut / native Copy / native Paste / code.pasteFromHistory / code.pasteAsPlainText / native SelectAll / separator","action":"native roles + code.* actions","source":"menu.rs:306-315","implicit_accels":"Undo ⌘Z, Redo ⇧⌘Z, Cut ⌘X, Copy ⌘C, Paste ⌘V, SelectAll ⌘A (menu.rs:116-121); label keys menu.native.undo/redo/cut/copy/paste/selectAll (en.json:216,212,207,206,211,213)"},
+    {"menu":"Edit","label":"[Windows/Linux ONLY] same 11 slots as plain actions: edit.undo \"Undo\" hint \"Ctrl+Z\" (L333), edit.redo hint \"Ctrl+Shift+Z\" (L334), sep (L335), edit.cut hint \"Ctrl+X\" (L336), edit.copy hint \"Ctrl+C\" (L337), edit.paste hint \"Ctrl+V\" (L338), code.pasteFromHistory (L339), code.pasteAsPlainText (L340), edit.selectAll hint \"Ctrl+A\" (L341), sep (L342)","action":"edit.undo|edit.redo|edit.cut|edit.copy|edit.paste|edit.selectAll","source":"menu.rs:329-342","label_keys":"menu.edit.undo 162, menu.edit.redo 160, menu.edit.cut 157, menu.edit.copy 156, menu.edit.paste 158, menu.edit.selectAll 161","notes":"NO native accelerators on purpose — GTK/Win32 would swallow the keys before the webview (menu.rs:330-331); hint text is tab-appended only if the keymap has none (menu.rs:957-964); they run document.execCommand via editCommand (appActions.ts:34-57), registered hidden:true (appActions.ts:74-104)"},
+    {"menu":"Edit","label":"\"Paste from History…\"","action":"code.pasteFromHistory","source":"menu.rs:312 (mac) / 339 (non-mac)","label_key":"menu.code.pasteFromHistory (en.json:159)","shortcut":"mac ⇧⌘V / win Ctrl+Shift+V"},
+    {"menu":"Edit","label":"\"Paste as Plain Text\"","action":"code.pasteAsPlainText","source":"menu.rs:313 / 340","label_key":"menu.code.pasteAsPlainText (en.json:117)","shortcut":"mac ⌥⇧⌘V / win Ctrl+Alt+Shift+V"},
+    {"menu":"Edit","label":"\"Find\" (submenu, built once at menu.rs:260, appended twice-by-platform)","action":"submenu id=find","source":"menu.rs:260-275 def, appended 316 (mac) / 343 (non-mac)","label_key":"menu.find (en.json:186)","children":["Find… find.inFile ⌘F (L264, en.json:187, when EDITOR_WHEN, def editor/core/actions.ts:922)","Replace… find.replaceInFile ⌘R (L265, en.json:189, def actions.ts:930)","separator (L266)","Find in Files… find.inPath ⇧⌘F (L267, en.json:188)","Replace in Files… find.replaceInPath ⇧⌘R (L268, en.json:190)","Search Structurally… find.structural (L269, en.json:362)","Replace Structurally… find.replaceStructural (L270, en.json:363)","separator (L271)","Find Usages find.usages ⌥F7 (L272, en.json:192)","Show Usages find.showUsages ⌥⌘F7 (L273, en.json:191)"]},
+    {"menu":"Edit","item":"separator","source":"menu.rs:317 / 344"},
+    {"menu":"Edit","label":"\"Copy Path\" / \"Copy Reference\"","action":"editor.copyPath / editor.copyReference","source":"menu.rs:318-319 / 345-346","label_keys":"menu.editor.copyPath (en.json:163) when=textEditorActive def actions.ts:1133; menu.editor.copyReference (en.json:118) mac ⌥⇧⌘C def actions.ts:533","item2":"separator at menu.rs:320 / 347"},
+    {"menu":"Edit","label":"\"Sort Lines\" / \"Reverse Lines\"","action":"code.sortLines / code.reverseLines","source":"menu.rs:321-322 / 348-349","label_keys":"menu.code.sortLines (en.json:164), menu.code.reverseLines (en.json:165)","item2":"separator at menu.rs:323 / 350"},
+    {"menu":"Edit","label":"\"Column Selection Mode\"","action":"editor.toggleColumnSelection","source":"menu.rs:324 / 351","label_key":"menu.editor.toggleColumnSelection (en.json:166)","shortcut":"mac ⇧⌘8 / win Alt+Shift+Insert","when":"textEditorActive","def":"editor/core/actions.ts:823","item2":"separator at menu.rs:325 / 352"},
+    {"menu":"Edit > Macros","label":"\"Macros\" submenu (id=macros, en.json:382)","source":"menu.rs:276-289 def, appended 326 / 353","children":["Start Macro Recording macro.startRecording (L281, en.json:383)","Stop Macro Recording macro.stopRecording (L282, en.json:384)","Play Back Last Macro macro.playBack (L283, en.json:385)","separator (L284)","Play Saved Macros… macro.playSaved (L285, en.json:386)","Edit Macros… macro.edit (L286, en.json:387)"]},
+    {"menu":"Edit > Bookmarks","label":"\"Bookmarks\" submenu (id=bookmarks, en.json:388)","source":"menu.rs:290-303 def, appended 327 / 354","children":["Toggle Bookmark navigate.toggleBookmark mac F3 / win F11 (L295, en.json:239)","Toggle Bookmark with Mnemonic navigate.toggleBookmarkWithMnemonic ⌥F3 / Ctrl+F11 (L296, en.json:389)","separator (L297)","\"Show All Bookmarks…\" (Rust default) vs catalog \"Show Bookmarks\" navigate.showBookmarks ⌘F3 / Shift+F11 (L298, en.json:238 — LABEL DRIFT)","Next Bookmark navigate.nextBookmark (L299, en.json:390)","Previous Bookmark navigate.prevBookmark (L300, en.json:391)"]},
+    {"menu":"View","label":"\"Tool Windows\" submenu (id=toolWindows, en.json:277)","source":"menu.rs:363-367","children":["DYNAMIC slot DYNAMIC_TOOL_WINDOWS=\"toolWindows\" (menu.rs:366, const menu.rs:170; items menuBridge.ts:61-64 as `toolwindow.${tw.id}`, sorted by label; native id dyn:toolwindow.<id> -> action of same name)","separator (menu.rs:366)","\"Hide All Tool Windows\" toolwindow.hideAll, mac ⇧⌘F12 / win Ctrl+Shift+F12, when=projectOpen, def src/workbench/toolwindows/actions.ts:181 (menu.rs:366, en.json:283)"]},
+    {"menu":"View","label":"\"Appearance\" submenu (id=appearance, en.json:106)","source":"menu.rs:368-383","children":["DYNAMIC LABEL \"Enter Distraction Free Mode\"/\"Exit Distraction Free Mode\" editor.toggleZen (menu.rs:372; en.json:169 ICU {distractionFree, select, on {Exit…} other {Enter…}}; param pushed menuBridge.ts:49; DISTRACTION_FREE_ACTION=editor.toggleZen src/workbench/distractionFree.ts:21; keymap binding empty)","\"Toggle Full Screen\" window.toggleFullScreen mac ⌃⌘F (menu.rs:373, en.json:328, def features/app/windows.ts:469)","\"Compact Mode\" view.toggleCompactMode (menu.rs:374, en.json:392, def features/settings/appearanceRuntime.ts:119)","separator (375)","\"Zoom In IDE\" view.zoomIn mac ⌃⌥= (376, en.json:393)","\"Zoom Out IDE\" view.zoomOut mac ⌃⌥- (377, en.json:394)","\"Reset IDE Zoom\" view.resetZoom mac ⌃⌥0 (378, en.json:395)","separator (379)","\"Toggle Light/Dark Theme\" view.toggleTheme (380, en.json:315, def workbench/shellActions.ts:87)","\"Customize Main Toolbar…\" toolbar.customize (381, en.json:396, def shellActions.ts:102)"]},
+    {"menu":"View","item":"separator","source":"menu.rs:384"},
+    {"menu":"View","label":"\"Quick Definition\" code.quickDefinition mac ⌥Space / \"Quick Type Definition\" code.quickTypeDefinition","source":"menu.rs:385-386","label_keys":"menu.code.quickDefinition (en.json:397), menu.code.quickTypeDefinition (en.json:398)","item2":"separator menu.rs:387"},
+    {"menu":"View","label":"\"Recent Locations\" navigate.recentLocations ⇧⌘E / \"Recent Files\" navigate.recentFiles ⌘E / \"Recent Changes\" localHistory.recentChanges ⌥⇧C (when=projectOpen, def features/vcs/localHistoryActions.ts:44)","source":"menu.rs:388-390","label_keys":"en.json:235, 234, 399","item2":"separator menu.rs:391"},
+    {"menu":"View","label":"\"Compare with Clipboard\" diff.compareWithClipboard (when=projectOpen, def features/vcs/compare.tsx:278)","source":"menu.rs:392","label_key":"menu.diff.compareWithClipboard (en.json:400)","item2":"separator menu.rs:393"},
+    {"menu":"View","label":"\"Quick Switch Scheme…\" view.quickSwitchScheme mac ⌃` / win Ctrl+` (def src/workbench/shellActions.ts:95)","source":"menu.rs:394","label_key":"menu.view.quickSwitchScheme (en.json:401)","item2":"separator menu.rs:395"},
+    {"menu":"View","label":"\"Reset Font Size in All Editors\" editor.resetFontSize (when=projectOpen, def editor/core/actions.ts:868)","source":"menu.rs:396","label_key":"menu.editor.resetFontSize (en.json:402)","item2":"separator menu.rs:397"},
+    {"menu":"View","label":"\"Notifications\" view.notifications (def workbench/shellActions.ts:109)","source":"menu.rs:398","label_key":"menu.view.notifications (en.json:314)"},
+    {"menu":"Git","order_source":"menu.rs:621-706; ORDER IS CONTRACT-TESTED against IDEA at menu.rs:1872-1933 (top-level id sequence asserted)","all_46_actions_registered":true},
+    {"menu":"Git","item":"Commit… = vcs.commit, mac ⌘K / win Ctrl+K, when=vcsAvailable, def src/features/vcs/actions.tsx:171","source":"menu.rs:625","label_key":"menu.vcs.commit (en.json:294)"},
+    {"menu":"Git","item":"Push… = vcs.push, mac ⇧⌘K / win Ctrl+Shift+K, when=vcsAvailable, def actions.tsx:219","source":"menu.rs:626","label_key":"en.json:298"},
+    {"menu":"Git","item":"Update Project… = vcs.update, mac ⌘T / win Ctrl+T, when=vcsAvailable, def actions.tsx:227","source":"menu.rs:627","label_key":"en.json:304"},
+    {"menu":"Git","item":"Pull… = vcs.pull, no binding, when=vcsAvailable, def actions.tsx:236","source":"menu.rs:628","label_key":"en.json:305"},
+    {"menu":"Git","item":"Fetch = vcs.fetch, when=vcsAvailable, def actions.tsx:284","source":"menu.rs:629","label_key":"en.json:295"},
+    {"menu":"Git","item":"separator","source":"menu.rs:630"},
+    {"menu":"Git","item":"Merge… = vcs.merge (actions.tsx:244) L632","source":"menu.rs:632","label_key":"en.json:306"},
+    {"menu":"Git","item":"Abort Merge = vcs.merge.abort — when=\"vcsAvailable && vcsOperation == merge\" (def src/features/vcs/historyActions.tsx:201-205)","source":"menu.rs:633","label_key":"en.json:345","notes":"conditional-on-operation; comment menu.rs:631"},
+    {"menu":"Git","item":"Rebase… = vcs.rebase (actions.tsx:252) L634","source":"menu.rs:634","label_key":"en.json:307"},
+    {"menu":"Git","item":"Abort Rebase = vcs.rebase.abort, when=\"…vcsOperation == rebase\" (historyActions.tsx:186) L635; Continue Rebase = vcs.rebase.continue (historyActions.tsx:179) L636; Skip Commit = vcs.rebase.skip (historyActions.tsx:193) L637","source":"menu.rs:635-637","label_keys":"en.json:343, 342, 344"},
+    {"menu":"Git","item":"Resolve Conflicts… = vcs.resolveConflicts (actions.tsx:550)","source":"menu.rs:638","label_key":"en.json:341"},
+    {"menu":"Git","item":"separator","source":"menu.rs:639"},
+    {"menu":"Git","item":"Branches… = vcs.branches — mac binding EMPTY (intellij-macos.ts:308 \"vcs.branches\": []) so no shortcut text; win Ctrl+Shift+` (intellij-windows.ts:307); def actions.tsx:437","source":"menu.rs:640","label_key":"en.json:293"},
+    {"menu":"Git","item":"New Branch… = vcs.newBranch mac ⌥⌘N / win Ctrl+Alt+N (intellij-macos.ts:170), def actions.tsx:446","source":"menu.rs:641","label_key":"en.json:297"},
+    {"menu":"Git","item":"New Tag… = vcs.newTag (historyActions.tsx:237) L642; Reset HEAD… = vcs.resetHead (historyActions.tsx:239) L643","source":"menu.rs:642-643","label_keys":"en.json:334, 335"},
+    {"menu":"Git","item":"separator","source":"menu.rs:644"},
+    {"menu":"Git","item":"New Worktree… = vcs.newWorktree (actions.tsx:268) L645; Worktrees… = vcs.worktrees (actions.tsx:276) L646","source":"menu.rs:645-646","label_keys":"en.json:308, 309"},
+    {"menu":"Git","item":"separator","source":"menu.rs:647"},
+    {"menu":"Git","item":"Show Git Log = vcs.showLog (actions.tsx:465)","source":"menu.rs:648","label_key":"en.json:301"},
+    {"menu":"Git > Patch","label":"\"Patch\" submenu id=gitPatch (en.json:333)","source":"menu.rs:649-657","children":["Create Patch… vcs.createPatch (L653, en.json:338, historyActions.tsx:619)","Apply Patch… vcs.applyPatch (L654, en.json:339, historyActions.tsx:627)","Apply Patch from Clipboard… vcs.applyPatchFromClipboard (L655, en.json:340, historyActions.tsx:635)"],"notes":"no separators"},
+    {"menu":"Git > Uncommitted Changes","label":"submenu id=gitUncommittedChanges (en.json:350)","source":"menu.rs:658-668","children":["Shelve Changes… vcs.shelve (L662, en.json:336, historyActions.tsx:519)","Show Shelf vcs.showShelf (L663, en.json:337, historyActions.tsx:526)","Stash Changes… vcs.stash (L664, en.json:302, actions.tsx:535)","Unstash Changes… vcs.unstash (L665, en.json:303, actions.tsx:543)","Rollback… vcs.rollback mac ⌥⌘Z / win Ctrl+Alt+Z (L666, en.json:299, actions.tsx:300)"]},
+    {"menu":"Git > Current File","label":"submenu id=gitCurrentFile (en.json:351)","source":"menu.rs:669-684","children":["Add to VCS vcs.addToVcs ⌥⌘A (L673, en.json:352, actions.tsx:524)","separator (L674)","Annotate with Git Blame vcs.annotate, binding EMPTY (L675, en.json:292, actions.tsx:409)","Show Diff vcs.showDiff mac ⌘D / win Ctrl+D (L676, en.json:300, actions.tsx:331)","Compare with Branch or Revision… vcs.compareWithBranch (L677, en.json:353, actions.tsx:368)","Show History vcs.showHistory (L678, en.json:354, actions.tsx:480)","Show History for Selection vcs.showHistoryForSelection when=\"vcsAvailable && textEditorActive\" (L679, en.json:355, actions.tsx:493)","separator (L680)","Local History vcs.localHistory, binding EMPTY, when=projectOpen (L681, en.json:296, actions.tsx:422)","Put Label… localHistory.putLabel when=projectOpen (L682, en.json:405, localHistoryActions.ts:35)"]},
+    {"menu":"Git","item":"separator","source":"menu.rs:685"},
+    {"menu":"Git > GitHub","label":"\"GitHub\" submenu id=gitHub (en.json:369)","source":"menu.rs:686-695","children":["View Pull Requests github.pullRequests, when=\"projectOpen\" (const WHEN, src/features/github/index.ts:31), def github/index.ts:63 — L690, en.json:370","Create Pull Request… github.createPullRequest mac ⌘N (intellij-macos.ts:372) / win Alt+Insert (intellij-windows.ts:370), def index.ts:72 — L691, en.json:371","Checkout Pull Request… github.checkoutPullRequest def index.ts:81 — L692, en.json:372","Open on GitHub github.openInBrowser def index.ts:91 — L693, en.json:373"]},
+    {"menu":"Git","item":"Manage Remotes… vcs.manageRemotes (actions.tsx:260) L696 en.json:310; Clone… vcs.clone (actions.tsx:211) L697 en.json:311","source":"menu.rs:696-697"},
+    {"menu":"Git","item":"separator","source":"menu.rs:698"},
+    {"menu":"Git","item":"VCS Operations Popup… vcs.operations mac ⌃V (intellij-macos.ts:296 Ctrl+V) / win Alt+`, when=projectOpen, def actions.tsx:162","source":"menu.rs:699","label_key":"en.json:312"},
+    {"menu":"Git","item":"separator","source":"menu.rs:700"},
+    {"menu":"Git","item":"operation-continuation block: Continue Revert vcs.revert.continue (L701, en.json:348, historyActions.tsx:222, when=\"…vcsOperation == revert\"), Abort Revert vcs.revert.abort (L702, en.json:349, :229), Continue Cherry-Pick vcs.cherryPick.continue (L703, en.json:346, :208, when==\"…cherry-pick\"), Abort Cherry-Pick vcs.cherryPick.abort (L704, en.json:347, :215)","source":"menu.rs:701-704"},
+    {"menu":"Navigate","label":"30 rows, fully enumerated in src (menu.rs:406-435), per-item detail not re-typed here","source":"menu.rs:402-437","id_sequence":"searchEverywhere 406 (mac ⇧⇧), gotoClass 407 (⌘O/Ctrl+N), gotoFile 408 (⇧⌘O), gotoSymbol 409 (⌥⌘O), gotoLine 410 (⌘L/Ctrl+G, when=EDITOR_WHEN), SEP 411, back 412 (⌘[/Ctrl+Alt+Left), forward 413, lastEditLocation 414 (⇧⌘⌫), nextEditLocation 415 (binding []), SEP 416, declaration 417 (⌘B), implementation 418 (⌥⌘B), typeDeclaration 419 (⇧⌘B), superMethod 420 (⌘U), gotoTest 421 (⇧⌘T), SEP 422, fileStructure 423 (⌘F12), showFilePath 424 (⌥⌘F12, def project-tree/actions.ts:361), callHierarchy 425 (⌃⌥H), typeHierarchy 426 (⌃H), customRegion 427 (⌥⌘.), SEP 428, nextMethod 429 (⌃⇧↓), previousMethod 430 (⌃⇧↑), SEP 431, nextError 432 (F2), prevError 433 (⇧F2), SEP 434, selectIn 435 (⌥F1, def actions.ts:200)","label_key_pattern":"menu.navigate.* (en.json:219-245, 390-391, 429-430) and menu.searchEverywhere etc."},
+    {"menu":"Code","label":"40 direct / 64 total; all 51 action ids + 5 submenu ids verified in src (menu.rs:443-531), none registered in the GitRune frontend","source":"menu.rs:439-533","id_sequence":"completion>code.completion 447, code.cyclicExpandWord 449, code.cyclicExpandWordBackward 450; parameterInfo 453, quickDocumentation 454, expressionTypeInfo 455, showErrorDescription 456, editor.contextInfo 457, showIntentions 458, generate 459, overrideMethods 460, implementMethods 461; insertLiveTemplate 463, surroundWith 464, surroundWithLiveTemplate 465, unwrap 466; reformat 468, autoIndentLines 469, optimizeImports 470, cleanup 471; commentLine 473, commentBlock 474; extendSelection 476, shrinkSelection 477, duplicateLine 478, deleteLine 479, moveStatementUp 480, moveStatementDown 481, moveElementLeft 482, moveElementRight 483, moveLineUp 484, moveLineDown 485; folding>foldToggle 491, foldAll 492, unfoldAll 493, expandToLevel 498-502 (ids code.expandToLevel1..5, labels \"1\"..\"5\", en.json:452-461), expandAllToLevel 509-513 (code.expandAllToLevel1..5, en.json:453-461), collapseBlock 517, foldSelection 518; analyze.inspectCode 522; analyzeCode>analyze.inspectFile 527, analyze.locateDuplicates 528; analyze.stackTrace 531","label_key_pattern":"menu.code.* / menu.editor.* / menu.analyze.* (en.json:108-135, 364-367, 431-461)","separators":"menu.rs:448, 462, 467, 472, 475, 486, 516, 521"},
+    {"menu":"Refactor","label":"18 rows (14 actions + 4 seps) verified at menu.rs:538-557","source":"menu.rs:535-558","id_sequence":"refactor.thisMenu 539 (mac ⌃T); SEP 540; refactor.rename 541 (⇧F6); refactor.changeSignature 542 (⌘F6); SEP 543; refactor.extractVariable 544, extractConstant 545, extractField 546, extractParameter 547, extractMethod 548, inline 549 (mac ⌥⌘N); SEP 550; refactor.pullMembersUp 551, pushMembersDown 552; SEP 553; refactor.move 554 (F6); project.copyElement 555 (F5, when=projectOpen, def features/project-tree/actions.ts:347 — the ONLY registered id in this menu); refactor.safeDelete 556 (⌘⌦)","label_key_pattern":"menu.refactor.* (en.json:248-261), menu.project.copyElement (en.json:440)"},
+    {"menu":"Build","label":"5 rows verified","source":"menu.rs:560-570","id_sequence":"build.buildProject 564 (mac ⌘F9), build.buildModule 565 (⇧⌘F9), build.rebuildProject 566, SEP 567, build.buildArtifacts 568","label_key_pattern":"menu.build.* (en.json:356-360)"},
+    {"menu":"Run","label":"38 direct / 39 total verified; 34 actions + submenu debuggingActions + 4 seps; none registered","source":"menu.rs:572-619","id_sequence":"run.run 576 (mac ⌃R / win Shift+F10), run.debug 577, run.runContext 578, run.debugContext 579, run.coverage 580, run.profile 581, run.stop 582 (⌘F2); SEP 583; run.chooseConfig 584, run.chooseDebugConfig 585, runAnything.show 586 (double Ctrl), run.editConfigs 587, run.updateApplication 588 (NO menu.* key), debug.attachToProcess 589; SEP 590; debug.resume 591, pause 592, stepOver 593 (F8), forceStepOver 594, stepInto 595 (F7), forceStepInto 596, smartStepInto 597, stepOut 598, runToCursor 599, forceRunToCursor 600, showExecutionPoint 601, resetFrame 602, evaluate 603, quickEvaluate 604; debuggingActions>debug.reloadChangedClasses 608 (submenu id=debuggingActions menu.rs:605, en.json:269); SEP 610; coverage.hide 611; SEP 612; debug.toggleBreakpoint 613 (mac ⌘F8), toggleTemporaryBreakpoint 614, toggleMethodBreakpoint 615, toggleFieldWatchpoint 616, viewBreakpoints 617 (⇧⌘F8)","label_key_pattern":"menu.run.*/menu.debug.*/menu.coverage.hide/menu.runAnything.show (en.json:136-155, 262-276, 404, 441-442)"},
+    {"menu":"Tools","label":"13 direct (mac) / 16 (win) verified","source":"menu.rs:708-746","id_sequence":"http.newRequest 709, http.showToolWindow 710; SEP 711; db.showToolWindow 712, db.newDataSource 713, db.openConsole 714 (mac ⇧⌘L / win Ctrl+Shift+Q); SEP 715; ssh.startSession 716 (NO menu key), ssh.configurations 717 (NO menu key); deployment(submenu id=deployment, Rust default \"Deployment\", no menu.deployment key): uploadToDefault 722, uploadTo 723, downloadFromDefault 724, downloadFrom 725, syncWith 726, deleteFromServer 727, SEP 728, toggleAutoUpload 729, browseRemoteHost 730, openInBrowser 731, configure 732 — 10 ids, NONE has a menu.* key; SEP 735; vim.toggle 736 (en.json:324); DYNAMIC slot pluginTools 737","non_mac_only_tail":"SEP 741, app.installCli 742, app.uninstallCli 743 (menu.rs:739-745)","label_key_pattern":"menu.http.*, menu.db.*, menu.vim.toggle, menu.gitPatch… (en.json:319-324)"},
+    {"menu":"Window","label":"macOS 17 direct / 53 total; Win/Linux 12 / 48; verified","source":"menu.rs:748-833","structure":"mac head: native Minimize + native Zoom + SEP (menu.rs:750). main (menu.rs:752-818): toolWindowLayouts submenu 753 [layout.save 757, layout.restoreDefault 758 (⇧F12), SEP 759, DYNAMIC slot toolWindowLayouts 760, SEP 761, layout.rename 762, layout.delete 763]; SEP 766; activeToolWindow submenu 767 [toolwindow.hideActive 771 (mac ⇧⎋), toolwindow.maximize 772 (mac ⇧⌘'), toolwindow.closeContent 773 (mac ⌘W), resizeToolWindow submenu 774 [toolwindow.resizeLeft 778 / resizeRight 779 / resizeUp 780 / resizeDown 781], SEP 784, toolwindow.jumpToLast 785 (F12), toolwindow.focusEditor 786 (⎋)]; editorTabs submenu 789 [editor.nextTab 793, prevTab 794, SEP 795, pinTab 796, closeTab 797, closeOtherTabs 798, closeAllTabs 799, reopenClosedTab 800, SEP 801, splitRight 802 (mac ⌘\\), splitDown 803, unsplit 804, moveToOppositeGroup 805, openInOppositeGroup 806, changeSplitOrientation 807, unsplitAll 808, nextSplitter 809 (mac ⌥⇥), prevSplitter 810]; SEP 813; window.new 814, window.mergeAllWindows 815 (NO menu key), window.detachTab 816 (NO key), window.nextTab 817 (NO key, mac ⌥⌘⇟), window.previousTab 818 (NO key, mac ⌥⌘⇞). tail: mac -> window.next 824 NATIVE accel \"Cmd+`\" + window.previous 825 NATIVE accel \"Cmd+Shift+`\"; non-mac -> window.next/window.previous PLAIN at 828 (keymap text ⌥⌘` / Ctrl+Alt+] and Ctrl+Alt+[, intellij-windows.ts:196-197); mac -> SEP 831 + native BringAllToFront 831","notes":"comment menu.rs:820-821 explains the ⌘` vs Ctrl+` split; Window submenu is never rebuilt in place on macOS (menu.rs:1264-1276, allow_rebuild = id != \"window\" at menu.rs:1355) because AppKit appends its own window list; toolwindow.resize* + toolwindow.<id> ids are built dynamically (src/workbench/toolwindows/actions.ts:161, 248)"},
+    {"menu":"Help","label":"mac 4 / win 7 rows verified","source":"menu.rs:835-844","id_sequence":"navigate.findAction 836 (mac ⇧⌘A, en.json:225); help.keymapReference 837 (en.json:203, def appActions.ts:85, icon \"keyboard\"); SEP 838; help.showLog 839 with label from `show_log` chosen by OS at menu.rs:179-183 (macOS \"Show Log in Finder\", Windows \"Show Log in Explorer\", Linux \"Show Log in Files\"), catalog ICU en.json:204; non-mac tail (menu.rs:841-843): app.checkForUpdates, SEP, app.about","label_keys":"menu.help (en.json:197), menu.help.keymapReference 203, menu.help.showLog 204"}  ],
+  "ipc": {
+        "command_names_read_from_src_tauri_commands": [
+            {
+                "fn": "menu_configure",
+                "args": "config: MenuConfig",
+                "source": "src-tauri/src/commands/window.rs:239-250",
+                "bindings": "src/bindings.ts:431"
+            },
+            {
+                "fn": "menu_refresh",
+                "args": "-",
+                "source": "commands/window.rs:252-258",
+                "bindings": "src/bindings.ts:436"
+            },
+            {
+                "fn": "menu_model",
+                "args": "-> Vec<MenuNode>",
+                "source": "commands/window.rs:260-271",
+                "bindings": "src/bindings.ts:438"
+            },
+            {
+                "fn": "menu_set_disabled",
+                "args": "ids: Vec<String>",
+                "source": "commands/window.rs:275-286",
+                "bindings": "src/bindings.ts:443"
+            }
+        ],
+        "MenuConfig_shape": "{locale, labels: {\"menu.<id>\": string}, shortcuts: {\"<actionId>\": displayText}, dynamic: {\"<slot>\": [{action, arg, label}]}} — src-tauri/src/menu.rs:907-938",
+        "MenuNode_shape": "tagged {kind: submenu|action|placeholder|separator, id, label, hint, arg} — menu.rs:1362-1385; native role items are DROPPED from the model (menu.rs:1409)",
+        "click_event": "name \"openidea://menu\" (menu.rs:29) payload MenuRoute{action, arg} -> app.emit_to(target window) (lib.rs:292); frontend listens window-scoped (src/features/app/menuBridge.ts:21, 115) -> routeMenuEvent -> executeActionFrom(\"menu\", id, arg) (menuBridge.ts:33-39; src/platform/actions.ts:201-209)",
+        "id_to_action_rules": "action row id == action id; recent row id \"recent:<path>\" -> {action:\"file.openRecentProject\", arg}; dynamic row id \"dyn:<action>|<arg>\" -> {action, arg} (split on FIRST '|'); submenu ids \"submenu:<id>\", \"recent.none\" and native roles never route — menu.rs:858-870, 989-994",
+        "aux_window_rules": "app.quit / file.settings / file.projectStructure / file.newProjectsSettings are redirected to the parent project window; a modal auxiliary window swallows every other item; editor.closeTab closes the auxiliary window itself — src-tauri/src/lib.rs:276-289",
+        "no_window_left": "app.quit -> app.exit(0); window.new | file.openProject -> windows::spawn_window(None); file.openRecentProject -> spawn_window(arg) — lib.rs:297-301",
+        "jump_list_reemits": "src-tauri/src/windows.rs:1033-1041 emits the same event with action file.openRecentProject"
+    },
+  "enablement_rules": [
+        "enabled iff action id NOT in the frontend-reported disabled set: item_enabled (menu.rs:996-999); recent.none always disabled; submenu:* and recent:<path> exempt",
+        "disabled set = registered actions whose isActionEnabled is false (src/features/app/menuBridge.ts:89-96 + src/platform/actions.ts:126-133): while a project is opening everything EXCEPT app.quit, window.next, window.previous, window.toggleFullScreen is disabled; otherwise the action's `when` clause decides",
+        "pushed via menu_set_disabled after a 120 ms debounce, only when document.hasFocus() and only when the set changed (menuBridge.ts:122-136); applied IN PLACE with set_enabled, no rebuild (menu.rs:1001-1026)",
+        "UNREGISTERED ids are never sent, so the vestigial IDEA rows (all Code/Run/Build/Macros/Bookmarks/Find-extra/deployment/ssh/navigate-editor rows) still render ENABLED and no-op with console.warn \"unknown action\" (src/platform/actions.ts:170-175)",
+        "no item is hidden by context; the only removal is app.checkForUpdates without an updater endpoint (menu.rs:1082-1088 + without_action 873-889, which also collapses dangling separators)"
+    ],
+  "accelerator_policy": {
+        "rule": "IDE items never get native accelerators; the keymap shortcut is appended to the label after a TAB (\"Save All\\t⌘S\") so Win32 shows it in the accel column and macOS/GTK as trailing text — src-tauri/src/menu.rs:8-18, item_text menu.rs:957-964",
+        "exceptions_native_accel": [
+            {
+                "id": "app.quit",
+                "accel": "CmdOrCtrl+Q",
+                "source": "menu.rs:205"
+            },
+            {
+                "id": "app.quit (non-mac File tail)",
+                "accel": "Ctrl+Q",
+                "source": "menu.rs:256"
+            },
+            {
+                "id": "window.next",
+                "accel": "Cmd+`",
+                "source": "menu.rs:824"
+            },
+            {
+                "id": "window.previous",
+                "accel": "Cmd+Shift+`",
+                "source": "menu.rs:825"
+            }
+        ],
+        "render_note": "rows with accel use the bare label (no tab text) — menu.rs:1112-1117; unused keymap shortcuts must not change the rendered bar (test menu.rs:1550-1560)",
+        "native_role_implicit": [
+            "Undo ⌘Z",
+            "Redo ⇧⌘Z",
+            "Cut ⌘X",
+            "Copy ⌘C",
+            "Paste ⌘V",
+            "Select All ⌘A",
+            "Hide ⌘H",
+            "Hide Others ⌥⌘H",
+            "Minimize ⌘M",
+            "Zoom (none)",
+            "Services/Show All/Bring All to Front (none)"
+        ],
+        "keymap_binding_syntax": "Mac native equivalents (Cmd/Ctrl) handled by the OS would bypass the JS dispatcher; the only allowed overlap is Meta+C/X/V (test menu.rs:1676-1698)",
+        "shortcut_source": "JS keymap is the single source of truth: buildMenuConfig collects effectiveBindings + primaryKeyBinding per action (src/features/app/menuBridge.ts:46-58), formatted by formatBinding (src/platform/keymap.ts:369-392) using SYMBOLS (keymap.ts:339-356: ⌘ ⌥ ⌃ ⇧ ↵ ⎋ ⇥ ⌫ ⌦ ↑ ↓ ← → ⇞ ⇟); macOS order ⌃⌥⇧⌘; double-modifier gestures render as ⇧⇧ / ⌃⌃; chords as \"⌘* 1\""
+    },
+  "dynamic_labels": [
+        {
+            "key": "menu.app.quit",
+            "format": "{os, select, macos {Quit GitRune} other {Exit}}",
+            "source": "src/platform/locales/en.json:104"
+        },
+        {
+            "key": "menu.help.showLog",
+            "format": "{os, select, macos {Show Log in Finder} windows {Show Log in Explorer} other {Show Log in Files}}",
+            "source": "en.json:204; Rust-side equivalent chosen at menu.rs:179-183"
+        },
+        {
+            "key": "menu.editor.toggleZen",
+            "format": "{distractionFree, select, on {Exit Distraction Free Mode} other {Enter Distraction Free Mode}}",
+            "source": "en.json:169; params menuBridge.ts:49"
+        },
+        {
+            "key": "Open Recent rows",
+            "format": "\"{projectName}  —  {~/relpath | abspath}\" (2 spaces + EM DASH U+2014 + 2 spaces)",
+            "source": "menu.rs:1042; example asserted menu.rs:1765 \"openidea  —  ~/code/openidea\""
+        },
+        {
+            "key": "menu.recent.none",
+            "format": "\"No Recent Projects\"",
+            "source": "menu.rs:1130; en.json:247"
+        }
+    ],
+  "no_icons": "Native rows carry no icons (only MenuItem::with_id / PredefinedMenuItem, menu.rs:1204-1217). Icons appear only in the JS title-bar menu, sourced from ui/Menu.tsx MenuItem.icon (src/ui/Menu.tsx:34, 43) via shortcutLabel/icon; the bar affordance glyph is icons.tsx:250 \"main-menu\" -> \"openidea/general/mainMenu\" (inline SVG, no emoji per AGENTS.md).",
+  "catalog": {
+        "menu_keys": "352 menu.*/menu.native.* keys of 468 in src/platform/locales/en.json; ids WITHOUT a menu.* key (23) fall back to the Rust default: workspace.create/open/manage, file.openFile, remote.connect/disconnect, run.updateApplication, ssh.startSession/configurations, deployment.{uploadToDefault,uploadTo,downloadFromDefault,downloadFrom,syncWith,deleteFromServer,toggleAutoUpload,browseRemoteHost,openInBrowser,configure}, deployment (submenu title), window.mergeAllWindows/detachTab/nextTab/previousTab",
+        "label_drift": [
+            "menu.app.uninstallCli = \"Uninstall 'gitrune' Command\" (en.json:105) vs Rust default \"Uninstall 'openidea' Command\" (menu.rs:195)",
+            "menu.navigate.showBookmarks = \"Show Bookmarks\" (en.json:238) vs Rust default \"Show All Bookmarks…\" (menu.rs:298)"
+        ],
+        "text_catalog": "src/platform/locales/text/en.json (116 keys, English->translation source text) holds e.g. \"Uninstall 'openidea' Command\":65, \"Reopen in Container\":77, \"Project Structure…\":64 — not menu keys. Other locales: locales/<locale>.json (menu.*) + locales/text/<locale>.json."
+    },
+  "rebuild_contracts_tests": [
+        "menu.rs:1522 every action row routes to its own id",
+        "menu.rs:1616 top-level order per OS",
+        "menu.rs:1633 required items present (app.about, app.quit, file.openProject/openFile/openInNewWindow/closeProject/save/projectStructure/settings/newProjectsSettings, window.new/next/previous/toggleFullScreen, view.toggleTheme, editor.toggleZen, help.keymapReference/showLog, find.inFile)",
+        "menu.rs:1663 native roles macOS-only (Windows/Linux must contain edit.copy instead)",
+        "menu.rs:1679 native accelerators must not shadow keymap bindings (except Meta+C/X/V)",
+        "menu.rs:1711 without_action leaves no leading/trailing/double separator",
+        "menu.rs:1731 action ids unique per menu bar; menu.rs:1741 submenu ids unique",
+        "menu.rs:1756 recent labels tildify home",
+        "menu.rs:1810 dynamic slot order = [toolWindows, pluginTools, toolWindowLayouts]; no toolwindow.* action ids except hideAll/hideActive/maximize/closeContent/jumpToLast/focusEditor/resize{Left,Right,Up,Down}",
+        "menu.rs:1872 Git menu follows the IDEA id order (exact sequence asserted menu.rs:1887-1928)",
+        "menu.rs:1550-1597 label/shortcut changes affect only their own menu; recents only File; tool windows only View",
+        "menu.rs:1935 IDEA items present (macros, bookmarks, quickDefinition, localHistory.recentChanges, vim.toggle, editor.resetFontSize, diff.compareWithClipboard, view.quickSwitchScheme, code.cleanup, runAnything.show, layout.*, toolwindow.hideActive, editor.closeOtherTabs, toolbar.customize)"
+    ],
+  "gaps_uncertain": [
+        "Not exhaustive by instruction: Navigate (30 rows), Code (64 rows), Refactor (18), Build (5), Run (39) were verified at the id/line level and are listed here as id+line sequences; their per-row label-key/shortcut/def triples were generated (E:/AIProjects/gitrune-items.txt lines 108-240) but not re-typed into items[] to keep this delivery short.",
+        "Dynamic slots (View > Tool Windows, Window > Tool Window Layouts, Tools > pluginTools) have no fixed content at build time; concrete GitRune tool windows found: project (features/project-tree/index.ts:173), commit (features/vcs/index.ts:115), git (vcs/index.ts:254), pullRequests (features/github/index.ts:270, WINDOW=\"pullRequests\" :29), notifications (workbench/activate.ts:72). en.json also carries menu.toolwindow.{terminal,find,problems,structure,bookmarks,coverage,profiler,services,run,build} (en.json:271-287) which I could not confirm as registered.",
+        "`when` values were read from the nearest `id:` literal (±14 lines); template-literal cases resolved manually (e.g. features/vcs/actions.tsx:493 `${VCS} && textEditorActive`). Constants: VCS=\"vcsAvailable\" (features/vcs/actions.tsx:56, historyActions.tsx:64), OPEN=\"projectOpen\" (features/project-tree/actions.ts:51), WHEN=\"projectOpen\" (features/github/index.ts:31), EDITOR_WHEN=\"textEditorActive && (editorFocus || popupOpen || !toolWindowFocus)\" and TABS_WHEN=\"editorTabsOpen && !toolWindowFocus\" (src/editor/core/actions.ts:94-95).",
+        "~176 spec ids have no registerAction() found (whole Code/Run/Build menus, Macros, Bookmarks, most Navigate, 17 of 18 Tools, remote.*, several File/View rows). A few may be provided dynamically (toolwindow.resize* via workbench/toolwindows/actions.ts:248) — treat as scan-based evidence, not proof of absence.",
+        "Toggle/checkbox state is NOT modelled in the native bar: no ItemVariant is ever built (menu.rs:1204-1217), so toggle actions render as plain items.",
+        "Only the default IntelliJ keymaps were read (src/platform/keymaps/intellij-macos.ts, intellij-windows.ts). eclipse-*/vscode-* presets give different shortcut text (e.g. vscode-macos refactor.rename F2) and shift menu labels' accel column accordingly.",
+        "No live macOS screenshot was taken (READ-ONLY); all strings are source + catalog resolution. Scratch analysis files were written OUTSIDE the repo only (E:/AIProjects/gitrune-menu-tree.txt, -resolved.txt, -items.txt, -items.json, -flat.txt); no repo file was modified.",
+        "Chinese/other-locale menu strings not enumerated (only en.json + key presence checks against es/fr/ko/pl/pt)."
+    ]
+}

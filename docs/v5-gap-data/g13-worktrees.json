@@ -1,0 +1,247 @@
+{
+  "screen": "Worktrees window (Worktrees dialog + Git tool-window \"Worktrees\" tab) — GitRune reference product, branch rune-v5. Core component: WorktreesPanel in src/features/vcs/gitMenuDialogs.tsx:599-748, opened via showWorktrees() (gitMenuDialogs.tsx:556-558) or the Git tool window's Worktrees tab (GitLog.tsx:208-209). Add dialog: NewWorktreeDialog (gitMenuDialogs.tsx:750-838).",
+  "items": [
+    {
+      "area": "actions/entry",
+      "item": "Action id \"vcs.worktrees\", title \"Worktrees…\", category \"Git\", when \"vcsAvailable\", keywords [\"worktree\"], run showWorktrees",
+      "kind": "action",
+      "source": "src/features/vcs/actions.tsx:275-282; title literal actions.tsx:277; when const VCS=\"vcsAvailable\" actions.tsx:56",
+      "shortcut": "none (no keybinding for vcs.worktrees in any file under src/platform/keymaps/)",
+      "notes": "Also a Git-menu item: src-tauri/src/menu.rs:646 act(\"vcs.worktrees\", \"Worktrees…\") inside submenu id \"git\" label \"Git\" (menu.rs:622-623), between the New Branch/Tag/Reset group and Show Git Log (menu.rs:644-648). Menu label key menu.vcs.worktrees = \"Worktrees…\" (src/platform/locales/en.json:309; MainMenu.tsx:13-17 overrides the Rust label via t(`menu.${id}`)). VCS Operations popup entry { kind:\"action\", action:\"vcs.worktrees\" } (actions.tsx:140) — popup opened by vcs.operations, Alt+` win / Ctrl+V mac (keymaps/intellij-windows.ts:290, intellij-macos.ts:296)."
+    },
+    {
+      "area": "actions/entry",
+      "item": "Action id \"vcs.newWorktree\", title \"New Worktree…\", category \"Git\", when \"vcsAvailable\", keywords [\"worktree\"], run showNewWorktree()",
+      "kind": "action",
+      "source": "src/features/vcs/actions.tsx:267-274; menu src-tauri/src/menu.rs:645 act(\"vcs.newWorktree\", \"New Worktree…\"); menu label key menu.vcs.newWorktrees not present — key menu.vcs.newWorktree = \"New Worktree…\" (src/platform/locales/en.json:308)",
+      "shortcut": "none",
+      "notes": "Opens the same NewWorktreeDialog as the toolbar plus button, with repo=undefined (falls back to currentRepo())."
+    },
+    {
+      "area": "dialog shell",
+      "item": "WorktreesDialog: title \"Worktrees\", width 620, body = <WorktreesPanel className={styles.form}>, single footer button { label \"Close\", role \"default\", autoFocus:true, onClick: onClose }",
+      "kind": "window",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:572-584 (title 576, width 578, button 579)",
+      "notes": "Modal centred Dialog with window title bar + close button (ui/Dialog.tsx:190-231, close IconButton icon=\"close\" title=\"Close\" Dialog.tsx:428). Enter runs default \"Close\"; Escape cancels (Dialog.tsx:278-296). Button label translated via useGivenTx (Dialog.tsx:77,90). styles.form = flex column, gap 8px, padding 14px (src/features/vcs/common.module.css:1-6). Tree height in the dialog: .worktreeListDialog { height:340px; min-height:0 } (common.module.css:326-329)."
+    },
+    {
+      "area": "tool-window tab",
+      "item": "Git tool window content tab: id \"worktrees\", label \"Worktrees\", always last of [changes?, shelf/stashes?, log, log tabs…, console, worktrees]; rendered as <WorktreesPanel className={styles.worktrees} listClassName={styles.worktreeList}/> when shown",
+      "kind": "tab",
+      "source": "src/features/vcs/gitTabs.ts:61; src/features/vcs/GitLog.tsx:208-209; tool window registration id \"git\" title \"Git\" icon \"toolwindow-git\" anchor bottom order 5 (src/features/vcs/index.ts:254-262); tab strip Tabs variant compact aria-label \"Git\" (GitLog.tsx:166-183)",
+      "notes": "Panel chrome in tab mode: .worktrees { flex:1; min-height:0; display:flex; flex-direction:column; gap:4px; padding:4px 6px } and .worktreeList { flex:1; min-height:0 } (src/features/vcs/GitLog.module.css:613-624). Tab is closable:false. When VCS unavailable and no external log tab: EmptyState title \"Version control is not configured\" + body \"The project is not a Git repository.\" (GitLog.tsx:189-194)."
+    },
+    {
+      "area": "toolbar",
+      "item": "Toolbar container: <div className={styles.manageBar} role=\"toolbar\" aria-label={tx(\"Worktrees\")}> — 4 small IconButtons, flex gap 2px",
+      "kind": "toolbar",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:690; .manageBar { display:flex; align-items:center; gap:2px } src/features/vcs/common.module.css:297-301",
+      "notes": "IconButton (size=\"small\") renders a <button> with 14px icon (ui/Button.tsx:92), aria-label = title (Button.tsx:80), tooltip via data-tooltip (Button.tsx:89 → ui/Tooltip.tsx:19-21). \"Worktrees\" as toolbar label: source text, zh text-catalog \"Worktrees\": \"工作树\" (src/platform/locales/text/zh.json:1504)."
+    },
+    {
+      "area": "toolbar",
+      "item": "Button 1: icon \"refresh\", title/tooltip \"Refresh\", size small → reload() (re-query vcs_worktrees for every root)",
+      "kind": "button",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:691",
+      "notes": "Icon name resolves to expui asset general/refresh.svg (src/ui/icons.tsx:230). No disabled state. Reload uses a run-counter ref so the last reload wins (gitMenuDialogs.tsx:607-623)."
+    },
+    {
+      "area": "toolbar",
+      "item": "Button 2: icon \"plus\", title \"New Worktree…\", size small → showNewWorktree(() => reload(), currentGroup?.root ?? repo ?? repos[0]) — opens the New Worktree dialog for the selected row's repository",
+      "kind": "button",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:692-697",
+      "notes": "Icon general/add (src/ui/icons.tsx:214). aria-label falls back to title \"New Worktree…\". Target repo priority: group of the currently selected worktree row, else selected repository (useVcs.repo), else first VCS root. Title catalog: menu.vcs.newWorktree=\"New Worktree…\" (locales/en.json:308); text catalog fr/zh/pl have \"New Worktree…\" entries (e.g. text/zh.json:1502 \"新建工作树…\")."
+    },
+    {
+      "area": "toolbar",
+      "item": "Button 3: icon \"minus\", aria-label \"Remove Worktree\", title = containsProject ? \"Cannot remove a worktree containing the open project.\" : \"Remove Worktree\", disabled = (!current || current.main || containsProject), onClick remove()",
+      "kind": "button",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:698-705; remove() 661-686",
+      "notes": "Icon general/remove (icons.tsx:215). `current` = selected worktree row (undefined for repository rows / no selection, gitMenuDialogs.tsx:641-644). containsProject = worktreeContainsProject(current.path, projectRoot) (worktrees.ts:21-26: project root equals or is under the worktree, pathKey-normalized). Disabled tooltip \"Cannot remove a worktree containing the open project.\" is a catalog entry: text/en.json:29 and is produced backend-side too (crates/ide-host/src/ops/vcs.rs:57 IdeError::invalid with the same message). Main worktree can never be removed (bindings.ts:3488 comment 'The main working tree (cannot be removed)')."
+    },
+    {
+      "area": "toolbar",
+      "item": "Button 4: icon \"folder\", title \"Open in New Window\", size small, disabled = !current, onClick executeAction(\"file.openProjectPath\", current.path)",
+      "kind": "button",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:706-712",
+      "notes": "Icon nodes/folder (icons.tsx:35). \"Open in New Window\" catalog: text/zh.json:860 \"在新窗口中打开\". Actual behaviour: action file.openProjectPath (hidden, src/features/app/windows.ts:427-444) → openProjectWithPolicy honours the \"Open project in\" setting — new window only when the window has a project/LightEdit session and the policy/user says new (windows.ts:147-164); it may instead open in the current window or attach to the workspace. Note it passes a plain string arg, so the string branch of the action runs (windows.ts:433-434)."
+    },
+    {
+      "area": "list/tree",
+      "item": "Two-level Tree<WorktreeNode>: role=\"tree\" aria-label \"Worktrees\", single-select (multiSelect=false), speedSearch on (fuzzy highlight, tone accent), rows: repository group nodes (key `r:<mainWorktreePath ?? root>`, label repoName(group.root), children) and worktree leaves (key `w:<path>`); every repository group expanded by default; expansion resets when the set of groups changes",
+      "kind": "list",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:714-736 (key 716, roots 717, getKey 718, getLabel 719, isExpandable 721, defaultExpanded 729, selected 730, multiSelect 731, onSelectionChange 732, aria-label 735); keys/labels built 627-640",
+      "notes": "Tree widget metrics (shared): default rowHeight 24px (src/ui/Tree.tsx:39,331), indent 20 (Tree.tsx:255), row padding calc(4px + depth * var(--tree-indent, 20px)) (Tree.tsx:667), chevron icon 16px chevron-right/chevron-down (Tree.tsx:739, icons.tsx:209-210), role treeitem + aria-level/aria-posinset/aria-setsize/aria-expanded/aria-selected (Tree.tsx:704-709). Repository label: repoName(root) = root relative to the project root (path without leading project prefix), else basename (store.ts:95-97 → model.ts:98-101). Group key uses the MAIN worktree path so identity survives reloads (comment gitMenuDialogs.tsx:630). Repository rows render no detail span; isExpandable true only when children exist, so worktree leaves show no chevron."
+    },
+    {
+      "area": "list/fields+badges",
+      "item": "Worktree row label: branch name; if detached (branch null) → first 8 chars of head sha; if bare (head null too) → \"(bare)\"",
+      "kind": "field",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:635 label: w.branch ?? (w.head ? w.head.slice(0, 8) : tx(\"(bare)\"))",
+      "notes": "Label rendered by HighlightedText (speed-search match highlight, tone accent), class .worktreeLabel { flex:none; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } (gitMenuDialogs.tsx:725; common.module.css:336-342). \"(bare)\" arises from the backend parse: a bare block clears head (crates/ide-vcs/src/manage.rs:196,200-203). Repository group rows use repoName(group.root) instead (gitMenuDialogs.tsx:632)."
+    },
+    {
+      "area": "list/fields+badges",
+      "item": "Worktree row badge/detail: exactly ONE flag from the chain current > main > locked > prunable, then the absolute path, joined by two spaces; muted trailing span; repository rows render no detail",
+      "kind": "badge",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:650-659 (flags 655-657, join(\"  \") 658), rendered 726 <span className={styles.worktreeDetail}>{detail(node)}</span>",
+      "notes": "Format: `<flag>  <path>`. flag text: tx(\"current\") if isCurrentWorktree(path, root) for ANY window root (gitMenuDialogs.tsx:647; worktrees.ts:16-18 pathKey: backslashes→slash, trailing slash stripped, drive-letter paths lowercased — worktrees.ts:7-10), else literal \"main\" (NOT wrapped in tx — gitMenuDialogs.tsx:656; shown only when the main worktree is not this window's root, comment 654), else tx(\"locked\"), else tx(\"prunable\"), else \"\" → detail is just the path. Test asserts visible rows \"current /work/app-feature\" and \"main /work/app\" (whitespace-normalized by testing-library; the code joins with TWO spaces) — src/features/vcs/__tests__/worktreesPanel.test.tsx:27-28. Style .worktreeDetail { min-width:0; margin-left:4px; ellipsis; color:var(--fg-muted) } (common.module.css:343-349)."
+    },
+    {
+      "area": "list/fields+badges",
+      "item": "Row icon: worktree checked out in one of this window's roots → \"current-branch\"; other worktrees → \"branch\"; repository group rows → \"folder\"; size 16",
+      "kind": "field",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:647-649 (icon fn), 724 <Icon name={icon(node)} size={16} className={styles.worktreeIcon} />",
+      "notes": "Icon literals: current-branch → openidea/vcs/currentBranch svg (src/ui/icons.tsx:450), branch → general/vcs (icons.tsx:422), folder → nodes/folder (icons.tsx:35). Monochrome icons drawn with currentColor → var(--fg-muted) via .worktreeIcon (icons.tsx:11-14 header comment; common.module.css:334)."
+    },
+    {
+      "area": "list/data model",
+      "item": "Worktree IPC record: { path: IpcPath, head: string|null, branch: string|null, main: boolean, locked: boolean, prunable: boolean }",
+      "kind": "field",
+      "source": "src/bindings.ts:3482-3492; backend parse of `git worktree list --porcelain`: crates/ide-vcs/src/manage.rs:157-208 (worktree/HEAD/branch(refs/heads/ stripped)/locked/prunable/bare keys; main = first block, manage.rs:171)",
+      "notes": "branch = short name (refs/heads/ prefix stripped, manage.rs:183). locked/prunable flags set from the porcelain lines (186-195). Groups: one per repository, duplicate lists of the same repo merged keeping the first root (worktrees.ts:42-69); loaded lists sorted before failed ones (worktrees.ts:45)."
+    },
+    {
+      "area": "interaction",
+      "item": "Double-click / Enter / F4 (⌘↓ mac) on a worktree row = open that worktree as a project: executeAction(\"file.openProjectPath\", w.path); on a repository group row it only toggles expansion",
+      "kind": "behavior",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:733 onActivate={(n) => n.worktree && void executeAction(\"file.openProjectPath\", n.worktree.path)}; Tree activation src/ui/Tree.tsx:472-477 (expandable && !activateExpandable → toggle), 562-566 (Enter), 499-505 (F4/Ctrl/Meta-Down), 723-725 (onDoubleClick); activateExpandable defaults false (Tree.tsx:250) and is NOT passed by WorktreesPanel",
+      "notes": "Same target as the toolbar's Open in New Window button; 'new window' depends on the Open-project policy (windows.ts:147-164). Worktree rows are non-expandable leaves so activate() runs directly."
+    },
+    {
+      "area": "interaction",
+      "item": "Context menu: NONE — the panel passes no onContextMenu to Tree, so right-click only selects the row under the cursor",
+      "kind": "behavior",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:714-736 (no onContextMenu prop); src/ui/Tree.tsx:644-656 (handler attached only if onContextMenu given), 579-583 (onRowMouseDown button===2 selects row if not already selected)",
+      "notes": "GAP vs the brief: the reference product has no context menu on the Worktrees list; New/Remove/Open exist only as toolbar buttons + double-click."
+    },
+    {
+      "area": "interaction",
+      "item": "Speed search: typing letters in the tree builds a fuzzy query; matching label chars highlighted in accent colour; a pill with icon \"search\" + query shows bottom (role=status aria-live=polite); Escape clears, Backspace deletes a char; ↑/↓ jump between matches; matches wrap",
+      "kind": "behavior",
+      "source": "src/ui/Tree.tsx:252-253 defaults (speedSearch=true, mode \"highlight\"), 484-496 (typing), 455-470 findMatch, 516-527 arrows, 508-515 Escape/Backspace, 763-768 pill (icon search size 12 → general/search, icons.tsx:219); panel uses HighlightedText indices gitMenuDialogs.tsx:725",
+      "notes": "Not passed explicitly by WorktreesPanel → defaults apply. Selection on click: plain single-select (multiSelect false, gitMenuDialogs.tsx:731); Shift/Ctrl click still selects single via selectIndex since range/toggle paths need multiSelect for range (Tree.tsx:497,586-588) — toggle mode works via meta/ctrl branch of onRowMouseDown regardless."
+    },
+    {
+      "area": "remove flow",
+      "item": "Confirmation #1: confirmDialog { title \"Remove Worktree\", message tx`Remove the worktree at {path}? Its folder is deleted.`, okLabel \"Remove\", danger } → IPC vcs_remove_worktree(group.root, path, force=false)",
+      "kind": "dialog",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:661-671; confirmDialog → confirm({ icon: danger ? \"warning\" : \"question\" }) src/features/vcs/dialogs.tsx:134-148; Messages alert rendered as Dialog icon=\"warning\" width 460 with Cancel button src/workbench/messages.tsx:144-152 + 100-153 (Cancel label t(\"common.cancel\")=\"Cancel\", locales/en.json:96)",
+      "notes": "Message placeholder name in catalog is {path} (template-part form). zh text catalog: \"Remove the worktree at {path}? Its folder is deleted.\" → zh.json:1896. Danger icon = 32px triangle (Dialog.tsx:177-181) with exclamation glyph (164). remove() re-guards: `if (!current || !currentGroup || current.main || containsProject) return;` (662). After any outcome: setSelected(null) + reload (684-685)."
+    },
+    {
+      "area": "remove flow",
+      "item": "Confirmation #2 (force): on failure, confirmDialog { title \"Remove Worktree\", message tx`{git error}\\n\\nRemove it anyway, discarding its changes?`, okLabel \"Force Remove\", danger } → vcs_remove_worktree(group.root, path, force=true)",
+      "kind": "dialog",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:672-683 (okLabel 676; force call 680); force maps to `git worktree remove --force -- <path>` crates/ide-vcs/src/manage.rs:291-300; test asserts okLabel: __tests__/branchOps.test.ts:205",
+      "notes": "First-call error text is errorMessage(e) = Error.message (src/features/vcs/ops.ts:54-56), e.g. git's \"fatal: '/p/wt' contains modified or untracked files\" (test branchOps.test.ts:200). If Force Remove also fails, its message is set into the panel's inline error state (680-682). If cancelled, nothing else happens. Backend pre-check: removal of a worktree containing the canonicalized open project path errors with \"Cannot remove a worktree containing the open project.\" before git runs (crates/ide-host/src/ops/vcs.rs:28-59, called from ops/vcs/commands.rs:1047)."
+    },
+    {
+      "area": "error display",
+      "item": "Inline errors below the tree: one per repository group that failed to load (gitMenuDialogs.tsx:737-744) and the panel-level force-remove error (745), class styles.error = var(--danger), font-size var(--fs-small)",
+      "kind": "field",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:615 (per-root error captured), 737-745; common.module.css:11-14",
+      "notes": "A failed vcs_worktrees call yields { root, worktrees: [], error } — the repository is still listed as an empty group (worktrees.ts:33-34). reload() clears the panel-level error on success (gitMenuDialogs.tsx:621)."
+    },
+    {
+      "area": "add dialog",
+      "item": "NewWorktreeDialog shell: Dialog title \"New Worktree\", width 520, buttons [ {label \"Create\", role default, disabled: !!invalid}, {label \"Cancel\", role cancel} ]; body div styles.form (flex column gap 8 padding 14)",
+      "kind": "dialog",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:750,797-808; labels 803-805; onClose → onClose(false) 801",
+      "notes": "Opened by toolbar plus (gitMenuDialogs.tsx:696), action vcs.newWorktree (actions.tsx:273), and via showNewWorktree(onCreated, repo) 560-570. \"Create\" is a text-catalog entry (text/en.json:38 \"Create\"); \"Cancel\"/Enter handling per Dialog (Enter runs default button when not disabled, Dialog.tsx:286-295; Escape = cancel). Non-modal: dialog stack rendered by VcsDialogHost overlay (dialogs.tsx:16-35)."
+    },
+    {
+      "area": "add dialog/field",
+      "item": "Field 1 label \"Check out:\" (div.fieldLabel, <T>), then Select: aria-label \"Check out\", placeholder \"Select branch\", value = source branch name or null",
+      "kind": "field",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:809-818; option list 767-770; branchOptions 113-114; useBranches 99-111",
+      "notes": "Options = branchOptions(sortLocal(branches)) ++ branchOptions(sortRemote(branches)): name filter drops any branch ending \"/HEAD\" (114), each option {value: name, label: name, icon: \"branch\" (general/vcs, icons.tsx:422)}; local order = current branch, favorites, then localeCompare by name; remote same over remote branches (src/features/vcs/branches.ts:159-171). Branch list loaded via IPC vcs_branches(repo) for the dialog's repo (gitMenuDialogs.tsx:103). Select widget: button trigger aria-haspopup=listbox + chevron-down 14px, popup list rows height 24, type-ahead, NOT searchable here (placeholder default \"Select…\" unused) (src/ui/Select.tsx:177-207, 249-263). zh catalog: \"Check out:\" text/zh.json:1514, \"Select branch\" text/zh.json:1648."
+    },
+    {
+      "area": "add dialog/field",
+      "item": "Checkbox \"Create a new branch\" — initial state checked (createBranch default true); the branch-name Input below it renders only while checked",
+      "kind": "field",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:762 (useState(true)), 819",
+      "notes": "Checkbox = real input + label, checked state draws icon \"check\" 12px (src/ui/Checkbox.tsx:38). zh catalog \"Create a new branch\": text/zh.json:1515."
+    },
+    {
+      "area": "add dialog/field",
+      "item": "Field: new branch name — Input aria-label \"New branch name\", mono, value newBranch, placeholder = suggestedBranch, onChange sanitized by cleanUpBranchNameOnTyping; rendered ONLY while \"Create a new branch\" is checked",
+      "kind": "field",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:820-829; suggestedBranch computed 771-775; sanitizer gitMenuDialogs.tsx:764 (useSanitizedField) + src/platform/gitRefName.ts:1-24",
+      "notes": "Dynamic placeholder format: source remote (origin/x) → \"x\" (prefix up to first '/' stripped, 773); source local \"x\" → \"x-wt\"; no source → \"\" (774). branchName = newBranch.trim() || suggestedBranch (775). Sanitizer: forbidden chars dropped, runs of spaces/control chars → single \"-\" (gitRefName.ts BRANCH_CLEANUP_SYMBOL=\"-\", DROP/REPLACE regexes 5-13, idempotent loop 25-31). Input mono → font-mono class (common.module.css:75-78)."
+    },
+    {
+      "area": "add dialog/field",
+      "item": "Field 2 label \"Folder:\" (div.fieldLabel, <T>), then Input aria-label \"Folder\", mono, value = target (live-suggested, editable), onChange setPath",
+      "kind": "field",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:830-833; target computed 776",
+      "notes": "Dynamic value format: target = path ?? (source ? defaultWorktreePath(root, createBranch ? branchName : shortSource) : \"\") — once the user edits it, the typed path wins (path state no longer null). defaultWorktreePath (545-554): sibling of the repo root named `<repoFolder>-<branch with /\\ and \\\\ → '-'>`; empty branch part → literal suffix \"worktree\"; separator follows the repoRoot style (backslash only when root uses backslashes and no '/'); trailing slashes trimmed. Tests: defaultWorktreePath(\"/src/app\",\"feature/x\")=\"/src/app-feature-x\", (\"/src/app/\",\"main\")=\"/src/app-main\", (\"C:\\\\src\\\\app\",\"fix\")=\"C:\\\\src\\\\app-fix\" (src/features/vcs/__tests__/logOptions.test.ts:196-198). zh catalog \"Folder:\": text/zh.json:1516."
+    },
+    {
+      "area": "add dialog/validation",
+      "item": "Create disabled + inline error line while invalid: !source → \"Choose what to check out\"; createBranch → validateBranchName(branchName); else empty folder → \"Enter a folder\". Backend failure text replaces the line after a failed attempt",
+      "kind": "validation",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:777-783 (invalid), 834 ({(error ?? (source && invalid)) && <div className={styles.error}>…}), 792-794 (setError); validateBranchName src/features/vcs/branchOps.ts:39-51",
+      "notes": "Error line shows only after a source is chosen (source && invalid) or a backend error occurred (834). validateBranchName messages: \"Branch name must not be empty\"; \"Branch name contains invalid characters\" (\\s ~ ^ : ? * [ \\ + control chars); \"Invalid branch name\" (leading - or /, trailing / or . or .lock, '..', '//', '@{', lone '@'); tx`Branch '{n}' already exists` when a LOCAL branch matches (catalog \"Branch '{name}' already exists\" text/en.json:46). Disabled Create still receives Enter but does nothing (Dialog.tsx:292 checks def.disabled). zh: \"Choose what to check out\" text/zh.json:1659, \"Enter a folder\" text/zh.json:1660."
+    },
+    {
+      "area": "add dialog/submit",
+      "item": "Create → IPC vcs_add_worktree(repo, target.trim(), source, createBranch ? branchName : null); success: notification { group \"vcs\", level \"info\", title `Created worktree at <path>` } + loadBranches() + close(created=true) → panel reload; failure: setError(message) inline, dialog stays open",
+      "kind": "ipc",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:785-795 (call 788, notify 789); IPC fn vcsAddWorktree src/bindings.ts:302; command pub async fn vcs_add_worktree(window, state, repo: Option<PathBuf>, path: PathBuf, commitish: String, new_branch: Option<String>) -> IdeResult<()> src-tauri/src/commands/vcs.rs:638-647; git argv `git worktree add [-b <new_branch>] -- <path> <commitish>` crates/ide-vcs/src/manage.rs:278-289 (empty/whitespace new_branch → no -b, manage.rs:283)",
+      "notes": "Notification title is a catalog template: \"Created worktree at {trim}\" (text/pl.json:1662, text/zh.json:1770 etc.). After success the host dialog's onCreated callback reloads the tree (gitMenuDialogs.tsx:564-567, 696). A worktree added below the project root is rescanned into the repo set (crates/ide-host/src/ops/vcs/commands.rs:1022-1026)."
+    },
+    {
+      "area": "ipc",
+      "item": "List: IPC vcs_worktrees(repo) -> Worktree[]; called once per VCS root on mount/reload ([repos] effect)",
+      "kind": "ipc",
+      "source": "src/bindings.ts:301; panel call src/features/vcs/gitMenuDialogs.tsx:611-618; command src-tauri/src/commands/vcs.rs:628-634 → crates/ide-host/src/ops/vcs/commands.rs:1005-1008 (project.with_repo_at) → git `worktree list --porcelain` crates/ide-vcs/src/manage.rs:270-274",
+      "notes": "repo=null means the project's primary repository. vcs_worktrees is on the read-only command list so it runs even in untrusted projects (crates/ide-host/src/trust.rs:358); vcs_add_worktree/vcs_remove_worktree are NOT (trusted-only). Registered command names: commands/mod.rs:168-171."
+    },
+    {
+      "area": "ipc",
+      "item": "Remove: IPC vcs_remove_worktree(group.root, path, force) -> null",
+      "kind": "ipc",
+      "source": "src/bindings.ts:303; calls src/features/vcs/gitMenuDialogs.tsx:671,680; command src-tauri/src/commands/vcs.rs:651-659 → ops/vcs/commands.rs:1032-1048 (check_worktree_removal then remove) → git `git worktree remove [--force] -- <path>` crates/ide-vcs/src/manage.rs:291-300",
+      "notes": "The repository the command is scoped to is the GROUP root, not the worktree path. Host-side guard error message identical to the toolbar tooltip (ops/vcs.rs:57)."
+    },
+    {
+      "area": "related entry (not this window)",
+      "item": "No \"Prune\" affordance exists anywhere: no toolbar button, no menu action, no IPC command (only the prunable flag is displayed as a badge)",
+      "kind": "note",
+      "source": "grep across src/, src-tauri/src/commands/, crates/: `prune` hits only fetch --prune (crates/ide-vcs/src/lib.rs:1204, tests/git_workflows.rs:691) and unrelated caches (ide-host/src/requests.rs, ide-workspace history); bindings.ts has no prune command (only vcsWorktrees/vcsAddWorktree/vcsRemoveWorktree, src/bindings.ts:301-303)",
+      "notes": "If the brief expects a prune toolbar button, the reference product does not implement one; prunable worktrees are surfaced solely by the \"prunable\" badge (gitMenuDialogs.tsx:656)."
+    },
+    {
+      "area": "style",
+      "item": "Dialog layout strings recap (Worktrees dialog): title 620px wide, toolbar above a 340px tree; New Worktree dialog 520px; confirmations 460px Messages alerts with warning triangle",
+      "kind": "note",
+      "source": "src/features/vcs/gitMenuDialogs.tsx:578,687-690,802; src/workbench/messages.tsx:151; src/features/vcs/common.module.css:1-6,297-301,326-349",
+      "notes": "All colours via tokens: --fg-muted (icon/detail), --danger (error), --fs-small, --border etc. (common.module.css:11-13). No emoji/glyph literals beyond inlined SVGs."
+    }
+  ],
+  "behaviors": [
+    "Selection model: single selection (multiSelect=false, gitMenuDialogs.tsx:731); selecting a worktree row enables Remove/Open-in-New-Window and retargets New to that row's repository group (gitMenuDialogs.tsx:641-644,696); selecting a repository group row (or nothing) disables Remove and Open (current undefined, 703,710).",
+    "Refresh semantics: reload() fans out vcs_worktrees over ALL VCS roots in parallel, merges duplicate per-repository lists into one group each (worktrees.ts:42-69), keeps failed roots visible with an inline error row (gitMenuDialogs.tsx:615,737-744); a run counter makes the last reload win (607-620); effect reruns whenever the roots array changes (624-626).",
+    "Remove guard chain: disabled when no worktree selected, when the worktree is `main`, or when it contains the open project; backend double-guards via canonical-path check and returns the same message as the tooltip (crates/ide-host/src/ops/vcs.rs:56-58; test worktreesPanel.test.tsx:39-65).",
+    "Remove force path: first non-force call; on error a second danger confirmation 'Force Remove' retries with force=true; cancelling Force Remove leaves worktree untouched except setSelected(null)+reload (gitMenuDialogs.tsx:661-686).",
+    "Double-click semantics: worktree leaf → open that folder as a project (file.openProjectPath, honouring the Open-project-in policy, windows.ts:147-164); repository group row → toggles expand/collapse (Tree activate() with activateExpandable false, Tree.tsx:472-477); Enter and F4 behave identically to double-click (Tree.tsx:499,562).",
+    "Right-click: selects the row if it is not already selected; no context menu is registered on this tree (Tree.tsx:579-583,644-656; no onContextMenu prop in gitMenuDialogs.tsx:714-736).",
+    "Keyboard in the tree: ↑/↓ move, →/← expand/collapse or enter parent, Home/End/PageUp/PageDown scroll, typing starts fuzzy speed-search (highlight mode), Escape clears it, F4/⌘↓ activates the lead row (Tree.tsx:484-577).",
+    "Tree re-expands all repository groups whenever the set of group keys changes, because the Tree is keyed by that joined list (gitMenuDialogs.tsx:716,729).",
+    "Add dialog live derivation: picking a source computes suggested branch (remote 'origin/x' → 'x'; local 'x' → 'x-wt') and a sibling-folder default '<parent>/<repo>-<branch>' until the Folder field is edited; turning off 'Create a new branch' validates the folder instead of the branch name and sends new_branch=null (gitMenuDialogs.tsx:771-783,788).",
+    "After successful creation the panel reloads via the onCreated callback and the global branch list is refreshed (loadBranches) so branch pickers elsewhere stay current (gitMenuDialogs.tsx:564-567,696,790).",
+    "Notifications/errors: creation success is a balloon (group vcs, level info) titled 'Created worktree at <path>'; creation failure stays inside the dialog as inline error text; removal failure after force is inline in the Worktrees panel (gitMenuDialogs.tsx:680-682,789,793)."
+  ],
+  "gaps_uncertain": [
+    "'Toolbar prune' from the brief does not exist in the reference app: there is no Prune button, menu item, or vcs_prune_worktrees IPC command (verified by exhaustive grep of src/, src-tauri/src/commands/, crates/); only the boolean `prunable` badge from `git worktree list --porcelain` is shown.",
+    "'Context menu' from the brief does not exist on the Worktrees list rows — the Tree receives no onContextMenu handler; right-click only changes selection.",
+    "Badge flag priority is an if-chain, so a main-but-locked worktree shows only 'main', and only ONE of current/main/locked/prunable is ever displayed (gitMenuDialogs.tsx:655-657) — a rebuild must not show multiple badges.",
+    "'main' is a bare string literal not passed through tx() while 'current'/'locked'/'prunable' are (gitMenuDialogs.tsx:656) — matches the test asserting 'main /work/app' (worktreesPanel.test.tsx:28), but its localization coverage differs from the others; no en text-catalog entries exist for 'current', 'locked', 'prunable', dialog title 'Worktrees', 'Refresh' etc. — the en text catalog is identity-translation by design (src/platform/i18n.ts:12-16,59); translations verified only in zh/fr/pl/ko/pt/es text catalogs.",
+    "Dialog button labels ('Close', 'Create', 'Cancel') are DialogButton labels run through useGivenTx, not key-catalog lookups; only 'Create' has a text/en.json entry (line 38) — the others fall back to the source string in en.",
+    "The two-space join between badge and path can be hard to see in DOM text (tests normalize whitespace); the code joins with exactly '  ' (2 spaces) per gitMenuDialogs.tsx:658, rendered as a separate span, not a padding hack.",
+    "I did not audit pixel geometry of Dialog.module.css / Tree.module.css (shadows, title-bar metrics); a rune rebuild needing exact chrome should read src/ui/Dialog.module.css and src/ui/Tree.module.css separately.",
+    "src/platform/locales/en.json:309 confirms menu label 'Worktrees…'; other locales show e.g. 'Árboles de trabajo…' only in text catalogs — not needed for en-fidelity but noted in case the rebuild ships catalogs."
+  ]
+}
