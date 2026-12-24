@@ -26,10 +26,36 @@ fn main() {
     // the app drawing the 40px title bar (`decorations:false`, tauri.windows.conf.json:7-13).
     // `Titlebar::new(40.0).controls(false)` = Rune's custom Windows frame (resize edges, Aero
     // Snap, window menu) while the APP draws the caption buttons (welcome/title-bar-*).
+    // W2/W3 add: the app-wide chord + lone-Alt handling (`on_key_capture`,
+    // `App::modifier_keys` so bare Alt arrives as `Key::Modifier`, `on_key_up_capture` for the
+    // release) mirroring MainMenu.tsx onLoneAlt + the intellij-windows dispatcher, and
+    // `poll_all` adopting background git jobs + repainting the native window title (title.ts
+    // pushes `<project> – <file>` to the window itself).
     let spec = AppSpec {
         min_size: Some((800.0, 500.0)),
-        poll: Some(|s: &mut app::App, _t: f64, _tx: &mut rune::Tx| app::clone_poll(s)),
+        // Bare modifiers arrive here as `Key::Modifier` thanks to `App::modifier_keys`, so the
+        // lone-Alt release also fires when no element holds focus (the capture hook sees the
+        // same events first when one does).
+        on_key: Some(app::on_key_capture),
+        poll: Some(|s: &mut app::App, _t: f64, tx: &mut rune::Tx| {
+            let dirty = app::poll_all(s);
+            // Native title only while a project is open (the welcome frame shows its own).
+            if s.route == app::Route::Workbench {
+                let title = app::window_title(s);
+                if title != s.title_shown {
+                    s.title_shown = title.clone();
+                    tx.set_title(title);
+                }
+            }
+            dirty
+        }),
         ..AppSpec::without_init("GitRune", (1440.0, 900.0), app::view)
     };
-    App::new(spec).titlebar(Titlebar::new(40.0).controls(false)).with_state(state).run();
+    App::new(spec)
+        .modifier_keys()
+        .titlebar(Titlebar::new(40.0).controls(false))
+        .on_key_capture(app::on_key_capture)
+        .on_key_up_capture(app::on_key_up_capture)
+        .with_state(state)
+        .run();
 }

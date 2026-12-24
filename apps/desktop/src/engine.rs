@@ -109,10 +109,7 @@ impl Engine {
     /// shell used, matching the reference UI's behaviour for detached HEAD. Empty when no
     /// project is open.
     pub fn branch_label(&self) -> String {
-        self.vcs_branch_info()
-            .ok()
-            .map(|b| b.head.unwrap_or_else(|| "detached".into()))
-            .unwrap_or_default()
+        self.vcs_branch_info().ok().map(|b| b.head.unwrap_or_else(|| "detached".into())).unwrap_or_default()
     }
 
     /// Mirrors `fs_read_dir`: one directory listing for the project tree. `excludes` is empty —
@@ -124,6 +121,72 @@ impl Engine {
     /// Mirrors `recent_projects`: newest first, as stored.
     pub fn recent_projects(&self) -> Vec<RecentProject> {
         self.recents.list()
+    }
+
+    /// Mirrors the `close_project` command (`src-tauri/src/commands/app.rs`): drops the current
+    /// repository; recents stay (the reference keeps the project in the recent list).
+    pub fn close_project(&mut self) {
+        self.repo = None;
+    }
+
+    /// Mirrors `vcs_branches` (commands/vcs.rs): every local and remote-tracking branch.
+    pub fn vcs_branches(&self) -> EngineResult<Vec<ide_vcs::Branch>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.branches().map_err(err)
+    }
+
+    /// Mirrors `vcs_tags`: tag names, newest first as the engine lists them.
+    pub fn vcs_tags(&self) -> EngineResult<Vec<String>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.tags().map_err(err)
+    }
+
+    /// Mirrors `vcs_checkout` (repo, branch, create): switches HEAD. Blocking — the shell runs
+    /// it on a background thread like the reference's command does.
+    pub fn vcs_checkout(&self, branch: &str, create: bool) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.checkout(branch, create).map_err(err)
+    }
+
+    /// Mirrors `vcs_create_branch`: creates `name` at `start` (None = HEAD), optionally checking
+    /// it out.
+    pub fn vcs_create_branch(&self, name: &str, start: Option<&str>, checkout: bool) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.create_branch(name, start, checkout).map_err(err)
+    }
+
+    /// Mirrors `vcs_rename_branch`.
+    pub fn vcs_rename_branch(&self, from: &str, to: &str) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.rename_branch(from, to).map_err(err)
+    }
+
+    /// Mirrors `vcs_delete_branch`.
+    pub fn vcs_delete_branch(&self, branch: &str, force: bool) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.delete_branch(branch, force).map_err(err)
+    }
+
+    /// The reference has no bare `vcs_fetch` command: Fetch runs through `vcs_remote` with
+    /// `RemoteOp::Fetch` (commands/vcs.rs). This facade method is that operation, streaming git's
+    /// progress lines to `on_output`. Blocking — call off the UI thread.
+    pub fn vcs_fetch(&self, on_output: &dyn Fn(String)) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let cancel = ide_core::CancellationToken::new();
+        repo.fetch(&cancel, on_output).map_err(err)
+    }
+
+    /// Update Project / Pull…: `vcs_remote` with `RemoteOp::Pull { rebase }` (the reference's
+    /// vcs.update runs pull with the configured strategy; this slice pulls, merge-style).
+    pub fn vcs_update(&self, rebase: bool, on_output: &dyn Fn(String)) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let cancel = ide_core::CancellationToken::new();
+        repo.pull(rebase, &cancel, on_output).map_err(err)
+    }
+
+    /// Push…: `vcs_remote` with `RemoteOp::Push`. Blocking — call off the UI thread.
+    pub fn vcs_push(&self, on_output: &dyn Fn(String)) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let cancel = ide_core::CancellationToken::new();
+        repo.push(false, false, &cancel, on_output).map_err(err)
     }
 
     /// Mirrors `remove_recent_project`.

@@ -29,6 +29,14 @@ pub struct Tokens {
     pub bg_popup: Color,
     /// `--bg-island` (#191a1c) — welcome content pane
     pub bg_island: Color,
+    /// `--bg-frame` (#26282c dark / #e9eaee light) — the project window frame (g02-37)
+    pub bg_frame: Color,
+    /// `--fg-emphasis` (#d1d3d9) — tool window header ink (g02-56)
+    pub fg_emphasis: Color,
+    /// `--caption-close-hover` (#c42b1c, every theme; g02-3)
+    pub caption_close_hover: Color,
+    /// `--caption-close-pressed` (#b3271a)
+    pub caption_close_pressed: Color,
     /// `--bg-hover` (#2e2f30)
     pub bg_hover: Color,
     /// `--bg-selected` / `--bg-tree-selected` (#2a4371)
@@ -82,45 +90,68 @@ fn parse_hex(v: &str) -> Option<Color> {
     Some(match digits.as_slice() {
         [r, g, b] => Color { r: ch(r * 17), g: ch(g * 17), b: ch(b * 17), a: 1.0 },
         [r, g, b, a] => Color { r: ch(r * 17), g: ch(g * 17), b: ch(b * 17), a: ch(a * 17) },
-        [r1, r0, g1, g0, b1, b0] => Color {
-            r: ch(r1 * 16 + r0),
-            g: ch(g1 * 16 + g0),
-            b: ch(b1 * 16 + b0),
-            a: 1.0,
-        },
-        [r1, r0, g1, g0, b1, b0, a1, a0] => Color {
-            r: ch(r1 * 16 + r0),
-            g: ch(g1 * 16 + g0),
-            b: ch(b1 * 16 + b0),
-            a: ch(a1 * 16 + a0),
-        },
+        [r1, r0, g1, g0, b1, b0] => Color { r: ch(r1 * 16 + r0), g: ch(g1 * 16 + g0), b: ch(b1 * 16 + b0), a: 1.0 },
+        [r1, r0, g1, g0, b1, b0, a1, a0] => {
+            Color { r: ch(r1 * 16 + r0), g: ch(g1 * 16 + g0), b: ch(b1 * 16 + b0), a: ch(a1 * 16 + a0) }
+        }
         _ => return None,
     })
 }
 
-/// Collect `--name: raw` declarations from every theme-agnostic `:root` block (a block whose
-/// selector list contains a bare `:root`, never one gated by `[data-…]` alone). Later wins.
-fn declarations() -> Vec<(String, String)> {
+/// The theme currently in effect for this process (`view.toggleTheme` flips it; the single window
+/// makes a process global honest — the reference's `data-theme` attribute is equally global).
+/// Tests that flip the mode must hold `THEME_LOCK` (the token tests read the same static).
+static DARK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub static THEME_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Which palette the parsed tokens reflect.
+pub fn is_dark() -> bool {
+    DARK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Switches the palette (`appearance.theme` is persisted by the caller; `theme.rs` supports the
+/// two base kinds Islands ships — light/dark; the colour-theme variants (solarized/one) keep the
+/// base kind, NOTE in coverage).
+pub fn set_mode(dark: bool) {
+    DARK.store(dark, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether a `:root` selector list contributes to one theme mode's cascade:
+/// * dark: the bare `:root` blocks (Islands Dark base + the shared metric/avatar lists); blocks
+///   gated to attributes alone (`[data-compact]`, `[data-theme="dark-hc"]`, `[data-color-theme]`
+///   plugin palettes) are theme-private and never count;
+/// * light: the same base plus the `:root[data-theme="light"]` block and lists containing it
+///   (Islands Light, tokens.css:404-734 — it redefines every colour token; later wins).
+fn block_counts(selectors: &[&str], dark: bool) -> bool {
+    let bare = selectors.iter().any(|s| s.trim() == ":root");
+    let light = selectors.iter().any(|s| s.contains("data-theme=\"light\""));
+    let plugin = selectors.iter().any(|s| s.contains("data-color-theme"));
+    if plugin {
+        return false;
+    }
+    if dark { bare } else { bare || light }
+}
+
+/// Collect `--name: raw` declarations for one theme mode. Later wins, as the CSS cascade does.
+fn declarations(dark: bool) -> Vec<(String, String)> {
     let src = strip_comments(TOKENS_CSS);
     let mut out: Vec<(String, String)> = Vec::new();
-    let bytes = src.as_bytes();
     let mut pos = 0usize;
     while let Some(rel) = src[pos..].find(":root") {
         let start = pos + rel;
-        let next = bytes.get(start + 5).copied().unwrap_or(b' ');
-        // `:root {` / `:root,` (bare or selector-list head) count; `:root[` is theme-gated → skip.
-        if next == b'[' {
-            pos = start + 5;
-            continue;
-        }
         let Some(open) = src[start..].find('{') else { break };
         let open = start + open;
+        let selector = src[start..open].replace('\n', " ");
+        let selectors: Vec<&str> = selector.split(',').collect();
         let Some(close) = src[open..].find('}') else { break };
-        for stmt in src[open + 1..open + close].split(';') {
-            if let Some((name, value)) = stmt.split_once(':') {
-                let name = name.trim().strip_prefix("--").unwrap_or("").to_string();
-                if !name.is_empty() {
-                    out.push((name, value.trim().to_string()));
+        if block_counts(&selectors, dark) {
+            for stmt in src[open + 1..open + close].split(';') {
+                if let Some((name, value)) = stmt.split_once(':') {
+                    let name = name.trim().strip_prefix("--").unwrap_or("").to_string();
+                    if !name.is_empty() {
+                        out.push((name, value.trim().to_string()));
+                    }
                 }
             }
         }
@@ -144,39 +175,42 @@ fn strip_comments(src: &str) -> String {
     out
 }
 
-/// Every colour token: `#hex` values, plus `var(--other)` resolved to a fixed point. The LAST
-/// declaration of a name wins (the CSS cascade across blocks).
-fn colors() -> &'static Vec<(String, Color)> {
-    static COLORS: OnceLock<Vec<(String, Color)>> = OnceLock::new();
-    COLORS.get_or_init(|| {
-        let decls = declarations();
-        let mut colors: Vec<(String, Color)> = Vec::new();
-        for (name, value) in &decls {
-            if value.starts_with('#')
-                && let Some(c) = parse_hex(value)
-            {
-                push(&mut colors, name.clone(), c);
-            }
+/// Every colour token for one mode: `#hex` values, plus `var(--other)` resolved to a fixed point.
+/// The LAST declaration of a name wins (the CSS cascade across blocks).
+fn build_colors(dark: bool) -> Vec<(String, Color)> {
+    let decls = declarations(dark);
+    let mut colors: Vec<(String, Color)> = Vec::new();
+    for (name, value) in &decls {
+        if value.starts_with('#')
+            && let Some(c) = parse_hex(value)
+        {
+            push(&mut colors, name.clone(), c);
         }
-        let mut rounds = 0;
-        let mut changed = true;
-        while changed && rounds <= decls.len() {
-            changed = false;
-            rounds += 1;
-            for (name, value) in &decls {
-                if let Some(target) = value.strip_prefix("var(--").and_then(|v| v.strip_suffix(')')) {
-                    let target = target.trim();
-                    if get(&colors, name).is_none()
-                        && let Some(c) = get(&colors, target)
-                    {
-                        push(&mut colors, name.clone(), c);
-                        changed = true;
-                    }
+    }
+    let mut rounds = 0;
+    let mut changed = true;
+    while changed && rounds <= decls.len() {
+        changed = false;
+        rounds += 1;
+        for (name, value) in &decls {
+            if let Some(target) = value.strip_prefix("var(--").and_then(|v| v.strip_suffix(')')) {
+                let target = target.trim();
+                if get(&colors, name).is_none()
+                    && let Some(c) = get(&colors, target)
+                {
+                    push(&mut colors, name.clone(), c);
+                    changed = true;
                 }
             }
         }
-        colors
-    })
+    }
+    colors
+}
+
+fn colors(dark: bool) -> &'static Vec<(String, Color)> {
+    static DARK_COLORS: OnceLock<Vec<(String, Color)>> = OnceLock::new();
+    static LIGHT_COLORS: OnceLock<Vec<(String, Color)>> = OnceLock::new();
+    if dark { DARK_COLORS.get_or_init(|| build_colors(true)) } else { LIGHT_COLORS.get_or_init(|| build_colors(false)) }
 }
 
 fn push(v: &mut Vec<(String, Color)>, name: String, c: Color) {
@@ -191,17 +225,24 @@ fn get(v: &[(String, Color)], name: &str) -> Option<Color> {
 }
 
 fn lookup(name: &str) -> Color {
-    get(colors(), name).unwrap_or(Color::TRANSPARENT)
+    get(colors(is_dark()), name).unwrap_or(Color::TRANSPARENT)
 }
 
-/// The cached token bundle.
+/// The cached token bundle for the current mode (both modes cache separately so a theme toggle
+/// repaints from the right palette).
 pub fn tokens() -> Tokens {
-    static TOKENS: OnceLock<Tokens> = OnceLock::new();
-    *TOKENS.get_or_init(|| Tokens {
+    static DARK_TOKENS: OnceLock<Tokens> = OnceLock::new();
+    static LIGHT_TOKENS: OnceLock<Tokens> = OnceLock::new();
+    let slot = if is_dark() { &DARK_TOKENS } else { &LIGHT_TOKENS };
+    *slot.get_or_init(|| Tokens {
         bg_app: lookup("bg-app"),
         bg_elev: lookup("bg-elev"),
         bg_popup: lookup("bg-popup"),
         bg_island: lookup("bg-island"),
+        bg_frame: lookup("bg-frame"),
+        fg_emphasis: lookup("fg-emphasis"),
+        caption_close_hover: lookup("caption-close-hover"),
+        caption_close_pressed: lookup("caption-close-pressed"),
         bg_hover: lookup("bg-hover"),
         bg_selected: lookup("bg-selected"),
         bg_tree_hover: lookup("bg-tree-hover"),
@@ -242,14 +283,15 @@ pub fn project_slot(n: usize) -> (Color, Color) {
 
 /// CSS length of a `--name: Npx` declaration (metrics authority lives in the same file).
 fn css_px(name: &str, fallback: f32) -> f32 {
-    let needle = format!("--{name}");
-    for (n, value) in declarations() {
-        if n == name.replace('_', "-") || n == needle.trim_start_matches("--").to_string() {
-            if let Some(v) = value.strip_suffix("px")
-                && let Ok(x) = v.trim().parse::<f32>()
-            {
-                return x;
-            }
+    let want = name.replace('_', "-");
+    for (n, value) in declarations(true) {
+        if n != want {
+            continue;
+        }
+        if let Some(v) = value.strip_suffix("px")
+            && let Ok(x) = v.trim().parse::<f32>()
+        {
+            return x;
         }
     }
     fallback
@@ -267,6 +309,14 @@ pub fn fs_tiny() -> f32 {
 pub fn h_titlebar() -> f32 {
     css_px("h-titlebar", 40.0)
 }
+/// `--titlebar-tool-button` (30) — the gear button box (g02-18).
+pub fn titlebar_tool_button() -> f32 {
+    css_px("titlebar-tool-button", 30.0)
+}
+/// `--radius-popup` (8) — the title-bar widget radius (g02-14).
+pub fn radius_popup() -> f32 {
+    css_px("radius-popup", 8.0)
+}
 /// `--h-field` (28).
 pub fn h_field() -> f32 {
     css_px("h-field", 28.0)
@@ -276,15 +326,16 @@ fn state_colors(token: Color) -> StateColors {
     StateColors { bg: token.alpha(0.16), fg: token, border: token.alpha(0.6), icon: token }
 }
 
-/// GitRune's [`KitTheme`] — Islands Dark regardless of window appearance (the reference welcome
-/// window ships the dark chrome; V4's verified palette mapping). Build once, keep in app state.
+/// GitRune's [`KitTheme`] for the current mode: Islands Dark (the welcome/boot default) or
+/// Islands Light after `view.toggleTheme` (V5 W2 makes the toggle real; W1 shipped dark only).
 pub fn gitrune_theme() -> KitTheme {
     fn build(_env: &KitEnv) -> Kit {
+        let dark = is_dark();
         let t = tokens();
-        let base = Kit::neutral(true);
+        let base = if dark { Kit::neutral(true) } else { Kit::neutral(false) };
         let c = base.c;
         let mut kit = Kit {
-            dark: true,
+            dark,
             c: Palette {
                 page: t.bg_app,
                 bg_base: t.bg_elev,
@@ -375,6 +426,9 @@ mod tests {
 
     #[test]
     fn islands_dark_tokens_are_parsed_exactly() {
+        // The mode is process-global (view.toggleTheme); hold the lock and pin dark.
+        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set_mode(true);
         let t = tokens();
         // Exact Islands Dark values (src/styles/tokens.css:30-62, 333, 350-356, 362, 364, 377-379).
         let eq = |c: Color, r: u32, g: u32, b: u32, a: f32| {
@@ -395,9 +449,26 @@ mod tests {
 
     #[test]
     fn light_theme_tokens_must_not_leak() {
-        // `:root[data-theme="light"]` redefines --bg-elev to #f7f8f9; the bare cascade must keep
+        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set_mode(true);
+        // `:root[data-theme="light"]` redefines --bg-elev to #f7f8f9; the dark cascade must keep
         // Islands Dark.
         assert_eq!(hex_of("bg-elev"), "#212326");
+    }
+
+    #[test]
+    fn light_mode_switches_the_frame_and_surfaces() {
+        // W2's real theme toggle: the light cascade (tokens.css:404-734) replaces the colours.
+        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set_mode(false);
+        assert_eq!(hex_of("bg-elev"), "#f7f8f9");
+        assert_eq!(hex_of("bg-frame"), "#e9eaee");
+        assert_eq!(hex_of("bg-island"), "#ffffff");
+        assert_eq!(hex_of("bg-app"), "#ffffff");
+        // Shared blocks stay identical (the caption red is theme-independent, g02-3).
+        assert_eq!(hex_of("caption-close-hover"), "#c42b1c");
+        set_mode(true);
+        assert_eq!(hex_of("bg-frame"), "#26282c");
     }
 
     #[test]

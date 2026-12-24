@@ -53,7 +53,11 @@ fn hump_match(text: &str, q: &str) -> Option<Vec<usize>> {
         // Reference: qi === 0 ? (isWordStart(text, i) || i === 0)
         //                      : (out[out.length - 1] === i - 1 || isWordStart(text, i)).
         let ok = lower[i] == query[qi]
-            && if qi == 0 { is_word_start(&chars, i) || i == 0 } else { out.last().is_some_and(|&last| last + 1 == i) || is_word_start(&chars, i) };
+            && if qi == 0 {
+                is_word_start(&chars, i) || i == 0
+            } else {
+                out.last().is_some_and(|&last| last + 1 == i) || is_word_start(&chars, i)
+            };
         if ok {
             out.push(i);
             qi += 1;
@@ -115,7 +119,11 @@ pub struct RecentMatch {
 
 /// `recent.ts:163-184`: empty query returns everything (no match marks); otherwise name
 /// matches first, then compact path matches, each group in recency order.
-pub fn filter_recent(projects: &[(String, String, f64, Option<String>)], query: &str, home: Option<&str>) -> Vec<RecentMatch> {
+pub fn filter_recent(
+    projects: &[(String, String, f64, Option<String>)],
+    query: &str,
+    home: Option<&str>,
+) -> Vec<RecentMatch> {
     let mut all: Vec<RecentMatch> = projects
         .iter()
         .map(|(path, name, opened, branch)| RecentMatch {
@@ -139,10 +147,10 @@ pub fn filter_recent(projects: &[(String, String, f64, Option<String>)], query: 
             by_name.push(RecentMatch { name_match: Some(name), ..m });
             continue;
         }
-        if let Some(path) = fuzzy_match(&m.display_path, q) {
-            if is_compact_match(&path) {
-                by_path.push(RecentMatch { path_match: Some(path), ..m });
-            }
+        if let Some(path) = fuzzy_match(&m.display_path, q)
+            && is_compact_match(&path)
+        {
+            by_path.push(RecentMatch { path_match: Some(path), ..m });
         }
     }
     by_name.extend(by_path);
@@ -222,11 +230,7 @@ pub fn project_initials(name: &str) -> String {
 
 /// `projectColor.ts:40-49`: first letter plus the next capital of the leading word.
 fn camel_initials(text: &str) -> String {
-    let word: String = text
-        .chars()
-        .skip_while(|c| !(c.is_alphabetic()))
-        .take_while(|c| c.is_alphanumeric())
-        .collect();
+    let word: String = text.chars().skip_while(|c| !(c.is_alphabetic())).take_while(|c| c.is_alphanumeric()).collect();
     let mut it = word.chars();
     let Some(first) = it.next() else { return String::new() };
     match it.find(|c| !c.is_lowercase()) {
@@ -300,11 +304,9 @@ pub fn clone_dir_name(url: &str) -> String {
     let u = u.trim_end_matches(['/', '\\']);
     let u = if u.len() >= 4 && u.to_lowercase().ends_with(".git") { &u[..u.len() - 4] } else { u };
     let u = u.trim_end_matches(['/', '\\']);
-    let name = u.split(['/', '\\', ':']).filter(|s| !s.is_empty()).next_back().unwrap_or("");
-    let mut out: String = name
-        .chars()
-        .map(|c| if c.is_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '-' })
-        .collect();
+    let name = u.rsplit(['/', '\\', ':']).find(|s| !s.is_empty()).unwrap_or("");
+    let mut out: String =
+        name.chars().map(|c| if c.is_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '-' }).collect();
     while out.starts_with('.') || out.starts_with('-') {
         out.remove(0);
     }
@@ -338,7 +340,8 @@ pub fn validate_clone(url: &str, dir: &str) -> Option<&'static str> {
         return Some("Choose a directory");
     }
     let d = dir.trim();
-    let absolute = d.starts_with('/') || (d.as_bytes().first().is_some_and(|b| b.is_ascii_alphabetic()) && d.as_bytes().get(1) == Some(&b':'));
+    let absolute = d.starts_with('/')
+        || (d.as_bytes().first().is_some_and(|b| b.is_ascii_alphabetic()) && d.as_bytes().get(1) == Some(&b':'));
     if !absolute {
         return Some("The directory must be an absolute path");
     }
@@ -367,6 +370,882 @@ pub fn group_name_error(value: &str, existing: &[String], current: Option<&str>)
     None
 }
 
+// ---------------------------------------------------------------------------
+// W2/W3: window chrome + top bar model (ported from the reference, cites inline)
+// ---------------------------------------------------------------------------
+
+/// `src/features/app/title.ts:12-22` — `<project>[ [host]] – <file>` (en dash U+2013); the file
+/// part is the basename (or the full path when `appearance.fullPathInTitle`); without a project
+/// it is the file name, else `app.title.default` = "GitRune".
+pub fn window_title(project: Option<&str>, file: Option<&str>, full_path: bool, host: Option<&str>) -> String {
+    let name = file.map(|f| if full_path { f.to_string() } else { basename(f) }).filter(|n| !n.is_empty());
+    let Some(project) = project.filter(|p| !p.is_empty()) else {
+        return name.unwrap_or_else(|| "GitRune".into());
+    };
+    let where_ = match host.filter(|h| !h.is_empty()) {
+        Some(h) => format!("{project} [{h}]"),
+        None => project.to_string(),
+    };
+    match name {
+        Some(n) => format!("{where_} \u{2013} {n}"),
+        None => where_,
+    }
+}
+
+/// `src/platform/project.ts` `basename`: the POSIX last segment (display paths in this shell are
+/// `/`-separated; no separator → the whole string, as the reference).
+pub fn basename(path: &str) -> String {
+    match path.rfind('/') {
+        Some(i) => path[i + 1..].to_string(),
+        None => path.to_string(),
+    }
+}
+
+/// `src/workbench/mainToolbar.ts:12-16` entry ids.
+pub const PROJECT_WIDGET: &str = "project";
+pub const VCS_WIDGET: &str = "vcs.branch";
+pub const ACTION_PREFIX: &str = "action:";
+pub const SEARCH_ENTRY: &str = "action:navigate.searchEverywhere";
+
+/// `mainToolbar.ts:18-22 ToolbarLayout` — the JSON persisted at settings key
+/// `appearance.mainToolbar` as `{left,right,hidden}` arrays of entry ids.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ToolbarLayout {
+    pub left: Vec<String>,
+    pub right: Vec<String>,
+    pub hidden: Vec<String>,
+}
+
+impl ToolbarLayout {
+    /// The settings value shape after the reference's IPC hop: `settingsSet("global", key,
+    /// JSON.stringify(layout))` sends the string and the backend parses it back to JSON
+    /// (commands/app.rs settings_set), so the STORED typed value is the object
+    /// `{left,right,hidden}` (ide-core's `MainToolbarSettings`).
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({ "left": self.left, "right": self.right, "hidden": self.hidden })
+    }
+
+    /// Reads either that object form or the raw stringified JSON (tolerant, like the engine's
+    /// `MainToolbarSettings` with `#[serde(default)]`).
+    pub fn from_json(value: &serde_json::Value) -> Option<ToolbarLayout> {
+        let v = match value {
+            serde_json::Value::String(text) => serde_json::from_str(text).ok()?,
+            other => other.clone(),
+        };
+        let list = |k: &str| -> Vec<String> {
+            v.get(k)
+                .and_then(|x| x.as_array())
+                .map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_string)).collect())
+                .unwrap_or_default()
+        };
+        Some(ToolbarLayout { left: list("left"), right: list("right"), hidden: list("hidden") })
+    }
+}
+
+/// One contributed title-bar widget (`TitleItemContribution`, g02-13): sorted by
+/// (priority, id) per side.
+#[derive(Clone, Debug)]
+pub struct TitleWidget {
+    pub id: &'static str,
+    pub title: &'static str,
+    /// true = align right.
+    pub right: bool,
+    pub priority: i32,
+}
+
+/// The contributed title widgets in GitRune (features/vcs/index.ts:80-105 registers `vcs.branch`
+/// only while a repository is open — the caller filters this list when none is).
+pub const TITLE_WIDGETS: &[TitleWidget] =
+    &[TitleWidget { id: VCS_WIDGET, title: "VCS Widget", right: false, priority: 10 }];
+
+/// `mainToolbar.ts:27-42`: widgets sorted by (priority, id) per side, with "project" first and
+/// the `vcs.branch` slot (the fallback) before contributed left items.
+pub fn default_widgets(items: &[&'static TitleWidget]) -> (Vec<String>, Vec<String>) {
+    let mut left: Vec<&'static TitleWidget> = items.iter().copied().filter(|i| !i.right).collect();
+    let mut right: Vec<&'static TitleWidget> = items.iter().copied().filter(|i| i.right).collect();
+    let by =
+        |a: &&'static TitleWidget, b: &&'static TitleWidget| a.priority.cmp(&b.priority).then_with(|| a.id.cmp(b.id));
+    left.sort_by(by);
+    right.sort_by(by);
+    let left_ids: Vec<String> = left.into_iter().map(|i| i.id.to_string()).collect();
+    let right_ids: Vec<String> = right.into_iter().map(|i| i.id.to_string()).collect();
+    let mut out_left = vec![PROJECT_WIDGET.to_string()];
+    if !left_ids.iter().any(|i| i == VCS_WIDGET) {
+        out_left.push(VCS_WIDGET.to_string());
+    }
+    out_left.extend(left_ids);
+    (out_left, right_ids)
+}
+
+/// `mainToolbar.ts:44-47 defaultToolbar`: the right side ends with the Search Everywhere entry.
+pub fn default_toolbar(items: &[&'static TitleWidget]) -> ToolbarLayout {
+    let (left, right) = default_widgets(items);
+    let mut right = right;
+    right.push(SEARCH_ENTRY.to_string());
+    ToolbarLayout { left, right, hidden: Vec::new() }
+}
+
+/// `mainToolbar.ts:49-69 resolveToolbar`: saved order, plus widgets registered since (not listed,
+/// not hidden) appended at their default side's end.
+pub fn resolve_toolbar(saved: Option<&ToolbarLayout>, items: &[&'static TitleWidget]) -> (Vec<String>, Vec<String>) {
+    let Some(saved) = saved else {
+        let d = default_toolbar(items);
+        return (d.left, d.right);
+    };
+    let mut left = saved.left.clone();
+    let mut right = saved.right.clone();
+    let known: std::collections::HashSet<String> =
+        left.iter().chain(right.iter()).chain(saved.hidden.iter()).cloned().collect();
+    let (d_left, d_right) = default_widgets(items);
+    for id in d_left {
+        if !known.contains(&id) {
+            left.push(id);
+        }
+    }
+    for id in d_right {
+        if !known.contains(&id) {
+            right.push(id);
+        }
+    }
+    (left, right)
+}
+
+/// `mainToolbar.ts:88-102 toggleWidget`: show/hide one entry keeping the rest of the layout;
+/// widget entries are remembered in `hidden`, `action:` entries are simply dropped.
+pub fn toggle_widget(layout: &ToolbarLayout, id: &str, default_side: &str) -> ToolbarLayout {
+    let shown = layout.left.iter().any(|x| x == id) || layout.right.iter().any(|x| x == id);
+    let hidden_without: Vec<String> = layout.hidden.iter().filter(|x| x.as_str() != id).cloned().collect();
+    if shown {
+        let mut hidden = hidden_without;
+        if !id.starts_with(ACTION_PREFIX) {
+            hidden.push(id.to_string());
+        }
+        return ToolbarLayout {
+            left: layout.left.iter().filter(|x| x.as_str() != id).cloned().collect(),
+            right: layout.right.iter().filter(|x| x.as_str() != id).cloned().collect(),
+            hidden,
+        };
+    }
+    if default_side == "left" {
+        let mut left = layout.left.clone();
+        left.push(id.to_string());
+        return ToolbarLayout { left, right: layout.right.clone(), hidden: hidden_without };
+    }
+    let mut right = layout.right.clone();
+    right.push(id.to_string());
+    ToolbarLayout { left: layout.left.clone(), right, hidden: hidden_without }
+}
+
+/// `mainToolbar.ts:81-86 widgetTitle`: the label in the Customize Main Toolbar menu.
+pub fn widget_title(id: &str, branch_widget_contributed: bool) -> String {
+    if id == PROJECT_WIDGET {
+        return "Project Widget".into();
+    }
+    if id == VCS_WIDGET && !branch_widget_contributed {
+        return "VCS Widget".into();
+    }
+    if let Some(action) = id.strip_prefix(ACTION_PREFIX) {
+        return action_title(action).map(str::to_string).unwrap_or_else(|| action.to_string());
+    }
+    TITLE_WIDGETS.iter().find(|w| w.id == id).map(|w| w.title.to_string()).unwrap_or_else(|| id.to_string())
+}
+
+/// Titles of actions listed as toolbar entries (the reference reads them from the action
+/// registry; only ids that can appear on the toolbar are needed here).
+pub fn action_title(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "navigate.searchEverywhere" => "Search Everywhere",
+        "vcs.commit" => "Commit…",
+        "vcs.push" => "Push…",
+        "vcs.update" => "Update Project…",
+        "vcs.branches" => "Branches…",
+        "runAnything.show" => "Run Anything…",
+        _ => return None,
+    })
+}
+
+/// `src/platform/keymaps/intellij-windows.ts`: the primary keyboard binding per action id, in the
+/// word form the reference's `shortcutLabel` shows on Windows ("Ctrl+Shift+K"). This slice ports
+/// the ids the top bar / main menu / branch popup display; W5 completes the table. Ids the
+/// keymap leaves unbound (`[]`) return `None`, as the reference does.
+pub fn keymap_shortcut(action: &str) -> Option<&'static str> {
+    Some(match action {
+        // Navigate (intellij-windows.ts:9-56)
+        "navigate.searchEverywhere" => "Shift Shift",
+        "navigate.findAction" => "Ctrl+Shift+A",
+        "navigate.back" => "Ctrl+Alt+Left",
+        "navigate.forward" => "Ctrl+Alt+Right",
+        "navigate.recentFiles" => "Ctrl+E",
+        "navigate.recentLocations" => "Ctrl+Shift+E",
+        "navigate.gotoClass" => "Ctrl+N",
+        "navigate.gotoFile" => "Ctrl+Shift+N",
+        "navigate.gotoSymbol" => "Ctrl+Alt+Shift+N",
+        "navigate.gotoLine" => "Ctrl+G",
+        "navigate.navigationBar" => "Alt+Home",
+        "navigate.lastEditLocation" => "Ctrl+Shift+Backspace",
+        "navigate.declaration" => "Ctrl+B",
+        "navigate.implementation" => "Ctrl+Alt+B",
+        "navigate.typeDeclaration" => "Ctrl+Shift+B",
+        "navigate.fileStructure" => "Ctrl+F12",
+        "navigate.nextError" => "F2",
+        "navigate.prevError" => "Shift+F2",
+        "navigate.toggleBookmark" => "F11",
+        "navigate.showBookmarks" => "Shift+F11",
+        "navigate.selectIn" => "Alt+F1",
+        "navigate.gotoTest" => "Ctrl+Shift+T",
+        "navigate.superMethod" => "Ctrl+U",
+        "navigate.callHierarchy" => "Ctrl+Alt+H",
+        "navigate.typeHierarchy" => "Ctrl+H",
+        "navigate.showFilePath" => "Ctrl+Alt+F12",
+        "navigate.nextMethod" => "Alt+Down",
+        "navigate.previousMethod" => "Alt+Up",
+        "navigate.switcher" => "Ctrl+Tab",
+        "navigate.searchText" => "Ctrl+Alt+Shift+E",
+        // File / editor (163-190)
+        "file.save" => "Ctrl+S",
+        "file.settings" => "Ctrl+Alt+S",
+        "file.projectStructure" => "Ctrl+Alt+Shift+S",
+        "file.newScratchFile" => "Ctrl+Alt+Shift+Insert",
+        "file.reloadFromDisk" => "Ctrl+Alt+Y",
+        "editor.closeTab" => "Ctrl+F4",
+        "toolwindow.closeContent" => "Ctrl+F4",
+        "editor.nextTab" => "Alt+Right",
+        "editor.prevTab" => "Alt+Left",
+        "editor.nextSplitter" => "Alt+Tab",
+        "editor.prevSplitter" => "Alt+Shift+Tab",
+        "editor.copyPathReference" => "Ctrl+Shift+C",
+        "editor.increaseFontSize" => "Alt+Shift+.",
+        "editor.decreaseFontSize" => "Alt+Shift+,",
+        "window.nextTab" => "Ctrl+Alt+PageDown",
+        "window.previousTab" => "Ctrl+Alt+PageUp",
+        "window.next" => "Ctrl+Alt+]",
+        "window.previous" => "Ctrl+Alt+[",
+        // Tool windows (224-240)
+        "toolwindow.project" => "Alt+1",
+        "toolwindow.bookmarks" => "Alt+2",
+        "toolwindow.find" => "Alt+3",
+        "toolwindow.run" => "Alt+4",
+        "toolwindow.debug" => "Alt+5",
+        "toolwindow.problems" => "Alt+6",
+        "toolwindow.structure" => "Alt+7",
+        "toolwindow.services" => "Alt+8",
+        "toolwindow.git" => "Alt+9",
+        "toolwindow.commit" => "Alt+0",
+        "toolwindow.terminal" => "Alt+F12",
+        "toolwindow.hideAll" => "Ctrl+Shift+F12",
+        "toolwindow.maximize" => "Ctrl+Shift+'",
+        "layout.restoreDefault" => "Shift+F12",
+        "toolwindow.jumpToLast" => "F12",
+        "toolwindow.hideActive" => "Shift+Escape",
+        "toolwindow.focusEditor" => "Escape",
+        "toolwindow.resizeLeft" => "Ctrl+Alt+Shift+Left",
+        "toolwindow.resizeRight" => "Ctrl+Alt+Shift+Right",
+        "toolwindow.resizeUp" => "Ctrl+Alt+Shift+Up",
+        "toolwindow.resizeDown" => "Ctrl+Alt+Shift+Down",
+        // VCS (290-317)
+        "vcs.operations" => "Alt+`",
+        "vcs.commit" => "Ctrl+K",
+        "vcs.push" => "Ctrl+Shift+K",
+        "vcs.commitAndPush" => "Ctrl+Alt+K",
+        "vcs.toggleAmend" => "Alt+M",
+        "vcs.showMessageHistory" => "Ctrl+M",
+        "vcs.update" => "Ctrl+T",
+        "vcs.rollback" => "Ctrl+Alt+Z",
+        "vcs.addToVcs" => "Ctrl+Alt+A",
+        "vcs.showDiff" => "Ctrl+D",
+        "vcs.nextChange" => "Ctrl+Alt+Shift+Down",
+        "vcs.prevChange" => "Ctrl+Alt+Shift+Up",
+        "vcs.branches" => "Ctrl+Shift+`",
+        // Git.CreateNewBranch shares Inline's key (intellij-windows.ts:171).
+        "vcs.newBranch" => "Ctrl+Alt+N",
+        "localHistory.recentChanges" => "Alt+Shift+C",
+        "vcs.changelist.move" => "Alt+Shift+M",
+        "vcs.changelist.edit" => "F2",
+        "vcs.log.copyRevision" => "Ctrl+Alt+Shift+C",
+        "vcs.log.goToRef" => "Ctrl+F",
+        // Quick switch / view
+        "runAnything.show" => "Ctrl Ctrl",
+        "view.quickSwitchScheme" => "Ctrl+`",
+        "view.zoomIn" => "Alt+Shift+=",
+        "view.zoomOut" => "Alt+Shift+-",
+        "view.resetZoom" => "Alt+Shift+0",
+        // Edit / code (60-160)
+        "code.reformat" => "Ctrl+Alt+L",
+        "code.optimizeImports" => "Ctrl+Alt+O",
+        "code.showIntentions" => "Alt+Enter",
+        "code.quickDefinition" => "Ctrl+Shift+I",
+        "code.quickDocumentation" => "Ctrl+Q",
+        "code.parameterInfo" => "Ctrl+P",
+        "code.completion" => "Ctrl+Space",
+        "code.expressionTypeInfo" => "Ctrl+Shift+P",
+        "code.showErrorDescription" => "Ctrl+F1",
+        "editor.contextInfo" => "Alt+Q",
+        "code.surroundWith" => "Ctrl+Alt+T",
+        "code.insertLiveTemplate" => "Ctrl+J",
+        "code.surroundWithLiveTemplate" => "Ctrl+Alt+J",
+        "code.unwrap" => "Ctrl+Shift+Delete",
+        "code.commentLine" => "Ctrl+/",
+        "code.commentBlock" => "Ctrl+Shift+/",
+        "code.extendSelection" => "Ctrl+W",
+        "code.shrinkSelection" => "Ctrl+Shift+W",
+        "code.duplicateLine" => "Ctrl+D",
+        "code.deleteLine" => "Ctrl+Y",
+        "code.moveLineUp" => "Alt+Shift+Up",
+        "code.moveLineDown" => "Alt+Shift+Down",
+        "code.moveStatementUp" => "Ctrl+Shift+Up",
+        "code.moveStatementDown" => "Ctrl+Shift+Down",
+        "code.moveElementLeft" => "Ctrl+Alt+Shift+Left",
+        "code.moveElementRight" => "Ctrl+Alt+Shift+Right",
+        "code.foldToggle" => "Ctrl+-",
+        "code.unfold" => "Ctrl+=",
+        "code.foldAll" => "Ctrl+Shift+-",
+        "code.unfoldAll" => "Ctrl+Shift+=",
+        "code.collapseBlock" => "Ctrl+Alt+-",
+        "code.foldSelection" => "Ctrl+.",
+        "code.toggleCase" => "Ctrl+Shift+U",
+        "code.joinLines" => "Ctrl+Shift+J",
+        "code.pasteFromHistory" => "Ctrl+Shift+V",
+        "code.pasteAsPlainText" => "Ctrl+Alt+Shift+V",
+        "editor.toggleColumnSelection" => "Alt+Shift+Insert",
+        "find.inFile" => "Ctrl+F",
+        "find.replaceInFile" => "Ctrl+R",
+        "find.inPath" => "Ctrl+Shift+F",
+        "find.replaceInPath" => "Ctrl+Shift+R",
+        "find.usages" => "Alt+F7",
+        "find.showUsages" => "Ctrl+Alt+F7",
+        // Refactor (155-172)
+        "refactor.thisMenu" => "Ctrl+Alt+Shift+T",
+        "refactor.rename" => "Shift+F6",
+        "refactor.changeSignature" => "Ctrl+F6",
+        "refactor.extractVariable" => "Ctrl+Alt+V",
+        "refactor.extractMethod" => "Ctrl+Alt+M",
+        "refactor.extractConstant" => "Ctrl+Alt+C",
+        "refactor.extractField" => "Ctrl+Alt+F",
+        "refactor.extractParameter" => "Ctrl+Alt+P",
+        "refactor.inline" => "Ctrl+Alt+N",
+        "refactor.move" => "F6",
+        "refactor.safeDelete" => "Alt+Delete",
+        // Build / run / debug (243-290)
+        "build.buildProject" => "Ctrl+F9",
+        "build.buildModule" => "Ctrl+Shift+F9",
+        "run.run" => "Shift+F10",
+        "run.debug" => "Shift+F9",
+        "run.runContext" => "Ctrl+Shift+F10",
+        "run.stop" => "Ctrl+F2",
+        "workbench.stopBackgroundProcesses" => "Ctrl+Shift+F2",
+        "run.updateApplication" => "Ctrl+F10",
+        "run.chooseConfig" => "Alt+Shift+F10",
+        "run.chooseDebugConfig" => "Alt+Shift+F9",
+        "debug.toggleBreakpoint" => "Ctrl+F8",
+        "debug.viewBreakpoints" => "Ctrl+Shift+F8",
+        "debug.resume" => "F9",
+        "debug.stepOver" => "F8",
+        "debug.stepInto" => "F7",
+        "debug.stepOut" => "Shift+F8",
+        "debug.runToCursor" => "Alt+F9",
+        "debug.forceRunToCursor" => "Ctrl+Alt+F9",
+        "debug.forceStepOver" => "Alt+Shift+F8",
+        "debug.forceStepInto" => "Alt+Shift+F7",
+        "debug.smartStepInto" => "Shift+F7",
+        "debug.showExecutionPoint" => "Alt+F10",
+        "debug.toggleTemporaryBreakpoint" => "Ctrl+Alt+Shift+F8",
+        "debug.attachToProcess" => "Ctrl+Alt+F5",
+        "debug.evaluate" => "Alt+F8",
+        "debug.quickEvaluate" => "Ctrl+Alt+F8",
+        "coverage.manageReports" => "Ctrl+Alt+F6",
+        // Project view (project-tree actions)
+        "project.newFile" => "Alt+Insert",
+        "project.rename" => "Shift+F6",
+        "project.move" => "F6",
+        "project.delete" => "Delete",
+        "project.copy" => "Ctrl+C",
+        "project.cut" => "Ctrl+X",
+        "project.paste" => "Ctrl+V",
+        "project.copyAbsolutePath" => "Ctrl+Shift+C",
+        "project.open" => "F4",
+        "project.findUsages" => "Alt+F7",
+        "project.reformatCode" => "Ctrl+Alt+L",
+        "project.optimizeImports" => "Ctrl+Alt+O",
+        "project.expandAll" => "Ctrl+=",
+        "project.collapseAll" => "Ctrl+-",
+        // App: app.quit is NOT in the keymap — the reference attaches a native accelerator
+        // (menu.rs:256 "Ctrl+Q") and renders no hint column for accel rows.
+        _ => return None,
+    })
+}
+
+/// The menu hint text for an action (`shortcutLabel` in the reference): already word-style here.
+pub fn shortcut_label(action: &str) -> Option<&'static str> {
+    keymap_shortcut(action)
+}
+
+/// `BranchWidget.tsx:47-51 headLabel`: HEAD branch name, else the 8-char commit id, else
+/// "No commits".
+pub fn head_label(head: Option<&str>, head_commit: Option<&str>) -> String {
+    if let Some(h) = head {
+        return h.to_string();
+    }
+    match head_commit {
+        Some(c) => c.chars().take(8).collect(),
+        None => "No commits".into(),
+    }
+}
+
+/// A row of the Branches popup list (g03-13/14): top actions, then Local / Remote sections and
+/// the branch rows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BranchRowKind {
+    Section,
+    Branch,
+    Action,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BranchRow {
+    pub kind: BranchRowKind,
+    pub label: String,
+    /// The branch name for Branch rows.
+    pub branch: Option<String>,
+    pub current: bool,
+    pub remote: bool,
+}
+
+/// Groups branches Local first then Remote keeping the engine's order inside each group, with the
+/// current branch on top of Local (`branches.ts buildBranchRows` reduces to this here).
+pub fn branch_rows(branches: &[(String, bool, bool)]) -> Vec<BranchRow> {
+    let mut local: Vec<BranchRow> = Vec::new();
+    let mut remote: Vec<BranchRow> = Vec::new();
+    for (name, remote_flag, current) in branches {
+        let row = BranchRow {
+            kind: BranchRowKind::Branch,
+            label: name.clone(),
+            branch: Some(name.clone()),
+            current: *current,
+            remote: *remote_flag,
+        };
+        if *remote_flag {
+            remote.push(row);
+        } else if *current {
+            local.insert(0, row);
+        } else {
+            local.push(row);
+        }
+    }
+    let mut out = Vec::new();
+    if !local.is_empty() {
+        out.push(section("Local", false));
+        out.extend(local);
+    }
+    if !remote.is_empty() {
+        out.push(section("Remote", true));
+        out.extend(remote);
+    }
+    out
+}
+
+fn section(label: &str, remote: bool) -> BranchRow {
+    BranchRow { kind: BranchRowKind::Section, label: label.into(), branch: None, current: false, remote }
+}
+
+/// The tool-window layout store (g02-63..68): six slots in fixed order
+/// (left, left-split, bottom, bottom-split, right, right-split), one window per slot, per-anchor
+/// sizes / splits / maximized, stripe buttons, the Hide-All stash. Persisted per project root like
+/// the reference's localStorage key `openidea.layout.v1:<root>` (here a JSON file under
+/// GITRUNE_RECENTS_DIR; the reference also keeps the stripe widths in `openidea.stripes.v1`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Anchor {
+    Left,
+    Bottom,
+    Right,
+}
+
+impl Anchor {
+    pub fn key(self) -> &'static str {
+        match self {
+            Anchor::Left => "left",
+            Anchor::Bottom => "bottom",
+            Anchor::Right => "right",
+        }
+    }
+    pub fn default_size(self) -> f32 {
+        match self {
+            Anchor::Left => toolwindows::DEFAULT_LEFT,
+            Anchor::Bottom => toolwindows::DEFAULT_BOTTOM,
+            Anchor::Right => toolwindows::DEFAULT_RIGHT,
+        }
+    }
+    pub fn min_size(self) -> f32 {
+        match self {
+            Anchor::Left => toolwindows::MIN_LEFT,
+            Anchor::Bottom => toolwindows::MIN_BOTTOM,
+            Anchor::Right => toolwindows::MIN_RIGHT,
+        }
+    }
+    pub fn maximized(self) -> f32 {
+        match self {
+            Anchor::Left => toolwindows::MAXIMIZED_LEFT,
+            Anchor::Bottom => toolwindows::MAXIMIZED_BOTTOM,
+            Anchor::Right => toolwindows::MAXIMIZED_RIGHT,
+        }
+    }
+}
+
+/// A registered tool window (g02-62, this branch): project left/0, commit left/1, pullRequests
+/// left/2 (stripe onUse), git bottom/5, notifications right/0.
+#[derive(Clone, Copy, Debug)]
+pub struct ToolWindowSpec {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub anchor: Anchor,
+    pub order: i32,
+    /// Anchor's secondary (split) area slot.
+    pub secondary: bool,
+    /// Contributes a stripe button by default.
+    pub stripe: bool,
+    /// The intellij-windows toolwindow.<id> chord, for aria-keyshortcuts + menu hints.
+    pub shortcut: Option<&'static str>,
+}
+
+pub const TOOL_WINDOWS: &[ToolWindowSpec] = &[
+    ToolWindowSpec {
+        id: "project",
+        title: "Project",
+        anchor: Anchor::Left,
+        order: 0,
+        secondary: false,
+        stripe: true,
+        shortcut: Some("Alt+1"),
+    },
+    ToolWindowSpec {
+        id: "commit",
+        title: "Commit",
+        anchor: Anchor::Left,
+        order: 1,
+        secondary: false,
+        stripe: true,
+        shortcut: Some("Alt+0"),
+    },
+    ToolWindowSpec {
+        id: "pullRequests",
+        title: "Pull Requests",
+        anchor: Anchor::Left,
+        order: 2,
+        secondary: false,
+        stripe: false, // stripe: "onUse" — the button appears when the window is first shown
+        shortcut: None,
+    },
+    ToolWindowSpec {
+        id: "git",
+        title: "Git",
+        anchor: Anchor::Bottom,
+        order: 5,
+        secondary: false,
+        stripe: true,
+        shortcut: Some("Alt+9"),
+    },
+    ToolWindowSpec {
+        id: "notifications",
+        title: "Notifications",
+        anchor: Anchor::Right,
+        order: 0,
+        secondary: false,
+        stripe: true,
+        shortcut: None, // unbound in every keymap (g03-34)
+    },
+];
+
+pub fn tool_window(id: &str) -> Option<&'static ToolWindowSpec> {
+    TOOL_WINDOWS.iter().find(|t| t.id == id)
+}
+
+/// slotOf = anchor + "-split" when the contribution is secondary (store.ts:60-62).
+pub fn slot_key(id: &str) -> Option<String> {
+    let tw = tool_window(id)?;
+    Some(if tw.secondary { format!("{}-split", tw.anchor.key()) } else { tw.anchor.key().to_string() })
+}
+
+/// Tool-window stashed state for hideAll (visible map + maximized).
+type Stash = (std::collections::HashMap<String, String>, Option<(&'static str, String)>);
+
+#[derive(Clone, Debug, Default)]
+pub struct ToolWindowStore {
+    /// slot key -> window id occupying it (store.ts DEFAULT_VISIBLE seeds left=project).
+    pub visible: std::collections::HashMap<String, String>,
+    /// window id -> stripe button present (auto-added on show, store.ts:398-415).
+    pub stripe_buttons: std::collections::HashMap<String, bool>,
+    /// anchor -> sanitized size.
+    pub sizes: std::collections::HashMap<&'static str, f32>,
+    /// anchor -> split ratio.
+    pub splits: std::collections::HashMap<&'static str, f32>,
+    /// anchor -> maximized window id (maximizing is per anchor, g02 behaviors).
+    pub maximized: Option<(&'static str, String)>,
+    /// The last window that had focus (toolwindow.focusEditor / lastActive).
+    pub last_active: Option<String>,
+    /// `toolwindow.hideAll` stash: (visible map, maximized) saved when everything was hidden.
+    stashed: Option<Stash>,
+}
+
+impl ToolWindowStore {
+    /// A fresh store: DEFAULT_VISIBLE {left:"project"} + the default stripe buttons (project,
+    /// commit, git, notifications), sizes/splits at defaults (g02-63/67).
+    pub fn new_default() -> Self {
+        let mut s = Self::default();
+        s.visible.insert("left".into(), "project".into());
+        for tw in TOOL_WINDOWS {
+            if tw.stripe {
+                s.stripe_buttons.insert(tw.id.into(), true);
+            }
+        }
+        for a in [Anchor::Left, Anchor::Bottom, Anchor::Right] {
+            s.sizes.insert(a.key(), a.default_size());
+            s.splits.insert(a.key(), toolwindows::DEFAULT_SPLIT);
+        }
+        s
+    }
+
+    pub fn visible_id(&self, slot: &str) -> Option<&str> {
+        self.visible.get(slot).map(String::as_str)
+    }
+
+    pub fn is_visible(&self, id: &str) -> bool {
+        slot_key(id).is_some_and(|slot| self.visible_id(&slot) == Some(id))
+    }
+
+    /// The window shown at `slot`'s anchor for a side's primary/split display.
+    pub fn side_windows(&self, anchor: Anchor) -> Vec<&'static ToolWindowSpec> {
+        let primary = anchor.key().to_string();
+        let split = format!("{}-split", anchor.key());
+        let mut out: Vec<&'static ToolWindowSpec> = Vec::new();
+        for slot in [primary.as_str(), split.as_str()] {
+            if let Some(id) = self.visible_id(slot)
+                && let Some(tw) = tool_window(id)
+            {
+                out.push(tw);
+            }
+        }
+        out
+    }
+
+    /// `showToolWindow` (store.ts:398-415): place the window in its slot (replacing what was
+    /// there), add the stripe button, clear the stash, keep maximize only when it is this
+    /// window's anchor, mark lastActive.
+    pub fn show(&mut self, id: &str) -> bool {
+        let Some(tw) = tool_window(id) else { return false };
+        let slot = slot_key(id).unwrap_or_else(|| tw.anchor.key().to_string());
+        self.visible.insert(slot, id.to_string());
+        self.stripe_buttons.insert(id.to_string(), true);
+        self.stashed = None;
+        self.last_active = Some(id.to_string());
+        if self.maximized.as_ref().is_some_and(|(a, _)| *a != tw.anchor.key()) {
+            self.maximized = None;
+        }
+        true
+    }
+
+    /// `hideToolWindow` (store.ts:417-430): remove it from its slot; hiding the last window of a
+    /// side clears that side's maximize.
+    pub fn hide(&mut self, id: &str) {
+        if let Some(slot) = slot_key(id)
+            && self.visible_id(&slot) == Some(id)
+        {
+            self.visible.remove(&slot);
+        }
+        let anchor = tool_window(id).map(|t| t.anchor.key()).unwrap_or("");
+        let side_empty = !self.visible.contains_key(anchor) && !self.visible.contains_key(&format!("{anchor}-split"));
+        if side_empty && self.maximized.as_ref().is_some_and(|(a, _)| *a == anchor) {
+            self.maximized = None;
+        }
+        if self.last_active.as_deref() == Some(id) {
+            self.last_active = None;
+        }
+    }
+
+    /// Stripe-button click: plain toggle (visible -> hide, hidden -> show+focus).
+    pub fn toggle(&mut self, id: &str) {
+        if self.is_visible(id) {
+            self.hide(id);
+        } else {
+            self.show(id);
+        }
+    }
+
+    /// `toolwindow.<id>` action tri-state (store.ts:444-462): hidden -> show+focus;
+    /// visible-unfocused -> focus only; visible+focused -> hide.
+    pub fn activate(&mut self, id: &str) {
+        if !self.is_visible(id) {
+            self.show(id);
+        } else if self.last_active.as_deref() == Some(id) {
+            self.hide(id);
+        } else {
+            self.last_active = Some(id.to_string());
+        }
+    }
+
+    /// `toolwindow.hideAll` stash toggle (store.ts:464-475).
+    pub fn hide_all(&mut self) {
+        if !self.visible.is_empty() {
+            self.stashed = Some((self.visible.clone(), self.maximized.clone()));
+            self.visible.clear();
+            self.maximized = None;
+        } else if let Some((visible, maximized)) = self.stashed.take() {
+            self.visible = visible;
+            self.maximized = maximized;
+        }
+    }
+
+    /// `setToolWindowSize` (store.ts:511-540): ignore <80, clamp to 80..4000, rounded.
+    pub fn set_size(&mut self, anchor: Anchor, size: f32) {
+        if size < toolwindows::SIZE_MIN {
+            return;
+        }
+        self.sizes.insert(anchor.key(), toolwindows::sanitize_size(size));
+    }
+
+    /// `setSplit` (store.ts:248-249).
+    pub fn set_split(&mut self, anchor: Anchor, ratio: f32) {
+        self.splits.insert(anchor.key(), toolwindows::sanitize_split(ratio));
+    }
+
+    /// `toggleMaximize` for an anchor: records the anchor's window id (ToolWindows.tsx:979-987).
+    pub fn toggle_maximized(&mut self, anchor: Anchor) {
+        match self.maximized.clone() {
+            Some((a, _)) if a == anchor.key() => self.maximized = None,
+            _ => {
+                let slot = anchor.key().to_string();
+                if let Some(id) = self.visible_id(&slot).map(str::to_string) {
+                    self.maximized = Some((anchor.key(), id));
+                }
+            }
+        }
+    }
+
+    /// The persisted layout, mirroring {v:2, visible, sizes, splits, placements, stripeButtons}
+    /// (store.ts:215-235); placements/maximized are kept here too (harmless extras).
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "v": 2,
+            "visible": self.visible,
+            "sizes": self.sizes,
+            "splits": self.splits,
+            "stripeButtons": self.stripe_buttons,
+            "maximized": self.maximized.as_ref().map(|(a, id)| serde_json::json!({"anchor": a, "id": id})),
+        })
+    }
+}
+
+/// The width band for the stripe in named-button mode (g02-45/54): clamp 44..96.
+pub fn stripe_width(raw: f32) -> f32 {
+    raw.clamp(toolwindows::STRIPE_MIN, toolwindows::STRIPE_MAX)
+}
+
+/// `src/editor/core/model/navHistory.ts`: the navigation stack — MAX_ENTRIES 100, the cursor
+/// marks the current place, a new place truncates the forward list.
+#[derive(Clone, Debug, Default)]
+pub struct NavHistory {
+    pub entries: Vec<String>,
+    pub index: Option<usize>,
+}
+
+/// navHistory.ts:5 `MAX_ENTRIES`.
+pub const NAV_MAX_ENTRIES: usize = 100;
+
+impl NavHistory {
+    /// Records a place; `false` when it equals the current one (navHistory.ts:40-46 merge rule —
+    /// the 4-line merge needs the editor and lands in W4).
+    pub fn push(&mut self, place: &str) -> bool {
+        if self.index.is_some_and(|i| self.entries[i] == place) {
+            return false;
+        }
+        match self.index {
+            Some(i) => self.entries.truncate(i + 1),
+            None => self.entries.clear(),
+        }
+        self.entries.push(place.to_string());
+        if self.entries.len() > NAV_MAX_ENTRIES {
+            let cut = self.entries.len() - NAV_MAX_ENTRIES;
+            self.entries.drain(..cut);
+        }
+        self.index = Some(self.entries.len() - 1);
+        true
+    }
+
+    /// Back / Forward availability (g02-77: the buttons are always visible, disabled at the ends).
+    pub fn can_back(&self) -> bool {
+        self.index.is_some_and(|i| i > 0)
+    }
+
+    pub fn can_forward(&self) -> bool {
+        self.index.is_some_and(|i| i + 1 < self.entries.len())
+    }
+
+    pub fn back(&mut self) -> Option<&str> {
+        if !self.can_back() {
+            return None;
+        }
+        let i = self.index? - 1;
+        self.index = Some(i);
+        Some(&self.entries[i])
+    }
+
+    pub fn forward(&mut self) -> Option<&str> {
+        if !self.can_forward() {
+            return None;
+        }
+        let i = self.index? + 1;
+        self.index = Some(i);
+        Some(&self.entries[i])
+    }
+}
+
+/// Tool-window geometry constants (g02-38/39/40/41/45: store.ts:31/33-38 and
+/// toolwindows/ToolWindows.tsx:839-845, 147-172).
+pub mod toolwindows {
+    /// Default side sizes (px): left 240, right 300, bottom 280.
+    pub const DEFAULT_LEFT: f32 = 240.0;
+    pub const DEFAULT_RIGHT: f32 = 300.0;
+    pub const DEFAULT_BOTTOM: f32 = 280.0;
+    /// Stored sizes are clamped to 80..4000 and rounded (store.ts:237-246).
+    pub const SIZE_MIN: f32 = 80.0;
+    pub const SIZE_MAX: f32 = 4000.0;
+    /// Splitter minimums per anchor (ToolWindows.tsx:839-845).
+    pub const MIN_LEFT: f32 = 140.0;
+    pub const MIN_RIGHT: f32 = 160.0;
+    pub const MIN_BOTTOM: f32 = 90.0;
+    /// The editor island keeps 200×60.
+    pub const EDITOR_MIN_W: f32 = 200.0;
+    pub const EDITOR_MIN_H: f32 = 60.0;
+    /// Split ratio (store.ts:33-38).
+    pub const DEFAULT_SPLIT: f32 = 0.5;
+    pub const MIN_SPLIT: f32 = 0.1;
+    pub const MAX_SPLIT: f32 = 0.9;
+    /// Maximized side widths as a share of the grid track (979-987).
+    pub const MAXIMIZED_LEFT: f32 = 0.82;
+    pub const MAXIMIZED_RIGHT: f32 = 0.82;
+    pub const MAXIMIZED_BOTTOM: f32 = 0.88;
+    /// Keyboard resize step (store.ts:511-540 RESIZE_STEP) and splitter KEY_STEP.
+    pub const RESIZE_STEP: f32 = 24.0;
+    pub const KEY_STEP: f32 = 10.0;
+    /// Stripe geometry (g02-45).
+    pub const STRIPE_ICON_BUTTON: f32 = 30.0;
+    pub const STRIPE_ICON_BUTTON_COMPACT: f32 = 24.0;
+    pub const STRIPE_MIN: f32 = 44.0;
+    pub const STRIPE_DEFAULT: f32 = 56.0;
+    pub const STRIPE_MAX: f32 = 96.0;
+    pub const STRIPE_OUTER_PADDING: f32 = 4.0;
+    pub const ISLAND_GAP: f32 = 6.0;
+    pub const ISLAND_RADIUS: f32 = 10.0;
+
+    /// store.ts:237-246 `sanitizeSize`.
+    pub fn sanitize_size(v: f32) -> f32 {
+        v.clamp(SIZE_MIN, SIZE_MAX).round()
+    }
+
+    /// store.ts:248-249 split ratio clamp + round to 3 decimals.
+    pub fn sanitize_split(v: f32) -> f32 {
+        (v.clamp(MIN_SPLIT, MAX_SPLIT) * 1000.0).round() / 1000.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,7 +1256,7 @@ mod tests {
         // word starts: 'a' of acme and 'p' of py
         assert_eq!(fuzzy_match("acme-py", "ap"), Some(vec![0, 5]));
         // loose subsequence still matches
-        assert_eq!(fuzzy_match("acme", "ae").is_some(), true);
+        assert!(fuzzy_match("acme", "ae").is_some());
         assert_eq!(fuzzy_match("acme", "zz"), None);
         // camel hump
         assert_eq!(fuzzy_match("MyProject", "mp"), Some(vec![0, 2]));
@@ -513,5 +1392,210 @@ mod tests {
         assert!(group_name_error(" Work ", &existing, None).is_some());
         assert!(group_name_error("Work", &existing, Some("Work")).is_none());
         assert!(group_name_error("Oss", &existing, None).is_none());
+    }
+
+    #[test]
+    fn window_title_format_matches_title_ts() {
+        // app/title.ts:12-22 — en dash U+2013 with spaces, file part only with an active file.
+        assert_eq!(window_title(Some("gitrune"), Some("C:/x/app.rs"), false, None), "gitrune \u{2013} app.rs");
+        assert_eq!(window_title(Some("gitrune"), None, false, None), "gitrune");
+        assert_eq!(window_title(Some("gitrune"), Some("C:/x/app.rs"), true, None), "gitrune \u{2013} C:/x/app.rs");
+        // remote host variant (hook kept for a later slice).
+        assert_eq!(
+            window_title(Some("gitrune"), Some("app.rs"), false, Some("dev@host")),
+            "gitrune [dev@host] \u{2013} app.rs"
+        );
+        // no project -> file basename, else the app title (en.json app.title.default).
+        assert_eq!(window_title(None, Some("C:/x/y/app.rs"), false, None), "app.rs");
+        assert_eq!(window_title(None, None, false, None), "GitRune");
+        assert_eq!(window_title(Some(""), Some("a.txt"), false, None), "a.txt");
+    }
+
+    #[test]
+    fn toolbar_default_order_per_main_toolbar_ts() {
+        // g02-13: project first, then the vcs.branch slot, then contributed left items; the
+        // right side ends with the Search Everywhere action entry.
+        let items: Vec<&'static TitleWidget> = vec![&TITLE_WIDGETS[0]];
+        let d = default_toolbar(&items);
+        assert_eq!(d.left, vec!["project".to_string(), "vcs.branch".to_string()]);
+        assert_eq!(d.right, vec![SEARCH_ENTRY.to_string()]);
+        // With no repository the vcs.branch widget is not contributed: the fallback slot stays.
+        let d2 = default_toolbar(&[]);
+        assert_eq!(d2.left, vec!["project".to_string(), "vcs.branch".to_string()]);
+    }
+
+    #[test]
+    fn toolbar_resolve_appends_new_widgets_and_keeps_saved_order() {
+        // mainToolbar.ts:53-69: saved order wins; unlisted, unhidden widgets append at their
+        // default side's end.
+        let items: Vec<&'static TitleWidget> = vec![&TITLE_WIDGETS[0]];
+        let saved = ToolbarLayout { left: vec!["project".into()], right: vec![SEARCH_ENTRY.into()], hidden: vec![] };
+        let (left, right) = resolve_toolbar(Some(&saved), &items);
+        assert_eq!(left, vec!["project".to_string(), "vcs.branch".to_string()]);
+        assert_eq!(right, vec![SEARCH_ENTRY.to_string()]);
+        // A hidden widget is "known" and therefore NOT re-appended.
+        let hidden = ToolbarLayout { left: vec!["project".into()], right: vec![], hidden: vec![VCS_WIDGET.into()] };
+        let (left, _) = resolve_toolbar(Some(&hidden), &items);
+        assert_eq!(left, vec!["project".to_string()]);
+        assert_eq!(resolve_toolbar(None, &items).0, default_toolbar(&items).left);
+    }
+
+    #[test]
+    fn toolbar_toggle_and_json_roundtrip() {
+        let items: Vec<&'static TitleWidget> = vec![&TITLE_WIDGETS[0]];
+        let d = default_toolbar(&items);
+        // Hiding the VCS widget puts it in `hidden`; re-showing takes it out and appends.
+        let off = toggle_widget(&d, VCS_WIDGET, "left");
+        assert!(!off.left.iter().any(|x| x == VCS_WIDGET));
+        assert_eq!(off.hidden, vec![VCS_WIDGET.to_string()]);
+        let on = toggle_widget(&off, VCS_WIDGET, "left");
+        assert_eq!(on.left.last().map(String::as_str), Some(VCS_WIDGET));
+        assert!(on.hidden.is_empty());
+        // Action entries are dropped rather than hidden (mainToolbar.ts:95).
+        let off = toggle_widget(&d, SEARCH_ENTRY, "right");
+        assert!(off.right.is_empty());
+        assert!(off.hidden.is_empty());
+        // Persistence shape: the object the backend parses from the reference's stringified JSON;
+        // the raw string form still reads (settings written by the Tauri app).
+        let json = d.to_json();
+        assert!(json.get("left").is_some());
+        let back = ToolbarLayout::from_json(&json).unwrap();
+        assert_eq!(back, d);
+        let as_string = serde_json::Value::String(json.to_string());
+        assert_eq!(ToolbarLayout::from_json(&as_string).unwrap(), d);
+    }
+
+    #[test]
+    fn widget_titles_follow_main_toolbar_ts() {
+        assert_eq!(widget_title(PROJECT_WIDGET, false), "Project Widget");
+        assert_eq!(widget_title(VCS_WIDGET, false), "VCS Widget");
+        assert_eq!(widget_title(VCS_WIDGET, true), "VCS Widget"); // contributed: its title
+        assert_eq!(widget_title(SEARCH_ENTRY, false), "Search Everywhere");
+    }
+
+    #[test]
+    fn keymap_hints_match_intellij_windows() {
+        // The chords the branch popup + gear menu + menu bar display (g03-13, g02-70).
+        assert_eq!(keymap_shortcut("vcs.update"), Some("Ctrl+T"));
+        assert_eq!(keymap_shortcut("vcs.commit"), Some("Ctrl+K"));
+        assert_eq!(keymap_shortcut("vcs.push"), Some("Ctrl+Shift+K"));
+        assert_eq!(keymap_shortcut("vcs.newBranch"), Some("Ctrl+Alt+N"));
+        assert_eq!(keymap_shortcut("file.settings"), Some("Ctrl+Alt+S"));
+        assert_eq!(keymap_shortcut("runAnything.show"), Some("Ctrl Ctrl"));
+        assert_eq!(keymap_shortcut("navigate.back"), Some("Ctrl+Alt+Left"));
+        assert_eq!(keymap_shortcut("toolwindow.project"), Some("Alt+1"));
+        assert_eq!(keymap_shortcut("toolwindow.git"), Some("Alt+9"));
+        assert_eq!(keymap_shortcut("toolwindow.commit"), Some("Alt+0"));
+        assert_eq!(keymap_shortcut("toolwindow.hideAll"), Some("Ctrl+Shift+F12"));
+        assert_eq!(keymap_shortcut("window.next"), Some("Ctrl+Alt+]"));
+        // Unbound in the preset -> no hint (vcs.checkoutRevision, editor.toggleZen, ...).
+        assert_eq!(keymap_shortcut("vcs.checkoutRevision"), None);
+        assert_eq!(keymap_shortcut("editor.toggleZen"), None);
+        assert_eq!(keymap_shortcut("file.openProject"), None);
+        assert_eq!(keymap_shortcut("view.toggleTheme"), None);
+    }
+
+    #[test]
+    fn head_label_rule() {
+        assert_eq!(head_label(Some("main"), Some("abc123456789")), "main");
+        assert_eq!(head_label(None, Some("abc123456789")), "abc12345");
+        assert_eq!(head_label(None, None), "No commits");
+    }
+
+    #[test]
+    fn branch_rows_group_local_then_remote_current_first() {
+        let rows = branch_rows(&[
+            ("feature".into(), false, false),
+            ("main".into(), false, true),
+            ("origin/main".into(), true, false),
+        ]);
+        let kinds: Vec<(&str, BranchRowKind)> = rows.iter().map(|r| (r.label.as_str(), r.kind)).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                ("Local", BranchRowKind::Section),
+                ("main", BranchRowKind::Branch),
+                ("feature", BranchRowKind::Branch),
+                ("Remote", BranchRowKind::Section),
+                ("origin/main", BranchRowKind::Branch),
+            ]
+        );
+        assert!(rows[1].current);
+        // Only locals: no Remote section at all.
+        let rows = branch_rows(&[("main".into(), false, true)]);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|r| r.label != "Remote"));
+    }
+
+    #[test]
+    fn nav_history_truncates_forward_and_caps_at_100() {
+        let mut h = NavHistory::default();
+        // Fresh: nothing to go back or forward to.
+        assert!(!h.can_back() && !h.can_forward());
+        assert!(h.push("a.txt"));
+        assert!(!h.push("a.txt"), "the same place repeats nothing");
+        h.push("b.txt");
+        h.push("c.txt");
+        assert!(h.can_back() && !h.can_forward());
+        assert_eq!(h.back(), Some("b.txt"));
+        assert!(h.can_forward());
+        // A new place after going back drops the forward entries.
+        h.push("d.txt");
+        assert!(!h.can_forward());
+        assert_eq!(h.entries, vec!["a.txt", "b.txt", "d.txt"]);
+        assert_eq!(h.back(), Some("b.txt"));
+        assert_eq!(h.back(), Some("a.txt"));
+        assert!(!h.can_back());
+        // MAX_ENTRIES 100 keeps the newest places.
+        for i in 0..150 {
+            h.push(&format!("f{i}.txt"));
+        }
+        assert_eq!(h.entries.len(), NAV_MAX_ENTRIES);
+        assert_eq!(h.entries.last().unwrap(), "f149.txt");
+        assert_eq!(h.entries.first().unwrap(), "f50.txt");
+    }
+
+    #[test]
+    fn hide_all_stashes_and_restores_windows() {
+        // store.ts:464-475: first press hides everything into the stash, second restores it;
+        // showing any window clears the stash (66).
+        let mut s = ToolWindowStore::new_default();
+        s.show("git");
+        let before = s.visible.clone();
+        s.hide_all();
+        assert!(s.visible.is_empty(), "everything hidden");
+        s.hide_all();
+        assert_eq!(s.visible, before, "stash restored");
+        // showToolWindow clears the stash: hideAll afterwards saves only the NEW state.
+        s.show("commit"); // left slot now holds commit (replacing project); git stays bottom
+        s.hide_all();
+        assert!(s.visible.is_empty());
+        s.hide_all();
+        // The restored layout is {left: commit, bottom: git} — the project window was replaced
+        // (one window per slot, g02-64) and the pre-clear stash is gone (store.ts:413).
+        assert_eq!(s.visible.len(), 2);
+        assert!(s.is_visible("commit"));
+        assert!(s.is_visible("git"));
+        assert!(!s.is_visible("project"));
+    }
+
+    #[test]
+    fn tool_window_geometry_constants_match_the_reference() {
+        assert_eq!(
+            (toolwindows::DEFAULT_LEFT, toolwindows::DEFAULT_RIGHT, toolwindows::DEFAULT_BOTTOM),
+            (240.0, 300.0, 280.0)
+        );
+        assert_eq!((toolwindows::MIN_LEFT, toolwindows::MIN_RIGHT, toolwindows::MIN_BOTTOM), (140.0, 160.0, 90.0));
+        assert_eq!((toolwindows::EDITOR_MIN_W, toolwindows::EDITOR_MIN_H), (200.0, 60.0));
+        assert_eq!(toolwindows::RESIZE_STEP, 24.0);
+        assert_eq!(toolwindows::KEY_STEP, 10.0);
+        assert_eq!((toolwindows::STRIPE_MIN, toolwindows::STRIPE_DEFAULT, toolwindows::STRIPE_MAX), (44.0, 56.0, 96.0));
+        // sanitize: 80..4000 rounded; split 0.1..0.9 rounded to 3 decimals.
+        assert_eq!(toolwindows::sanitize_size(12.4), 80.0);
+        assert_eq!(toolwindows::sanitize_size(99999.0), 4000.0);
+        assert_eq!(toolwindows::sanitize_size(240.6), 241.0);
+        assert_eq!(toolwindows::sanitize_split(0.05), 0.1);
+        assert_eq!(toolwindows::sanitize_split(0.98765), 0.9);
+        assert_eq!(toolwindows::sanitize_split(0.333333), 0.333);
     }
 }

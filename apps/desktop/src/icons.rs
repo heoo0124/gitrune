@@ -127,11 +127,8 @@ pub static EXTERNAL_LINK: Icon = Icon {
 };
 
 /// Caption button (frameless title bar): Windows ▬ at 16/16, stroke currentColor.
-pub static WINDOW_MINIMIZE: Icon = Icon {
-    name: "gr-window-minimize",
-    view: 16.0,
-    body: r##"<path d="M3.5 8.5H12.5" stroke="currentColor"/>"##,
-};
+pub static WINDOW_MINIMIZE: Icon =
+    Icon { name: "gr-window-minimize", view: 16.0, body: r##"<path d="M3.5 8.5H12.5" stroke="currentColor"/>"## };
 
 /// Caption button: Windows □.
 pub static WINDOW_MAXIMIZE: Icon = Icon {
@@ -145,4 +142,134 @@ pub static WINDOW_CLOSE: Icon = Icon {
     name: "gr-window-close",
     view: 16.0,
     body: r##"<path d="M3.5 12.5L12.5 3.5M12.5 12.5L3.5 3.5" stroke="currentColor" stroke-linecap="round"/>"##,
+};
+
+/// Caption button while maximized: `openidea/general/windowRestore.svg` (g02-5).
+pub static WINDOW_RESTORE: Icon = Icon {
+    name: "gr-window-restore",
+    view: 16.0,
+    body: r##"<rect x="3.5" y="5.5" width="7" height="7" rx="1" stroke="currentColor"/>
+<path d="M5.5 3.5H11.5C12.0523 3.5 12.5 3.94772 12.5 4.5V10.5" stroke="currentColor"/>"##,
+};
+
+/// ☰ hamburger: `openidea/general/mainMenu.svg` (g02-6, MainMenu.tsx:208).
+pub static MAIN_MENU: Icon = Icon {
+    name: "gr-main-menu",
+    view: 16.0,
+    body: r##"<path d="M2.5 4H13.5M2.5 8H13.5M2.5 12H13.5" stroke="currentColor" stroke-linecap="round"/>"##,
+};
+
+/// `general/left.svg` — navigate.back's arrow-left (g02-77, icons.tsx:275).
+pub static ARROW_LEFT: Icon = Icon {
+    name: "gr-arrow-left",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M6.3464 3.64645C6.54166 3.45118 6.85824 3.45118 7.0535 3.64645C7.24877 3.84171 7.24877 4.15829 7.0535 4.35355L3.90352 7.50354L13.5035 7.50354C13.7797 7.50354 14.0035 7.7274 14.0035 8.00354C14.0035 8.27968 13.7797 8.50354 13.5035 8.50354L3.91059 8.50354L7.05351 11.6464C7.24877 11.8417 7.24877 12.1583 7.05351 12.3536C6.85824 12.5488 6.54166 12.5488 6.3464 12.3536L2.3464 8.35355L1.99284 8L2.3464 7.64645L6.3464 3.64645Z" fill="currentColor"/>"##,
+};
+
+/// `general/right.svg` — navigate.forward's arrow-right.
+pub static ARROW_RIGHT: Icon = Icon {
+    name: "gr-arrow-right",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M9.65355 12.3536C9.45829 12.5488 9.14171 12.5488 8.94645 12.3536C8.75118 12.1583 8.75118 11.8417 8.94645 11.6464L12.0894 8.50354L2.49646 8.50354C2.22032 8.50354 1.99646 8.27968 1.99646 8.00354C1.99646 7.7274 2.22032 7.50354 2.49646 7.50354L12.0964 7.50354L8.94645 4.35355C8.75118 4.15829 8.75118 3.84171 8.94645 3.64645C9.14171 3.45118 9.45829 3.45118 9.65355 3.64645L13.6536 7.64645L14.0071 8L13.6536 8.35355L9.65355 12.3536Z" fill="currentColor"/>"##,
+};
+
+/// `vcs/update.svg` — the branch popup's Update Project… icon (git-pull).
+pub static GIT_PULL: Icon = Icon {
+    name: "gr-git-pull",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M12.8536 3.85355C13.0488 3.65829 13.0488 3.34171 12.8536 3.14645C12.6583 2.95118 12.3417 2.95118 12.1464 3.14645L4 11.2929V5.5C4 5.22386 3.77614 5 3.5 5C3.22386 5 3 5.22386 3 5.5V12.5C3 12.5683 3.01368 12.6333 3.03844 12.6926C3.06171 12.7484 3.09556 12.8009 3.13998 12.847C3.14425 12.8514 3.1486 12.8557 3.15303 12.86C3.24295 12.9467 3.36525 13 3.5 13H10.5C10.7761 13 11 12.7761 11 12.5C11 12.2239 10.7761 12 10.5 12H4.70711L12.8536 3.85355Z" fill="currentColor"/>"##,
+};
+
+/// `vcs/push.svg` — Push…
+pub static GIT_PUSH: Icon = Icon {
+    name: "gr-git-push",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M3.14646 12.1464C2.9512 12.3417 2.9512 12.6583 3.14646 12.8536C3.34172 13.0488 3.6583 13.0488 3.85357 12.8536L12 4.70715V10.5C12 10.7761 12.2238 11 12.5 11C12.7761 11 13 10.7761 13 10.5V3.5C13 3.22386 12.7761 3 12.5 3H5.49997C5.22383 3 4.99997 3.22386 4.99997 3.5C4.99997 3.77614 5.22383 4 5.49997 4H11.2929L3.14646 12.1464Z" fill="currentColor"/>"##,
+};
+
+/// `vcs/fetch.svg` — the branches popup's Fetch button.
+pub static GIT_FETCH: Icon = Icon {
+    name: "gr-git-fetch",
+    view: 16.0,
+    body: r##"<path d="M12.8536 3.14645C13.0488 3.34171 13.0488 3.65829 12.8536 3.85355L11.4393 5.26777C11.2441 5.46303 10.9275 5.46303 10.7322 5.26777C10.537 5.0725 10.537 4.75592 10.7322 4.56066L12.1464 3.14645C12.3417 2.95118 12.6583 2.95118 12.8536 3.14645Z" fill="currentColor"/>
+<path d="M10.0251 5.97487C10.2204 6.17014 10.2204 6.48672 10.0251 6.68198L8.61091 8.09619C8.41565 8.29146 8.09907 8.29146 7.90381 8.09619C7.70854 7.90093 7.70854 7.58435 7.90381 7.38909L9.31802 5.97487C9.51328 5.77961 9.82986 5.77961 10.0251 5.97487Z" fill="currentColor"/>
+<path d="M7.1967 8.8033C7.39196 8.99856 7.39196 9.31515 7.1967 9.51041L5.78249 10.9246C5.58722 11.1199 5.27064 11.1199 5.07538 10.9246C4.88012 10.7294 4.88012 10.4128 5.07538 10.2175L6.48959 8.8033C6.68485 8.60804 7.00144 8.60804 7.1967 8.8033Z" fill="currentColor"/>
+<path d="M3.5 5C3.77614 5 4 5.22386 4 5.5V7.5C4 7.77614 3.77614 8 3.5 8C3.22386 8 3 7.77614 3 7.5V5.5C3 5.22386 3.22386 5 3.5 5Z" fill="currentColor"/>
+<path d="M3.5 9C3.77614 9 4 9.22386 4 9.5V12H6.5C6.77614 12 7 12.2239 7 12.5C7 12.7761 6.77614 13 6.5 13H3.5C3.22386 13 3 12.7761 3 12.5V9.5C3 9.22386 3.22386 9 3.5 9Z" fill="currentColor"/>
+<path d="M8 12.5C8 12.2239 8.22386 12 8.5 12H10.5C10.7761 12 11 12.2239 11 12.5C11 12.7761 10.7761 13 10.5 13H8.5C8.22386 13 8 12.7761 8 12.5Z" fill="currentColor"/>"##,
+};
+
+/// `vcs/commit.svg` — the Commit… popup row icon.
+pub static COMMIT: Icon = Icon {
+    name: "gr-commit",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M8 10C9.10457 10 10 9.10457 10 8C10 6.89543 9.10457 6 8 6C6.89543 6 6 6.89543 6 8C6 9.10457 6.89543 10 8 10ZM10.9585 7.5C10.7205 6.08114 9.4865 5 8 5C6.5135 5 5.27952 6.08114 5.04148 7.5H0.5C0.223858 7.5 0 7.72386 0 8C0 8.27614 0.223858 8.5 0.5 8.5H5.04148C5.27952 9.91886 6.5135 11 8 11C9.4865 11 10.7205 9.91886 10.9585 8.5H15.5C15.7761 8.5 16 8.27614 16 8C16 7.72386 15.7761 7.5 15.5 7.5H10.9585Z" fill="currentColor"/>"##,
+};
+
+/// `actions/checked.svg` — menu checkmark.
+pub static CHECK: Icon = Icon {
+    name: "gr-check",
+    view: 16.0,
+    body: r##"<path d="M2.5 8.25L6 11.75L13.5 4.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"##,
+};
+
+/// `general/remove.svg` — the tool-window header's Hide (minus) button (g02-58).
+pub static MINUS: Icon = Icon {
+    name: "gr-minus",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M1 7.5C1 7.77614 1.22386 8 1.5 8L13.5 8C13.7761 8 14 7.77614 14 7.5C14 7.22386 13.7761 7 13.5 7L1.5 7C1.22386 7 1 7.22386 1 7.5Z" fill="currentColor"/>"##,
+};
+
+/// `general/hide.svg` — Options › Hide icon (g02-59).
+pub static HIDE: Icon = Icon {
+    name: "gr-hide",
+    view: 16.0,
+    body: r##"<path d="M2 8.5C1.72386 8.5 1.5 8.27614 1.5 8C1.5 7.72386 1.72386 7.5 2 7.5L2 8.5ZM14 7.5C14.2761 7.5 14.5 7.72386 14.5 8C14.5 8.27614 14.2761 8.5 14 8.5L14 7.5ZM2 7.5L14 7.5L14 8.5L2 8.5L2 7.5Z" fill="currentColor"/>"##,
+};
+
+/// `general/moreHorizontal.svg` (20×20 variant) — stripe "…" More Tool Windows (g02-50).
+pub static MORE_HORIZONTAL: Icon = Icon {
+    name: "gr-more-horizontal",
+    view: 20.0,
+    body: r##"<circle cx="3.5" cy="10" r="1.5" fill="currentColor"/>
+<circle cx="10" cy="10" r="1.5" fill="currentColor"/>
+<circle cx="16.5" cy="10" r="1.5" fill="currentColor"/>"##,
+};
+
+/// `openidea/vcs/currentBranch.svg` — the current branch marker in the popup (BranchRowView,
+/// g03-14). The reference keeps its fixed accent (not grey), so the body stays verbatim.
+pub static CURRENT_BRANCH: Icon = Icon {
+    name: "gr-current-branch",
+    view: 16.0,
+    body: r##"<path d="M8.6 2.5H13.5V7.4L7.4 13.5C7.01 13.89 6.38 13.89 5.99 13.5L2.5 10.01C2.11 9.62 2.11 8.99 2.5 8.6L8.6 2.5Z" stroke="#F2C55C" stroke-linejoin="round"/>
+<circle cx="11" cy="5" r="1" fill="#F2C55C"/>"##,
+};
+
+/// `toolwindows/project@20x20.svg` — the Project stripe/header icon (g02-62).
+pub static TW_PROJECT: Icon = Icon {
+    name: "gr-tw-project",
+    view: 20.0,
+    body: r##"<path d="M10.5199 5.57617L10.7285 5.75H11H17C17.6904 5.75 18.25 6.30964 18.25 7V15.1667C18.25 16.0671 17.553 16.75 16.75 16.75H3.25C2.44705 16.75 1.75 16.0671 1.75 15.1667V4.83333C1.75 3.93294 2.44705 3.25 3.25 3.25H7.63795C7.69643 3.25 7.75307 3.2705 7.798 3.30794L10.5199 5.57617Z" stroke="currentColor" stroke-width="1.5"/>"##,
+};
+
+/// `toolwindows/commit@20x20.svg` — Commit.
+pub static TW_COMMIT: Icon = Icon {
+    name: "gr-tw-commit",
+    view: 20.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M19.25 9.25C19.6642 9.25 20 9.58579 20 10C20 10.4142 19.6642 10.75 19.25 10.75L13.9298 10.75C13.5787 12.6006 11.9528 14 10 14C8.04721 14 6.42125 12.6006 6.0702 10.75L0.75 10.75C0.335787 10.75 -1.92951e-07 10.4142 -1.74846e-07 10C-1.5674e-07 9.58579 0.335787 9.25 0.75 9.25L6.0702 9.25C6.42125 7.39935 8.04721 6 10 6C11.9528 6 13.5787 7.39935 13.9298 9.25L19.25 9.25ZM10 12.5C11.3807 12.5 12.5 11.3807 12.5 10C12.5 8.61929 11.3807 7.5 10 7.5C8.61929 7.5 7.5 8.61929 7.5 10C7.5 11.3807 8.61929 12.5 10 12.5Z" fill="currentColor"/>"##,
+};
+
+/// `toolwindows/vcs@20x20.svg` — the Git tool window.
+pub static TW_GIT: Icon = Icon {
+    name: "gr-tw-git",
+    view: 20.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M7.5 4.5C7.5 5.60457 6.60457 6.5 5.5 6.5C4.39543 6.5 3.5 5.60457 3.5 4.5C3.5 3.39543 4.39543 2.5 5.5 2.5C6.60457 2.5 7.5 3.39543 7.5 4.5ZM9 4.5C9 6.17556 7.82259 7.57612 6.25 7.91946L6.25 13.25H9.5C10.2092 13.25 10.7035 13.2496 11.0904 13.2232C11.4706 13.1973 11.692 13.1487 11.861 13.0787C12.4124 12.8504 12.8504 12.4124 13.0787 11.861C13.1487 11.692 13.1973 11.4706 13.2232 11.0904C13.244 10.7848 13.2487 10.4121 13.2497 9.91939C11.6773 9.57594 10.5 8.17546 10.5 6.5C10.5 4.567 12.067 3 14 3C15.933 3 17.5 4.567 17.5 6.5C17.5 8.17565 16.3225 9.57626 14.7498 9.91951C14.7488 10.4185 14.7439 10.8379 14.7197 11.1925C14.6886 11.6491 14.6229 12.0528 14.4645 12.4351C14.0839 13.3539 13.3539 14.0839 12.4351 14.4645C12.0528 14.6229 11.6491 14.6886 11.1925 14.7197C10.7485 14.75 10.203 14.75 9.52664 14.75H9.5H6.25V18C6.25 18.4142 5.91421 18.75 5.5 18.75C5.08579 18.75 4.75 18.4142 4.75 18L4.75 7.91946C3.17741 7.57612 2 6.17556 2 4.5C2 2.567 3.567 1 5.5 1C7.433 1 9 2.567 9 4.5ZM16 6.5C16 7.60457 15.1046 8.5 14 8.5C12.8954 8.5 12 7.60457 12 6.5C12 5.39543 12.8954 4.5 14 4.5C15.1046 4.5 16 5.39543 16 6.5Z" fill="currentColor"/>"##,
+};
+
+/// `toolwindows/notifications@20x20.svg` — the bell (g02-62).
+pub static TW_NOTIFICATIONS: Icon = Icon {
+    name: "gr-tw-notifications",
+    view: 20.0,
+    body: r##"<path d="M8.67717 17.5625H11.3229C11.2515 17.7305 11.148 17.8849 11.0165 18.0164C10.7469 18.286 10.3813 18.4375 10 18.4375C9.61878 18.4375 9.25315 18.286 8.98358 18.0164C8.85202 17.8849 8.74859 17.7305 8.67717 17.5625Z" stroke="currentColor" stroke-width="1.12498"/>
+<path d="M4.67081 10.3354C4.72288 10.2313 4.74999 10.1164 4.74999 10V7C4.74999 4.97056 5.52681 3.69096 6.52723 2.90116C7.55609 2.08891 8.8818 1.75 9.99999 1.75C11.1182 1.75 12.4439 2.08891 13.4728 2.90116C14.4732 3.69096 15.25 4.97056 15.25 7V10C15.25 10.1164 15.2771 10.2313 15.3292 10.3354L17.4648 14.6067C17.6126 14.9023 17.3977 15.25 17.0672 15.25H2.93274C2.6023 15.25 2.38739 14.9023 2.53516 14.6067L4.67081 10.3354Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>"##,
 };
