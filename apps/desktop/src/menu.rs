@@ -529,14 +529,16 @@ fn tree_inline_editor(s: &App, k: &Kit, i: usize) -> El {
         .key("tree-inline-input")
         .h(tree::metrics::INPUT_H);
     let mut out = row()
-        .key(format!("tree-inline-{i}"))
+        .key("tree-inline")
         .gap(6.0)
         .items_center()
         .shrink()
         .min_w(tree::metrics::INPUT_MIN_W)
         .child(
+            // Stable wrapper key too: the placeholder ROW index moves while the name is typed
+            // (rows re-sort), and a re-keyed element re-mounts the field -> focus dies again.
             row()
-                .key(format!("tree-inline-box-{i}"))
+                .key("tree-inline-box")
                 .border_sides([1.0, 1.0, 1.0, 1.0], if error.is_some() { t.danger } else { t.accent })
                 .radius(tree::metrics::INPUT_RADIUS)
                 .child(field),

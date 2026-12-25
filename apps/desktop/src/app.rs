@@ -300,6 +300,9 @@ pub struct App {
     /// The per-tab context menu (+ the owning tab id) — right-click on a tab row.
     pub tab_menu: MenuState,
     pub tab_menu_id: Option<String>,
+    /// Window-point anchor for the tab menus (set at press; the kit menu overlays place there —
+    /// the W2 toolbar-menu pattern; a dummy offscreen trigger never renders).
+    pub tab_menu_at: Option<(f32, f32)>,
     /// Close-guard dialog (controller.ts:1306-1311; app.unsaved.* texts): the tab key pending.
     pub close_guard: Option<String>,
     /// Go to Line:Column dialog (Ctrl+G; GotoLineDialog.tsx): the mono input.
@@ -307,10 +310,16 @@ pub struct App {
     /// Status-widget menus: line separator / file encoding (StatusItems.tsx:213-322).
     pub eol_menu: MenuState,
     pub enc_menu: MenuState,
+    pub indent_menu: MenuState,
     /// Indentation defaults for new documents (editorSettings.ts: tabSize 4 / insertSpaces).
     pub indent: (usize, bool),
     /// The tree row currently held in the pane's preview slot (tabs.ts:157-161).
     pub preview_key: Option<String>,
+    /// Deferred focus applied from the poll (a menu closing in the same turn re-focuses its
+    /// trigger AFTER handlers run — `return_focus`; the W3 inline-field leftover fix: focus the
+    /// freshly-mounted field on the NEXT polls until the menu's hand-back has landed).
+    /// (scope key, retries left).
+    pub pending_focus: Option<(String, u8)>,
 }
 
 /// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
@@ -464,12 +473,15 @@ impl App {
             tab_actions_menu: MenuState::new(),
             tab_menu: MenuState::new(),
             tab_menu_id: None,
+            tab_menu_at: None,
             close_guard: None,
             goto_line: None,
             eol_menu: MenuState::new(),
             enc_menu: MenuState::new(),
+            indent_menu: MenuState::new(),
             indent: (4, false),
             preview_key: None,
+            pending_focus: None,
         }
     }
 }
@@ -874,6 +886,13 @@ pub fn dispatch_editor(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             s.tabs.close_unmodified(&pane, &|t| dirty.iter().any(|p| *p == t.input.key));
             close_released_docs(s);
         }
+        // "Close All Read-Only Tabs" (controller.ts:1379-1384 closeUnmodified with the writable
+        // predicate): keeps everything that is NOT a non-pinned read-only document.
+        "editor.closeAllReadonlyTabs" => {
+            let ro: Vec<String> = s.docs.iter().filter(|(_, d)| d.read_only).map(|(p, _)| p.clone()).collect();
+            s.tabs.close_unmodified(&pane, &|t| !ro.iter().any(|p| *p == t.input.key));
+            close_released_docs(s);
+        }
         "editor.reopenClosedTab" => reopen_closed(s),
         "editor.pinTab" => {
             if let Some(t) = tab_ref {
@@ -914,8 +933,16 @@ pub fn dispatch_editor(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             s.tabs.unsplit_all(&pane);
             close_released_docs(s);
         }
-        "find.inFile" => open_find(s, false),
-        "find.replaceInFile" => open_find(s, true),
+        "find.inFile" => {
+            open_find(s, false);
+            // The bar owns focus on open (FindBar.tsx:382-385 selects the Find field; the kit
+            // .autofocus() only fires on FIRST mount, the bar re-mounts per open -> focus here).
+            tx.focus_key("find-input");
+        }
+        "find.replaceInFile" => {
+            open_find(s, true);
+            tx.focus_key("find-input");
+        }
         "find.next" => find_apply(s, true, 1),
         "find.previous" => find_apply(s, true, -1),
         "file.save" => save_active(s),
@@ -1508,6 +1535,10 @@ pub fn tree_begin_new(s: &mut App, kind: tree::NewKind, parent: Option<String>) 
         edit: TextEdit::default(),
         error: None,
     });
+    // W3 leftover ① (W4 fix): the context menu / New popup hands focus BACK to its trigger when
+    // it closes (`return_focus` lands a frame or two AFTER handlers), so a single deferred focus
+    // still loses. Re-issued for a few poll ticks — the field keeps the caret once it wins.
+    s.pending_focus = Some(("tree-inline-input".to_string(), 20));
     tree_bump(s);
 }
 
@@ -2126,6 +2157,14 @@ pub fn git_poll(s: &mut App) -> bool {
 /// row caches, from `AppSpec::poll`.
 pub fn poll_all(s: &mut App) -> bool {
     let mut dirty = git_poll(s) || clone_poll(s);
+    // W4: the find bar's live query (FindBar.tsx:387-405 — typing re-runs the search and a QUERY
+    // change moves the caret to the nearest match; the field edits state without a re-render hook,
+    // so the poll is the sync point; the reference re-renders per React state change).
+    if s.find.open && (s.find_input.text != s.find.opts.search || s.replace_input.text != s.find.opts.replace) {
+        find_apply(s, true, 1);
+        s.find.opts.replace = s.replace_input.text.clone();
+        dirty = true;
+    }
     // A finished engine job moved the disk or the index: reload the loaded listings once here,
     // off the paint path (rune AGENTS), then refresh the decorations (g04-115 fsChanged arm).
     if s.tree_rev_pending {
@@ -5715,8 +5754,9 @@ fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                 }
             })
             .on_middle_press(move |a: &mut App, _tx: &mut rune::Tx| request_close_tab(a, &mid_id))
-            .on_secondary_press(move |a: &mut App, _p: rune::PointerPress, _tx: &mut rune::Tx| {
+            .on_secondary_press(move |a: &mut App, p: rune::PointerPress, _tx: &mut rune::Tx| {
                 a.tab_menu_id = Some(menu_id.clone());
+                a.tab_menu_at = Some((p.x, p.y));
                 a.tab_menu.open();
             })
             .child(glyph(file_icon, editor::metrics::ICON).color(t.fg_icon))
@@ -5803,8 +5843,10 @@ fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                 .center()
                 .hover(t.bg_toolbar_hover)
                 .child(glyph(&icons::MORE_VERTICAL, 14.0).color(t.fg_muted))
-                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                .on_press(move |a: &mut App, tx: &mut rune::Tx| {
                     a.tab_menu_id = active_for_menu.clone();
+                    // The button's own rect center anchors the menu (press_point).
+                    a.tab_menu_at = tx.press_point().map(|p| (p.x, p.y));
                     a.tab_actions_menu.open();
                 }),
         )
@@ -5915,6 +5957,9 @@ fn editor_host(s: &App, k: &Kit) -> El {
         .key("code-editor")
         .label(format!("Code editor {name}"))
         .line_numbers(true)
+        // Whole-line selection by dragging the gutter (cm/gutterDrag.ts behaviour; the kit
+        // exposes it as gutter_line_selection).
+        .gutter_line_selection(true)
         .highlight_active_line(true)
         .highlight_matching_brackets(true)
         .wrap(false)
@@ -6292,7 +6337,9 @@ fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         .child(status_button(k, "status-encoding", &enc, "File Encoding", |a: &mut App, _tx: &mut rune::Tx| {
             a.enc_menu.open()
         }))
-        .child(status_button(k, "status-indent", &indent, "Indentation", |_a: &mut App, _tx: &mut rune::Tx| {}));
+        .child(status_button(k, "status-indent", &indent, "Indentation", |a: &mut App, _tx: &mut rune::Tx| {
+            a.indent_menu.open()
+        }));
     if meta.read_only {
         let ro_path = path.clone();
         row_el = row_el.child(status_button(
@@ -6396,6 +6443,48 @@ fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
             .placement(Placement::TopEnd)
             .min_width(180.0),
         enc_entries,
+    )
+    .build_overlay(k, layer);
+
+    // The indentation menu (StatusItems.tsx:357-367): "2 spaces" / "4 spaces" / "8 spaces" /
+    // `Tab (n)` checked against the effective indent; the shell applies it to the mirror (the
+    // reference pushes editorConfig changes per-document through backend.setIndentation - there
+    // is no doc_set_indent IPC command, so the value lives in the model only; NOTE).
+    let (tab_now, tabs_now) = (meta.tab_size, meta.indent_with_tabs);
+    let mut indent_entries: Vec<MenuEntry> = Vec::new();
+    for n in [2usize, 4, 8] {
+        let on = !tabs_now && tab_now == n;
+        indent_entries.push(MenuEntry::item(
+            MenuItem::new(format!("{n} spaces"))
+                .key(format!("indent-menu-{n}"))
+                .checked(on)
+                .on_select(move |a: &mut App| {
+                    let Some(p) = active_path(a).map(str::to_string) else { return };
+                    if let Some(m) = a.docs.get_mut(&p) {
+                        m.tab_size = n;
+                        m.indent_with_tabs = false;
+                    }
+                }),
+        ));
+    }
+    indent_entries.push(MenuEntry::item(
+        MenuItem::new(format!("Tab ({})", tab_now))
+            .key("indent-menu-tab")
+            .checked(tabs_now)
+            .on_select(move |a: &mut App| {
+                let Some(p) = active_path(a).map(str::to_string) else { return };
+                if let Some(m) = a.docs.get_mut(&p) {
+                    m.indent_with_tabs = true;
+                }
+            }),
+    ));
+    push_entries(
+        Menu::new("indent-menu")
+            .label("Indentation")
+            .open_state(&s.indent_menu, |a: &mut App| &mut a.indent_menu)
+            .placement(Placement::TopEnd)
+            .min_width(160.0),
+        indent_entries,
     )
     .build_overlay(k, layer);
     Some(row_el)
@@ -6662,11 +6751,13 @@ fn tab_context_menu(
             },
         ),
     ));
-    let trigger = row().key(format!("{menu_key}-trigger")).absolute(-4.0, -4.0).w(1.0).h(1.0).shrink();
+    let (mx, my) = s.tab_menu_at.unwrap_or((700.0, 120.0));
     push_entries(
         Menu::new(menu_key)
             .label(format!("{name} tab actions"))
-            .trigger(trigger)
+            // Anchored at the press point (the W2 toolbar-menu pattern): a keyed offscreen dummy
+            // trigger does NOT render the overlay, `.at(x,y)` + build_overlay does.
+            .at(mx, my)
             .open_state(state, bind)
             .placement(Placement::BottomStart)
             .min_width(300.0),

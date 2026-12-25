@@ -39,6 +39,26 @@ fn main() {
         on_key: Some(app::on_key_capture),
         poll: Some(|s: &mut app::App, _t: f64, tx: &mut rune::Tx| {
             let dirty = app::poll_all(s);
+            // W3 leftover ① (W4 fix): deferred focus RE-ISSUED on the next polls until it wins —
+            // the closing menu hands focus back to its trigger a frame or two after the handler,
+            // and the kit field's focusable element is keyed `input` INSIDE the keyed wrapper, so
+            // the focus is scoped (W3 evidence scripts focus_key "input" for the same reason).
+            // W3 leftover ① (W4 fix): deferred focus RE-ISSUED every poll until the field wins.
+            // Two facts drive it: (a) the closing menu's return_focus lands a frame or two AFTER
+            // the handler, and (b) the kit field's focusable element is keyed `input` (shared with
+            // the editor) while the WRAPPER carries our unique key — scoped focus onto the inner
+            // `input` no-ops (it reports focusable=false), the UNSCOPED focus on the wrapper key is
+            // what actually moves caret typing (proven by the find field / Ctrl+F). So: retry a few
+            // polls, unscoped, self-terminating when the field holds it or the editor closes.
+            if let Some((scope, left)) = s.pending_focus.take() {
+                let owned = tx.focused().is_some_and(|f| f == scope || f.ends_with("/input") || f == "input");
+                if !owned && left > 0 && s.editing.is_some() {
+                    tx.focus_when_shown(scope.clone(), false);
+                    s.pending_focus = Some((scope, left - 1));
+                    app::tree_bump(s);
+                    return true;
+                }
+            }
             // Native title only while a project is open (the welcome frame shows its own).
             if s.route == app::Route::Workbench {
                 let title = app::window_title(s);
