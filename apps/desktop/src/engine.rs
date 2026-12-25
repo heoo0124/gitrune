@@ -475,6 +475,89 @@ impl Engine {
         let cancel = ide_core::CancellationToken::new();
         ide_vcs::clone(url, dest, depth, &cancel, on_output).map_err(err)
     }
+
+    // ---- W5 (G7/G8): the commit face — every method named after its src-tauri command -----
+    // (src-tauri/src/commands/vcs.rs). Git mutations run through ide-vcs' `Repo` (AGENTS.md:
+    // the engine owns the index; the shell never shells out to git itself).
+
+    /// Mirrors `vcs_file_at` (vcs.rs:44): a file's text at a revision (`HEAD` = committed
+    /// content; `None` when the path is not in that revision). Read-only (gix).
+    pub fn vcs_file_at(&self, path: &Path, rev: &str) -> EngineResult<Option<String>> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.file_at(path, Some(rev), encoding_rs::UTF_8).map_err(err)
+    }
+
+    /// Mirrors `vcs_config_get` (vcs.rs:531): `git config --get <key>`; `None` when unset.
+    pub fn vcs_config_get(&self, key: &str) -> EngineResult<Option<String>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.config_get(key).map_err(err)
+    }
+
+    /// Mirrors `vcs_stashes` (vcs.rs:197): the repository's stash entries (tab counts).
+    pub fn vcs_stashes(&self) -> EngineResult<Vec<ide_vcs::Stash>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.stashes().map_err(err)
+    }
+
+    /// Mirrors `vcs_log` (vcs.rs:82) for one narrow query shape: the reference reads HEAD's
+    /// message through `vcsLog(root, {branch:"HEAD", skip:0, limit:1, ...})` when Amend is
+    /// ticked (commitStore.ts:164-175). `Ok(None)` on an unborn branch.
+    pub fn vcs_head_message(&self) -> EngineResult<Option<String>> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let query = ide_vcs::LogQuery {
+            branch: Some("HEAD".into()),
+            path: None,
+            author: None,
+            text: None,
+            skip: 0,
+            limit: 1,
+            ..Default::default()
+        };
+        Ok(repo.log(&query).ok().and_then(|v| v.into_iter().next().map(|c| c.message)))
+    }
+
+    /// Mirrors `vcs_commit` (vcs.rs:238) exactly: `(repo, message, options)` — the shell's
+    /// single project maps `repo` to the opened repository (the parameter exists for
+    /// multi-root; NOTE). Returns the new HEAD commit id. Blocking: run off the UI thread.
+    pub fn vcs_commit(&self, message: &str, options: &ide_vcs::CommitOptions) -> EngineResult<String> {
+        self.repo
+            .as_ref()
+            .ok_or_else(|| "no project open".to_string())?
+            .commit_with(message, options, &|_| Ok::<_, ide_core::IdeError>(encoding_rs::UTF_8))
+            .map_err(err)
+    }
+
+    /// Mirrors `vcs_file_at` (vcs.rs:44) for the given repository root: `None` when the
+    /// path is outside the opened repository (the reference routes per root — single-root
+    /// shell, NOTE).
+    pub fn check_file_at(&self, repo_root: &Path, path: &Path, rev: &str) -> EngineResult<Option<String>> {
+        match self.repo.as_ref() {
+            Some(r) if r.root() == repo_root => self.vcs_file_at(path, rev),
+            Some(_) => Ok(None),
+            None => Err("no project open".to_string()),
+        }
+    }
+
+    /// Mirrors `vcs_changelists_load` (vcs.rs:816 → ops/vcs/commands.rs:1264):
+    /// `<project>/.gitrune/changelists.json`, repaired to a sane state (ide-vcs' own loader —
+    /// this shell reads the file through the same crate function, never its own parser).
+    pub fn vcs_changelists_load(&self) -> ide_vcs::ChangelistState {
+        let Some(root) = self.repo.as_ref().map(|r| r.root().to_path_buf()) else {
+            return ide_vcs::ChangelistState::initial();
+        };
+        let file = ide_core::project_dir::path(&root, "changelists.json");
+        ide_vcs::changelists::load(&file)
+    }
+
+    /// Mirrors `vcs_changelists_save` (vcs.rs:822): normalises and writes the blob (atomic
+    /// `.tmp` + rename, ide-vcs). Like the reference command (ops/vcs/commands.rs:1269-1273)
+    /// it first runs `keep_private`: `.gitrune/.gitignore` gets `/shelf/` + `/changelists.json`
+    /// so the per-project state never shows up as an untracked change (ide-vcs' own helper).
+    pub fn vcs_changelists_save(&self, changelists: &ide_vcs::ChangelistState) -> EngineResult<()> {
+        let root = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.root().to_path_buf();
+        let dir = ide_core::project_dir::path(&root, "");
+        let _ = ide_vcs::changelists::ensure_ignored(&dir, &["/shelf/", "/changelists.json"]);
+        let file = ide_core::project_dir::path(&root, "changelists.json");
+        ide_vcs::changelists::save(&file, changelists).map_err(err)
+    }
 }
 
 /// Resolves the shell's config directory: a non-empty `GITRUNE_RECENTS_DIR` wins (tests /

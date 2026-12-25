@@ -38,3 +38,70 @@
 - 偏差申报（详表在 coverage.md Deviations）：closeTab 走源规格 **Ctrl+F4**（非简报的 Ctrl+W；intellij 默认键位里 Ctrl+W=扩展选区）；Ctrl+Shift+S Save All 源键位表无此绑定（菜单动作 file.save/Save All），按简报补 chord；tab 视图只渲染活动 pane（split 的并排布局/W14），故 split 动作改模型+激活新 pane 并可证；保活/多行 Find 字段/装饰染色等 stub 项全部三问登记。
 - 隔离：全程 GITRUNE_RECENTS_DIR=%TEMP%\v5w4\recents；参照 recent.json 未触碰。
 - 架构师独立复验（12:1x）：最终树 cargo test --lib **121/121**；自建 recents 目录双 tap tree-row 打开 README.md → dump 含 tab-strip/editor-tab/code-editor + 标题 "repo – README.md" + 内容渲染（%TEMP%\v5w4lead3\open2.*）；12/13 取证组 PASS，唯一 FAIL=g09 inline-new-file kit 边界（virtual_rows 内 focusable=False），磁盘创建路径由单测覆盖。
+
+## W5 Local Changes + Commit 面板（G7+G8）· 待架构师亲验（2026-12-25，worker 续做；工作区未提交，等 lead commit）
+- 接手状态：前一 worker 上下文耗尽，留下 **未提交但可编译** 树（lead 13:5x cargo check 绿）。新增
+  changes.rs 1635 行（纯模型 +15 测）/commit.rs 3135 行（视图+状态，无自带测）；app.rs/engine.rs/
+  actions/lib/main/icons 已改。基线 `cargo test --lib`：**145 测 = 140 过 / 5 红**（红的全是 W5 新测）。
+  审计报告 = %TEMP%\v5w5b-audit.md。判定：模型/视图层质量高，保留不重写；本 worker 修红 + 补漏 + 取证。
+- 5 红根因（全部实证，非猜测）：
+  1) **autocrlf**（lessons §4.4 同坑二次踩）：w3_repo 裸 `git init`，本机 system core.autocrlf=true
+     → base 提交进 CRLF blob；ide-vcs（gix status）不做 smudge，而 `git -c autocrlf=false status`
+     直接比对 blob → LF 磁盘文件永远"modified"：discard 复原出 `\r\n`（断言 `\n` 红）、
+     status 永不清空（w5no-repo/w5hist 级联红）。修 = 建仓后 `git config core.autocrlf false` 落盘
+     （教训：`-c` 只作用于当条命令；**测试内建仓必须 config 进仓库**）。
+  2) run_commit 把未 trim 的 message 交给 vcs_commit；参照 changeOps.tsx:74 传 `message.trim()`
+     → HEAD 里多存一个换行，amend 比对/`git show` 断言错位。修 = 同参照。
+  3) 测试侧三处次序错：amend 测没先 w5_wait 第一轮提交（陈旧 status）、没把新 untracked 文件
+     Space 纳入（unversioned opt-in, changes.ts:69）、changelist 测试图删 **active** 列表
+     （模型正确拒绝）。均按参照语义修测试。
+- 本 worker 增量（G7/G8 缺口关闭）：
+  * commit.rs：listMenu 尾补 Shelve/Create Patch（CommitView.tsx:241-247）；Rollback 对话框按钮
+    Windows 序 [Rollback][Cancel]（ui/Dialog.tsx orderDialogButtons）；Commit Options 补
+    "Configure" 行内链（CommitOptions.tsx:52-58 → file.settings）；message on_change 清
+    empty_error + check_problems（CommitView.tsx:925-928）；New/Edit Changelist 对话框：
+    name 字段 data-autofocus + **live 校验**（error 实时算、OK 实时禁用、行内文案仅名字非空才显
+    changelistsUi.tsx:52,80-105）；**右键路由修正**：listMenu 只在 GROUP 行（733-738），
+    此前带 changelist 标签的文件行也开列表菜单 → Stage/Unstage 文件菜单不可达（g05c 实锤后修，
+    新测 w5_file_row_under_list_gets_file_menu_not_list_menu）。
+  * 布局真 bug（取证抓出）：commit-actions / commit-bar 的 grow 间隔写了 `grow(1.0).w_full()` →
+    flex basis 100% 把尾部 gear 压成 0 宽（headless rect w=0，鼠标永不可达）。参照
+    .pushButton{flex:0 1 auto;min-width:0}。修 = grow 间隔不带 w_full + push 按钮 .shrink().min_w(0)。
+  * app.rs：tree_init 打开项目即 commit_refresh（refreshNow 语义，Commit 窗口不再开在旧数据上）；
+    stripe Commit 按钮加 changed-files 徽标（g08-1 useBadge；kit 无徽标元语，计数文本角标代，NOTE）；
+    remoteBusy 接线（g08-44：spawn_git 置位 + poll_all 按 git_pending/busy 重算 → Commit and Push…
+    在引擎作业期间 disabled，同参照）。
+  * 测：终树 `cargo test --lib` **151/151**（145 基线 +6：8 状态字母矩阵含 ignored、changelist 删
+    active 拒绝+repair、plan exclude 边角、history 环 21→20 顶旧、edit 清 check_problems、
+    文件行右键路由）。并行跑批一次 w5_amend 红 = **测试助手段流 race**（w5_wait 5s 预算在全量并行下
+    不够，busy 仍 true → 第二次 run_commit 空转）；修 = 15s 预算 + 超时显式 assert。两轮全量 151/151 稳定。
+- 取证 %TEMP%\v5w5\（python 驱动 evidence.py，17 场景 26 断言组，run7 **26/26 全绿**；raw =
+  evidence-run7-final.out + results.json + 每场景 .script/.tree/.png + repos g01..g17 全部
+  autocrlf=false 显式）：
+  * 真 git 状态字节证：g02 Ctrl+Enter 提交后 `git log -1 %s`=subject、`show --name-only` 含
+    README.md+src/main.rs（partial 提交 staged 面）、balloon 精确 "2 files committed: evidence: first commit"；
+  * amend 证：rev-list --count 2→2、rev-parse HEAD 变、cat-file parent=1、subject 追加 " amended"；
+  * stage/unstage 证：porcelain `A  newdir/fresh.rs` → 菜单 Unstage 后 `?? `，磁盘字节不变（g05）；
+  * discard 证：回滚后磁盘字节 == HEAD 版本 b"fn main() {}\n" + 行消失 + "Rolled back 1 file"（g06）；
+  * changelists.json 落盘证：repo/.gitrune/changelists.json 含 "Feature A" + 嵌套 .gitignore 写入，
+    blob 本身被忽略不出现在树里（g07/07b，与参照 keep_private 相同）；
+  * 历史环证：两次提交后 history 菜单 ['two','one'] + commit-panel.json 持久（g08）；
+  * 空态/文案证：'No local changes' 两树 + 'No changes to preview'（g10）、删除确认
+    "Delete '中文文件.txt'? Items are moved to the Trash." 双行原文（g14b，unicode 名渲染+菜单可达）、
+    空 message 时 "Specify commit message" + 按钮仍 enabled + 不产生 commit（g03）；
+  * 视图证：树行 a11y 'checked/mixed/unchecked'（row_aria；kit 无 aria-checked setter，
+    dump 'checked' 属性不出现 —— 见坑①），vcs 色 #b1d7ffff（=--vcs-modified 经 sRGB，同 W3 口径），
+    partial 徽章、8 钮 toolbar、View Options/Commit Options 全 13 节点、Local tab 零 checkbox、
+    Ctrl+K 开窗+消息框焦点（focused=["input"]）。
+- 新增 rune 坑（§5 素材）：① **--script 键名表无 "Space"**：空格必须 `"name": " "`（单字符→
+  Key::Text）；未知名直接 rc=2 "unknown key"。② **grow 间隔禁 w_full**（见上，0 宽不可达静默 bug，
+  rect 里才能看出来）。③ 双树同 key 冲突：commit 窗与 Git 窗同屏时 `commit-row-N` 撞 key
+  （tap 命中第一个）；本轮只把工具条按钮分了 local-* 前缀，行 key 的全局唯一化记遗留①。
+  ④ 对话框 TextInput `.autofocus()` 在 headless 首帧不抢旧焦点 → 取证一律显式 focus_key 再 type。
+- 遗留/申报（详表 %TEMP%\v5w5\coverage.md：G7 47 项 + G8 60 项 present/stub/absent + 三问）：
+  modal Commit 对话框 absent（引擎默认 nonModal=true，workflow_settings.rs:123 vs 前端 false——
+  偏差在 commit.rs 头注释申报）；diff 查看器=W6、shelve/patch=W8、log tab=W9、push dialog=W12、
+  插件位/多根 repo 行/行拖拽/右缘标尺=W14/W15/W17 各归其位；Accept Yours/Theirs 等 W7 stub 文案。
+- 隔离：全程 GITRUNE_RECENTS_DIR=%TEMP%\v5w5\recents-*；参照 recent.json 未触碰。
+- 提交：未提交（纪律：worker 不 commit）；git status 见交报告。
+- 架构师独立复验（15:5x）：最终树 `cargo test --lib` **151 passed / 0 failed** 原样；自建 recents 探针（repo-g01 + --script Ctrl+K）rc=0，dump 焦点路径 `…/tw-commit-body/commit-split/commit-left/commit-message-col/commit-message/input` + 行键 commit-row-0..3 + stripe-badge=5 + 面板整图（%TEMP%\v5w5lead\ck.*）。nonModal 偏差知悉，modal 口径并入 W15 终账复核。

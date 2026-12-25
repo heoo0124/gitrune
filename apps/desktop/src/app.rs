@@ -22,6 +22,7 @@
 //! `recent-row-<i>-menu` / `recent-menu-<i>-<action>`, groups `recent-group-<i>[-menu]`.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rune::{
@@ -33,6 +34,7 @@ use rune_kit::{
 };
 
 use crate::actions;
+use crate::commit;
 use crate::editor;
 use crate::engine::Engine;
 use crate::fileicons;
@@ -320,6 +322,21 @@ pub struct App {
     /// freshly-mounted field on the NEXT polls until the menu's hand-back has landed).
     /// (scope key, retries left).
     pub pending_focus: Option<(String, u8)>,
+
+    // ---- W5: commit toolwindow + local changes (gaps G7/G8) ----------------
+    // W5: the commit interface state (the reference's `useCommit` + `useChangelists` stores;
+    // one panel drives both the Commit window and the Git window's Local Changes tab).
+    pub commit_panel: commit::Panel,
+    /// Commit job outcome slot: (success-balloon title, engine result) — the exact balloon
+    /// text travels with the outcome because runOp formats it from the plan (changeOps.tsx).
+    pub commit_inbox: Arc<Mutex<Option<(String, Result<(), String>)>>>,
+    /// Outstanding engine jobs (git_inbox + commit_inbox): bumped on spawn, drained on
+    /// adopt — the tests (and any "is idle?" question) read it instead of guessing from the
+    /// inbox, which is only filled when a thread FINISHES.
+    pub git_pending: Arc<AtomicUsize>,
+    /// `remoteBusy` (store.ts in-progress remote title): any running engine job disables
+    /// Commit and Push… (CommitView.tsx:1108).
+    pub commit_remote_busy: bool,
 }
 
 /// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
@@ -482,6 +499,12 @@ impl App {
             indent: (4, false),
             preview_key: None,
             pending_focus: None,
+            // W5: view toggles + history load from the shell's own blob (commitStore's
+            // localStorage equivalent; lessons §4.13 keeps it out of the reference dir).
+            commit_panel: commit::load_state(&engine_dir_probe),
+            commit_inbox: Arc::new(Mutex::new(None)),
+            git_pending: Arc::new(AtomicUsize::new(0)),
+            commit_remote_busy: false,
         }
     }
 }
@@ -1020,6 +1043,10 @@ pub fn tree_init(s: &mut App) {
     // initialExpanded (store.ts:318-332): the persisted set, else the root expanded.
     s.expanded = read_tree_expanded(s, &root).unwrap_or_else(|| vec![root.clone()]);
     tree_load_visible(s, false);
+    // W5: the commit interface reads the SAME fresh snapshot (refreshNow on project open):
+    // status + changelist sync + row caches, so the Commit window never starts stale
+    // (analogous to W4's open_project -> doc mirror init here).
+    commit::commit_refresh(s);
     tree_bump(s);
 }
 
@@ -1836,6 +1863,21 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.gear_menu.close();
             s.group_menu.close();
             s.clone.open = false;
+            // W5: a new project starts the commit interface clean (the reference's
+            // commitStore root-switch effect, commitStore.ts:274-290: message/amend/checks/
+            // selection reset; the per-root history + toggles live in the shell's blob).
+            let keep = std::mem::take(&mut s.commit_panel);
+            s.commit_panel = commit::Panel::new();
+            s.commit_panel.history = keep.history;
+            s.commit_panel.group_by_dir = keep.group_by_dir;
+            s.commit_panel.group_by_staging = keep.group_by_staging;
+            s.commit_panel.diff_preview = keep.diff_preview;
+            s.commit_panel.commit_diff_preview = keep.commit_diff_preview;
+            s.commit_panel.sign_off = keep.sign_off;
+            s.commit_panel.run_hooks = keep.run_hooks;
+            s.commit_panel.author = keep.author;
+            s.commit_panel.git_tab = keep.git_tab;
+            s.commit_panel.tab = keep.tab;
         }
         Err(e) => s.status_message = e,
     }
@@ -2098,6 +2140,13 @@ pub fn spawn_git(
     let progress = Arc::clone(&s.git_progress);
     let dir = s.engine.config_dir().to_path_buf();
     let root = s.root_path.clone();
+    // Outstanding-job counter: tests/poll check IDLE through this (the inbox only fills
+    // when the thread FINISHES, so "empty" never proves "not running").
+    s.git_pending.fetch_add(1, Ordering::SeqCst);
+    // G8-44 parity: an outstanding engine job IS `remoteBusy` for the commit button row
+    // (store.ts in-progress title; CommitView.tsx:1108 disables Commit and Push… on it).
+    s.commit_remote_busy = true;
+    let pending = Arc::clone(&s.git_pending);
     if let Ok(mut g) = progress.lock() {
         *g = format!("{label}…");
     }
@@ -2118,6 +2167,7 @@ pub fn spawn_git(
         if let Ok(mut g) = inbox.lock() {
             *g = Some((label, result));
         }
+        pending.fetch_sub(1, Ordering::SeqCst);
     });
 }
 
@@ -2141,8 +2191,15 @@ pub fn git_poll(s: &mut App) -> bool {
         return dirty;
     };
     s.git_progress_shown.clear();
+    // W5: a finished job may carry an EXACT reference balloon text (runOp `success`,
+    // ops.ts:80-84); Some("") means "no balloon" (Stage/Unstage log rows have none, g07).
+    let notice = s.commit_panel.pending_notice.take();
     match result {
-        Ok(()) => s.toast = Some(format!("{label} finished")),
+        Ok(()) => match notice {
+            Some(text) if !text.is_empty() => s.toast = Some(text),
+            Some(_) => {}
+            None => s.toast = Some(format!("{label} finished")),
+        },
         Err(e) => s.toast = Some(format!("{label} failed: {e}")),
     }
     // HEAD/branches may have moved: refresh what the chrome shows (g03-11 widget + popup list).
@@ -2156,7 +2213,21 @@ pub fn git_poll(s: &mut App) -> bool {
 /// W2/W3 poll entry: git jobs, the clone worker, the finished file-op reload and the tree
 /// row caches, from `AppSpec::poll`.
 pub fn poll_all(s: &mut App) -> bool {
-    let mut dirty = git_poll(s) || clone_poll(s);
+    let mut dirty = git_poll(s) || clone_poll(s) || commit::commit_poll(s);
+    // G8-44: remoteBusy = an outstanding engine job (recomputed from the authoritative counter
+    // so a finished thread clears it; the spawn arm sets it true immediately).
+    let busy = s.git_pending.load(Ordering::SeqCst) > 0 || s.commit_panel.busy;
+    if busy != s.commit_remote_busy {
+        s.commit_remote_busy = busy;
+        dirty = true;
+    }
+    // W5: the committed message may have arrived from a template-less commit; a fresh
+    // status needs a re-render the first time the commit window is shown after disk jobs.
+    if s.tw.is_visible("commit") || (s.tw.is_visible("git") && s.commit_panel.git_tab == "changes") {
+        if commit::refresh_caches(s) {
+            dirty = true;
+        }
+    }
     // W4: the find bar's live query (FindBar.tsx:387-405 — typing re-runs the search and a QUERY
     // change moves the caret to the nearest match; the field edits state without a re-render hook,
     // so the poll is the sync point; the reference re-renders per React state change).
@@ -2172,7 +2243,9 @@ pub fn poll_all(s: &mut App) -> bool {
         for d in s.listings.keys().cloned().collect::<Vec<_>>() {
             read_dir(s, &d);
         }
-        s.vcs_status = s.engine.vcs_status().unwrap_or_default();
+        // W5: the commit tree consumes the same snapshot — refresh the panel (status +
+        // changelist sync), which also updates s.vcs_status for the project tree colours.
+        commit::commit_refresh(s);
         dirty = true;
     }
     if tree_refresh_caches(s) {
@@ -2346,6 +2419,17 @@ pub fn create_branch(s: &mut App, name: &str) {
 /// Menu rows, the branch popup and the chord handler all come here, matching the reference's
 /// single `executeAction` funnel.
 pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
+    // W5 (G7/G8): ids that ONLY exist on the commit screen resolve against the panel
+    // (vcs.commit = show + focus the message, openCommit's non-modal arm, commitUi.ts:29-32);
+    // the shared ids (rollback / Add to VCS / Show Diff) prefer the panel while the change
+    // tree owns a selection ("targets = tree selection when the change tree is focused",
+    // g07-3 note), otherwise the project tree's dispatcher answers (W3 behaviour preserved).
+    let shared = matches!(id, "vcs.rollback" | "vcs.addToVcs" | "vcs.showDiff");
+    if commit::commit_only(id) || id == "vcs.commit" || (shared && !s.commit_panel.selected.is_empty()) {
+        if commit::commit_dispatch(s, id, tx) {
+            return;
+        }
+    }
     // W3 (G4): the project-view ids run against the tree state first (executeAction reaches
     // every feature through one funnel, src/platform/actions.ts).
     if menu::tree_dispatch(s, id, tx) {
@@ -2354,6 +2438,11 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
     // W4 (G5/G6): the editor / find / save ids run against the tab model first.
     if id.starts_with("editor.") || id.starts_with("find.") || id == "file.save" {
         dispatch_editor(s, id, tx);
+        return;
+    }
+    // W5: the remaining shared ids with no tree selection fall back to the panel (e.g. the
+    // Git-menu Rollback… row while the commit pane was never used).
+    if shared && commit::commit_dispatch(s, id, tx) {
         return;
     }
     let Some(tw) = model::tool_window(id.strip_prefix("toolwindow.").unwrap_or("")) else {
@@ -2466,6 +2555,19 @@ pub fn close_project(s: &mut App) {
     s.toolbar_menu.close();
     s.menu_open = None;
     s.menu_expanded = false;
+    // W5: the commit interface resets with the project (the reference's root-switch effect,
+    // commitStore.ts:274-290); the persisted toggles/history stay in the shell's blob.
+    let keep = std::mem::take(&mut s.commit_panel);
+    s.commit_panel = commit::Panel::new();
+    s.commit_panel.history = keep.history;
+    s.commit_panel.group_by_dir = keep.group_by_dir;
+    s.commit_panel.group_by_staging = keep.group_by_staging;
+    s.commit_panel.diff_preview = keep.diff_preview;
+    s.commit_panel.commit_diff_preview = keep.commit_diff_preview;
+    s.commit_panel.sign_off = keep.sign_off;
+    s.commit_panel.run_hooks = keep.run_hooks;
+    s.commit_panel.author = keep.author;
+    s.commit_remote_busy = false;
     refresh_welcome(s);
 }
 
@@ -4379,6 +4481,38 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
                 s.delete_dialog = None;
                 return true;
             }
+            // W5: the commit dialogs (Rollback / changelist / move / delete confirms) close
+            // on Escape like the reference's Dialog (dialogs.tsx Escape → onClose).
+            if s.commit_panel.rollback.is_some() {
+                s.commit_panel.rollback = None;
+                s.commit_panel.rev += 1;
+                return true;
+            }
+            if s.commit_panel.cl_prompt.is_some() {
+                s.commit_panel.cl_prompt = None;
+                s.commit_panel.rev += 1;
+                return true;
+            }
+            if s.commit_panel.move_dialog.is_some() {
+                s.commit_panel.move_dialog = None;
+                s.commit_panel.rev += 1;
+                return true;
+            }
+            if s.commit_panel.delete_list.is_some() {
+                s.commit_panel.delete_list = None;
+                s.commit_panel.rev += 1;
+                return true;
+            }
+            if s.commit_panel.delete_files.is_some() {
+                s.commit_panel.delete_files = None;
+                s.commit_panel.rev += 1;
+                return true;
+            }
+            if s.commit_panel.options_open {
+                s.commit_panel.options_open = false;
+                s.commit_panel.rev += 1;
+                return true;
+            }
             return false;
         }
         _ => {}
@@ -4397,6 +4531,40 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
     }
     if ev.is_command('k') && m.shift && !m.alt {
         dispatch(s, "vcs.push", tx);
+        return true;
+    }
+    if (ev.is_command('k') || (matches!(&ev.key, Key::Text(t) if t == "k" || t == "K") && (m.cmd || m.ctrl))) && m.alt && !m.shift {
+        dispatch(s, "vcs.commitAndPush", tx); // ⌃⌥K, keymap:293
+        return true;
+    }
+    // ---- W5 chords (intellij-windows.ts:291-299) ----
+    // Alt+Shift+M = vcs.changelist.move must be tested BEFORE the Ctrl+Alt+M arm below
+    // (rune reports Alt+Shift+M as Text("m")+alt+shift, Ctrl+Alt+M as Command/Text with ctrl).
+    if m.alt && m.shift && !m.ctrl && matches!(&ev.key, Key::Text(t) if t == "m" || t == "M") {
+        dispatch(s, "vcs.changelist.move", tx);
+        return true;
+    }
+    if (ev.is_command('m') || matches!(&ev.key, Key::Text(t) if t == "m" || t == "M")) && m.alt && !m.shift {
+        dispatch(s, "vcs.toggleAmend", tx); // ⌥M / ⌃⌥M (intellij-windows.ts:294)
+        return true;
+    }
+    if ev.is_command('m') && !m.alt && !m.shift {
+        dispatch(s, "vcs.showMessageHistory", tx); // ⌃M, keymap:295
+        return true;
+    }
+    if (ev.is_command('z') || matches!(&ev.key, Key::Text(t) if t == "z" || t == "Z")) && m.alt && m.ctrl && !m.shift {
+        dispatch(s, "vcs.rollback", tx); // ⌃⌥Z, keymap:297
+        return true;
+    }
+    if (ev.is_command('a') || matches!(&ev.key, Key::Text(t) if t == "a" || t == "A")) && m.alt && m.ctrl && !m.shift {
+        dispatch(s, "vcs.addToVcs", tx); // ⌃⌥A, keymap:298
+        return true;
+    }
+    // Ctrl+D = vcs.showDiff (keymap:299) with keyWhen "!editorTextFocus" (actions.tsx:337):
+    // skipped while the code editor holds focus (where Ctrl+D would be code.duplicateLine,
+    // keymap:~605, unimplemented here).
+    if ev.is_command('d') && !m.alt && !m.shift && !tx.focused().is_some_and(|f| f.contains("code-editor")) {
+        dispatch(s, "vcs.showDiff", tx);
         return true;
     }
     if ev.is_command('n') && m.alt && !m.shift {
@@ -5241,6 +5409,16 @@ fn stripe_button(s: &App, tw: &'static model::ToolWindowSpec) -> El {
         Some(sc) => format!("{} {}", tw.title, sc),
         None => tw.title.to_string(),
     };
+    // G8-1: the Commit window's badge = number of changed files (index.ts useBadge ->
+    // status.length). The kit stripe button has no badge primitive; a tiny count node rides
+    // over the glyph's bottom-right instead (NOTE in coverage: same information, box differs).
+    let badge: Option<String> = match tw.id {
+        "commit" => {
+            let n = s.commit_panel.status.len();
+            (n > 0).then(|| n.to_string())
+        }
+        _ => None,
+    };
     row()
         .key(format!("stripe-button-{}", tw.id))
         .role("button")
@@ -5256,6 +5434,13 @@ fn stripe_button(s: &App, tw: &'static model::ToolWindowSpec) -> El {
         .center()
         .a11y_selected(pressed)
         .child(glyph(icon, 20.0).color(if pressed { t.fg_strong } else { t.fg_muted }))
+        .children(badge.map(|b| {
+            text(b.clone())
+                .key(format!("stripe-badge-{}", tw.id))
+                .color(t.fg_strong)
+                .absolute(12.0, 12.0)
+                .label(b)
+        }))
         .hover(t.bg_toolbar_hover)
         .on_press(move |a: &mut App, tx: &mut rune::Tx| {
             // Stripe click = plain toggle (g02-65).
@@ -5388,7 +5573,7 @@ fn tool_window_section(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El {
         .radius(model::toolwindows::ISLAND_RADIUS)
         .fill(t.bg_island)
         .child(header)
-        .child(tool_window_body(s, k, tw.id))
+        .child(tool_window_body(s, k, tw.id, layer))
 }
 
 /// Header corner actions (g02-58): ⋮ Options + − Hide. The reference fades them in on hover;
@@ -5538,9 +5723,9 @@ pub fn move_tool_window(s: &mut App, id: &str, slot: &str) {
     }
 }
 
-/// Bodies: project = the depth-1 tree from W1 (now inside its tool window); commit/git/
-/// notifications arrive in later slices and say so (honest placeholders + keys).
-fn tool_window_body(s: &App, k: &Kit, id: &str) -> El {
+/// Bodies: project = the W3 tree pane; commit/git = the W5 panels (G7/G8); notifications
+/// stays a placeholder (W19).
+fn tool_window_body(s: &App, k: &Kit, id: &str, layer: &mut Vec<El>) -> El {
     let t = theme::tokens();
     let body = |label: &str| {
         col()
@@ -5591,15 +5776,25 @@ fn tool_window_body(s: &App, k: &Kit, id: &str) -> El {
             }
             tree
         }
-        "commit" => body("Commit").child(
-            text("The commit form arrives with W8")
-                .key("tw-commit-placeholder")
-                .font(k.ty.ui)
-                .color(t.fg_muted)
-                .pt(12.0),
-        ),
-        "git" => body("Git")
-            .child(text("Git log arrives with W9").key("tw-git-placeholder").font(k.ty.ui).color(t.fg_muted).pt(12.0)),
+        "commit" => col()
+            .key("tw-commit-body")
+            .role("region")
+            .label("Commit")
+            .grow(1.0)
+            .min_h(0.0)
+            .w_full()
+            .gap(0.0)
+            // Content tabs replace the tool-window title (CommitTabs, g08 [tabs]).
+            .child(commit::commit_tabs(s, k))
+            .child(commit::commit_body(s, k, layer)),
+        "git" => col()
+            .key("tw-git-body")
+            .role("region")
+            .label("Git")
+            .grow(1.0)
+            .min_h(0.0)
+            .w_full()
+            .child(commit::git_body(s, k, layer)),
         "notifications" => body("Notifications").child(
             text("Notifications arrive with W19")
                 .key("tw-notifications-placeholder")
@@ -7084,6 +7279,22 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
     if let Some(card) = goto_card(s, k) {
         col_el = col_el.child(card);
     }
+    // W5 dialogs over the workbench (Rollback Changes / changelist prompts / delete confirms).
+    if let Some(card) = commit::rollback_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = commit::changelist_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = commit::move_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = commit::delete_list_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = commit::delete_files_card(s, k) {
+        col_el = col_el.child(card);
+    }
     // Customize Main Toolbar context menu on the bar (g02-21 right-click, g03-28 context menu).
     col_el
 }
@@ -7443,7 +7654,7 @@ mod tests {
         std::fs::create_dir_all(&recents).unwrap();
         std::fs::create_dir_all(repo.join("src/nested/deep")).unwrap();
         std::fs::create_dir_all(repo.join("target/out")).unwrap();
-        std::fs::write(repo.join(".gitignore"), "target/\n").unwrap();
+        std::fs::write(repo.join(".gitignore"), "target/\n.gitrune/\n").unwrap();
         std::fs::write(repo.join("src/main.rs"), "fn main() {}\n").unwrap();
         std::fs::write(repo.join("src/nested/keep.rs"), "pub struct K;\n").unwrap();
         std::fs::write(repo.join("src/nested/deep/old.rs"), "// old\n").unwrap();
@@ -7460,6 +7671,11 @@ mod tests {
             assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
         };
         git(&["init", "-q", "-b", "main"]);
+        // W5 fix (5 red tests): `-c` flags only steer THIS process — the repo itself must
+        // record core.autocrlf=false, else this machine's SYSTEM autocrlf=true (lessons §4.4)
+        // makes ide-vcs' checkout/discard smudge LF blobs to CRLF on disk and gix status then
+        // reports the LF fixture file as perpetually modified.
+        git(&["config", "core.autocrlf", "false"]);
         git(&["add", ".gitignore", "src/main.rs", "src/nested/keep.rs", "src/nested/deep/old.rs"]);
         git(&["commit", "-q", "-m", "base"]);
         // Modified: rewrite a tracked file; untracked.txt stays out of the index.
@@ -7755,8 +7971,7 @@ mod tests {
     }
 
     #[test]
-    fn w4_open_creates_tab_and_mirrors_doc() {
-        let (_t, mut app, repo) = w3_repo("w4open");
+    fn w4_open_creates_tab_and_mirrors_doc() {        let (_t, mut app, repo) = w3_repo("w4open");
         let p = main_rs(&app);
         open_editor(&mut app, &p, false, true);
         // The tab strip + the doc mirror + the title-bar hook all follow.
@@ -7944,5 +8159,350 @@ mod tests {
         assert_eq!(pane.tabs.len(), 1, "the second preview replaced the first");
         assert_eq!(pane.tabs[0].input.key, b);
         assert!(pane.tabs[0].preview, "still the italic preview");
+    }
+
+    // -----------------------------------------------------------------------
+    // W5 (G7/G8): the commit interface over a REAL repo — status groups, stage/unstage
+    // roundtrips, discard bytes, the commit pipeline (git log proofs), changelist blobs.
+    // -----------------------------------------------------------------------
+
+    /// Drains engine jobs: waits for the outstanding counter to hit zero (the inboxes only
+    /// fill when threads FINISH, and a job writes its inbox entry BEFORE decrementing, so
+    /// `pending == 0` proves every outcome is adoptable), then adopts like the poll does.
+    /// Budget 15 s (the full suite runs ~40 real-git tests in parallel; 5 s flaked once).
+    /// A still-running job at the deadline fails the NEXT assertion loudly (and `busy`
+    /// would make run_commit a no-op — so surface it here instead).
+    fn w5_wait(s: &mut App) {
+        let mut idle = false;
+        for _ in 0..750 {
+            if s.git_pending.load(Ordering::SeqCst) == 0 {
+                idle = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(idle, "engine jobs still outstanding after 15s (commit would be blocked by busy)");
+        while git_poll(s) || commit::commit_poll(s) {}
+        // Adopt like poll_all does after a finished job (disk/index moved).
+        if s.tree_rev_pending {
+            s.tree_rev_pending = false;
+            tree_refresh_caches(s);
+        }
+        commit::commit_refresh(s);
+        commit::refresh_caches(s);
+    }
+
+    fn git_in(repo: &Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com"])
+            .args(args)
+            .output()
+            .expect("git spawns");
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    #[test]
+    fn w5_refresh_groups_and_selection_preview() {
+        let (_t, mut app, _repo) = w3_repo("w5refresh");
+        commit::commit_refresh(&mut app);
+        commit::refresh_caches(&mut app);
+        let roots = commit::roots_for(&app);
+        let keys: Vec<&str> = roots.iter().map(|n| n.key.as_str()).collect();
+        // With the changelist state loaded (default list present), "Changes" renders as its
+        // list group (changes.ts:268-290; the group key is group:cl:default, label "Changes").
+        assert_eq!(keys, vec!["group:cl:default", "group:unversioned"]);
+        assert_eq!(roots[0].label, "Changes");
+        // The default inclusion: changes-group files count, unversioned are opt-in.
+        assert_eq!(commit::included_count(&app), 1);
+        // Selecting the untracked file does NOT include it (Space is needed, commit mode).
+        let key = format!("unversioned:{}", format!("{}/untracked.txt", app.root_path));
+        commit::select(&mut app, &key, false);
+        assert_eq!(commit::included_count(&app), 1);
+        assert_eq!(app.commit_panel.preview_path.as_deref(), Some(format!("{}/untracked.txt", app.root_path).as_str()));
+        // Space in the commit panel toggles it in (g08 [keyboard]).
+        commit::toggle_inclusion(&mut app, &[key.clone()]);
+        assert_eq!(commit::included_count(&app), 2);
+        // ...and out again (all -> none, L605).
+        commit::toggle_inclusion(&mut app, &[key]);
+        assert_eq!(commit::included_count(&app), 1);
+    }
+
+    #[test]
+    fn w5_stage_unstage_roundtrip_verifies_index() {
+        let (_t, mut app, repo) = w3_repo("w5stage");
+        commit::commit_refresh(&mut app);
+        let untracked = format!("{}/untracked.txt", app.root_path);
+        // vcs_stage on the untracked file (g07 row: staged = index, ide-vcs semantics).
+        commit::stage(&mut app, vec![PathBuf::from(untracked.replace('/', "\\"))]);
+        w5_wait(&mut app);
+        // The index holds A untracked.txt (byte proof via git status --porcelain).
+        let porcelain = git_in(&repo, &["status", "--porcelain"]);
+        assert!(porcelain.lines().any(|l| l.starts_with("A ") && l.ends_with("untracked.txt")), "{porcelain}");
+        // ...and the panel now reports it as an ADDED change (green, included by default).
+        let st = app.commit_panel.status.iter().find(|f| f.rel_path == "untracked.txt").unwrap().clone();
+        assert_eq!(st.staged, Some(ide_vcs::ChangeKind::Added));
+        let _ = st;
+        // Unstage returns it to ?? (untracked) with the same disk bytes.
+        commit::unstage(&mut app, vec![PathBuf::from(untracked.replace('/', "\\"))]);
+        w5_wait(&mut app);
+        let porcelain = git_in(&repo, &["status", "--porcelain"]);
+        assert!(porcelain.lines().any(|l| l.starts_with("?? ") && l.ends_with("untracked.txt")), "{porcelain}");
+        assert_eq!(std::fs::read(repo.join("untracked.txt")).unwrap(), b"fresh\n", "disk untouched");
+    }
+
+    #[test]
+    fn w5_discard_confirm_restores_disk_bytes() {
+        let (_t, mut app, repo) = w3_repo("w5discard");
+        commit::commit_refresh(&mut app);
+        commit::refresh_caches(&mut app);
+        let before = std::fs::read(repo.join("src/main.rs")).unwrap();
+        assert_eq!(before, b"fn main() { changed() }\n", "fixture is an uncommitted edit");
+        // Rollback over the selection (change tree row) arms the dialog first (g07 dialog row).
+        let key = format!("changes:{}", format!("{}/src/main.rs", app.root_path));
+        commit::select(&mut app, &key, false);
+        commit::commit_dispatch(&mut app, "vcs.rollback", &mut Mock2);
+        assert!(app.commit_panel.rollback.is_some(), "the dialog opens before any write");
+        let dlg = app.commit_panel.rollback.as_ref().unwrap();
+        assert_eq!(dlg.selected.len(), 1);
+        // exact body text (changeOps.tsx:244-246):
+        let body = crate::changes::rollback_message(1, 1);
+        assert!(body.starts_with("1 of 1 file will be reverted to their last committed state."));
+        // Rollback: unstage (nothing staged) + vcs_discard restores HEAD content.
+        commit::rollback_run(&mut app);
+        w5_wait(&mut app);
+        let after = std::fs::read(repo.join("src/main.rs")).unwrap();
+        assert_eq!(after, b"fn main() {}\n", "disk bytes restored to the committed state");
+        // The panel now shows no changes for that file + the balloon text ran.
+        assert!(app.commit_panel.status.iter().all(|f| f.rel_path != "src/main.rs"));
+        assert_eq!(app.toast.as_deref(), Some("Rolled back 1 file"));
+    }
+
+    /// A second UiOps for dispatch tests (no clipboard assertions needed here).
+    struct Mock2;
+    impl UiOps for Mock2 {
+        fn quit(&mut self) {}
+        fn pick_folder(&mut self, _title: &str, _default: Option<PathBuf>, _on_pick: FolderPick) {}
+    }
+
+    #[test]
+    fn w5_commit_creates_real_git_commit_and_notifies() {
+        let (_t, mut app, repo) = w3_repo("w5commit");
+        commit::commit_refresh(&mut app);
+        commit::refresh_caches(&mut app);
+        // Include the untracked file too (Space, commit mode).
+        let untracked_key = format!("unversioned:{}", format!("{}/untracked.txt", app.root_path));
+        commit::toggle_inclusion(&mut app, &[untracked_key]);
+        assert_eq!(commit::included_count(&app), 2);
+        app.commit_panel.message = TextEdit::new("proof: first commit\n\nbody line");
+        let (options, included) = commit::build_options(&app);
+        assert_eq!(included, 2);
+        assert!(options.stage.iter().any(|p| p.to_string_lossy().replace('\\', "/").ends_with("untracked.txt")));
+        commit::run_commit(&mut app, false);
+        assert!(app.commit_panel.busy, "the button row flips to busy while git runs");
+        w5_wait(&mut app);
+        // git log byte-proof: one new commit with the subject.
+        let subject = git_in(&repo, &["log", "-1", "--format=%s"]);
+        assert_eq!(subject, "proof: first commit");
+        let files = git_in(&repo, &["show", "--name-only", "--format=", "HEAD"]);
+        assert!(files.contains("src/main.rs") && files.contains("untracked.txt"), "{files}");
+        // the balloon text is the reference's exact format (changeOps.tsx:84-104).
+        assert_eq!(app.toast.as_deref(), Some("2 files committed: proof: first commit"));
+        // post-commit state (g08 [behaviour] 53): tree cleared, message STAYS (default
+        // clearInitialMessage=false), history holds it, amend reset.
+        assert_eq!(commit::included_count(&app), 0);
+        assert_eq!(app.commit_panel.message.text, "proof: first commit\n\nbody line");
+        assert_eq!(app.commit_panel.history.len(), 1);
+        assert_eq!(app.commit_panel.history[0], "proof: first commit\n\nbody line");
+        assert!(!app.commit_panel.amend);
+        assert!(app.commit_panel.status.iter().all(|f| !f.rel_path.starts_with("src/main.rs")));
+    }
+
+    #[test]
+    fn w5_amend_variant_rewrites_head() {
+        let (_t, mut app, repo) = w3_repo("w5amend");
+        commit::commit_refresh(&mut app);
+        app.commit_panel.message = TextEdit::new("base edit");
+        commit::run_commit(&mut app, false);
+        w5_wait(&mut app);
+        assert_eq!(git_in(&repo, &["rev-list", "--count", "HEAD"]), "2"); // base + ours
+        // New change, then tick Amend: the HEAD message replaces the draft, the draft goes
+        // to history (commitStore.ts:149-184).
+        std::fs::write(repo.join("extra.txt"), "extra\n").unwrap();
+        commit::commit_refresh(&mut app);
+        commit::refresh_caches(&mut app);
+        // Unversioned files are OPT-IN (changes.ts:69): include extra.txt with the Space
+        // toggle before amending, else the amend commits nothing new.
+        let ek = format!("unversioned:{}/extra.txt", app.root_path);
+        commit::select(&mut app, &ek, false);
+        commit::toggle_inclusion(&mut app, &[ek]);
+        app.commit_panel.message = TextEdit::new("draft message");
+        let on = !app.commit_panel.amend;
+        commit::set_amend(&mut app, on);
+        assert_eq!(app.commit_panel.message.text, "base edit", "amend swapped HEAD's message in");
+        assert_eq!(app.commit_panel.history.first().map(String::as_str), Some("draft message"), "draft saved to history");
+        commit::run_commit(&mut app, false);
+        w5_wait(&mut app);
+        // amend proof: the commit COUNT stays 2 (HEAD rewritten, not added), message kept,
+        // and HEAD's tree diff now also carries extra.txt (the amend commit = old tree + the
+        // newly included file, so the main.rs change from the original commit rides along).
+        assert_eq!(git_in(&repo, &["rev-list", "--count", "HEAD"]), "2");
+        assert_eq!(git_in(&repo, &["log", "-1", "--format=%s"]), "base edit");
+        let files = git_in(&repo, &["show", "--name-only", "--format=", "HEAD"]);
+        assert!(files.contains("extra.txt") && files.contains("src/main.rs"), "{files}");
+        assert_eq!(app.toast.as_deref(), Some("1 file amended: base edit"));
+        // Unchecking amend restores the untouched draft (commitStore.ts:156-160).
+        commit::set_amend(&mut app, false);
+        assert_eq!(app.commit_panel.message.text, "base edit", "message was edited by commit-poll; kept");
+        assert!(!app.commit_panel.amend);
+    }
+
+    #[test]
+    fn w5_changelist_new_move_persist_blob() {
+        let (_t, mut app, repo) = w3_repo("w5clist");
+        commit::commit_refresh(&mut app);
+        // New Changelist… via the panel; OK runs addList + save (vcs_changelists_save).
+        commit::open_new_changelist(&mut app, Vec::new());
+        app.commit_panel.cl_prompt.as_mut().unwrap().name = TextEdit::new("Feature");
+        app.commit_panel.cl_prompt.as_mut().unwrap().comment = TextEdit::new("do it");
+        commit::cl_prompt_run(&mut app);
+        assert_eq!(app.commit_panel.lists.lists.len(), 2);
+        let blob_path = repo.join(".gitrune").join("changelists.json");
+        let blob = std::fs::read_to_string(&blob_path).unwrap();
+        assert!(blob.contains("\"Feature\"") && blob.contains("do it"), "{blob}");
+        // Move the modified file into it: group flips + assignment persists (g07/g08 rows).
+        let id = app.commit_panel.lists.lists[1].id.clone();
+        let main_path = format!("{}/src/main.rs", app.root_path.clone());
+        commit::open_move_dialog(&mut app, vec![main_path]);
+        app.commit_panel.move_dialog.as_mut().unwrap().target = id.clone();
+        commit::move_run(&mut app);
+        let blob = std::fs::read_to_string(&blob_path).unwrap();
+        assert!(blob.contains("src/main.rs") && blob.contains(&id), "{blob}");
+        commit::commit_refresh(&mut app); // sync + reload, like refreshNow would
+        let roots = commit::roots_for(&app);
+        let keys: Vec<&str> = roots.iter().map(|n| n.key.as_str()).collect();
+        assert_eq!(keys, vec!["group:cl:default", &format!("group:cl:{id}"), "group:unversioned"]);
+        // Only the ACTIVE list's changes count by default (changelists.ts:113): Feature is
+        // not active, main.rs sits there -> included 0 (untracked.txt is opt-in anyway).
+        assert_eq!(commit::included_count(&app), 0);
+        // Set Active makes it committable again.
+        commit::set_active_changelist(&mut app, &id);
+        let included = commit::included_count(&app);
+        assert!(included >= 1, "the active list's change counts again: {included}");
+        // Delete Changelist on the active list: refused with the exact balloon (row 45).
+        commit::delete_changelist(&mut app, &id);
+        assert_eq!(app.toast.as_deref(), Some("The active changelist cannot be deleted"));
+        // Move main.rs back, make the default list active again, then delete the now-empty
+        // list directly (removeList refuses the ACTIVE one — changelists.ts:93-100).
+        let main_path = format!("{}/src/main.rs", app.root_path.clone());
+        commit::open_move_dialog(&mut app, vec![main_path]);
+        app.commit_panel.move_dialog.as_mut().unwrap().target = "default".into();
+        commit::move_run(&mut app);
+        commit::set_active_changelist(&mut app, "default");
+        commit::delete_changelist(&mut app, &id);
+        assert_eq!(app.commit_panel.lists.lists.len(), 1);
+    }
+
+    #[test]
+    fn w5_commit_chord_shows_window_and_focuses_message() {
+        let (_t, mut app, _repo) = w3_repo("w5chord");
+        let mut mock = Mock2;
+        dispatch(&mut app, "vcs.commit", &mut mock);
+        assert!(app.tw.is_visible("commit"), "non-modal default shows the Commit window");
+        assert_eq!(app.commit_panel.focus_pending, 6, "deferred focus armed (menu-handback retry)");
+        // Alt+0 toggles the same window (toolwindow.commit chord was W2; still wired).
+        assert!(crate::model::keymap_shortcut("vcs.commit") == Some("Ctrl+K"));
+        assert!(crate::model::keymap_shortcut("vcs.rollback") == Some("Ctrl+Alt+Z"));
+        assert!(crate::model::keymap_shortcut("vcs.toggleAmend") == Some("Alt+M"));
+        assert!(crate::model::keymap_shortcut("vcs.showMessageHistory") == Some("Ctrl+M"));
+        assert!(crate::model::keymap_shortcut("vcs.commitAndPush") == Some("Ctrl+Alt+K"));
+    }
+
+    #[test]
+    fn w5_file_row_under_list_gets_file_menu_not_list_menu() {
+        // CommitView.tsx:733-738: ONLY group header rows route to listMenu; file rows under
+        // a changelist keep the file menu (g05c caught the inherited bug: list_menu_id took
+        // the tag of ANY node, so right-clicking a staged file opened the header menu and
+        // commit-menu-unstage never existed -> the unstage flow was unreachable by pointer).
+        let (_t, mut app, _repo) = w3_repo("w5menuroute");
+        commit::commit_refresh(&mut app);
+        commit::open_new_changelist(&mut app, Vec::new());
+        app.commit_panel.cl_prompt.as_mut().unwrap().name = TextEdit::new("Feature");
+        commit::cl_prompt_run(&mut app);
+        let id = app.commit_panel.lists.lists[1].id.clone();
+        let main_path = format!("{}/src/main.rs", app.root_path.clone());
+        commit::open_move_dialog(&mut app, vec![main_path]);
+        app.commit_panel.move_dialog.as_mut().unwrap().target = id.clone();
+        commit::move_run(&mut app);
+        commit::commit_refresh(&mut app);
+        commit::refresh_caches(&mut app);
+        let group_key = format!("group:cl:{id}");
+        // file rows carry the group's SCOPE prefix (`changes@<listId>`, changes.ts:274-290)
+        let file_key = format!("changes@{id}:{}/src/main.rs", app.root_path);
+        assert_eq!(commit::list_menu_for(&app.commit_panel, &group_key).as_deref(), Some(id.as_str()));
+        assert_eq!(commit::list_menu_for(&app.commit_panel, &file_key), None, "file row -> file menu");
+    }
+
+    #[test]
+    fn w5_message_edit_dismisses_empty_error_and_check_problems() {
+        let (_t, mut app, _repo) = w3_repo("w5dismiss");
+        commit::commit_refresh(&mut app);
+        // Arm both states like a blocked press / the check engine would.
+        app.commit_panel.empty_error = true;
+        app.commit_panel.check_problems = vec!["Reformat code: 3 files need formatting".into()];
+        app.commit_panel.rev += 1;
+        commit::message_edited(&mut app);
+        assert!(!app.commit_panel.empty_error, "typing clears the field alert (L1005)");
+        assert!(app.commit_panel.check_problems.is_empty(), "editing dismisses failed checks (L925-928)");
+        // A second edit is idempotent.
+        commit::message_edited(&mut app);
+        assert!(app.commit_panel.check_problems.is_empty());
+    }
+
+    #[test]
+    fn w5_history_menu_after_two_commits() {
+        let (_t, mut app, _repo) = w3_repo("w5hist");
+        commit::commit_refresh(&mut app);
+        app.commit_panel.message = TextEdit::new("one");
+        commit::run_commit(&mut app, false);
+        w5_wait(&mut app);
+        std::fs::write(_repo.join("second.txt"), "2\n").unwrap();
+        commit::commit_refresh(&mut app);
+        // second.txt is UNVERSIONED -> opt-in (changes.ts:69): toggle it in before the commit.
+        let sk = format!("unversioned:{}/second.txt", app.root_path);
+        commit::select(&mut app, &sk, false);
+        commit::toggle_inclusion(&mut app, &[sk]);
+        app.commit_panel.message = TextEdit::new("two");
+        commit::run_commit(&mut app, false);
+        w5_wait(&mut app);
+        assert_eq!(app.commit_panel.history.len(), 2);
+        assert_eq!(app.commit_panel.history[0], "two", "newest first");
+        // The history button opens the menu only with entries (disabled when empty, L960).
+        let mut mock = Mock2;
+        dispatch(&mut app, "vcs.showMessageHistory", &mut mock);
+        assert!(app.commit_panel.history_menu.is_open());
+        // Picking the older entry writes the FULL message back into the field (L975).
+        commit::apply_history(&mut app, 1);
+        assert_eq!(app.commit_panel.message.text, "one");
+    }
+
+    #[test]
+    fn w5_no_repo_empty_state_labels() {
+        let (_t, mut app, repo) = w3_repo("w5clean");
+        // Commit EVERYTHING away -> the tree's empty line is "No local changes" (L745).
+        commit::commit_refresh(&mut app);
+        app.commit_panel.message = TextEdit::new("all in");
+        // include the untracked file as well (Space)
+        let key = format!("unversioned:{}/untracked.txt", app.root_path);
+        commit::toggle_inclusion(&mut app, &[key]);
+        commit::run_commit(&mut app, false);
+        w5_wait(&mut app);
+        assert!(app.commit_panel.status.is_empty(), "clean tree after the commit");
+        assert_eq!(git_in(&repo, &["status", "--porcelain"]), "");
+        // No conflicts -> no Merge Conflicts group; preview shows the "No changes to
+        // preview" empty state because status is empty (CommitView 457).
+        assert!(app.commit_panel.preview_path.is_none());
     }
 }

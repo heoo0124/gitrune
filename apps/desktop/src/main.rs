@@ -59,6 +59,19 @@ fn main() {
                     return true;
                 }
             }
+            // W5: deferred COMMIT-MESSAGE focus (vcs.commit ⌃K, history pick, Commit File…):
+            // the field's focusable element is the wrapper key `commit-message` (unscoped
+            // focus wins per the W4 find-field proof); retry every poll until it holds.
+            if s.commit_panel.focus_pending > 0 {
+                let owned = tx.focused().is_some_and(|f| f == "commit-message" || f.ends_with("/commit-message"));
+                if owned {
+                    s.commit_panel.focus_pending = 0;
+                } else {
+                    tx.focus_when_shown("commit-message", false);
+                    s.commit_panel.focus_pending -= 1;
+                    return true;
+                }
+            }
             // Native title only while a project is open (the welcome frame shows its own).
             if s.route == app::Route::Workbench {
                 let title = app::window_title(s);

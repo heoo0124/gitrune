@@ -8,7 +8,9 @@
 //! compact chains, VCS decorations, icon + speed-search + keyboard rules); [`menu`] — the W3
 //! Project tool-window (header, tree render, context menu, dialogs, action execution);
 //! [`editor`] — the W4 editor surface: tab model (G5) + find/replace + EOL/breadcrumb pure
-//! rules + the CodeEditor view; [`theme`] — `src/styles/tokens.css` parsed into a rune-kit
+//! rules + the CodeEditor view; [`changes`] — the W5 pure commit/Local-Changes model (groups,
+//! inclusion, changelists, plan); [`commit`] — the W5 Commit tool window + Local Changes panel
+//! (state, dialogs, view); [`theme`] — `src/styles/tokens.css` parsed into a rune-kit
 //! `KitTheme`; [`icons`] +
 //! [`fileicons`] — the reference expui glyphs vendored as Rune static icons; [`actions`] — the
 //! g16 menu/action registry; [`app`] — the application state, routes and the view.
@@ -17,6 +19,8 @@
 
 pub mod actions;
 pub mod app;
+pub mod changes;
+pub mod commit;
 pub mod editor;
 pub mod engine;
 pub mod fileicons;

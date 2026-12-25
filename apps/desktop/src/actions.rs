@@ -833,6 +833,13 @@ pub fn route(id: &str) -> Outcome {
         "vcs.checkoutRevision" => Outcome::VcsCheckoutRevision,
         "vcs.checkout" => Outcome::VcsCheckout,
         "vcs.commit" => Outcome::ShowCommitToolWindow,
+        // W5 (G7/G8): the commit-screen ids resolve against the commit panel in app::dispatch
+        // before this table is consulted; routing them here keeps `route` total (the panel
+        // consumes them first, so these arms are the no-selection fallback = the reference's
+        // "action disabled when the window is closed" behaviour).
+        "vcs.commitAndPush" | "vcs.toggleAmend" | "vcs.showMessageHistory" | "vcs.stage" | "vcs.unstage"
+        | "vcs.changelist.new" | "vcs.changelist.edit" | "vcs.changelist.delete" | "vcs.changelist.setActive"
+        | "vcs.changelist.move" | "vcs.changelist.commit" => Outcome::ShowCommitToolWindow,
         "toolwindow.project" => Outcome::ToggleToolWindow("project"),
         "toolwindow.commit" => Outcome::ToggleToolWindow("commit"),
         "toolwindow.git" => Outcome::ToggleToolWindow("git"),
