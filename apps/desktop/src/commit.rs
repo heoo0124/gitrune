@@ -3173,7 +3173,7 @@ pub fn git_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let tab = s.commit_panel.git_tab;
     let content = match tab {
         "changes" => local_changes_body(s, k, layer),
-        "log" => placeholder_pane(s, k, "git-log", "Git log arrives with W9"),
+        "log" => crate::logview::log_body(s, k, layer),
         "console" => placeholder_pane(s, k, "git-console", "Console arrives with W13"),
         "worktrees" => placeholder_pane(s, k, "git-worktrees", "Worktrees arrive with W13"),
         "shelf" => placeholder_pane(s, k, "git-shelf", "Shelf arrives with W8"),

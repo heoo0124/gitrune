@@ -40,6 +40,8 @@ use crate::editor;
 use crate::engine::Engine;
 use crate::fileicons;
 use crate::icons;
+use crate::log;
+use crate::logview;
 use crate::menu;
 use crate::model::{
     self, RecentRow, clone_dir_name, group_name_error, join_path, parse_clone_depth, project_color_index,
@@ -371,6 +373,13 @@ pub struct App {
     pub diff_caret: std::collections::HashMap<String, usize>,
     /// Pending scroll target: (instance key, element suffix) applied through the poll's Tx.
     pub diff_scroll_to: Option<(String, String)>,
+
+    // ---- W7: the Git Log tab (gap G9) --------------------------------------
+    /// The Log panel state (filters, page, graph, details, bookmarks, popups); pure
+    /// model in `log.rs`, view in `logview.rs`, engine jobs adopted by `log_poll`.
+    pub log_panel: log::Panel,
+    /// Last minute bucket (relative-date repaint without a user action).
+    log_minute: u64,
 }
 
 /// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
@@ -554,6 +563,20 @@ impl App {
             diff_hint_until: 0.0,
             diff_caret: Default::default(),
             diff_scroll_to: None,
+            // W7: boot the Log panel from its persisted blobs (the reference restores
+            // its localStorage at module load; recents dir per lessons §4.13).
+            log_panel: {
+                let mut p = log::Panel::default();
+                p.opts = log::load_options(&engine_dir_probe);
+                p.bookmarks = log::load_bookmarks(&engine_dir_probe);
+                let session = log::load_session(&engine_dir_probe);
+                p.filters = log::LogFilters::from(&session.filters);
+                p.recents = session.recents.iter().map(log::LogFilters::from).collect();
+                p.path_recents = session.path_recents;
+                p.text_field.replace_text(&p.filters.text);
+                p
+            },
+            log_minute: 0,
         }
     }
 }
@@ -2255,6 +2278,9 @@ pub fn git_poll(s: &mut App) -> bool {
     if s.engine.is_open() {
         s.branches = s.engine.vcs_branches().unwrap_or_default();
     }
+    // W7: the same ref move is the Log's auto-reload trigger (behaviors: refs
+    // signature HEAD:<head>@<commit> + l|r:<name>@<commit>, logStore.ts:1042-1045).
+    log_after_git_job(s);
     dirty = true;
     dirty
 }
@@ -2263,6 +2289,13 @@ pub fn git_poll(s: &mut App) -> bool {
 /// row caches, from `AppSpec::poll`.
 pub fn poll_all(s: &mut App) -> bool {
     let mut dirty = git_poll(s) || clone_poll(s) || commit::commit_poll(s) || diff_poll(s);
+    // W7: the Log tab polls its own jobs while visible (and one tick after a tab
+    // switch so the first page spawns).
+    if s.tw.is_visible("git") && s.commit_panel.git_tab == "log" {
+        if log_poll(s) {
+            dirty = true;
+        }
+    }
     // G8-44: remoteBusy = an outstanding engine job (recomputed from the authoritative counter
     // so a finished thread clears it; the spawn arm sets it true immediately).
     let busy = s.git_pending.load(Ordering::SeqCst) > 0 || s.commit_panel.busy;
@@ -2478,6 +2511,20 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
         if commit::commit_dispatch(s, id, tx) {
             return;
         }
+    }
+    // W7 (G9): the Git Log tab owns vcs.showLog + the whole vcs.log.* family; the
+    // reference routes them through the same executeAction funnel (historyActions.tsx).
+    if id == "vcs.showLog" {
+        // Show Git Log: activate the Git tool window on its Log tab (gitTabs default
+        // puts Local Changes first; vcs.showLog is the Log opener, Alt+9 stripe).
+        s.tw.show("git");
+        save_tw_layout(s);
+        s.commit_panel.git_tab = "log";
+        s.log_panel.rev += 1;
+        return;
+    }
+    if logview::is_log_action(id) && logview::log_dispatch(s, id, tx) {
+        return;
     }
     // W3 (G4): the project-view ids run against the tree state first (executeAction reaches
     // every feature through one funnel, src/platform/actions.ts).
@@ -2695,7 +2742,7 @@ fn project_badge(k: &Kit, name: &str, key: String) -> El {
         .child(text(project_initials(name)).font(k.ty.small_medium).color(theme::tokens().fg_button_primary))
 }
 
-fn glyph(i: &'static Icon, size: f32) -> El {
+pub fn glyph(i: &'static Icon, size: f32) -> El {
     icon(i, size)
 }
 
@@ -4670,6 +4717,19 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
     if ev.is_command('s') && !m.shift && !m.alt {
         // file.save = Ctrl+S (intellij-windows.ts:179).
         dispatch_editor(s, "file.save", tx);
+        return true;
+    }
+    // ---- W7 chords (intellij-windows.ts:316-317): vcs.log.goToRef = Ctrl+F and
+    // vcs.log.copyRevision = Ctrl+Alt+Shift+C, gated on the Log being the active screen
+    // (the reference's `when: "(vcsAvailable || projectOpen) && (activeToolWindow == git
+    // || vcsLogFocus)"`, IN_GIT_LOG; the shell's proxy = the Git window on its Log tab).
+    // Outside that context Ctrl+F stays the editor's Find (find.inFile, keymap:66).
+    if ev.is_command('f') && !m.shift && !m.alt && s.tw.is_visible("git") && s.commit_panel.git_tab == "log" {
+        dispatch(s, "vcs.log.goToRef", tx);
+        return true;
+    }
+    if m.ctrl && m.alt && m.shift && !m.cmd && matches!(&ev.key, Key::Text(t) if t == "c" || t == "C") && s.tw.is_visible("git") && s.commit_panel.git_tab == "log" {
+        dispatch(s, "vcs.log.copyRevision", tx); // keymap:316 Ctrl+Alt+Shift+C
         return true;
     }
     if ev.is_command('f') && !m.shift && !m.alt {
@@ -8806,6 +8866,391 @@ pub fn editor_host_diff(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         return Some(diff_viewer(s, k, "tab", "editor-host", layer));
     }
     None
+}
+
+// ---- W7 (G9): the Git Log tab engine glue -------------------------------
+// Every vcs_log-family read runs on a background thread (the W5/W6 spawn pattern; rune
+// AGENTS: no file IO in the frame loop). `log_poll` adopts the inboxes into the panel;
+// state is staged through locals so borrows of `s.log_panel` never overlap with other
+// `App` fields.
+
+/// Reveal/select a revision: set the lead + load details (vcs_log_details +
+/// vcs_commit_files + vcs_diff_numstat parent→commit — the logChanges.ts:22-143 sources).
+pub fn log_select(s: &mut App, id: &str) {
+    // The engine's summaryOnly page carries the message body empty; the full message
+    // arrives with vcs_log_details (GitLog.tsx:1232-1235 loadLogDetails on copy).
+    s.log_panel.lead = Some(id.to_string());
+    let id = id.to_string();
+    let dir = s.engine.config_dir().to_path_buf();
+    let root = s.root_path.clone();
+    let inbox = s.log_panel.details_inbox.clone();
+    let pending = s.git_pending.clone();
+    pending.fetch_add(1, Ordering::SeqCst);
+    std::thread::spawn(move || {
+        let mut engine = Engine::new(dir);
+        let result = engine.open_project(std::path::Path::new(&root)).and_then(|_| {
+            let details = engine.vcs_log_details(&id).map_err(|e| format!("vcs_log_details: {e}"))?;
+            let files = engine.vcs_commit_files(&id).unwrap_or_default();
+            let parent = engine
+                .vcs_log(&ide_vcs::LogQuery { branch: Some(id.clone()), limit: 1, ..Default::default() })
+                .ok()
+                .and_then(|v| v.into_iter().next())
+                .and_then(|c| c.parents.first().cloned());
+            let stats = match &parent {
+                Some(p) => engine.vcs_diff_numstat(p, &id, &[]).unwrap_or_default(),
+                None => Vec::new(),
+            };
+            Ok(log::DetailsResult { details, files, stats })
+        });
+        if let Ok(mut g) = inbox.lock() {
+            *g = Some((id, result));
+        }
+        pending.fetch_sub(1, Ordering::SeqCst);
+    });
+}
+
+/// Go to Hash/Branch/Tag (historyActions.tsx:255-274): reveal in the loaded page, else
+/// re-query with `seek` (logStore.ts:920); a miss toasts the reference's verbatim
+/// notification `'X' was not found in the log`.
+pub fn log_go_to_ref(s: &mut App, rev: &str) {
+    let hit: Option<String> = {
+        let p = &mut s.log_panel;
+        let ids: Vec<String> = p.commits.iter().map(|c| c.id.clone()).collect();
+        let found = p
+            .commits
+            .iter()
+            .find(|c| c.id == rev || c.short_id == rev || (rev.len() >= 7 && c.id.starts_with(rev)) || c.refs.iter().any(|r| r == rev))
+            .map(|c| c.id.clone());
+        if let Some(hit) = &found {
+            p.goto_open = false;
+            p.goto_error = None;
+            p.cursor = log::index_of(&ids, hit).unwrap_or(0);
+            log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, hit, false, false);
+        } else {
+            p.seek_pending = Some(rev.to_string());
+            p.seek_rev = p.rev;
+            p.goto_open = false;
+            p.goto_error = None;
+        }
+        found
+    };
+    if let Some(hit) = hit {
+        log_select(s, &hit);
+        return;
+    }
+    let inbox = s.log_panel.seek_inbox.clone();
+    let dir = s.engine.config_dir().to_path_buf();
+    let root = s.root_path.clone();
+    let revq = rev.to_string();
+    let revs = rev.to_string();
+    // Seek over the panel's CURRENT query (reference: reloadLog with state.seek,
+    // logStore.ts:1279-1284) — narrowing the scope to the target commit itself would drop
+    // its children from the page and break the graph.
+    let mut q = log::build_query(&s.log_panel.filters, &s.log_panel.opts, s.log_panel.me.as_deref());
+    q.seek = Some(rev.to_string());
+    q.skip = 0;
+    q.limit = log::PAGE;
+    let pending = s.git_pending.clone();
+    pending.fetch_add(1, Ordering::SeqCst);
+    std::thread::spawn(move || {
+        let mut engine = Engine::new(dir);
+        // W7 fix (21.miss): the reference resolves `rev` through the log itself FIRST
+        // (logStore.ts:1258-1274 `vcsLog(branch:rev, limit:1)`); an unresolvable rev is the
+        // miss that raises "'X' was not found in the log". The old seek-HEAD query always
+        // returned a non-empty page, so the miss branch could never fire and the poll's
+        // first-row fallback revealed the top commit instead of notifying.
+        let result = engine.open_project(std::path::Path::new(&root)).and_then(|_| match engine.resolve_rev(&revq).map_err(|e| e.to_string())? {
+            Some(id) => {
+                q.seek = Some(id);
+                engine.vcs_log(&q)
+            }
+            None => Ok(Vec::new()),
+        });
+        if let Ok(mut g) = inbox.lock() {
+            *g = Some((revs, result.map(Some)));
+        }
+        pending.fetch_sub(1, Ordering::SeqCst);
+    });
+}
+
+/// One-shot page reload: vcs_log + refs + users + branches + tags + branch_info in a
+/// single engine snapshot (the reference issues them in parallel; one thread keeps the
+/// read set consistent — NOTE).
+pub fn log_spawn_page(s: &mut App) {
+    let dir = s.engine.config_dir().to_path_buf();
+    let root = s.root_path.clone();
+    let inbox = s.log_panel.page_inbox.clone();
+    let pending = s.git_pending.clone();
+    let (query, rev) = {
+        let p = &mut s.log_panel;
+        p.loading = true;
+        (log::build_query(&p.filters, &p.opts, p.me.as_deref()), p.rev)
+    };
+    pending.fetch_add(1, Ordering::SeqCst);
+    std::thread::spawn(move || {
+        let mut engine = Engine::new(dir);
+        let opened = engine.open_project(std::path::Path::new(&root));
+        let (commits, refs, users, branches, tags, branch_info, me) = match opened {
+            Ok(()) => (
+                engine.vcs_log(&query),
+                engine.vcs_log_refs().ok(),
+                engine.vcs_log_users().unwrap_or_default(),
+                engine.vcs_branches().unwrap_or_default(),
+                engine.vcs_tags().unwrap_or_default(),
+                engine.vcs_branch_info().ok(),
+                engine
+                    .vcs_config_get("user.email")
+                    .ok()
+                    .flatten()
+                    .or_else(|| engine.vcs_config_get("user.name").ok().flatten()),
+            ),
+            Err(e) => (Err(e), None, Vec::new(), Vec::new(), Vec::new(), None, None),
+        };
+        let result = log::PageResult { rev, commits, refs, users, branches, tags, branch_info, me };
+        if let Ok(mut g) = inbox.lock() {
+            *g = Some(result);
+        }
+        pending.fetch_sub(1, Ordering::SeqCst);
+    });
+}
+
+/// Adopt finished Log jobs into the panel (called from `poll_all` while the Git window
+/// shows the Log tab). Returns true when the view must rebuild.
+pub fn log_poll(s: &mut App) -> bool {
+    let mut dirty = false;
+    let mut select: Option<String> = None;
+    let mut toast: Option<String> = None;
+    let now = epoch_ms();
+    let minute = (now / 60_000.0) as u64;
+    if minute != s.log_minute {
+        s.log_minute = minute;
+        dirty = true; // relative-time buckets flip without user action (behaviors)
+    }
+    let mut spawn_page = false;
+    let mut persist = false;
+    {
+        let p = &mut s.log_panel;
+        p.now_ms = now;
+        // The text filter's 300ms debounce (GitLog.tsx:762-766 — the poll is the
+        // timer; the reference runs setTimeout on the field).
+        if p.text_field.text != p.filters.text {
+            if p.pending_since == 0.0 {
+                p.pending_since = now;
+                dirty = true;
+            } else if now - p.pending_since >= 300.0 {
+                p.filters.text = p.text_field.text.clone();
+                p.pending_since = 0.0;
+                p.rev += 1;
+                dirty = true;
+            } else {
+                dirty = true; // keep polling until the debounce lands
+            }
+        }
+        if let Some(f) = p.filters.date.clone() {
+            // Presets are relative to now (GitLog.tsx:834 recomputes Date.now()); the
+            // shell refreshes the bound once it drifted more than a minute.
+            let days: Option<f64> = match f.label.as_str() {
+                "Last 24 Hours" => Some(1.0),
+                "Last 7 Days" => Some(7.0),
+                "Last 30 Days" => Some(30.0),
+                "Last Year" => Some(365.0),
+                _ => None,
+            };
+            if let Some(days) = days {
+                let want = now - days * log::DAY_MS;
+                if f.after.is_none_or(|cur| (cur - want).abs() > 61_000.0) {
+                    p.filters.date = Some(log::LogDate { label: f.label, after: Some(want), before: None });
+                    p.rev += 1;
+                    dirty = true;
+                }
+            }
+        }
+        // A page change was requested and nothing is in flight → spawn (the first
+        // poll after the tab opens counts as a change: `loaded` is false).
+        if (!p.loaded || p.rev != p.loaded_rev) && !p.loading {
+            spawn_page = true;
+            dirty = true;
+        }
+        if let Some(r) = p.page_inbox.lock().ok().and_then(|mut g| g.take()) {
+            if r.rev >= p.loaded_rev {
+                p.loaded_rev = r.rev;
+                p.loading = false;
+                p.loaded = true;
+                match r.commits {
+                    Ok(commits) => {
+                        p.error = None;
+                        // Decorations join (logStore.ts:936-947): the inverted
+                        // vcs_log_refs map overwrites each row's refs when present.
+                        if let Some(map) = r.refs {
+                            p.refs_map = log::invert_refs(&map);
+                        }
+                        p.commits = commits;
+                        for c in &mut p.commits {
+                            if let Some(names) = p.refs_map.get(&c.id) {
+                                if !names.is_empty() {
+                                    c.refs = names.clone();
+                                }
+                            }
+                        }
+                        p.users = r.users;
+                        p.branches = r.branches;
+                        p.tags = r.tags;
+                        p.me = r.me;
+                        if let Some(bi) = &r.branch_info {
+                            p.head = bi.head.clone();
+                            p.head_commit = bi.head_commit.clone();
+                        }
+                        let keep = log::keep_set(p);
+                        p.graph = log::layout_graph(&p.commits, &p.opts, &keep);
+                        p.graph_for_len = p.rev;
+                        persist = true;
+                        // First render auto-selects the top row so the details pane
+                        // shows content (the reference restores the session selection;
+                        // NOTE).
+                        if p.selected.is_empty() {
+                            if let Some(first) = p.commits.first() {
+                                let id = first.id.clone();
+                                let ids: Vec<String> = p.commits.iter().map(|x| x.id.clone()).collect();
+                                log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &id, false, false);
+                                select = Some(id);
+                            }
+                        }
+                    }
+                    Err(e) => p.error = Some(e),
+                }
+                dirty = true;
+            }
+        }
+        if let Some((id, result)) = p.details_inbox.lock().ok().and_then(|mut g| g.take()) {
+            match result {
+                Ok(d) => {
+                    p.details = Some((id.clone(), d.details));
+                    p.files = Some((id, d.files));
+                    p.file_stats = d.stats;
+                }
+                Err(e) => p.error = Some(e),
+            }
+            dirty = true;
+        }
+        if let Some((rev, result)) = p.seek_inbox.lock().ok().and_then(|mut g| g.take()) {
+            let pending_same = p.seek_pending.as_deref() == Some(rev.as_str());
+            p.seek_pending = None;
+            if pending_same {
+                match result {
+                    Ok(Some(commits)) if !commits.is_empty() => {
+                        p.commits = commits;
+                        p.rev = p.seek_rev;
+                        p.loaded_rev = p.seek_rev;
+                        p.loading = false;
+                        let keep = log::keep_set(p);
+                        p.graph = log::layout_graph(&p.commits, &p.opts, &keep);
+                        // W7 fix (21): strict find() like the reference (logStore.ts:1277):
+                        // only the requested rev (or a ref naming it) reveals; the old
+                        // `.or_else(first)` fallback made every miss "succeed" at row 0.
+                        let target = p
+                            .commits
+                            .iter()
+                            .find(|c| c.id.starts_with(&rev) || c.short_id == rev || c.refs.iter().any(|r| r == &rev))
+                            .map(|c| c.id.clone());
+                        if let Some(id) = target {
+                            p.goto_open = false;
+                            p.goto_error = None;
+                            let ids: Vec<String> = p.commits.iter().map(|x| x.id.clone()).collect();
+                            p.cursor = log::index_of(&ids, &id).unwrap_or(0);
+                            log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &id, false, false);
+                            select = Some(id);
+                        } else {
+                            // Reference parity: after all retries `!find()` → notify, do
+                            // NOT reveal the top row (historyActions.tsx:271-272).
+                            toast = Some(log::miss_notify_text(&rev));
+                            p.goto_error = Some(log::miss_notify_text(&rev));
+                        }
+                        dirty = true;
+                    }
+                    _ => {
+                        // The reference's notification text, verbatim.
+                        toast = Some(log::miss_notify_text(&rev));
+                        p.goto_error = Some(log::miss_notify_text(&rev));
+                        dirty = true;
+                    }
+                }
+            }
+        }
+        // "Load Newer Commits": the reference pages by seek; the shell re-queries the
+        // first page with the same limit (position paging NOTE, G9 [behavior] paging).
+        if p.load_newer {
+            p.load_newer = false;
+            p.rev += 1;
+            dirty = true;
+        }
+    }
+    if spawn_page {
+        log_spawn_page(s);
+    }
+    if persist {
+        log_persist(s);
+    }
+    if let Some(id) = select {
+        log_select(s, &id);
+        dirty = true;
+    }
+    if let Some(t) = toast {
+        s.toast = Some(t);
+    }
+    dirty
+}
+
+/// The ref signature the auto-reload watch compares (behaviors: `HEAD:<head>@<commit>`
+/// + sorted `l|r:<name>@<commit>` lines, logStore.ts:1042-1045).
+pub fn log_refs_signature(s: &App) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(h) = &s.log_panel.head {
+        parts.push(format!("HEAD:{h}"));
+    }
+    if let Some(h) = &s.log_panel.head_commit {
+        parts.push(format!("@{h}"));
+    }
+    for b in &s.log_panel.branches {
+        parts.push(format!("{}:{}@{}", if b.remote { "r" } else { "l" }, b.name, b.commit));
+    }
+    parts.sort();
+    parts.join("\n")
+}
+
+/// Called from git_poll after every finished engine job: when the ref signature moved
+/// (checkout/commit/merge/pull…), reload the log (auto-reload trigger).
+pub fn log_after_git_job(s: &mut App) {
+    if !s.engine.is_git() {
+        return;
+    }
+    let before = log_refs_signature(s);
+    let branches = s.engine.vcs_branches().unwrap_or_default();
+    let head = s.engine.vcs_branch_info().ok();
+    {
+        let p = &mut s.log_panel;
+        p.branches = branches;
+        if let Some(h) = head {
+            p.head = h.head;
+            p.head_commit = h.head_commit;
+        }
+    }
+    if log_refs_signature(s) != before {
+        s.log_panel.rev += 1;
+    }
+}
+
+/// Persists bookmarks + the filter session into the recents dir (declared stand-in for
+/// the reference's localStorage blobs).
+pub fn log_persist(s: &App) {
+    let dir = s.engine.config_dir().to_path_buf();
+    log::save_bookmarks(&dir, &s.log_panel.bookmarks);
+    let p = &s.log_panel;
+    let session = log::Session {
+        filters: log::FiltersJson::from(&p.filters),
+        recents: p.recents.iter().map(log::FiltersJson::from).take(10).collect(),
+        path_recents: p.path_recents.clone(),
+    };
+    log::save_session(&dir, &session);
 }
 
 #[cfg(test)]

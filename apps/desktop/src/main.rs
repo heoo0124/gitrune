@@ -54,10 +54,15 @@ fn main() {
             // polls, unscoped, self-terminating when the field holds it or the editor closes.
             if let Some((scope, left)) = s.pending_focus.take() {
                 let owned = tx.focused().is_some_and(|f| f == scope || f.ends_with("/input") || f == "input");
-                if !owned && left > 0 && s.editing.is_some() {
+                // W7: the Log dialogs (goto/tag/rename) reuse this retry slot; the
+                // tree-only cache bump stays gated on `editing`.
+                let want = s.editing.is_some() || s.log_panel.goto_open || s.log_panel.tag_open || s.log_panel.rename_branch.is_some();
+                if !owned && left > 0 && want {
                     tx.focus_when_shown(scope.clone(), false);
                     s.pending_focus = Some((scope, left - 1));
-                    app::tree_bump(s);
+                    if s.editing.is_some() {
+                        app::tree_bump(s);
+                    }
                     return true;
                 }
             }

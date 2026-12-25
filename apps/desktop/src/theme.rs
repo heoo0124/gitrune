@@ -33,6 +33,9 @@ pub struct Tokens {
     pub bg_frame: Color,
     /// `--fg-emphasis` (#d1d3d9) — tool window header ink (g02-56)
     pub fg_emphasis: Color,
+    /// `--fg` (#d1d3d9 dark / #000000 light) — the base text ink (tokens.css:30/450); the
+    /// reference styles Log rows with plain `var(--fg)` (GitLog.module.css:250-296).
+    pub fg: Color,
     /// `--caption-close-hover` (#c42b1c, every theme; g02-3)
     pub caption_close_hover: Color,
     /// `--caption-close-pressed` (#b3271a)
@@ -110,6 +113,19 @@ pub struct Tokens {
     pub diff_modified_stripe: Color,
     pub diff_inserted_stripe: Color,
     pub diff_deleted_stripe: Color,
+    /// W7 (G9): `--bg-toolbar-selected` (#2e4d89 dark / #d0dffe light, tokens.css:358/689) —
+    /// the active filter-chip fill (GitLog.module.css:101-105).
+    pub bg_toolbar_selected: Color,
+    /// W7 (G9): the graph-lane palette beyond the core bundle — the 8-token cycle of
+    /// `graph.ts:577-586` (`--accent`, `--vcs-added`, `--vcs-modified`, `--syn-annotation`,
+    /// `--syn-number`, `--syn-string`, `--syn-type`, `--danger`) needs the syntax colours, and
+    /// `--bg-log-current-branch` (tokens.css:316) tints rows on the current branch.
+    pub syn_annotation: Color,
+    pub syn_number: Color,
+    pub syn_string: Color,
+    pub syn_type: Color,
+    /// `--bg-log-current-branch: color-mix(in srgb, var(--accent) 8%, var(--bg-app))`.
+    pub bg_log_current_branch: Color,
 }
 
 /// `#rgb` / `#rrggbb` / `#rrggbbaa` → Color.
@@ -270,6 +286,7 @@ pub fn tokens() -> Tokens {
         bg_island: lookup("bg-island"),
         bg_frame: lookup("bg-frame"),
         fg_emphasis: lookup("fg-emphasis"),
+        fg: lookup("fg"),
         caption_close_hover: lookup("caption-close-hover"),
         caption_close_pressed: lookup("caption-close-pressed"),
         bg_hover: lookup("bg-hover"),
@@ -317,6 +334,14 @@ pub fn tokens() -> Tokens {
         diff_modified_stripe: lookup("diff-modified-stripe"),
         diff_inserted_stripe: lookup("diff-inserted-stripe"),
         diff_deleted_stripe: lookup("diff-deleted-stripe"),
+        bg_toolbar_selected: lookup("bg-toolbar-selected"),
+        syn_annotation: lookup("syn-annotation"),
+        syn_number: lookup("syn-number"),
+        syn_string: lookup("syn-string"),
+        syn_type: lookup("syn-type"),
+        // tokens.css:316 — color-mix(in srgb, accent 8%, bg-app): over the opaque surface the
+        // mix equals bg-app blended 8% toward the accent (same math as accent_soft's NOTE above).
+        bg_log_current_branch: lookup("bg-app").mix(lookup("accent"), 0.08),
     })
 }
 

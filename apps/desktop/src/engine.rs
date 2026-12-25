@@ -523,11 +523,142 @@ impl Engine {
         self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.stashes().map_err(err)
     }
 
-    /// Mirrors `vcs_log` (vcs.rs:82) for one narrow query shape: the reference reads HEAD's
+    /// Mirrors `vcs_log` (vcs.rs:82): one page of the log for a full `LogQuery` (the reference's
+    /// `vcsLog(root, query)` — logStore.ts:890-929 assembles the same field set). Blocking: the
+    /// shell runs it on a background job thread. `vcs_head_message` below is the narrow
+    /// `{branch:"HEAD", limit:1}` shape the Commit panel uses for Amend (commitStore.ts:164-175).
+    pub fn vcs_log(&self, query: &ide_vcs::LogQuery) -> EngineResult<Vec<ide_vcs::Commit>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.log(query).map_err(err)
+    }
+
+    /// Mirrors `vcs_log_refs` (vcs.rs:93): commit id → raw ref string (`"HEAD -> main"`,
+    /// `"tag: v1"`, `"origin/main"`) for every ref the log shows; the row-badge source.
+    pub fn vcs_log_refs(&self) -> EngineResult<std::collections::BTreeMap<String, String>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.log_refs().map_err(err)
+    }
+
+    /// Mirrors `vcs_log_users` (vcs.rs:103): distinct `"Name <email>"` author lines, the User
+    /// filter dropdown's source.
+    pub fn vcs_log_users(&self) -> EngineResult<Vec<String>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.log_users().map_err(err)
+    }
+
+    /// Mirrors `vcs_log_details` (vcs.rs:123): full message + containing branches + signature
+    /// fields for one revision (the details pane's batch unit; `vcs_log_details_batch` on the
+    /// Tauri side only cancels, which this single-window shell does not need — NOTE).
+    pub fn vcs_log_details(&self, revision: &str) -> EngineResult<ide_vcs::LogDetails> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let cancel = ide_core::CancellationToken::new();
+        repo.log_details_cancellable(revision, &cancel).map_err(err)
+    }
+
+    /// Mirrors `vcs_commit_files` (vcs.rs:168): the files a commit changed vs its first parent
+    /// (root commit vs the empty tree) — the details pane's changed-files list.
+    pub fn vcs_commit_files(&self, commit: &str) -> EngineResult<Vec<ide_vcs::ChangedFile>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.commit_files(commit).map_err(err)
+    }
+
+    /// Mirrors `vcs_commits_changes` (vcs.rs:180): combined changes of several commits, oldest
+    /// first (multi-selection details).
+    pub fn vcs_commits_changes(&self, commits: &[String]) -> EngineResult<Vec<ide_vcs::RevisionChange>> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.commits_changes(commits).map_err(err)
+    }
+
+    /// Mirrors `vcs_merge` (vcs.rs:377): merge `branch` into HEAD (ide-vcs `Repo::merge`; local
+    /// changes are stashed and restored around it). Blocking.
+    pub fn vcs_merge(&self, branch: &str) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.merge(branch).map_err(err)
+    }
+
+    /// Mirrors `vcs_rebase` (vcs.rs:388): rebase the current branch onto `onto`. Blocking.
+    pub fn vcs_rebase(&self, onto: &str) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.rebase(onto).map_err(err)
+    }
+
+    /// Mirrors `vcs_operation` (vcs.rs:544) with `GitOperation::CherryPick`
+    /// (ide-host ops/vcs/commands.rs:189): cherry-pick `commits` (oldest first) onto HEAD,
+    /// git's lines streamed. Blocking.
+    pub fn vcs_cherry_pick(&self, commits: &[String], on_output: &dyn Fn(String)) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let cancel = ide_core::CancellationToken::new();
+        repo.cherry_pick_with(commits, true, &cancel, on_output).map_err(err)
+    }
+
+    /// Mirrors `vcs_operation` with `GitOperation::Revert`: revert `commits` (newest first).
+    pub fn vcs_revert(&self, commits: &[String], on_output: &dyn Fn(String)) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let cancel = ide_core::CancellationToken::new();
+        repo.revert(commits, &cancel, on_output).map_err(err)
+    }
+
+    /// Mirrors `vcs_operation` with `GitOperation::Reset`: move HEAD to `commit` (Reset Current
+    /// Branch to Here).
+    pub fn vcs_reset(&self, commit: &str, mode: ide_vcs::ResetMode, on_output: &dyn Fn(String)) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let cancel = ide_core::CancellationToken::new();
+        repo.reset(commit, mode, &cancel, on_output).map_err(err)
+    }
+
+    /// Mirrors `vcs_operation`'s in-progress arms: Continue / Abort / Skip the merge, rebase,
+    /// cherry-pick or revert in progress (`kind`: "continue" | "abort" | "skip").
+    pub fn vcs_op_run(&self, kind: &str, on_output: &dyn Fn(String)) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let cancel = ide_core::CancellationToken::new();
+        match kind {
+            "abort" => repo.abort_operation(&cancel, on_output),
+            "skip" => repo.skip_operation(&cancel, on_output),
+            _ => repo.continue_operation(&cancel, on_output),
+        }
+        .map_err(err)
+    }
+
+    /// Mirrors `vcs_create_tag` (vcs.rs:565): tag `name` on `commit`; annotated when `message`
+    /// is given.
+    pub fn vcs_create_tag(&self, name: &str, commit: &str, message: Option<&str>) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.create_tag(name, commit, message, false).map_err(err)
+    }
+
+    /// Mirrors `vcs_delete_tag` (vcs.rs:330).
+    pub fn vcs_delete_tag(&self, name: &str) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.delete_tag(name).map(|_| ()).map_err(err)
+    }
+
+    /// Resolves a revision expression through the `vcs_log` route: `Some(id)` when `rev` names a
+    /// reachable commit. (No bare `vcs_rev_parse` command exists — the reference's Go to
+    /// Hash/Branch/Tag dialog searches the log itself, historyActions.tsx:255-274; NOTE.)
+    pub fn resolve_rev(&self, rev: &str) -> EngineResult<Option<String>> {
+        let query = ide_vcs::LogQuery { branch: Some(rev.to_string()), limit: 1, summary_only: true, ..Default::default() };
+        Ok(self.vcs_log(&query).ok().and_then(|v| v.into_iter().next().map(|c| c.id)))
+    }
+
+    /// Mirrors `vcs_diff_revisions` (vcs.rs:676): files that differ between two revisions.
+    pub fn vcs_diff_revisions(&self, from: &str, to: &str) -> EngineResult<Vec<ide_vcs::ChangedFile>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.diff_revisions(from, to).map_err(err)
+    }
+
+    /// Mirrors `vcs_diff_numstat` (vcs.rs:690): added/removed lines between two revisions,
+    /// limited to `paths` (empty = every file) — the details pane's `+A −R` chip.
+    pub fn vcs_diff_numstat(&self, from: &str, to: &str, paths: &[String]) -> EngineResult<Vec<ide_vcs::FileLineStats>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.diff_numstat(from, to, paths).map_err(err)
+    }
+
+    /// Mirrors `vcs_revision_children` (vcs.rs:145): one immutable-revision directory (names
+    /// ending `/` are directories) — the Browse Repository at Revision tree.
+    pub fn vcs_revision_children(&self, revision: &str, directory: &str) -> EngineResult<Vec<String>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.revision_children(revision, directory).map_err(err)
+    }
+
+    /// Mirrors `vcs_revision_files` (vcs.rs:157): every file of a revision (the Browse dialog's
+    /// searchable full list).
+    pub fn vcs_revision_files(&self, revision: &str) -> EngineResult<Vec<String>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.revision_files(revision).map_err(err)
+    }
+
+    /// Mirrors `vcs_log` for one narrow query shape: the reference reads HEAD's
     /// message through `vcsLog(root, {branch:"HEAD", skip:0, limit:1, ...})` when Amend is
     /// ticked (commitStore.ts:164-175). `Ok(None)` on an unborn branch.
     pub fn vcs_head_message(&self) -> EngineResult<Option<String>> {
-        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
         let query = ide_vcs::LogQuery {
             branch: Some("HEAD".into()),
             path: None,
@@ -537,7 +668,7 @@ impl Engine {
             limit: 1,
             ..Default::default()
         };
-        Ok(repo.log(&query).ok().and_then(|v| v.into_iter().next().map(|c| c.message)))
+        Ok(self.vcs_log(&query).ok().and_then(|v| v.into_iter().next().map(|c| c.message)))
     }
 
     /// Mirrors `vcs_commit` (vcs.rs:238) exactly: `(repo, message, options)` — the shell's

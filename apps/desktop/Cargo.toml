@@ -45,6 +45,7 @@ ide-core = { path = "../../crates/ide-core" }
 ide-text = { path = "../../crates/ide-text" }
 dirs = "6"
 encoding_rs = "0.8"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # W4 find bar: the reference builds CodeMirror SearchQuery; the shell matches its semantics
 # (literal / case / whole-word / regex) with Rust's regex crate (ide-host already uses regex-lite;
