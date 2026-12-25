@@ -28,15 +28,17 @@ use rune::{
     Current, Cx, El, HasPopup, Icon, Key, KeyEvent, PillStyle, Pixels, ScrollSpec, TextEdit, col, hex, icon, row, text,
 };
 use rune_kit::{
-    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, KitCx, Menu, MenuEntry, MenuItem, MenuState, Placement,
-    TextInput, root,
+    Button, ButtonVariant, CodeEditor, IconButton, IconButtonVariant, Kit, KitCx, Menu, MenuEntry, MenuItem, MenuState,
+    Placement, TextInput, root,
 };
 
 use crate::actions;
 use crate::engine::Engine;
+use crate::fileicons;
 use crate::icons;
 use crate::menu;
 use crate::tree;
+use crate::editor;
 use crate::model::{
     self, RecentRow, clone_dir_name, group_name_error, join_path, parse_clone_depth, project_color_index,
     project_initials, recent_rows, validate_clone,
@@ -278,6 +280,37 @@ pub struct App {
     pub tree_built_for: u64,
     /// W3: a background job changed the disk/index: reload listings on the next poll.
     pub tree_rev_pending: bool,
+
+    // ---- W4: editor tabs + surface (gaps G5/G6) ----------------------------
+    /// The pure tab/pane/split model (`src/editor/core/model/tabs.ts` ported in `editor`).
+    pub tabs: editor::TabsState,
+    /// Path → mirrored document (the reference's `useDocMeta(path)` + the model text).
+    pub docs: std::collections::HashMap<String, editor::DocMeta>,
+    /// The find bar session of the active tab (the reference keys bars by tabId; a new bar seeds
+    /// from the global "last search" — FindBar.tsx:204-227).
+    pub find: editor::FindSession,
+    pub find_last: String,
+    /// The query the bar's counter last ran (drives "only a query change moves the caret").
+    pub find_query_shown: String,
+    pub find_input: TextEdit,
+    pub replace_input: TextEdit,
+    /// Strip menus: the overflow ("Show Hidden Tabs") and the trailing "Tab Actions".
+    pub tabs_more_menu: MenuState,
+    pub tab_actions_menu: MenuState,
+    /// The per-tab context menu (+ the owning tab id) — right-click on a tab row.
+    pub tab_menu: MenuState,
+    pub tab_menu_id: Option<String>,
+    /// Close-guard dialog (controller.ts:1306-1311; app.unsaved.* texts): the tab key pending.
+    pub close_guard: Option<String>,
+    /// Go to Line:Column dialog (Ctrl+G; GotoLineDialog.tsx): the mono input.
+    pub goto_line: Option<TextEdit>,
+    /// Status-widget menus: line separator / file encoding (StatusItems.tsx:213-322).
+    pub eol_menu: MenuState,
+    pub enc_menu: MenuState,
+    /// Indentation defaults for new documents (editorSettings.ts: tabSize 4 / insertSpaces).
+    pub indent: (usize, bool),
+    /// The tree row currently held in the pane's preview slot (tabs.ts:157-161).
+    pub preview_key: Option<String>,
 }
 
 /// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
@@ -420,6 +453,23 @@ impl App {
             toast: None,
             menu_at: None,
             new_branch: None,
+            tabs: editor::TabsState::initial(),
+            docs: Default::default(),
+            find: editor::FindSession::default(),
+            find_last: String::new(),
+            find_query_shown: String::new(),
+            find_input: TextEdit::default(),
+            replace_input: TextEdit::default(),
+            tabs_more_menu: MenuState::new(),
+            tab_actions_menu: MenuState::new(),
+            tab_menu: MenuState::new(),
+            tab_menu_id: None,
+            close_guard: None,
+            goto_line: None,
+            eol_menu: MenuState::new(),
+            enc_menu: MenuState::new(),
+            indent: (4, false),
+            preview_key: None,
         }
     }
 }
@@ -430,7 +480,488 @@ pub fn epoch_ms() -> f64 {
 }
 
 // ---------------------------------------------------------------------------
+// W4: editor tabs (gap G5) + the document mirror - the model operations.
+// ---------------------------------------------------------------------------
+
+/// The absolute path a `/`-separated display path maps to on Windows (lessons §4.2/§4.3: the
+/// display form is the tab key; the engine wants a real Path).
+pub fn abs_of_display(s: &App, path: &str) -> PathBuf {
+    if path.contains(':') || path.starts_with("//") {
+        PathBuf::from(path.replace('/', "\\"))
+    } else {
+        PathBuf::from(s.root_path.replace('/', "\\")).join(path.replace('/', "\\"))
+    }
+}
+
+/// `openFile` (operations.ts:149-160 → controller.open → `doc_open` + the pure tab transition):
+/// the engine is the document truth; `preview` = the tree single-click slot (tabs.ts:157-161,
+/// italic until promoted), double-click / explicit opens are regular tabs.
+pub fn open_editor(s: &mut App, path: &str, preview: bool, activate: bool) {
+    let abs = abs_of_display(s, path);
+    let info = match s.engine.doc_open(&abs) {
+        Ok(i) => i,
+        Err(e) => {
+            s.fs_error = Some(format!("doc_open: {e}"));
+            notify(s, &format!("Cannot open {}: {e}", tree::name_of(path)));
+            return;
+        }
+    };
+    let meta = editor::DocMeta::from_info(&info, path, &abs.to_string_lossy(), s.indent);
+    s.docs.insert(path.to_string(), meta);
+    let pane = s.tabs.active_pane.clone();
+    let opts = editor::OpenOpts { preview, activate, preserve_preview: preview, ..Default::default() };
+    s.tabs.open_tab(&pane, editor::EditorInput::file(path), opts);
+    if preview {
+        s.preview_key = Some(path.to_string());
+    } else if s.preview_key.as_deref() == Some(path) {
+        // An explicit open of the preview owner promotes it (keepTab, tabs.ts:165).
+        if let Some(t) = s.tabs.find_tab(path, None) {
+            s.tabs.promote_tab(&pane, &t.1.id);
+        }
+        s.preview_key = None;
+    }
+    s.active_doc = Some(path.to_string());
+    s.nav.push(&format!("file://{path}"));
+    sync_tab_meta(s);
+}
+
+/// Refreshes the chrome that follows the active tab (breadcrumbs + the nav/title hooks). The
+/// dirty flags live in `docs` and are read at render time (EditorArea.tsx:164-166).
+pub fn sync_tab_meta(s: &mut App) {
+    let root = s.root_path.clone();
+    let name = project_name(s).unwrap_or_default();
+    let _ = editor::breadcrumb_chain(&root, &name, active_path(s).unwrap_or(""));
+}
+
+/// The active tab's path (`useEditorRegistry.active.ctx.path`, title.ts:12-22 — `active_doc` is
+/// kept in step with the strip from W4 on).
+pub fn active_path(s: &App) -> Option<&str> {
+    let pane = s.tabs.panes.get(&s.tabs.active_pane)?;
+    let active = pane.active.as_ref()?;
+    pane.tabs
+        .iter()
+        .find(|t| &t.id == active)
+        .and_then(|t| t.input.path.as_deref())
+        .or(s.active_doc.as_deref())
+}
+
+/// The active tab's mirrored document.
+pub fn active_meta(s: &App) -> Option<&editor::DocMeta> {
+    active_path(s).and_then(|p| s.docs.get(p))
+}
+
+/// `inputDirty(tab) ?? useDocMeta(path).dirty ?? false` (EditorArea.tsx:164-166).
+pub fn tab_dirty(s: &App, key: &str) -> bool {
+    s.docs.get(key).map(|d| d.dirty).unwrap_or(false)
+}
+
+/// Mirrors the kit field buffer into the doc model and pushes `doc_edit` when the text changed
+/// (document.ts:340-360 emits the change → `backend.edit` → `onDirty(true)`; the shell's declared
+/// whole-text deviation lives in engine.rs `doc_edit_text`).
+pub fn flush_doc_edit(s: &mut App, path: &str) {
+    let Some(meta) = s.docs.get_mut(path) else { return };
+    meta.caret_anchor = meta.buffer.anchor;
+    meta.caret_focus = meta.buffer.focus;
+    let normalized = editor::normalize_to_lf(&meta.buffer.text);
+    if normalized == meta.text {
+        return;
+    }
+    meta.text = normalized.clone();
+    meta.dirty = true;
+    let doc = meta.doc;
+    match s.engine.doc_edit_text(doc, &normalized) {
+        Ok(v) => meta.version = v,
+        Err(e) => {
+            s.fs_error = Some(format!("doc_edit: {e}"));
+            notify(s, &format!("Edit rejected: {e}"));
+        }
+    }
+}
+
+pub fn flush_active_edit(s: &mut App) {
+    if let Some(path) = active_path(s).map(str::to_string) {
+        flush_doc_edit(s, &path);
+    }
+}
+
+/// Saves every open tab's buffer first (the reference's autosave/save-all pushes each model's
+/// change set before `doc_save_all`; document.ts:767 autoSave + controller.saveAll).
+pub fn flush_all_edits(s: &mut App) {
+    let paths: Vec<String> = s.docs.keys().cloned().collect();
+    for p in paths {
+        flush_doc_edit(s, &p);
+    }
+}
+
+/// `file.save` for the active tab (controller.ts:save → `doc_save`, doc.rs:52): the engine writes
+/// with the document's original encoding/BOM/line ending; the dirty flag clears on success.
+pub fn save_active(s: &mut App) {
+    flush_active_edit(s);
+    let Some(path) = active_path(s).map(str::to_string) else {
+        notify(s, "Save: no active editor");
+        return;
+    };
+    let Some(meta) = s.docs.get_mut(&path) else { return };
+    if !meta.dirty {
+        return;
+    }
+    let doc = meta.doc;
+    match s.engine.doc_save(doc) {
+        Ok(()) => {
+            meta.dirty = false;
+            if let Ok(info) = s.engine.doc_snapshot(doc) {
+                meta.version = info.version;
+            }
+            notify(s, &format!("Saved {}", tree::name_of(&path)));
+        }
+        Err(e) => {
+            s.fs_error = Some(format!("doc_save: {e}"));
+            notify(s, &format!("Save failed: {e}"));
+        }
+    }
+}
+
+/// "Save All" (actions.ts:1170-1175 → controller.saveAll:1704 → `doc_save_all`, doc.rs:58): all
+/// dirty documents; on failure each flag is re-read from the engine (the reference clears the
+/// ones that did save).
+pub fn save_all(s: &mut App) {
+    flush_all_edits(s);
+    let dirty: Vec<String> = s.docs.iter().filter(|(_, d)| d.dirty).map(|(p, _)| p.clone()).collect();
+    if dirty.is_empty() {
+        return;
+    }
+    match s.engine.doc_save_all() {
+        Ok(()) => {
+            for p in &dirty {
+                if let Some(m) = s.docs.get_mut(p) {
+                    m.dirty = false;
+                }
+            }
+            notify(s, &format!("Saved {} file{}", dirty.len(), if dirty.len() > 1 { "s" } else { "" }));
+        }
+        Err(e) => {
+            // The reference reports the first failure after trying every document; flags for the
+            // ones that did save clear (Documents::save_all keeps going), re-read from the engine.
+            for p in &dirty {
+                let still = s.docs.get(p).and_then(|m| s.engine.doc_is_dirty(m.doc).ok()).unwrap_or(true);
+                if !still {
+                    if let Some(m) = s.docs.get_mut(p) {
+                        m.dirty = false;
+                    }
+                }
+            }
+            s.fs_error = Some(format!("doc_save_all: {e}"));
+            notify(s, &format!("Could not save all files: {e}"));
+        }
+    }
+}
+
+/// `ctrl.closeTab` (controller.ts:1347 → removeGuarded): a dirty document arms the Unsaved
+/// Changes dialog (app.unsaved.title/body/discard/save, en.json:61-63) before the close runs.
+pub fn request_close_tab(s: &mut App, tab_id: &str) {
+    let pane = s.tabs.active_pane.clone();
+    let Some(tab) = s.tabs.panes.get(&pane).and_then(|p| p.tabs.iter().find(|t| t.id == tab_id).cloned()) else {
+        return;
+    };
+    let key = tab.input.key.clone();
+    if tab_dirty(s, &key) {
+        s.close_guard = Some(key);
+        return;
+    }
+    finish_close_tab(s, &pane, tab_id);
+}
+
+/// The pure close + the `doc_close` release (controller.ts:1554-1560: the transition first, then
+/// the documents that lost their last tab close; `Documents::close` never writes — IDEA's "Don't
+/// Save" semantics).
+pub fn finish_close_tab(s: &mut App, pane_id: &str, tab_id: &str) {
+    let Some(tab) = s.tabs.panes.get(pane_id).and_then(|p| p.tabs.iter().find(|t| t.id == tab_id).cloned()) else {
+        return;
+    };
+    let key = tab.input.key.clone();
+    s.tabs.close_tab(pane_id, tab_id);
+    close_released_docs(s);
+    if s.preview_key.as_deref() == Some(key.as_str()) {
+        s.preview_key = None;
+    }
+}
+
+/// Closes the engine documents whose last tab is gone (removeGuarded's doc release loop).
+pub fn close_released_docs(s: &mut App) {
+    let open = s.tabs.open_keys();
+    let gone: Vec<String> = s.docs.keys().filter(|p| !open.contains(*p)).cloned().collect();
+    for p in gone {
+        if let Some(m) = s.docs.remove(&p) {
+            let doc = m.doc;
+            let _ = s.engine.doc_close(doc);
+        }
+    }
+    s.active_doc = active_path(s).map(str::to_string);
+    sync_tab_meta(s);
+}
+
+/// `ctrl.reopenClosed` (tabs.ts:297-311): pop the closed stack, re-open the input (skipping
+/// entries already open — inside the pure model). NOTE: buffers reload from disk; the reference
+/// only restores unsaved content for keepAlive kinds.
+pub fn reopen_closed(s: &mut App) {
+    // TabsState::reopen_closed returns (tab_id, pane_id) and re-inserts the tab itself; the
+    // document must be (re)opened for the key before the chrome syncs.
+    let Some((_tab_id, _pane_id)) = s.tabs.reopen_closed() else {
+        notify(s, "Reopen Closed Tab: nothing to reopen");
+        return;
+    };
+    let key = s
+        .tabs
+        .panes
+        .get(&_pane_id)
+        .and_then(|p| p.tabs.iter().find(|t| t.id == _tab_id))
+        .map(|t| t.input.key.clone());
+    let Some(key) = key else { return };
+    if !s.docs.contains_key(&key) {
+        let abs = abs_of_display(s, &key);
+        if let Ok(info) = s.engine.doc_open(&abs) {
+            let meta = editor::DocMeta::from_info(&info, &key, &abs.to_string_lossy(), s.indent);
+            s.docs.insert(key.clone(), meta);
+        }
+    }
+    s.active_doc = Some(key.clone());
+    s.nav.push(&format!("file://{key}"));
+    sync_tab_meta(s);
+}
+
+/// Ctrl+F / Ctrl+R (find.inFile / find.replaceInFile): open the bar focused + selecting the field
+/// (FindBar.tsx:382-385), seeding the query from the selection / the last search (:204-227).
+pub fn open_find(s: &mut App, replace: bool) {
+    if active_meta(s).is_none() {
+        notify(s, "Find: no active editor");
+        return;
+    }
+    flush_active_edit(s);
+    let selection = active_meta(s).map(|m| m.buffer.selected().to_string()).unwrap_or_default();
+    let seed = editor::seed_query(&selection, &s.find_last);
+    s.find.replace_open = replace;
+    s.find.open = true;
+    s.find.field = "find";
+    s.find.opts.search = seed.clone();
+    s.find_input = TextEdit::new(seed);
+    s.find_input.set_selection(0, s.find_input.text.len());
+    s.find_query_shown = s.find_input.text.clone();
+}
+
+pub fn close_find(s: &mut App) {
+    s.find.open = false;
+    s.find_last = s.find.opts.search.clone();
+    editor::push_history(&mut s.find.recent_searches, &s.find_last);
+}
+
+/// Runs the query against the active text; `move_caret` steps onto the match (Enter / F3 / the
+/// arrow buttons). Query changes remember into `find_last` (FindBar.tsx:387-405).
+pub fn find_apply(s: &mut App, move_caret: bool, delta: i32) {
+    flush_active_edit(s);
+    s.find.opts.search = s.find_input.text.clone();
+    if s.find.opts.search != s.find_query_shown {
+        s.find_query_shown = s.find.opts.search.clone();
+        s.find_last = s.find.opts.search.clone();
+        editor::push_history(&mut s.find.recent_searches, &s.find_last);
+    }
+    let Some(path) = active_path(s).map(str::to_string) else { return };
+    let Some(meta) = s.docs.get_mut(&path) else { return };
+    let matches = editor::find_all(&meta.text, &s.find.opts);
+    if !move_caret || matches.is_empty() {
+        return;
+    }
+    let sel = (meta.caret_anchor.min(meta.caret_focus), meta.caret_anchor.max(meta.caret_focus));
+    let cur = editor::current_match(&matches, sel);
+    if let Some(i) = editor::step(&matches, cur, delta) {
+        let m = matches[i];
+        meta.buffer.set_selection(m.start, m.end);
+        meta.caret_anchor = m.start;
+        meta.caret_focus = m.end;
+    }
+}
+
+/// Replace / Replace All (cm/find.ts:337,358 refuse on read-only; FindBar's buttons): the whole
+/// text rewrites through `replace_one`/`replace_all` + the declared `doc_edit_text` push.
+pub fn find_replace(s: &mut App, all: bool) {
+    let Some(path) = active_path(s).map(str::to_string) else { return };
+    let read_only = s.docs.get(&path).map(|m| m.read_only).unwrap_or(true);
+    if read_only {
+        notify(s, "This file appears to be binary and is shown read-only.");
+        return;
+    }
+    s.find.opts.search = s.find_input.text.clone();
+    s.find.opts.replace = s.replace_input.text.clone();
+    let (text, count, caret) = {
+        let meta = s.docs.get(&path).unwrap();
+        if all {
+            let (t, c) = editor::replace_all(&meta.text, &s.find.opts, false);
+            (t, c, None::<usize>)
+        } else {
+            let sel = (meta.caret_anchor.min(meta.caret_focus), meta.caret_anchor.max(meta.caret_focus));
+            let matches = editor::find_all(&meta.text, &s.find.opts);
+            let from = editor::current_match(&matches, sel).map(|i| matches[i].start).unwrap_or(0);
+            match editor::replace_one(&meta.text, &s.find.opts, from, false) {
+                Some((t, car, _)) => (t, 1, Some(car)),
+                None => (meta.text.clone(), 0, None),
+            }
+        }
+    };
+    if count == 0 {
+        notify(s, "No occurrences found");
+        return;
+    }
+    editor::push_history(&mut s.find.recent_replacements, &s.find.opts.replace);
+    let doc = {
+        let meta = s.docs.get_mut(&path).unwrap();
+        meta.text = text.clone();
+        meta.dirty = true;
+        meta.doc
+    };
+    let result = s.engine.doc_edit_text(doc, &text);
+    let msg = match result {
+        Ok(v) => {
+            let meta = s.docs.get_mut(&path).unwrap();
+            meta.version = v;
+            // The buffer keeps the document's normalised coordinates (editor.rs DocMeta note):
+            // `line_ending` decides what `Documents::save` writes, so CRLF round-trips.
+            meta.buffer.text = text.clone();
+            if let Some(off) = caret {
+                meta.buffer.set_caret(off);
+                meta.caret_anchor = off;
+                meta.caret_focus = off;
+            }
+            None
+        }
+        Err(e) => Some(format!("Replace failed: {e}")),
+    };
+    match msg {
+        Some(m) => notify(s, &m),
+        None => notify(s, &format!("Replaced {count} occurrence{}", if count > 1 { "s" } else { "" })),
+    }
+}
+
+/// An editor/find/save action id: the tab-model ids run here against the pure model (the
+/// reference resolves them through ctrl.*, controller.ts); anything else falls through to
+/// `dispatch` (the g16 registry).
+pub fn dispatch_editor(s: &mut App, id: &str, tx: &mut dyn UiOps) {
+    let pane = s.tabs.active_pane.clone();
+    let active = s.tabs.panes.get(&pane).and_then(|p| p.active.clone());
+    let tab_ref = active.as_deref();
+    match id {
+        "editor.closeTab" => {
+            if let Some(t) = tab_ref {
+                request_close_tab(s, t);
+            }
+        }
+        "editor.closeOtherTabs" => {
+            if let Some(t) = tab_ref {
+                s.tabs.close_others(&pane, t);
+                close_released_docs(s);
+            }
+        }
+        "editor.closeTabsToLeft" => {
+            if let Some(t) = tab_ref {
+                s.tabs.close_to_left(&pane, t);
+                close_released_docs(s);
+            }
+        }
+        "editor.closeTabsToRight" => {
+            if let Some(t) = tab_ref {
+                s.tabs.close_to_right(&pane, t);
+                close_released_docs(s);
+            }
+        }
+        "editor.closeAllTabs" => {
+            s.tabs.close_all(&pane, false);
+            close_released_docs(s);
+        }
+        "editor.closeUnmodifiedTabs" => {
+            // The dirty set is taken BEFORE the transition (the predicate would otherwise borrow
+            // `s` while `s.tabs` is mutable).
+            let dirty: Vec<String> = s.docs.iter().filter(|(_, d)| d.dirty).map(|(p, _)| p.clone()).collect();
+            s.tabs.close_unmodified(&pane, &|t| dirty.iter().any(|p| *p == t.input.key));
+            close_released_docs(s);
+        }
+        "editor.reopenClosedTab" => reopen_closed(s),
+        "editor.pinTab" => {
+            if let Some(t) = tab_ref {
+                s.tabs.toggle_pin(&pane, t);
+            }
+        }
+        "editor.keepTabOpen" => {
+            if let Some(t) = tab_ref {
+                s.tabs.promote_tab(&pane, t);
+            }
+        }
+        "editor.nextTab" => {
+            s.tabs.cycle_tab(1, None);
+            s.active_doc = active_path(s).map(str::to_string);
+            sync_tab_meta(s);
+        }
+        "editor.prevTab" => {
+            s.tabs.cycle_tab(-1, None);
+            s.active_doc = active_path(s).map(str::to_string);
+            sync_tab_meta(s);
+        }
+        "editor.splitRight" | "editor.splitDown" => {
+            // A split copies the active tab into the new pane as a REGULAR tab and activates the
+            // new pane (tabs.ts:481-497 split semantics).
+            let dir = if id.ends_with("Right") { editor::Dir::Row } else { editor::Dir::Column };
+            let input = tab_ref.and_then(|t| s.tabs.panes.get(&pane).and_then(|p| p.tabs.iter().find(|x| x.id == t)).map(|x| x.input.clone()));
+            let new_pane = s.tabs.split_pane(&pane, dir);
+            if let Some(input) = input {
+                s.tabs.open_tab(&new_pane, input, editor::OpenOpts { preview: false, ..Default::default() });
+            }
+            s.tabs.active_pane = new_pane;
+            sync_tab_meta(s);
+            notify(s, if dir == editor::Dir::Row { "Split Right" } else { "Split Down" });
+        }
+        "editor.unsplit" | "editor.unsplitAll" => {
+            s.tabs.unsplit_all(&pane);
+            close_released_docs(s);
+        }
+        "find.inFile" => open_find(s, false),
+        "find.replaceInFile" => open_find(s, true),
+        "find.next" => find_apply(s, true, 1),
+        "find.previous" => find_apply(s, true, -1),
+        "file.save" => save_active(s),
+        "file.saveAll" => save_all(s),
+        "navigate.gotoLine" => {
+            let line = active_meta(s).map(|m| editor::line_index_of(&m.text, m.caret_focus) + 1).unwrap_or(1);
+            s.goto_line = Some(TextEdit::new(format!("{line}:1")));
+        }
+        // Registered in g16 but not implemented on the tab model (usages, in-path, detach…):
+        // keep the reference's answer for an unbound action: report, never silence (g03 parity).
+        _ if id.starts_with("editor.") || id.starts_with("find.") => {
+            notify(s, &format!("Action \u{201c}{id}\u{201d} is not yet implemented"));
+        }
+        _ => dispatch(s, id, tx),
+    }
+}
+
+/// Executes a nav-history place (navHistory.ts:11 `NavPlace`): `file://` paths activate the tab
+/// (opening it when it closed), everything else keeps the stack position only (branch/project
+/// places are chrome the W2/W3 layers already track).
+pub fn navigate_place(s: &mut App, place: &str, _tx: &mut dyn UiOps) {
+    if let Some(path) = place.strip_prefix("file://") {
+        if s.tabs.find_tab(path, None).is_some() {
+            if let Some(t) = s.tabs.find_tab(path, None) {
+                let pane = s.tabs.active_pane.clone();
+                s.tabs.activate_tab(&pane, &t.1.id);
+                s.active_doc = Some(path.to_string());
+                sync_tab_meta(s);
+            }
+        } else {
+            open_editor(s, path, false, true);
+        }
+        return;
+    }
+    notify(s, &format!("Navigate: {place} (non-file place: the stack moved)"));
+}
+
+// ---------------------------------------------------------------------------
 // W3: the project tree (gap G4) - state lifecycle + file operations.
+
 // Ported one function at a time from src/features/project-tree/{store,model,operations}.ts.
 // Listing reads go through the engine facade (`fs_read_dir`, commands/fs.rs:42) on open /
 // expand / operation boundaries - never inside the paint path (rune AGENTS discipline); the
@@ -709,24 +1240,21 @@ pub fn tree_select(s: &mut App, key: &str, extend: bool) {
     }
 }
 
-/// `openFile` (operations.ts:149-160): the reference opens an editor tab; with no editor
-/// feature shipped yet the shell records the active document path - the title-bar file part and
-/// `active_file` (title.ts:12-22) follow the tree from this slice (editor tabs = W4, NOTE).
+/// `openFile` (operations.ts:149-160): opens an editor tab in the pane's PREVIEW slot (the tree's
+/// single click / autoscroll-to-source; W4 owns the editor, so the W3 placeholder toast is gone).
 pub fn open_file_in_tree(s: &mut App, path: &str) {
-    s.active_doc = Some(path.to_string());
-    s.nav.push(&format!("file://{path}"));
-    notify(s, &format!("Opened {} in the editor (editor UI arrives with W4)", tree::name_of(path)));
+    open_editor(s, path, true, true);
 }
 
-/// Enter / double-click: `activate` (Tree.tsx:472-477, ProjectView.tsx:525-529) - folders
-/// toggle, files open.
+/// Enter / double-click: `activate` (Tree.tsx:472-477, ProjectView.tsx:525-529) - folders toggle,
+/// files open as REGULAR tabs (a double-click promotes the preview - tabs.ts keepTab).
 pub fn tree_activate(s: &mut App, key: &str) {
     let model = tree_build(s);
     let Some(node) = model.by_key.get(key) else { return };
     if node.dir {
         tree_toggle(s, key);
     } else if node.placeholder.is_none() {
-        open_file_in_tree(s, &node.path);
+        open_editor(s, &node.path, false, true);
     }
 }
 
@@ -1241,7 +1769,9 @@ pub fn window_title(s: &App) -> String {
 /// (`open_file_in_tree` sets `active_doc`), so the title-bar file part follows the tree from
 /// this slice on (title.ts:12-22 reads useEditorRegistry.active.ctx.path - the hook W2 reserved).
 pub fn active_file(s: &App) -> Option<&str> {
-    s.active_doc.as_deref()
+    // W4: the title-bar file part follows the ACTIVE EDITOR TAB (title.ts:12-22 reads
+    // useEditorRegistry.active.ctx.path); `active_doc` mirrors it on every tab change.
+    active_path(s)
 }
 /// `HH:MM` at the reference machine's fixed +08:00 zone (V4 S6-1 convention).
 pub fn clock_hhmm() -> String {
@@ -1712,6 +2242,13 @@ pub trait UiOps {
     }
     /// The folder picker standing in for the reference's plugin-dialog open({directory:true}).
     fn pick_folder(&mut self, title: &str, default: Option<PathBuf>, on_pick: FolderPick);
+    /// W4 (W3 leftover ①): claim keyboard focus for the keyed element once it is on screen. The
+    /// inline new-file field needs an EXPLICIT focus: `.autofocus()` only fires on first mount,
+    /// and closing the New popup in the same turn re-focuses its trigger (rune:
+    /// `Tx::focus_when_shown`).
+    fn focus_key(&mut self, key: &str) {
+        let _ = key;
+    }
 }
 
 impl UiOps for rune::Tx {
@@ -1720,6 +2257,9 @@ impl UiOps for rune::Tx {
     }
     fn copy_text(&mut self, text: &str) {
         rune::Tx::copy(self, text.to_string());
+    }
+    fn focus_key(&mut self, key: &str) {
+        rune::Tx::focus_when_shown(self, key, false);
     }
     fn pick_folder(
         &mut self,
@@ -1776,6 +2316,11 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
     if menu::tree_dispatch(s, id, tx) {
         return;
     }
+    // W4 (G5/G6): the editor / find / save ids run against the tab model first.
+    if id.starts_with("editor.") || id.starts_with("find.") || id == "file.save" {
+        dispatch_editor(s, id, tx);
+        return;
+    }
     let Some(tw) = model::tool_window(id.strip_prefix("toolwindow.").unwrap_or("")) else {
         match actions::route(id) {
             actions::Outcome::AppQuit => tx.quit(),
@@ -1784,17 +2329,14 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             actions::Outcome::OpenProject => open_project_dialog(s, tx),
             actions::Outcome::CloseProject => close_project(s),
             actions::Outcome::NavBack => {
-                if s.nav.can_back() {
-                    // Executing the move needs the editor (W4); the stack + enabled state match
-                    // the spec meanwhile (g02-77/78).
-                    s.nav.back();
-                    notify(s, "Back: the editor lands in W4 (history stack moved)");
+                // Back over the nav stack: `file://` places activate the matching tab (W4).
+                if let Some(place) = s.nav.back().map(str::to_string) {
+                    navigate_place(s, &place, tx);
                 }
             }
             actions::Outcome::NavForward => {
-                if s.nav.can_forward() {
-                    s.nav.forward();
-                    notify(s, "Forward: the editor lands in W4 (history stack moved)");
+                if let Some(place) = s.nav.forward().map(str::to_string) {
+                    navigate_place(s, &place, tx);
                 }
             }
             actions::Outcome::WindowNew => notify(s, "New Window: rune multi-window is not wired yet (NOTE)"),
@@ -1863,6 +2405,18 @@ pub fn close_project(s: &mut App) {
     s.file_clipboard = None;
     s.vcs_status.clear();
     s.active_doc = None;
+    // W4: the editor state belongs to the project window (per-window Documents, ops/project.rs) —
+    // every tab closes WITHOUT the guard (closeEverything + the project confirm is W15's job; the
+    // reference's confirmLeaveProject asks for the dirty set, NOTE in coverage).
+    s.tabs = editor::TabsState::initial();
+    s.docs.clear();
+    s.find = editor::FindSession::default();
+    s.find_input = TextEdit::default();
+    s.replace_input = TextEdit::default();
+    s.close_guard = None;
+    s.goto_line = None;
+    s.tab_menu_id = None;
+    s.preview_key = None;
     s.new_popup = false;
     s.local_history = None;
     s.tree_query.clear();
@@ -2398,7 +2952,7 @@ fn project_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, m: &model::R
             a.active_row = row_i;
             open_recent(a, store);
         })
-        .on_secondary_press(move |a: &mut App, _p, _tx| {
+        .on_secondary_press(move |a: &mut App, _p: rune::PointerPress, _tx: &mut rune::Tx| {
             a.active_row = row_i;
             a.recent_menu_row = row_i;
             a.recent_menu.open();
@@ -2502,7 +3056,7 @@ fn group_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, name: &str, co
             let open = a.groups.iter().any(|g| g.name == click_name && g.expanded);
             set_group_expanded(a, &click_name, !open);
         })
-        .on_secondary_press(move |a: &mut App, _p, _tx| {
+        .on_secondary_press(move |a: &mut App, _p: rune::PointerPress, _tx: &mut rune::Tx| {
             a.active_row = row_i;
             a.group_menu_row = row_i;
             a.group_menu.open();
@@ -3746,6 +4300,19 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
         Key::Escape => {
             // Escape closes the strip / popups (MainMenu.tsx:188, g03-2). Menus themselves close
             // via the kit's own Escape handling; the strip state syncs here.
+            // W4 order (FindBar.tsx:456-459: the bar owns Escape while it is open):
+            if s.goto_line.is_some() {
+                s.goto_line = None;
+                return true;
+            }
+            if s.close_guard.is_some() {
+                s.close_guard = None;
+                return true;
+            }
+            if s.find.open {
+                close_find(s);
+                return true;
+            }
             if s.menu_expanded {
                 s.menu_expanded = false;
                 s.menu_open = None;
@@ -3809,6 +4376,85 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
         // Ctrl+Shift+F12 = toolwindow.hideAll (intellij-windows.ts:235; stash toggle, g02-68).
         s.tw.hide_all();
         save_tw_layout(s);
+        return true;
+    }
+    // ---- W4: the editor chords (src/platform/keymaps/intellij-windows.ts) ----
+    // rune reports Ctrl+<char> as Key::Command(c) (mods.cmd), and ev.is_command(c) matches
+    // both that and the plain Text form — same convention the W2 chords above use.
+    if ev.is_command('s') && m.shift && !m.alt {
+        // Ctrl+Shift+S = Save All. DEVIATION NOTE: the reference binds "Save All" to NO default
+        // key (actions.ts:1170 is a menu row; no keymap file mentions saveAll). The shell adds
+        // the IDEA-family chord on the brief's instruction.
+        save_all(s);
+        return true;
+    }
+    if ev.is_command('s') && !m.shift && !m.alt {
+        // file.save = Ctrl+S (intellij-windows.ts:179).
+        dispatch_editor(s, "file.save", tx);
+        return true;
+    }
+    if ev.is_command('f') && !m.shift && !m.alt {
+        dispatch_editor(s, "find.inFile", tx); // keymap:66
+        return true;
+    }
+    if ev.is_command('r') && !m.shift && !m.alt {
+        dispatch_editor(s, "find.replaceInFile", tx); // keymap:68
+        return true;
+    }
+    if ev.is_command('g') && !m.shift && !m.alt {
+        dispatch_editor(s, "navigate.gotoLine", tx); // keymap:22
+        return true;
+    }
+    if ev.is_command('l') && m.shift && !m.alt {
+        dispatch_editor(s, "find.previous", tx); // keymap:70 second binding
+        return true;
+    }
+    if ev.is_command('l') && !m.shift && !m.alt {
+        dispatch_editor(s, "find.next", tx); // keymap:69 second binding
+        return true;
+    }
+    // editor.closeTab = Ctrl+F4 (keymap:184 — NOT Ctrl+W: in the intellij-windows preset Ctrl+W
+    // is code.extendSelection, keymap:689; the brief's "Ctrl+W" follows the eclipse/vscode
+    // presets. NOTE the fidelity choice: the shell follows the DEFAULT Windows preset).
+    if m.cmd && !m.alt && matches!(&ev.key, Key::Function(4)) {
+        dispatch_editor(s, "editor.closeTab", tx);
+        return true;
+    }
+    // editor.reopenClosedTab: NO default binding in intellij-windows (keymap:186; the test at
+    // intellij-windows.ts says ⌃⇧T is Go to Test ONLY — model.rs:595 maps Ctrl+Shift+T to
+    // navigate.gotoTest). The shell therefore binds NO chord for reopen: reachable from the
+    // Window menu / the tab Actions menu row. NOTE registered in coverage.
+    // Alt+Right / Alt+Left = editor.nextTab / prevTab (keymap:188-189); navigate.back/forward use
+    // Ctrl+Alt+Left/Right (keymap:576-577 in model.rs).
+    if m.alt && !m.ctrl && !m.logo {
+        match &ev.key {
+            Key::Right if !m.shift => {
+                dispatch_editor(s, "editor.nextTab", tx);
+                return true;
+            }
+            Key::Left if !m.shift => {
+                dispatch_editor(s, "editor.prevTab", tx);
+                return true;
+            }
+            _ => {}
+        }
+    }
+    if m.alt && m.ctrl && !m.shift {
+        match &ev.key {
+            Key::Left => {
+                dispatch(s, "navigate.back", tx);
+                return true;
+            }
+            Key::Right => {
+                dispatch(s, "navigate.forward", tx);
+                return true;
+            }
+            _ => {}
+        }
+    }
+    // F3 / Shift+F3 without any modifier (find.next/previous first bindings).
+    if !m.ctrl && !m.alt && !m.logo && matches!(&ev.key, Key::Function(3)) {
+        dispatch_editor(s, if m.shift { "find.previous" } else { "find.next" }, tx);
         return true;
     }
     if m.alt && !m.shift && !m.ctrl {
@@ -4445,7 +5091,7 @@ fn frame_islands(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let right_window = s.tw.is_visible("notifications");
     // Centre column: editor island, then (bottom splitter) bottom tool window.
     let mut centre = col().key("islands-centre").grow(1.0).min_w(model::toolwindows::EDITOR_MIN_W).min_h(0.0);
-    centre = centre.child(editor_island(s, k).grow(1.0).min_h(model::toolwindows::EDITOR_MIN_H));
+    centre = centre.child(editor_island(s, k, layer).grow(1.0).min_h(model::toolwindows::EDITOR_MIN_H));
     if bottom_visible {
         centre = centre.child(gap_handle(s, "bottom")).child(
             col().key("tw-git-slot").h(s.tw_bottom).shrink().w_full().child(tool_window_section(s, k, layer, "git")),
@@ -4936,19 +5582,39 @@ fn tool_window_body(s: &App, k: &Kit, id: &str) -> El {
     }
 }
 
-/// The editor island (g02-97/101): `div[data-editor-area]`, min 200×60, the empty state's hint
-/// list — Commit…(Ctrl+K) / Update Project(Ctrl+T) / Show Git Log / Branches(Ctrl+Shift+`) /
-/// Local History / the drop hint — each row dispatching its action (g02: hint rows carry
-/// shortcutLabel text).
-fn editor_island(s: &App, k: &Kit) -> El {
+/// The editor island (g02-97/101): `div[data-editor-area]`, min 200×60. W4: with tabs open the
+/// island is the surface — tab strip (G5) over the kit CodeEditor host with the find bar (G6).
+/// With no tabs the reference shows the empty hint list (workbench/EditorArea.tsx:13-26 — the
+/// labels carry shortcutLabel(action), rows are buttons while the action is registered; the
+/// "Drop files here to open them" line stays from W2).
+fn editor_island(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
+    if active_path(s).is_none() {
+        return editor_empty_state(s, k);
+    }
     let t = theme::tokens();
+    let el = col()
+        .key("editor-area")
+        .role("region")
+        .label("Editor")
+        .grow(1.0)
+        .min_h(model::toolwindows::EDITOR_MIN_H)
+        .w_full()
+        .radius(model::toolwindows::ISLAND_RADIUS)
+        .fill(t.bg_island);
+    el.child(tab_strip(s, k, layer)).child(editor_host(s, k))
+}
+
+/// The no-tab hint list (workbench/EditorArea.tsx:13-26, verbatim texts; shortcuts from
+/// model::keymap_shortcut = the intellij-windows table).
+fn editor_empty_state(s: &App, k: &Kit) -> El {
     let _ = s;
-    let hints: &[(&str, &str, &str)] = &[
-        ("Commit…", "vcs.commit", "Ctrl+K"),
-        ("Update Project", "vcs.update", "Ctrl+T"),
-        ("Show Git Log", "vcs.showLog", ""),
-        ("Branches", "vcs.branches", "Ctrl+Shift+`"),
-        ("Local History", "vcs.localHistory", ""),
+    let t = theme::tokens();
+    let hints: &[(&str, &str)] = &[
+        ("vcs.commit", "Commit…"),
+        ("vcs.update", "Update Project"),
+        ("vcs.showLog", "Show Git Log"),
+        ("vcs.branches", "Branches"),
+        ("vcs.localHistory", "Local History"),
     ];
     let mut el = col()
         .key("editor-area")
@@ -4964,7 +5630,9 @@ fn editor_island(s: &App, k: &Kit) -> El {
         .gap(10.0)
         .tab_index(-1)
         .child(text("No file open").key("center-placeholder").font(k.ty.ui).color(t.fg_muted));
-    for (label, id, hint) in hints {
+    for (id, label) in hints {
+        let hint = model::keymap_shortcut(id).unwrap_or("");
+        let id_owned: &'static str = id;
         el = el.child(
             row()
                 .key(format!("editor-hint-{id}"))
@@ -4975,19 +5643,590 @@ fn editor_island(s: &App, k: &Kit) -> El {
                 .shrink()
                 .child(text(label.to_string()).font(k.ty.ui).color(t.link))
                 .child(text(hint.to_string()).font(k.ty.small).color(t.fg_faint).label(hint.to_string()))
-                .on_press(move |a: &mut App, tx: &mut rune::Tx| dispatch(a, id, tx)),
+                .on_press(move |a: &mut App, tx: &mut rune::Tx| dispatch(a, id_owned, tx)),
         );
     }
     el.child(text("Drop files here to open them").key("editor-drop-hint").font(k.ty.small).color(t.fg_faint))
 }
 
+/// The tab strip (src/ui/Tabs.tsx variant="editor" + EditorArea.tsx:160-233/306-345): 40px row
+/// (--h-header), pl/pr 4, gap 6, 1px bottom border (--border-editor-tabs); each tab: 28px,
+/// radius 6, padding 0 10, 14px file icon, label ≤260 truncated with the dupe hint
+/// (`{name} — {dir}`), the 6px modified dot in the 20px close slot (dirty) else the close ×,
+/// `role=tab` with `a11y_selected`, hover --bg-toolbar-hover, selected --bg-tab-selected +
+/// inset border (bg_tree_selected/border tokens). Click selects, middle-click closes (Tabs.tsx
+/// :380-385), right-click opens ctrl.tabMenu (controller.ts:1786), double-click promotes a
+/// preview or maximizes the editor (EditorArea.tsx:321-325 → hideAll). Trailing group:
+/// "Split Right" + "Tab Actions" + the overflow "Show Hidden Tabs" (EditorArea.tsx:465-506,
+/// Tabs.tsx:446-466).
+fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
+    let t = theme::tokens();    let pane_id = s.tabs.active_pane.clone();
+    let Some(pane) = s.tabs.panes.get(&pane_id) else { return row().key("tab-strip") };
+    let tabs = pane.tabs.clone();
+    let active = pane.active.clone();
+    let paths: Vec<String> = tabs.iter().map(|x| x.input.key.clone()).collect();
+    let dupes = editor::disambiguate_titles(&paths);
+
+    let mut strip = row()
+        .key("tab-strip")
+        .role("tablist")
+        .label("Editor tabs")
+        .w_full()
+        .h(editor::metrics::STRIP_H)
+        .shrink()
+        .items_center()
+        .pl(4.0)
+        .pr(4.0)
+        .gap(editor::metrics::TAB_GAP)
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border);
+
+    for tab in &tabs {
+        let key = tab.input.key.clone();
+        let name = model::basename(&key);
+        let dirty = tab_dirty(s, &key);
+        let dupe = dupes.get(&key).cloned();
+        let plain = editor::tab_plain_text(&name, dupe.as_deref());
+        let ax = editor::title_with_dirty(&plain, dirty);
+        let is_active = active.as_deref() == Some(tab.id.as_str());
+        let preview = tab.preview;
+        let icon_name = tree::file_icon_name(&name);
+        let file_icon: &'static Icon = fileicons::by_name().get(icon_name).copied().unwrap_or(&fileicons::FT_FILE);
+        let tab_id = tab.id.clone();
+        let close_id = tab_id.clone();
+        let dbl_id = tab_id.clone();
+        let mid_id = tab_id.clone();
+        let menu_id = tab_id.clone();
+        let label_id = tab_id.clone();
+        let row_el = row()
+            .key(format!("editor-tab-{tab_id}"))
+            .role("tab")
+            .label(ax.clone())
+            .help(key.clone())
+            .a11y_selected(is_active)
+            .h(editor::metrics::TAB_H)
+            .shrink()
+            .items_center()
+            .pl(editor::metrics::TAB_PAD)
+            .pr(2.0)
+            .gap(6.0)
+            .radius(editor::metrics::TAB_RADIUS)
+            .fill(if is_active { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+            .border_sides([1.0, 1.0, 1.0, 1.0], if is_active { t.border_strong } else { rune::Color::TRANSPARENT })
+            .hover(t.bg_toolbar_hover)
+            .on_press(move |a: &mut App, _tx: &mut rune::Tx| activate_tab_id(a, &tab_id))
+            .on_double_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                if preview {
+                    let pane = a.tabs.active_pane.clone();
+                    a.tabs.promote_tab(&pane, &dbl_id);
+                } else {
+                    a.tw.hide_all();
+                    save_tw_layout(a);
+                }
+            })
+            .on_middle_press(move |a: &mut App, _tx: &mut rune::Tx| request_close_tab(a, &mid_id))
+            .on_secondary_press(move |a: &mut App, _p: rune::PointerPress, _tx: &mut rune::Tx| {
+                a.tab_menu_id = Some(menu_id.clone());
+                a.tab_menu.open();
+            })
+            .child(glyph(file_icon, editor::metrics::ICON).color(t.fg_icon))
+            .child(
+                text(plain)
+                    .key(format!("editor-tab-label-{label_id}"))
+                    .font(k.ty.ui)
+                    .color(if is_active { t.fg_strong } else { t.fg_muted })
+                    .max_w(editor::metrics::LABEL_MAX)
+                    .truncate()
+                    .label(ax),
+            );
+        strip = strip.child(if dirty {
+            // G5: while dirty the dot REPLACES the close glyph in the 20px slot (Tabs.tsx
+            // :424-427 renders it there for closable tabs; the aria text carries "Modified").
+            row_el.child(
+                row()
+                    .key(format!("editor-tab-dot-{close_id}"))
+                    .role("img")
+                    .label("Modified")
+                    .help("Modified")
+                    .w(editor::metrics::CLOSE_SLOT)
+                    .h(20.0)
+                    .shrink()
+                    .center()
+                    .child(
+                        row()
+                            .key(format!("editor-tab-dotmark-{close_id}"))
+                            .w(editor::metrics::DOT)
+                            .h(editor::metrics::DOT)
+                            .radius(editor::metrics::DOT / 2.0)
+                            .fill(t.fg_muted),
+                    ),
+            )
+        } else {
+            row_el.child(
+                row()
+                    .key(format!("editor-tab-close-{close_id}"))
+                    .role("button")
+                    .label("Close")
+                    .help(format!("Close {name}"))
+                    .w(editor::metrics::CLOSE_SLOT)
+                    .h(20.0)
+                    .shrink()
+                    .radius(4.0)
+                    .center()
+                    .child(glyph(&icons::CLOSE, 12.0).color(t.fg_muted))
+                    .hover(t.bg_toolbar_hover)
+                    .on_press(move |a: &mut App, _tx: &mut rune::Tx| request_close_tab(a, &close_id)),
+            )
+        });
+    }
+
+    // Trailing action group (EditorArea.tsx:465-506): Split Right + Tab Actions (the tab menu),
+    // then the overflow dropdown (Tabs.tsx:446-466). Rune has no ResizeObserver, so the overflow
+    // button is always present while the strip has tabs — NOTE (approximation registered).
+    let active_for_menu = active.clone();
+    strip = strip
+        .child(
+            row()
+                .key("tab-split-right")
+                .role("button")
+                .label("Split Right")
+                .help("Split Right")
+                .w(22.0)
+                .h(22.0)
+                .shrink()
+                .radius(4.0)
+                .center()
+                .hover(t.bg_toolbar_hover)
+                .child(glyph(&icons::ARROW_RIGHT, 14.0).color(t.fg_muted))
+                .on_press(move |a: &mut App, tx: &mut rune::Tx| dispatch_editor(a, "editor.splitRight", tx)),
+        )
+        .child(
+            row()
+                .key("tab-actions-button")
+                .role("button")
+                .label("Tab Actions")
+                .help("Tab Actions")
+                .w(22.0)
+                .h(22.0)
+                .shrink()
+                .radius(4.0)
+                .center()
+                .hover(t.bg_toolbar_hover)
+                .child(glyph(&icons::MORE_VERTICAL, 14.0).color(t.fg_muted))
+                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                    a.tab_menu_id = active_for_menu.clone();
+                    a.tab_actions_menu.open();
+                }),
+        )
+        .child(
+            row()
+                .key("tabs-overflow")
+                .role("button")
+                .label("Show Hidden Tabs")
+                .help("Show Hidden Tabs")
+                .w(22.0)
+                .h(22.0)
+                .shrink()
+                .radius(4.0)
+                .center()
+                .hover(t.bg_toolbar_hover)
+                .child(glyph(&icons::CHEVRON_DOWN, 12.0).color(t.fg_muted))
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| a.tabs_more_menu.open()),
+        );
+
+    // The overflow list (Tabs.tsx:285-291): EVERY tab of the strip, check mark on the active one.
+    let mut overflow: Vec<MenuEntry> = Vec::new();
+    for x in &tabs {
+        let id = x.id.clone();
+        let p = x.input.key.clone();
+        let label = editor::title_with_dirty(
+            &editor::tab_plain_text(&model::basename(&p), dupes.get(&p).map(String::as_str)),
+            tab_dirty(s, &p),
+        );
+        let on = active.as_deref() == Some(x.id.as_str());
+        overflow.push(MenuEntry::item(
+            MenuItem::new(label).key(format!("tabs-overflow-{id}")).checked(on).on_select(move |a: &mut App| {
+                activate_tab_id(a, &id);
+            }),
+        ));
+    }
+    push_entries(
+        Menu::new("tabs-overflow-menu")
+            .label("Tabs")
+            .open_state(&s.tabs_more_menu, |a: &mut App| &mut a.tabs_more_menu)
+            .placement(Placement::BottomEnd)
+            .min_width(220.0),
+        overflow,
+    )
+    .build_overlay(k, layer);
+
+    // The tab context menu + the Tab Actions menu share ctrl.tabMenu (controller.ts:1786-1885).
+    tab_context_menu(s, k, layer, &s.tab_menu, "tab-context-menu", |a: &mut App| &mut a.tab_menu);
+    tab_context_menu(s, k, layer, &s.tab_actions_menu, "tab-actions-menu", |a: &mut App| &mut a.tab_actions_menu);
+    strip
+}
+
+/// Activates a tab by id (tabs.ts:177-196 `activateTab`: active + MRU front) and follows the
+/// chrome (title-bar file part, nav push, breadcrumb).
+pub fn activate_tab_id(s: &mut App, tab_id: &str) {
+    let pane = s.tabs.active_pane.clone();
+    s.tabs.activate_tab(&pane, tab_id);
+    let path = active_path(s).map(str::to_string);
+    s.active_doc = path.clone();
+    if let Some(p) = &path {
+        s.nav.push(&format!("file://{p}"));
+    }
+    sync_tab_meta(s);
+}
+
+/// The editor host: the banner (Banner.tsx:9-26, above the text), the find bar overlay (G6 —
+/// "rendered above the text, below the banners", EditorArea.module.css:126-139), and the kit
+/// CodeEditor (TextEditorHost.tsx's stand-in: line numbers, active line, bracket match, syntax,
+/// undo). The AX surface is ONE text area subtree (V4 kit-boundary lesson — evidence asserts the
+/// textarea value, not per-line nodes).
+fn editor_host(s: &App, k: &Kit) -> El {
+    let t = theme::tokens();
+    let Some(path) = active_path(s).map(str::to_string) else { return col().key("editor-host-none") };
+    let Some(meta) = s.docs.get(&path) else { return col().key("editor-host-none") };
+    let name = model::basename(&path);
+    let mut host = col()
+        .key("editor-host")
+        .role("region")
+        .label(format!("Editor {name}"))
+        .grow(1.0)
+        .min_h(0.0)
+        .w_full();
+    if let Some(banner) = meta.banner() {
+        host = host.child(
+            row()
+                .key("editor-banner")
+                .role("status")
+                .label(banner.text().to_string())
+                .w_full()
+                .min_h(editor::metrics::BANNER_H)
+                .shrink()
+                .items_center()
+                .pl(12.0)
+                .pr(12.0)
+                .gap(8.0)
+                .fill(t.bg_elev)
+                .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+                .child(glyph(if banner == editor::Banner::Library { &icons::HIDE } else { &icons::EDIT }, 14.0).color(t.warning))
+                .child(text(banner.text().to_string()).font(k.ty.ui).color(t.fg_strong).label(banner.text().to_string())),
+        );
+    }
+    if s.find.open {
+        host = host.child(find_bar(s, k));
+    }
+    let read_only = meta.read_only;
+    let lang = meta.language.clone();
+    let tabs = (meta.tab_size, meta.indent_with_tabs);
+    let editor_el = CodeEditor::new(&meta.buffer)
+        .key("code-editor")
+        .label(format!("Code editor {name}"))
+        .line_numbers(true)
+        .highlight_active_line(true)
+        .highlight_matching_brackets(true)
+        .wrap(false)
+        .read_only(read_only)
+        .language_opt(if lang.is_empty() { None } else { Some(lang) })
+        .indent(if tabs.1 { rune_kit::IndentStyle::Tabs } else { rune_kit::IndentStyle::Spaces(tabs.0) })
+        .on_edit(|a: &mut App| match active_path(a).map(str::to_string) {
+            Some(p) => match a.docs.get_mut(&p) {
+                Some(m) => &mut m.buffer,
+                None => &mut a.find_input,
+            },
+            None => &mut a.find_input,
+        })
+        .on_change(|a: &mut App, _tx: &mut rune::Tx| flush_active_edit(a))
+        .on_input_selection(|a: &mut App, _tx: &mut rune::Tx| {
+            let Some(p) = active_path(a).map(str::to_string) else { return };
+            let Some(m) = a.docs.get_mut(&p) else { return };
+            m.caret_anchor = m.buffer.anchor;
+            m.caret_focus = m.buffer.focus;
+        })
+        .build(k)
+        .grow(1.0)
+        .min_h(0.0)
+        .w_full();
+    host.child(editor_el)
+}
+
+/// The find/replace bar (FindBar.tsx:562-712): `role=search`, aria-label "Find in file" /
+/// "Replace in file"; expand toggle chevron-right/down ("Show Replace"/"Hide Replace"); the Find
+/// SearchField (placeholder "Find", invalid when the regex is bad OR — reference also flags 0
+/// matches — here only the regex: the counter already shows `0 results` in danger colour);
+/// Match Case / Words / Regex IconButtons (aria-pressed ≈ a11y_selected NOTE W2), each with the
+/// hardcoded Alt+C/W/X tooltip; the `aria-live` counter (`current/total`, `0 results`,
+/// `Bad regex`, min-width 56, danger when none); Previous/Next Occurrence (↑/↓, Shift+Enter /
+/// Enter); Close (Esc). Row 2 when expanded: the Replace field (placeholder "Replace"), Replace
+/// (Alt+P) / Replace All (Alt+A).
+fn find_bar(s: &App, k: &Kit) -> El {
+    let t = theme::tokens();
+    let opts = s.find.opts.clone();
+    let (total, current) = match active_meta(s) {
+        Some(m) => {
+            let matches = editor::find_all(&m.text, &opts);
+            let sel = (m.caret_anchor.min(m.caret_focus), m.caret_anchor.max(m.caret_focus));
+            (matches.len(), editor::current_match(&matches, sel))
+        }
+        None => (0, None),
+    };
+    let capped = total > editor::FIND_COUNT_CAP;
+    let shown = total.min(editor::FIND_COUNT_CAP);
+    let counter = editor::find_counter(&opts, shown, current.map(|c| c + 1), capped, current.is_some());
+    let invalid = opts.regexp && !opts.search.is_empty() && !editor::regex_valid(&opts.search);
+    let none = !opts.search.is_empty() && !invalid && total == 0;
+
+    let mut row1 = row()
+        .key("find-row")
+        .w_full()
+        .shrink()
+        .items_center()
+        .gap(6.0)
+        .child(
+            row()
+                .key("find-expand")
+                .role("button")
+                .label(if s.find.replace_open { "Hide Replace" } else { "Show Replace" })
+                .help(if s.find.replace_open { "Hide Replace" } else { "Show Replace" })
+                .w(22.0)
+                .h(22.0)
+                .shrink()
+                .center()
+                .hover(t.bg_toolbar_hover)
+                .child(glyph(if s.find.replace_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 12.0).color(t.fg_muted))
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| a.find.replace_open = !a.find.replace_open),
+        )
+        .child(
+            TextInput::new(&s.find_input)
+                .label("Find")
+                .placeholder("Find")
+                .plain()
+                .width(None)
+                .invalid(invalid)
+                .autofocus()
+                .on_edit(|a: &mut App| &mut a.find_input)
+                .on_key_preview(|a: &mut App, ev: &KeyEvent, tx| find_field_key(a, ev, tx))
+                .build(k)
+                .key("find-input")
+                .w(340.0)
+                .h(editor::metrics::FIND_ROW)
+                .shrink(),
+        )
+        .child(find_toggle(k, "find-case", "Match Case", opts.case_sensitive, "Alt+C", &icons::EDIT, |a| {
+            a.find.opts.case_sensitive = !a.find.opts.case_sensitive;
+        }))
+        .child(find_toggle(k, "find-word", "Words", opts.whole_word, "Alt+W", &icons::LIST_FILES, |a| {
+            a.find.opts.whole_word = !a.find.opts.whole_word;
+        }))
+        .child(find_toggle(k, "find-regex", "Regex", opts.regexp, "Alt+X", &icons::MINUS, |a| {
+            a.find.opts.regexp = !a.find.opts.regexp;
+        }))
+        .child(
+            text(if counter.is_empty() { "\u{a0}".to_string() } else { counter.clone() })
+                .key("find-count")
+                .role("status")
+                .font(k.ty.ui)
+                .color(if invalid || none { t.danger } else { t.fg_muted })
+                .label(counter)
+                .min_w(56.0)
+                .shrink(),
+        )
+        .child(
+            row()
+                .key("find-prev")
+                .role("button")
+                .label("Previous Occurrence")
+                .help("Previous Occurrence (Shift+Enter)")
+                .w(22.0)
+                .h(22.0)
+                .shrink()
+                .center()
+                .hover(t.bg_toolbar_hover)
+                .child(glyph(&icons::ARROW_LEFT, 14.0).color(t.fg_muted))
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| find_apply(a, true, -1)),
+        )
+        .child(
+            row()
+                .key("find-next")
+                .role("button")
+                .label("Next Occurrence")
+                .help("Next Occurrence (Enter)")
+                .w(22.0)
+                .h(22.0)
+                .shrink()
+                .center()
+                .hover(t.bg_toolbar_hover)
+                .child(glyph(&icons::ARROW_RIGHT, 14.0).color(t.fg_muted))
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| find_apply(a, true, 1)),
+        )
+        .child(
+            row()
+                .key("find-close")
+                .role("button")
+                .label("Close")
+                .help("Close (Esc)")
+                .w(22.0)
+                .h(22.0)
+                .shrink()
+                .radius(4.0)
+                .center()
+                .hover(t.bg_toolbar_hover)
+                .child(glyph(&icons::CLOSE, 12.0).color(t.fg_muted))
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| close_find(a)),
+        );
+    row1 = row1.child(row().key("find-row-spacer").grow(1.0).min_w(4.0).shrink());
+
+    let mut bar = col()
+        .key("find-bar")
+        .role("search")
+        .label(if s.find.replace_open { "Replace in file" } else { "Find in file" })
+        .w_full()
+        .shrink()
+        .gap(4.0)
+        .pl(8.0)
+        .pr(8.0)
+        .pt(6.0)
+        .pb(6.0)
+        .fill(t.bg_elev)
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+        .child(row1);
+
+    if s.find.replace_open {
+        bar = bar.child(
+            row()
+                .key("find-replace-row")
+                .w_full()
+                .shrink()
+                .items_center()
+                .gap(6.0)
+                .child(row().key("find-replace-indent").w(28.0).h(1.0).shrink())
+                .child(
+                    TextInput::new(&s.replace_input)
+                        .label("Replace")
+                        .placeholder("Replace")
+                        .plain()
+                        .width(None)
+                        .on_edit(|a: &mut App| &mut a.replace_input)
+                        .on_key_preview(|a: &mut App, ev: &KeyEvent, _tx| {
+                            if matches!(ev.key, Key::Enter) {
+                                a.find.opts.replace = a.replace_input.text.clone();
+                                find_replace(a, false);
+                                return true;
+                            }
+                            false
+                        })
+                        .build(k)
+                        .key("replace-input")
+                        .w(340.0)
+                        .h(editor::metrics::FIND_ROW)
+                        .shrink(),
+                )
+                .child(
+                    Button::new("Replace")
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(|a: &mut App, _tx: &mut rune::Tx| {
+                            a.find.opts.replace = a.replace_input.text.clone();
+                            find_replace(a, false);
+                        })
+                        .build(k)
+                        .key("find-replace-one")
+                        .help("Replace (Alt+P)"),
+                )
+                .child(
+                    Button::new("Replace All")
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(|a: &mut App, _tx: &mut rune::Tx| {
+                            a.find.opts.replace = a.replace_input.text.clone();
+                            find_replace(a, true);
+                        })
+                        .build(k)
+                        .key("find-replace-all")
+                        .help("Replace All (Alt+A)"),
+                ),
+        );
+    }
+    bar
+}
+
+/// A bar toggle (FindBar.tsx:605-629). aria-pressed has no rune setter — the label carries the
+/// state (the W2 pattern, NOTE).
+fn find_toggle(
+    _k: &Kit,
+    key: &'static str,
+    label: &'static str,
+    on: bool,
+    sc: &'static str,
+    ic: &'static Icon,
+    toggle: fn(&mut App),
+) -> El {
+    let t = theme::tokens();
+    row()
+        .key(key)
+        .role("button")
+        .label(format!("{label}{}", if on { " on" } else { "" }))
+        .help(format!("{label} ({sc})"))
+        .a11y_selected(on)
+        .w(24.0)
+        .h(24.0)
+        .shrink()
+        .radius(4.0)
+        .center()
+        .fill(if on { t.bg_selected } else { rune::Color::TRANSPARENT })
+        .hover(t.bg_toolbar_hover)
+        .child(glyph(ic, 14.0).color(if on { t.fg_strong } else { t.fg_muted }))
+        .on_press(move |a: &mut App, _tx: &mut rune::Tx| toggle(a))
+}
+
+/// Keys inside the fields (FindBar.tsx:452-500): Enter = next (Shift+Enter previous), F3 same,
+/// ArrowDown/Up step while the query is single-line, Alt+C/W/X toggle by physical code,
+/// Escape closes. (Alt+Down = the history menu: the kit needs a bound MenuState per field —
+/// registered absent in coverage, three-question answered.)
+fn find_field_key(s: &mut App, ev: &KeyEvent, _tx: &mut rune::Tx) -> bool {
+    let m = ev.mods;
+    if m.alt && !m.ctrl && !m.logo {
+        if let Key::Text(t) = &ev.key {
+            match t.to_ascii_lowercase().as_str() {
+                "c" => s.find.opts.case_sensitive = !s.find.opts.case_sensitive,
+                "w" => s.find.opts.whole_word = !s.find.opts.whole_word,
+                "x" => s.find.opts.regexp = !s.find.opts.regexp,
+                _ => return false,
+            }
+            return true;
+        }
+    }
+    match &ev.key {
+        Key::Enter | Key::Function(3) => {
+            find_apply(s, true, if m.shift { -1 } else { 1 });
+            true
+        }
+        Key::Down if s.find_input.text.lines().count() <= 1 => {
+            find_apply(s, true, 1);
+            true
+        }
+        Key::Up if s.find_input.text.lines().count() <= 1 => {
+            find_apply(s, true, -1);
+            true
+        }
+        Key::Escape => {
+            close_find(s);
+            true
+        }
+        _ => false,
+    }
+}
+
 /// The status bar (g02-95): footer "Status bar", 34px (28 compact), padding 0 10px 0 12px, gap 4,
-/// --fs-ui --fg-muted; the clock keeps its W1 key (g18 slice owns the full item set — NOTE).
-fn workbench_status(s: &App, k: &Kit) -> El {
+/// --fs-ui --fg-muted; the clock keeps its W1 key. W4 wires the g18 editor items (StatusItems.tsx
+/// contributions, registered left→right: Navigation Bar(0) … Line:Column(20) / Line Separator(30) /
+/// File Encoding(40) / Indentation(50) / Read-only(55)): every value comes from the ACTIVE
+/// document mirror; each widget collapses when no doc is open (the reference returns null → the
+/// bar shrinks, index.ts:75-121).
+fn workbench_status(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let t = theme::tokens();
     let clock = clock_hhmm();
     let height = if s.compact { 28.0 } else { 34.0 };
-    row()
+    let mut row_el = row()
         .key("status-bar")
         .role("contentinfo")
         .label("Status bar")
@@ -5000,9 +6239,603 @@ fn workbench_status(s: &App, k: &Kit) -> El {
         .gap(4.0)
         .fill(t.bg_elev)
         .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
-        .child(text(s.root_path.clone()).key("status-root").font(k.ty.ui).color(t.fg_muted).label(s.root_path.clone()))
+        .child(text(s.root_path.clone()).key("status-root").font(k.ty.ui).color(t.fg_muted).label(s.root_path.clone()));
+    if let Some(el) = editor_status_items(s, k, layer) {
+        row_el = row_el.child(el);
+    }
+    row_el = row_el
         .child(row().key("status-spacer").grow(1.0).shrink().min_w(8.0).w_full())
-        .child(text(clock.clone()).key("status-clock").font(k.ty.ui).color(t.fg_muted).label(clock))
+        .child(text(clock.clone()).key("status-clock").font(k.ty.ui).color(t.fg_muted).label(clock));
+    row_el
+}
+
+/// The editor-owned status widgets (StatusItems.tsx: breadcrumbs left, caret / EOL / encoding /
+/// indentation / read-only right). `None` with no active document (the reference's widgets return
+/// null → nothing registers).
+fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
+    let path = active_path(s)?.to_string();
+    let meta = s.docs.get(&path)?;
+    let t = theme::tokens();
+    let caret = editor::caret_label(&meta.text, meta.caret_anchor, meta.caret_focus);
+    let eol = editor::eol_label(meta.line_ending);
+    let enc = editor::encoding_label(&meta.encoding);
+    let indent = meta.indent_label();
+    let crumbs = editor::breadcrumb_chain(&s.root_path, &project_name(s).unwrap_or_default(), &path);
+    let crumb_text = editor::breadcrumbs_text(&crumbs);
+
+    let mut row_el = row()
+        .key("editor-status")
+        .role("toolbar")
+        .label("Editor status items")
+        .h_full()
+        .shrink()
+        .items_center()
+        .gap(4.0)
+        .child(
+            row()
+                .key("status-nav")
+                .role("navigation")
+                .label("Breadcrumbs")
+                .items_center()
+                .gap(2.0)
+                .shrink()
+                .child(
+                    text(crumb_text.clone())
+                        .key("status-breadcrumbs")
+                        .font(k.ty.small)
+                        .color(t.fg_muted)
+                        .label(crumb_text)
+                        .truncate(),
+                ),
+        )
+        .child(row().key("editor-status-spacer").grow(1.0).min_w(8.0).shrink())
+        .child(
+            text(caret.clone())
+                .key("status-caret")
+                .role("button")
+                .help("Go to Line:Column (Ctrl+G)")
+                .font(k.ty.small)
+                .color(t.fg_muted)
+                .label(caret)
+                .on_press(move |a: &mut App, tx: &mut rune::Tx| dispatch_editor(a, "navigate.gotoLine", tx)),
+        )
+        .child(status_button(k, "status-eol", eol, "Line Separator", |a: &mut App, _tx: &mut rune::Tx| a.eol_menu.open()))
+        .child(status_button(k, "status-encoding", &enc, "File Encoding", |a: &mut App, _tx: &mut rune::Tx| a.enc_menu.open()))
+        .child(status_button(k, "status-indent", &indent, "Indentation", |_a: &mut App, _tx: &mut rune::Tx| {}));
+    if meta.read_only {
+        let ro_path = path.clone();
+        row_el = row_el.child(status_button(k, "status-readonly", "Read-only", "Make file writable", move |a: &mut App, _tx: &mut rune::Tx| {
+            let p = abs_of_display(a, &ro_path);
+            match a.engine.fs_set_writable(&p, true) {
+                Ok(ro) => {
+                    if let Some(m) = a.docs.get_mut(&ro_path) {
+                        m.read_only = ro;
+                    }
+                    notify(a, if ro { "Could not make the file writable" } else { "File is writable now" });
+                }
+                Err(e) => notify(a, &format!("Toggle read-only failed: {e}")),
+            }
+        }));
+    }
+
+    // The EOL menu (StatusItems.tsx:252-257 rows verbatim, en dash + escapes; placement top-end).
+    let le_now = meta.line_ending;
+    let eol_entries: Vec<MenuEntry> = editor::EOL_MENU_ITEMS
+        .iter()
+        .map(|(id, label)| {
+            let le = match *id {
+                "LF" => ide_text::LineEnding::Lf,
+                "CRLF" => ide_text::LineEnding::CrLf,
+                _ => ide_text::LineEnding::Cr,
+            };
+            let on = le_now == le;
+            MenuEntry::item(
+                MenuItem::new(label.to_string())
+                    .key(format!("eol-menu-{id}"))
+                    .checked(on)
+                    .on_select(move |a: &mut App| {
+                        let Some(p) = active_path(a).map(str::to_string) else { return };
+                        let doc = match a.docs.get(&p) {
+                            Some(m) => m.doc,
+                            None => return,
+                        };
+                        match a.engine.doc_set_line_ending(doc, le) {
+                            Ok(()) => {
+                                if let Some(m) = a.docs.get_mut(&p) {
+                                    m.line_ending = le;
+                                    // The buffer stays normalised (editor.rs DocMeta note); the
+                                    // next save writes `le`. The reference marks the document
+                                    // dirty here too (document.ts setLineEnding -> next save).
+                                    m.dirty = true;
+                                }
+                            }
+                            Err(e) => notify(a, &format!("Set line ending failed: {e}")),
+                        }
+                    }),
+            )
+        })
+        .collect();
+    push_entries(
+        Menu::new("eol-menu")
+            .label("Line separator")
+            .open_state(&s.eol_menu, |a: &mut App| &mut a.eol_menu)
+            .placement(Placement::TopEnd)
+            .min_width(260.0),
+        eol_entries,
+    )
+    .build_overlay(k, layer);
+
+    // The encoding menu (StatusItems.tsx:266-322): the 11 choices; the shell wires the CONVERT
+    // path (doc_set_encoding reload=false) — "Reload with Encoding" would be reload=true, offered
+    // in a later slice, NOTE.
+    let cur_enc = meta.encoding.clone();
+    let enc_entries: Vec<MenuEntry> = editor::ENCODING_CHOICES
+        .iter()
+        .map(|(id, label)| {
+            let on = cur_enc.eq_ignore_ascii_case(id);
+            let id: &'static str = id;
+            MenuEntry::item(
+                MenuItem::new(label.to_string())
+                    .key(format!("encoding-menu-{id}"))
+                    .checked(on)
+                    .on_select(move |a: &mut App| {
+                        let Some(p) = active_path(a).map(str::to_string) else { return };
+                        let doc = match a.docs.get(&p) {
+                            Some(m) => m.doc,
+                            None => return,
+                        };
+                        match a.engine.doc_set_encoding(doc, id, false) {
+                            Ok(enc) => {
+                                if let Some(m) = a.docs.get_mut(&p) {
+                                    m.encoding = enc.clone();
+                                    m.text = m.buffer.text.replace("\r\n", "\n").replace('\r', "\n");
+                                }
+                                notify(a, &format!("Convert to Encoding: {enc}"));
+                            }
+                            Err(e) => notify(a, &format!("Set encoding failed: {e}")),
+                        }
+                    }),
+            )
+        })
+        .collect();
+    push_entries(
+        Menu::new("encoding-menu")
+            .label("File encoding")
+            .open_state(&s.enc_menu, |a: &mut App| &mut a.enc_menu)
+            .placement(Placement::TopEnd)
+            .min_width(180.0),
+        enc_entries,
+    )
+    .build_overlay(k, layer);
+    Some(row_el)
+}
+
+/// One status BarButton (BarButton.tsx: icon 14 + text, tooltip title, hover --bg-toolbar-hover).
+fn status_button(
+    k: &Kit,
+    key: &'static str,
+    label: &str,
+    tip: &str,
+    press: impl Fn(&mut App, &mut rune::Tx) + 'static,
+) -> El {
+    let t = theme::tokens();
+    row()
+        .key(key)
+        .role("button")
+        .label(label.to_string())
+        .help(tip.to_string())
+        .items_center()
+        .px(6.0)
+        .h(20.0)
+        .shrink()
+        .radius(4.0)
+        .hover(t.bg_toolbar_hover)
+        .child(text(label.to_string()).font(k.ty.small).color(t.fg_muted).label(label.to_string()))
+        .on_press(move |a: &mut App, tx: &mut rune::Tx| press(a, tx))
+}
+
+/// The tab context menu (controller.ts:1786-1885 `tabMenu`, the full ordered list incl. the
+/// hidden/disabled rules: Close Others <2 tabs, to Left at index 0, to Right at the last index,
+/// All but Pinned only when pinned exist, Read-Only rows only when some exist, Keep Tab Open
+/// only for previews, the split block only when a split exists). The same rows serve the trailing
+/// "Tab Actions" button (EditorArea.tsx:465-506).
+fn tab_context_menu(
+    s: &App,
+    k: &Kit,
+    layer: &mut Vec<El>,
+    state: &MenuState,
+    menu_key: &'static str,
+    bind: impl Fn(&mut App) -> &mut MenuState + 'static,
+) {
+    let Some(id) = s.tab_menu_id.clone() else { return };
+    let pane = s.tabs.active_pane.clone();
+    let Some(p) = s.tabs.panes.get(&pane) else { return };
+    let Some(tab) = p.tabs.iter().find(|t| t.id == id).cloned() else { return };
+    let index = p.tabs.iter().position(|t| t.id == id).unwrap_or(0);
+    let count = p.tabs.len();
+    let key = tab.input.key.clone();
+    let name = model::basename(&key);
+    let has_pinned = p.tabs.iter().any(|t| t.pinned);
+    let has_readonly = p.tabs.iter().any(|t| !t.pinned && s.docs.get(&t.input.key).map(|m| m.read_only).unwrap_or(false));
+    let preview = tab.preview;
+    let pinned = tab.pinned;
+    let split_exists = s.tabs.pane_ids().len() > 1;
+
+    let mut items: Vec<MenuEntry> = Vec::new();
+    items.push(MenuEntry::item(
+        MenuItem::new("Close")
+            .key(format!("{menu_key}-close"))
+            .shortcut(model::keymap_shortcut("editor.closeTab").unwrap_or("Ctrl+F4").to_string())
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.closeTab", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Close Other Tabs")
+            .key(format!("{menu_key}-close-others"))
+            .aria_disabled(count < 2)
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.closeOtherTabs", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Close Tabs to the Left")
+            .key(format!("{menu_key}-close-left"))
+            .aria_disabled(index <= 0)
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.closeTabsToLeft", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Close Tabs to the Right")
+            .key(format!("{menu_key}-close-right"))
+            .aria_disabled(index >= count.saturating_sub(1))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.closeTabsToRight", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Close All Tabs")
+            .key(format!("{menu_key}-close-all"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.closeAllTabs", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Close Unmodified Tabs")
+            .key(format!("{menu_key}-close-unmodified"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.closeUnmodifiedTabs", tx);
+            }),
+    ));
+    if has_pinned {
+        items.push(MenuEntry::item(
+            MenuItem::new("Close All but Pinned")
+                .key(format!("{menu_key}-close-unpinned"))
+                .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                    a.tab_menu.close(); a.tab_actions_menu.close();
+                    // Pinned survive closeAll(keep_pinned=true) — the model's own rule.
+                    let pane = a.tabs.active_pane.clone();
+                    a.tabs.close_all(&pane, true);
+                    close_released_docs(a);
+                    let _ = tx;
+                }),
+        ));
+    }
+    if has_readonly {
+        items.push(MenuEntry::item(
+            MenuItem::new("Close All Read-Only Tabs")
+                .key(format!("{menu_key}-close-readonly"))
+                .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                    a.tab_menu.close(); a.tab_actions_menu.close();
+                    dispatch_editor(a, "editor.closeAllReadonlyTabs", tx);
+                }),
+        ));
+    }
+    items.push(MenuEntry::Separator);
+    items.push(MenuEntry::item(
+        MenuItem::new(if pinned { "Unpin Tab" } else { "Pin Tab" })
+            .key(format!("{menu_key}-pin"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.pinTab", tx);
+            }),
+    ));
+    if preview {
+        items.push(MenuEntry::item(
+            MenuItem::new("Keep Tab Open")
+                .key(format!("{menu_key}-keep"))
+                .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                    a.tab_menu.close(); a.tab_actions_menu.close();
+                    dispatch_editor(a, "editor.keepTabOpen", tx);
+                }),
+        ));
+    }
+    items.push(MenuEntry::Separator);
+    items.push(MenuEntry::item(
+        MenuItem::new("Split and Move Right")
+            .key(format!("{menu_key}-split-move-right"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.splitRight", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Split and Move Down")
+            .key(format!("{menu_key}-split-move-down"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.splitDown", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Split Right")
+            .key(format!("{menu_key}-split-right"))
+            .shortcut(model::keymap_shortcut("editor.splitRight").unwrap_or("").to_string())
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.splitRight", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Split Down")
+            .key(format!("{menu_key}-split-down"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.splitDown", tx);
+            }),
+    ));
+    if split_exists {
+        for (label, id) in [
+            ("Move to Opposite Group", "editor.moveToOppositeGroup"),
+            ("Open in Opposite Group", "editor.openInOppositeGroup"),
+            ("Change Splitter Orientation", "editor.changeSplitOrientation"),
+            ("Unsplit", "editor.unsplit"),
+            ("Unsplit All", "editor.unsplitAll"),
+        ] {
+            let key_id: &'static str = match id {
+                "editor.moveToOppositeGroup" => "move-opposite",
+                "editor.openInOppositeGroup" => "open-opposite",
+                "editor.changeSplitOrientation" => "change-orientation",
+                "editor.unsplit" => "unsplit",
+                _ => "unsplit-all",
+            };
+            items.push(MenuEntry::item(
+                MenuItem::new(label)
+                    .key(format!("{menu_key}-{key_id}"))
+                    .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                        a.tab_menu.close(); a.tab_actions_menu.close();
+                        dispatch_editor(a, id, tx);
+                    }),
+            ));
+        }
+    }
+    items.push(MenuEntry::Separator);
+    let copy_key = key.clone();
+    items.push(MenuEntry::item(
+        MenuItem::new("Copy Path/Reference…")
+            .key(format!("{menu_key}-copy-path"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                // The W3 clipboard path (operations.ts:831-845): absolute path to the clipboard.
+                tree_reveal(a, &copy_key);
+                tree_copy_paths(a, "absolute", tx);
+            }),
+    ));
+    items.push(MenuEntry::item(
+        MenuItem::new("Reveal in Explorer")
+            .key(format!("{menu_key}-reveal"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch(a, "project.revealInFinder", tx);
+            }),
+    ));
+    let rename_key = key.clone();
+    let rename_name = name.clone();
+    items.push(MenuEntry::item(
+        MenuItem::new("Rename File…")
+            .key(format!("{menu_key}-rename"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                tree_reveal(a, &rename_key);
+                let visible = a.tree_rows_cache.iter().any(|(n, _)| n.path == rename_key);
+                if visible {
+                    tree_select(a, &rename_key, false);
+                    tree_begin_rename(a);
+                } else {
+                    notify(a, &format!("Rename {rename_name}: reveal the file in the Project view first"));
+                }
+                let _ = tx;
+            }),
+    ));
+    items.push(MenuEntry::Separator);
+    items.push(MenuEntry::item(
+        MenuItem::new("Configure Editor Tabs…")
+            .key(format!("{menu_key}-configure"))
+            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close(); a.tab_actions_menu.close();
+                dispatch(a, "file.settings", tx);
+            }),
+    ));
+    let trigger = row().key(format!("{menu_key}-trigger")).absolute(-4.0, -4.0).w(1.0).h(1.0).shrink();
+    push_entries(
+        Menu::new(menu_key)
+            .label(format!("{name} tab actions"))
+            .trigger(trigger)
+            .open_state(state, bind)
+            .placement(Placement::BottomStart)
+            .min_width(300.0),
+        items,
+    )
+    .build_overlay(k, layer);
+}
+
+/// The Unsaved Changes dialog (controller.ts:1306-1311 with en.json:61-63 verbatim: title
+/// "Unsaved Changes", body "1 file has unsaved changes in {project}. Save before closing?",
+/// buttons "Don't Save" / "Save All" (primary); Escape / backdrop = Cancel).
+fn unsaved_card(s: &App, k: &Kit) -> Option<El> {
+    let key = s.close_guard.as_ref()?;
+    let t = theme::tokens();
+    let body = format!("1 file has unsaved changes in {key}. Save before closing?");
+    let guard = key.clone();
+    Some(
+        col()
+            .key("unsaved-dialog")
+            .role("alertdialog")
+            .label("Unsaved Changes")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .items_center()
+            .justify_center()
+            .fill(k.c.scrim)
+            .child(
+                col()
+                    .key("unsaved-dialog-card")
+                    .w(460.0)
+                    .shrink()
+                    .gap(12.0)
+                    .padding(16.0)
+                    .radius(theme::radius_popup())
+                    .fill(t.bg_popup)
+                    .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
+                    .child(
+                        text("Unsaved Changes")
+                            .key("unsaved-dialog-title")
+                            .font(k.ty.ui_medium)
+                            .color(t.fg_strong)
+                            .label("Unsaved Changes"),
+                    )
+                    .child(text(body.clone()).key("unsaved-dialog-body").font(k.ty.ui).color(t.fg_strong).label(body))
+                    .child(
+                        row()
+                            .key("unsaved-dialog-actions")
+                            .w_full()
+                            .justify_end()
+                            .gap(8.0)
+                            .child(
+                                Button::new("Cancel")
+                                    .variant(ButtonVariant::Ghost)
+                                    .on_press(|a: &mut App, _tx: &mut rune::Tx| a.close_guard = None)
+                                    .build(k)
+                                    .key("unsaved-dialog-cancel"),
+                            )
+                            .child(
+                                Button::new("Don't Save")
+                                    .variant(ButtonVariant::Ghost)
+                                    .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                                        let pane = a.tabs.active_pane.clone();
+                                        let id = a.tabs.panes.get(&pane).and_then(|p| {
+                                            p.tabs.iter().find(|x| x.input.key == guard).map(|x| x.id.clone())
+                                        });
+                                        a.close_guard = None;
+                                        if let Some(id) = id {
+                                            // IDEA's Don't Save: the buffer drops with the tab
+                                            // (Documents::close never writes).
+                                            finish_close_tab(a, &pane, &id);
+                                        }
+                                    })
+                                    .build(k)
+                                    .key("unsaved-dialog-discard"),
+                            )
+                            .child(
+                                Button::new("Save All").on_press(|a: &mut App, _tx: &mut rune::Tx| {
+                                    let pane = a.tabs.active_pane.clone();
+                                    let guard = a.close_guard.clone();
+                                    let id = guard.as_ref().and_then(|g| {
+                                        a.tabs.panes.get(&pane).and_then(|p| {
+                                            p.tabs.iter().find(|x| &x.input.key == g).map(|x| x.id.clone())
+                                        })
+                                    });
+                                    save_all(a);
+                                    a.close_guard = None;
+                                    if let Some(id) = id {
+                                        finish_close_tab(a, &pane, &id);
+                                    }
+                                })
+                                    .build(k)
+                                    .key("unsaved-dialog-save"),
+                            ),
+                    ),
+            )
+            .on_press(|a: &mut App, _tx: &mut rune::Tx| a.close_guard = None),
+    )
+}
+
+/// Go to Line:Column (GotoLineDialog.tsx:17-61): title "Go to Line:Column", width 340, one mono
+/// input (aria-label "Line and column", placeholder "line[:column]", prefilled + selected),
+/// `:`/`,` grammar, Enter jumps, invalid keeps the dialog (the field is marked invalid).
+fn goto_card(s: &App, k: &Kit) -> Option<El> {
+    let edit = s.goto_line.as_ref()?;
+    let t = theme::tokens();
+    let value = edit.text.clone();
+    let invalid = !value.trim().is_empty() && editor::goto_parse(&value).is_none();
+    Some(
+        col()
+            .key("goto-dialog")
+            .role("dialog")
+            .label("Go to Line:Column")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .items_center()
+            .justify_center()
+            .fill(k.c.scrim)
+            .child(
+                col()
+                    .key("goto-dialog-card")
+                    .w(340.0)
+                    .shrink()
+                    .gap(10.0)
+                    .padding(16.0)
+                    .radius(theme::radius_popup())
+                    .fill(t.bg_popup)
+                    .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
+                    .child(
+                        text("Go to Line:Column")
+                            .key("goto-dialog-title")
+                            .font(k.ty.ui_medium)
+                            .color(t.fg_strong)
+                            .label("Go to Line:Column"),
+                    )
+                    .child(
+                        TextInput::new(edit)
+                            .label("Line and column")
+                            .placeholder("line[:column]")
+                            .plain()
+                            .width(None)
+                            .invalid(invalid)
+                            .autofocus()
+                            .on_edit(|a: &mut App| match &mut a.goto_line {
+                                Some(g) => g,
+                                None => &mut a.search,
+                            })
+                            .on_submit(|a: &mut App, _tx: &mut rune::Tx| {
+                                let v = a.goto_line.as_ref().map(|g| g.text.clone()).unwrap_or_default();
+                                if let Some((l, c)) = editor::goto_parse(&v) {
+                                    let Some(p) = active_path(a).map(str::to_string) else { return };
+                                    if let Some(m) = a.docs.get_mut(&p) {
+                                        let off = editor::goto_offset(&m.text, l, c);
+                                        m.buffer.set_caret(off);
+                                        m.caret_anchor = off;
+                                        m.caret_focus = off;
+                                        a.goto_line = None;
+                                    }
+                                }
+                            })
+                            .build(k)
+                            .key("goto-input")
+                            .w_full(),
+                    ),
+            )
+            .on_press(|a: &mut App, _tx: &mut rune::Tx| a.goto_line = None),
+    )
 }
 
 /// The toast pill: this shell's stand-in for the reference's notification balloons (W19 owns
@@ -5133,7 +6966,7 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
     if let Some(msg) = s.toast.clone() {
         col_el = col_el.child(toast_card(s, k, msg));
     }
-    col_el = col_el.child(workbench_status(s, k));
+    col_el = col_el.child(workbench_status(s, k, layer));
     if let Some(card) = new_branch_card(s, k) {
         col_el = col_el.child(card);
     }
@@ -5151,6 +6984,13 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
         col_el = col_el.child(card);
     }
     if let Some(card) = menu::new_popup_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    // W4 dialogs over the workbench (controller.ts:1306 unsaved guard; GotoLineDialog.tsx).
+    if let Some(card) = unsaved_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = goto_card(s, k) {
         col_el = col_el.child(card);
     }
     // Customize Main Toolbar context menu on the bar (g02-21 right-click, g03-28 context menu).
@@ -5805,5 +7645,207 @@ mod tests {
         let ids = menu::context_ids(&f);
         assert!(!ids.contains(&"git"));
         assert!(!ids.contains(&"vcs.commit"));
+    }
+
+    // -----------------------------------------------------------------------
+    // W4 (G5/G6): the editor slice over a REAL repo — open/save/dirty/close/
+    // find/replace through the engine's `Documents` registry (byte proofs).
+    // -----------------------------------------------------------------------
+
+    /// The `/`-display path of the repo's src/main.rs.
+    fn main_rs(app: &App) -> String {
+        format!("{}/src/main.rs", app.root_path)
+    }
+
+    #[test]
+    fn w4_open_creates_tab_and_mirrors_doc() {
+        let (_t, mut app, repo) = w3_repo("w4open");
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        // The tab strip + the doc mirror + the title-bar hook all follow.
+        assert!(app.tabs.active_tab().is_some(), "a tab opened");
+        assert_eq!(app.active_doc.as_deref(), Some(p.as_str()));
+        assert_eq!(window_title(&app), format!("{} \u{2013} main.rs", project_name(&app).unwrap()));
+        let m = active_meta(&app).unwrap();
+        assert_eq!(m.text, "fn main() { changed() }\n", "Documents hands the normalised text");
+        assert_eq!(m.line_ending, ide_text::LineEnding::Lf);
+        assert_eq!(m.encoding, "utf-8");
+        assert!(!m.dirty);
+        assert!(!m.read_only);
+        assert!(app.nav.entries.iter().any(|e| e == &format!("file://{p}")), "nav pushed");
+        let _ = repo;
+    }
+
+    #[test]
+    fn w4_edit_marks_dirty_and_save_writes_bytes() {
+        let (_t, mut app, repo) = w3_repo("w4save");
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        let before = std::fs::read(repo.join("src/main.rs")).unwrap();
+        // Simulate typing: the field buffer changes, then on_change flushes.
+        {
+            let m = app.docs.get_mut(&p).unwrap();
+            // Caret before the trailing line terminator: the comment lands on the code line.
+            m.buffer.set_caret(m.buffer.text.len() - 1);
+            m.buffer.insert(" // w4");
+        }
+        flush_active_edit(&mut app);
+        assert!(tab_dirty(&app, &p), "the dirty flag flipped");
+        // The title bar carries the dirty mark through active_file (title.ts reads the path; the
+        // shell's tab label carries the dot — see w4_dirty_dot_in_tab_label).
+        save_active(&mut app);
+        let after = std::fs::read(repo.join("src/main.rs")).unwrap();
+        assert_eq!(&before, b"fn main() { changed() }\n", "fixture stays LF (autocrlf=false)");
+        assert_eq!(after, b"fn main() { changed() } // w4\n", "save wrote the buffer");
+        assert_eq!(after.len() as i64 - before.len() as i64, 6, "byte delta = the inserted text");
+        assert!(!tab_dirty(&app, &p), "dirty cleared after save");
+    }
+
+    #[test]
+    fn w4_crlf_document_keeps_endings_through_save() {
+        // The brief's byte proof: a CRLF file must come back CRLF (ide-text stores `line_ending`
+        // and text_for_save re-applies it; documents.rs:649-663 + save()).
+        let (_t, mut app, repo) = w3_repo("w4crlf");
+        let crlf_path = repo.join("src/crlf.rs");
+        std::fs::write(&crlf_path, b"fn a() {\r\n    1\r\n}\r\n").unwrap();
+        let p = format!("{}/src/crlf.rs", app.root_path);
+        open_editor(&mut app, &p, false, true);
+        {
+            let m = app.docs.get_mut(&p).unwrap();
+            assert_eq!(m.line_ending, ide_text::LineEnding::CrLf, "detected on open");
+            assert_eq!(m.buffer.text, "fn a() {\n    1\n}\n", "buffer stays normalised");
+            // Append a line the way Enter does in the field (before the final terminator).
+            m.buffer.set_caret(m.buffer.text.len() - 1);
+            m.buffer.insert("\nfn b() {}");
+        }
+        flush_active_edit(&mut app);
+        save_active(&mut app);
+        let after = std::fs::read(&crlf_path).unwrap();
+        assert_eq!(after, b"fn a() {\r\n    1\r\n}\r\nfn b() {}\r\n", "CRLF preserved on save");
+        assert_eq!(editor::eol_label(active_meta(&app).unwrap().line_ending), "CRLF");
+    }
+
+    #[test]
+    fn w4_find_step_and_replace_all() {
+        let (_t, mut app, repo) = w3_repo("w4find");
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        // Seed: "changed" once + "fn " once + ... query "main".
+        app.find_input = TextEdit::new("fn");
+        app.find.opts.search = "fn".into();
+        find_apply(&mut app, true, 1);
+        {
+            let m = app.docs.get(&p).unwrap();
+            assert_eq!((m.caret_anchor, m.caret_focus), (0, 2), "first match selected");
+        }
+        find_apply(&mut app, true, 1);
+        {
+            let m = app.docs.get(&p).unwrap();
+            // "fn main() { changed() }" has one "fn"; stepping wraps to the same match.
+            assert_eq!((m.caret_anchor, m.caret_focus), (0, 2));
+        }
+        // Replace All: "fn" -> "pub fn".
+        app.find_input = TextEdit::new("fn".to_string());
+        app.replace_input = TextEdit::new("pub fn".to_string());
+        find_replace(&mut app, true);
+        assert!(tab_dirty(&app, &p));
+        save_active(&mut app);
+        let after = std::fs::read(repo.join("src/main.rs")).unwrap();
+        assert_eq!(after, b"pub fn main() { changed() }\n");
+    }
+
+    #[test]
+    fn w4_close_neighbour_and_reopen_stack() {
+        let (_t, mut app, _repo) = w3_repo("w4close");
+        let a = format!("{}/src/nested/keep.rs", app.root_path);
+        let b = main_rs(&app);
+        open_editor(&mut app, &a, false, true);
+        open_editor(&mut app, &b, false, true);
+        // Close the active tab: the LEFT neighbour activates (activateOnClose default,
+        // editorSettings.ts:144 + tabs.ts:207-222).
+        let active_id = app.tabs.panes[&app.tabs.active_pane].active.clone().unwrap();
+        request_close_tab(&mut app, &active_id);
+        assert!(app.close_guard.is_none(), "clean tab closes without the guard");
+        assert_eq!(app.active_doc.as_deref(), Some(a.as_str()), "left neighbour active");
+        // The closed doc released its engine reference; reopen re-opens it.
+        assert!(!app.docs.contains_key(&b), "doc closed with its last tab");
+        reopen_closed(&mut app);
+        assert!(app.docs.contains_key(&b), "reopen brought the doc back");
+        assert_eq!(app.active_doc.as_deref(), Some(b.as_str()));
+    }
+
+    #[test]
+    fn w4_close_dirty_arms_guard_and_discard_keeps_disk() {
+        let (_t, mut app, repo) = w3_repo("w4guard");
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        app.docs.get_mut(&p).unwrap().buffer.insert("x");
+        flush_active_edit(&mut app);
+        let id = app.tabs.panes[&app.tabs.active_pane].active.clone().unwrap();
+        request_close_tab(&mut app, &id);
+        assert_eq!(app.close_guard.as_deref(), Some(p.as_str()), "the guard armed");
+        assert!(app.tabs.active_tab().is_some(), "the tab stays until decided");
+        // Don't Save: the tab closes, the disk file untouched.
+        let disk_before = std::fs::read(repo.join("src/main.rs")).unwrap();
+        let pane = app.tabs.active_pane.clone();
+        finish_close_tab(&mut app, &pane, &id);
+        app.close_guard = None;
+        assert!(app.tabs.active_tab().is_none(), "the pane emptied to the placeholder state");
+        assert_eq!(std::fs::read(repo.join("src/main.rs")).unwrap(), disk_before);
+        assert!(!app.docs.contains_key(&p));
+    }
+
+    #[test]
+    fn w4_save_all_clears_every_dirty_tab() {
+        let (_t, mut app, repo) = w3_repo("w4saveall");
+        let a = format!("{}/src/nested/keep.rs", app.root_path);
+        let b = main_rs(&app);
+        open_editor(&mut app, &a, false, true);
+        open_editor(&mut app, &b, false, true);
+        let len_a = app.docs.get(&a).unwrap().text.len();
+        app.docs.get_mut(&a).unwrap().buffer.set_caret(len_a);
+        app.docs.get_mut(&a).unwrap().buffer.insert("// one\n");
+        flush_doc_edit(&mut app, &a);
+        let len_b = app.docs.get(&b).unwrap().text.len();
+        app.docs.get_mut(&b).unwrap().buffer.set_caret(len_b);
+        app.docs.get_mut(&b).unwrap().buffer.insert("// two\n");
+        flush_doc_edit(&mut app, &b);
+        flush_active_edit(&mut app);
+        assert!(tab_dirty(&app, &a) && tab_dirty(&app, &b));
+        save_all(&mut app);
+        assert!(!tab_dirty(&app, &a) && !tab_dirty(&app, &b), "both flags cleared");
+        assert_eq!(std::fs::read(repo.join("src/nested/keep.rs")).unwrap(), b"pub struct K;\n// one\n");
+        assert_eq!(std::fs::read(repo.join("src/main.rs")).unwrap(), b"fn main() { changed() }\n// two\n");
+    }
+
+    #[test]
+    fn w4_title_bar_file_part_and_placeholder() {
+        let (_t, mut app, _repo) = w3_repo("w4title");
+        let name = project_name(&app).unwrap();
+        assert_eq!(window_title(&app), name.clone(), "no tabs -> project alone (title.ts:22)");
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        assert_eq!(window_title(&app), format!("{name} \u{2013} main.rs"));
+        // Closing every tab returns to the empty pane (G5 placeholder list renders: the view
+        // branches on active_path None; here the model side).
+        let id = app.tabs.panes[&app.tabs.active_pane].active.clone().unwrap();
+        request_close_tab(&mut app, &id);
+        assert!(app.tabs.active_tab().is_none());
+        assert_eq!(window_title(&app), name);
+    }
+
+    #[test]
+    fn w4_preview_slot_reuse() {
+        // Tree single-clicks reuse ONE preview tab (tabs.ts:157-161 + previewTab default true);
+        // an explicit (double-click) open is regular.
+        let (_t, mut app, _repo) = w3_repo("w4preview");
+        let a = format!("{}/src/nested/keep.rs", app.root_path);
+        let b = main_rs(&app);
+        open_editor(&mut app, &a, true, true);
+        open_editor(&mut app, &b, true, true);
+        let pane = app.tabs.panes[&app.tabs.active_pane].clone();
+        assert_eq!(pane.tabs.len(), 1, "the second preview replaced the first");
+        assert_eq!(pane.tabs[0].input.key, b);
+        assert!(pane.tabs[0].preview, "still the italic preview");
     }
 }

@@ -522,7 +522,11 @@ fn tree_inline_editor(s: &App, k: &Kit, i: usize) -> El {
             crate::app::tree_commit_new(a);
         })
         .build(k)
-        .key(format!("tree-inline-input-{i}"))
+        // W4 fix (W3 leftover ①): the key used to carry the ROW index, so any rebuild that moved
+        // the placeholder row (a re-render after the popup closed) re-created the field under a
+        // new key and focus jumped back. One inline editor exists at a time, so the key is stable
+        // and `tree_begin_new` focuses it explicitly with `Tx::focus_when_shown`.
+        .key("tree-inline-input")
         .h(tree::metrics::INPUT_H);
     let mut out = row()
         .key(format!("tree-inline-{i}"))
@@ -1250,9 +1254,11 @@ pub fn new_popup_card(s: &App, k: &Kit) -> Option<El> {
                 .hover(t.bg_tree_hover)
                 .child(glyph(ic, 16.0).color(t.fg_muted))
                 .child(text(label.to_string()).font(k.ty.ui).color(t.fg_strong).label(label.to_string()))
-                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                .on_press(move |a: &mut App, tx: &mut rune::Tx| {
                     a.new_popup = false;
                     tree_begin_new(a, kind, None);
+                    // Stable key + explicit focus (W3 leftover: autofocus only fires on mount).
+                    tx.focus_when_shown("tree-inline-input", false);
                 }),
         );
     }
@@ -1749,17 +1755,20 @@ pub fn tree_dispatch(s: &mut App, id: &str, tx: &mut dyn crate::app::UiOps) -> b
         "project.newFile" => {
             s.tree_menu.close();
             tree_begin_new(s, tree::NewKind::File, None);
+            tx.focus_key("tree-inline-input");
             true
         }
         "project.newFolder" => {
             s.tree_menu.close();
             tree_begin_new(s, tree::NewKind::Dir, None);
+            tx.focus_key("tree-inline-input");
             true
         }
         // file.new (native File › New… while a project is open, shellActions/menu spec) creates
         // inline at the selection too (actions.ts:260-270).
         "file.new" => {
             tree_begin_new(s, tree::NewKind::File, None);
+            tx.focus_key("tree-inline-input");
             true
         }
         "project.cut" => {

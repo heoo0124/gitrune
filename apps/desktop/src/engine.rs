@@ -61,6 +61,19 @@ pub struct Engine {
     config_dir: PathBuf,
     recents: RecentProjects,
     repo: Option<ide_vcs::Repo>,
+    /// W4: the document registry mirroring `ide_host::ops::doc` (`Documents` per window; this
+    /// shell has one window). `NullSink` because there is no event bus here: the UI polls
+    /// [`Engine::doc_snapshot`] after every change, exactly like `doc_snapshot` (commands/doc.rs:70).
+    documents: Option<std::sync::Arc<ide_workspace::Documents>>,
+    /// The fallback decoding applied to the registry (settings.files/editor.encodings), so a
+    /// settings change re-applies the same way `set_file_defaults` does (ops/project.rs:67).
+    doc_defaults: std::sync::Mutex<Option<ide_workspace::FileDefaults>>,
+}
+
+/// The language detector `ide-host`'s `documents()` uses without a language registry: extension
+/// only — enough for the editor's syntax highlighting (project.rs:208-224, verbatim).
+fn detect_language_by_extension(path: &Path, _first: Option<&str>) -> ide_core::LanguageId {
+    ide_core::LanguageId(path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase())
 }
 
 impl Engine {
@@ -68,7 +81,122 @@ impl Engine {
     /// see [`recents_dir_from_env`]).
     pub fn new(config_dir: PathBuf) -> Self {
         let recents = RecentProjects::load(&config_dir);
-        Self { config_dir, recents, repo: None }
+        Self {
+            config_dir,
+            recents,
+            repo: None,
+            documents: None,
+            doc_defaults: std::sync::Mutex::new(None),
+        }
+    }
+
+    /// The document registry of the current project (commands/doc.rs's host-side `Documents`):
+    /// created lazily per open project with `ide-host`'s extension-only language detection and a
+    /// `NullSink` (no IPC event bus in this shell — the UI polls snapshots, NOTE in coverage).
+    pub fn documents(&mut self) -> std::sync::Arc<ide_workspace::Documents> {
+        use std::sync::Arc;
+        if self.documents.is_none() {
+            let docs = Arc::new(ide_workspace::Documents::new(
+                Arc::new(ide_core::NullSink),
+                Box::new(detect_language_by_extension),
+            ));
+            self.documents = Some(docs);
+        }
+        let docs = self.documents.clone().expect("just created");
+        // Settings-derived defaults (encoding fallbacks, new-file line separator, EditorConfig):
+        // re-applied whenever the effective settings changed (ops/project.rs:67,138).
+        let defaults = ide_workspace::FileDefaults::from_settings(
+            &self.settings_get_global(),
+            self.repo.as_ref().map(|r| r.root()),
+        );
+        let mut guard = self.doc_defaults.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.as_ref() != Some(&defaults) {
+            docs.set_file_defaults(defaults.clone());
+            *guard = Some(defaults);
+        }
+        docs
+    }
+
+    // ---- W4: the doc_* command face (src-tauri/src/commands/doc.rs) -----------------
+    // One window, so the `window: Window` parameter of every Tauri command maps to this shell's
+    // single registry; everything else is command-for-command.
+
+    /// Mirrors `doc_open` (doc.rs:16): opens (or re-references) the document at `path` and
+    /// returns the full `DocumentInfo` — text, version, language, encoding, line ending,
+    /// read-only/dirty/large flags. Reference async + non-blocking: the shell calls it off the
+    /// UI thread when a file opens (rune AGENTS: no file IO in the frame loop).
+    pub fn doc_open(&mut self, path: &Path) -> EngineResult<ide_workspace::DocumentInfo> {
+        self.documents().open(path).map_err(err)
+    }
+
+    /// Mirrors `doc_close` (doc.rs:22): drops one editor reference; the buffer stays alive while
+    /// another pane references the same path (Documents ref-counting).
+    pub fn doc_close(&mut self, doc: ide_core::DocId) -> EngineResult<()> {
+        self.documents().close(doc);
+        Ok(())
+    }
+
+    /// Mirrors `doc_save` (doc.rs:52): writes the document with its original encoding, BOM and
+    /// line ending (a clean document is not rewritten); clears the dirty flag.
+    pub fn doc_save(&mut self, doc: ide_core::DocId) -> EngineResult<()> {
+        self.documents().save(doc).map_err(err)
+    }
+
+    /// Mirrors `doc_save_all` (doc.rs:58): saves every dirty document, first error reported
+    /// after all were tried.
+    pub fn doc_save_all(&mut self) -> EngineResult<()> {
+        self.documents().save_all().map_err(err)
+    }
+
+    /// Mirrors `doc_edit` (doc.rs:32) for the whole-text case: replaces the buffer (minimal diff
+    /// on the backend rope, `replace_all` — the same text the CodeMirror view holds after the
+    /// user's change set is applied there). Deviation declared: the reference ships a
+    /// `ChangeSet`; a rune `TextEdit` only exposes whole-text replace + caret byte ranges, and
+    /// `Documents::replace_all` applies the same minimal diff, so rope versions and dirty
+    /// tracking stay exact (`apply_edits`/`edit` remain available for fine-grained patches).
+    pub fn doc_edit_text(&mut self, doc: ide_core::DocId, text: &str) -> EngineResult<u32> {
+        self.documents().replace_all(doc, text).map_err(err)
+    }
+
+    /// Mirrors `doc_snapshot` (doc.rs:70): the resync read after every change (also the source
+    /// of the status-bar EOL/encoding/size flags).
+    pub fn doc_snapshot(&mut self, doc: ide_core::DocId) -> EngineResult<ide_workspace::DocumentInfo> {
+        self.documents().snapshot(doc).map_err(err)
+    }
+
+    /// Mirrors `doc_set_line_ending` (doc.rs:98): the status-bar Line Separator widget's change
+    /// path (document.ts keeps the text; the next save writes with the new ending, dirty set).
+    pub fn doc_set_line_ending(&mut self, doc: ide_core::DocId, le: ide_text::LineEnding) -> EngineResult<()> {
+        self.documents().set_line_ending(doc, le).map_err(err)
+    }
+
+    /// Mirrors `doc_set_encoding` (doc.rs:86): "Reload with Encoding" / "Convert to Encoding";
+    /// returns the new encoding label.
+    pub fn doc_set_encoding(&mut self, doc: ide_core::DocId, encoding: &str, reload: bool) -> EngineResult<String> {
+        self.documents().set_encoding(doc, encoding, reload).map_err(err)
+    }
+
+    /// Mirrors `fs_set_writable` (fs.rs:76): Toggle Read-only Attribute — sets the file's
+    /// writable bit and the open document's read-only state; returns the resulting read-only flag.
+    pub fn fs_set_writable(&mut self, path: &Path, writable: bool) -> EngineResult<bool> {
+        self.documents().set_writable(path, writable).map_err(err)
+    }
+
+    /// Mirrors `doc_sync_from_disk` (doc.rs:64) through the settings gate exactly like the
+    /// reference (`if settings.files.syncOnFocus { documents.sync_from_disk() }`).
+    pub fn doc_sync_from_disk(&mut self) -> EngineResult<()> {
+        let sync = self.settings_get_global().files.sync_on_focus;
+        let docs = self.documents();
+        if sync {
+            docs.sync_from_disk();
+        }
+        Ok(())
+    }
+
+    /// Current text of an open document without a full snapshot (`doc_edit_peers` path parity;
+    /// commands/doc.rs has no bare getter, so the UI reaches it through `doc_snapshot`).
+    pub fn doc_is_dirty(&mut self, doc: ide_core::DocId) -> EngineResult<bool> {
+        self.documents().is_dirty(doc).map_err(err)
     }
 
     /// The directory backing `recent.json` for this process.
@@ -85,6 +213,10 @@ impl Engine {
             .ok_or_else(|| format!("{} is not a git repository", path.display()))?;
         let branch = repo.branch_info().ok().and_then(|b| b.head);
         self.recents.touch(repo.root(), branch).map_err(err)?;
+        // New project = new host Project: the document registry starts fresh (per-window
+        // Documents, ops/project.rs:55-67), defaults re-derived on next `documents()`.
+        self.documents = None;
+        *self.doc_defaults.lock().unwrap_or_else(|e| e.into_inner()) = None;
         self.repo = Some(repo);
         Ok(())
     }
