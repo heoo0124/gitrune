@@ -21,6 +21,7 @@ pub mod actions;
 pub mod app;
 pub mod changes;
 pub mod commit;
+pub mod diff;
 pub mod editor;
 pub mod engine;
 pub mod fileicons;

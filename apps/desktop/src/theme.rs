@@ -102,6 +102,14 @@ pub struct Tokens {
     pub vcs_untracked: Color,
     pub vcs_ignored: Color,
     pub vcs_conflict: Color,
+    /// W6 (G10): the diff palette (tokens.css:85-96 dark block / 498+ light): line tints
+    /// `--diff-modified` / `--diff-inserted` / `--diff-deleted` and the overview stripes.
+    pub diff_modified: Color,
+    pub diff_inserted: Color,
+    pub diff_deleted: Color,
+    pub diff_modified_stripe: Color,
+    pub diff_inserted_stripe: Color,
+    pub diff_deleted_stripe: Color,
 }
 
 /// `#rgb` / `#rrggbb` / `#rrggbbaa` → Color.
@@ -299,6 +307,16 @@ pub fn tokens() -> Tokens {
         vcs_untracked: lookup("vcs-untracked"),
         vcs_ignored: lookup("vcs-ignored"),
         vcs_conflict: lookup("vcs-conflict"),
+        // cm.ts:344-399 paints the changed LINE with these bases; the word tint is the stripe
+        // colour (the reference dims whole lines to `--diff-*` and marks inner fragments
+        // brighter; the shell maps lines onto `--diff-*-stripe`-mixed approximations — the
+        // exact cm.ts alpha math is NOTE in coverage).
+        diff_modified: lookup("diff-modified"),
+        diff_inserted: lookup("diff-inserted"),
+        diff_deleted: lookup("diff-deleted"),
+        diff_modified_stripe: lookup("diff-modified-stripe"),
+        diff_inserted_stripe: lookup("diff-inserted-stripe"),
+        diff_deleted_stripe: lookup("diff-deleted-stripe"),
     })
 }
 

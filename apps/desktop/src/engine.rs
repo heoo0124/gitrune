@@ -487,6 +487,32 @@ impl Engine {
         repo.file_at(path, Some(rev), encoding_rs::UTF_8).map_err(err)
     }
 
+    /// Mirrors `vcs_diff_hunks` (vcs.rs:475 → ops `ide_vcs::diff_hunks`): line hunks between two
+    /// arbitrary texts (the hunk-staging index space of `vcs_stage_hunks`).
+    pub fn vcs_diff_hunks(&self, old_text: &str, new_text: &str) -> Vec<ide_vcs::LineHunk> {
+        ide_vcs::diff_hunks(old_text, new_text)
+    }
+
+    /// Mirrors `vcs_stage_hunks` (vcs.rs:483 → ops/vcs/commands.rs:819): stages only the
+    /// selected hunk indices of a file's working-tree changes; indices refer to
+    /// `vcs_diff_hunks(index_text, worktree_text)`. The reference decodes the current text
+    /// through the project's `vcs_encoding` and loads it via `documents.load_file_as`; the
+    /// shell reads the plain UTF-8 working text here (single-charset NOTE) and hands it to
+    /// `Repo::stage_hunks` (ide-vcs owns the index; AGENTS.md). Blocking: run off the UI thread.
+    pub fn vcs_stage_hunks(&self, path: &Path, hunks: &[u32]) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let current = self.fs_read_text(path)?;
+        let selected: Vec<usize> = hunks.iter().map(|&h| h as usize).collect();
+        repo.stage_hunks(path, &current, &selected, encoding_rs::UTF_8).map_err(err)
+    }
+
+    /// Mirrors `vcs_line_hunks` (vcs.rs:38 → ops): the file's current-text hunks against HEAD
+    /// (or the index). Kept for the gutter/commit-dialog consumers.
+    pub fn vcs_line_hunks(&self, path: &Path, current_text: &str, against_index: bool) -> EngineResult<Vec<ide_vcs::LineHunk>> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.line_hunks(path, current_text, against_index, encoding_rs::UTF_8).map_err(err)
+    }
+
     /// Mirrors `vcs_config_get` (vcs.rs:531): `git config --get <key>`; `None` when unset.
     pub fn vcs_config_get(&self, key: &str) -> EngineResult<Option<String>> {
         self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.config_get(key).map_err(err)

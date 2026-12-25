@@ -416,3 +416,42 @@ pub static TERMINAL: Icon = Icon {
     view: 16.0,
     body: r##"<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor"/><path d="M7.5 10.5L10.5 10.5" stroke="currentColor" stroke-linecap="round"/><path d="M4.5 9.5L6.5 7.5L4.5 5.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>"##,
 };
+
+// ---------------------------------------------------------------------------
+// W6 (G10) diff toolbar glyphs — verbatim from src/ui/expui (icons.tsx:260-283, 278, 430).
+// ---------------------------------------------------------------------------
+
+/// `general/up.svg` — "arrow-up", Previous Difference (DiffEditor.tsx:1046).
+pub static ARROW_UP: Icon = Icon {
+    name: "gr-arrow-up",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M12.3536 6.34645C12.5488 6.54171 12.5488 6.85829 12.3536 7.05355C12.1583 7.24882 11.8417 7.24882 11.6464 7.05355L8.5 3.9071L8.5 13.5071C8.5 13.7832 8.27614 14.0071 8 14.0071C7.72386 14.0071 7.5 13.7832 7.5 13.5071L7.5 3.90711L4.35355 7.05355C4.15829 7.24882 3.84171 7.24882 3.64645 7.05355C3.45118 6.85829 3.45118 6.54171 3.64645 6.34645L7.64645 2.34644L8 1.99289L8.35355 2.34644L12.3536 6.34645Z" fill="currentColor"/>"##,
+};
+
+/// `general/down.svg` — "arrow-down", Next Difference (DiffEditor.tsx:1053).
+pub static ARROW_DOWN: Icon = Icon {
+    name: "gr-arrow-down",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M12.3536 9.65355C12.5488 9.45829 12.5488 9.14171 12.3536 8.94645C12.1583 8.75118 11.8417 8.75118 11.6464 8.94645L8.5 12.0929L8.5 2.5C8.5 2.22386 8.27614 2 8 2C7.72386 2 7.5 2.22386 7.5 2.5L7.5 12.0929L4.35355 8.94645C4.15829 8.75118 3.84171 8.75118 3.64645 8.94645C3.45118 9.14171 3.45118 9.45829 3.64645 9.65355L7.64645 13.6536L8 14.0071L8.35355 13.6536L12.3536 9.65355Z" fill="currentColor"/>"##,
+};
+
+/// `general/splitVertically.svg` — "split", Side-by-side Viewer (DiffEditor.tsx:1070).
+pub static SPLIT: Icon = Icon {
+    name: "gr-split",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M8.5 3H12C12.5523 3 13 3.44772 13 4V12C13 12.5523 12.5523 13 12 13H8.5V3ZM7.5 2H8.5H12C13.1046 2 14 2.89543 14 4V12C14 13.1046 13.1046 14 12 14H8.5H7.5H4C2.89543 14 2 13.1046 2 12V4C2 2.89543 2.89543 2 4 2H7.5ZM7.5 13H4C3.44772 13 3 12.5523 3 12V4C3 3.44772 3.44772 3 4 3H7.5V13Z" fill="currentColor"/>"##,
+};
+
+/// `general/locked.svg` — "lock", Synchronize Scrolling (DiffEditor.tsx:1107).
+pub static LOCK: Icon = Icon {
+    name: "gr-lock",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M5 5C5 3.34315 6.34315 2 8 2C9.65685 2 11 3.34315 11 5V6C12.1046 6 13 6.89543 13 8V12C13 13.1046 12.1046 14 11 14H5C3.89543 14 3 13.1046 3 12V8C3 6.89543 3.89543 6 5 6V5ZM10 5V6H6V5C6 3.89543 6.89543 3 8 3C9.10457 3 10 3.89543 10 5ZM5 7C4.44772 7 4 7.44772 4 8V12C4 12.5523 4.44772 13 5 13H11C11.5523 13 12 12.5523 12 12V8C12 7.44772 11.5523 7 11 7H5ZM8 8.5C7.72386 8.5 7.5 8.72386 7.5 9V11C7.5 11.2761 7.72386 11.5 8 11.5C8.27614 11.5 8.5 11.2761 8.5 11V9C8.5 8.72386 8.27614 8.5 8 8.5Z" fill="currentColor"/>"##,
+};
+
+/// `vcs/revert.svg` — "revert", Revert Change (DiffEditor.tsx:1118).
+pub static REVERT: Icon = Icon {
+    name: "gr-revert",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M5.85363 1.85355C6.04889 1.65829 6.04889 1.34171 5.85363 1.14645C5.65837 0.951184 5.34178 0.951184 5.14652 1.14645L1.64652 4.64645L1.29297 5L1.64652 5.35355L5.14652 8.85355C5.34178 9.04882 5.65837 9.04882 5.85363 8.85355C6.04889 8.65829 6.04889 8.34171 5.85363 8.14645L3.20718 5.5H10.5001C12.4331 5.5 14.0001 7.067 14.0001 9C14.0001 10.933 12.4331 12.5 10.5001 12.5H5.50008C5.22393 12.5 5.00008 12.7239 5.00008 13C5.00008 13.2761 5.22393 13.5 5.50008 13.5H10.5001C12.9854 13.5 15.0001 11.4853 15.0001 9C15.0001 6.51472 12.9854 4.5 10.5001 4.5H3.20718L5.85363 1.85355Z" fill="currentColor"/>"##,
+};

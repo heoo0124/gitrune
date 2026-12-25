@@ -35,6 +35,7 @@ use rune_kit::{
 
 use crate::actions;
 use crate::commit;
+use crate::diff;
 use crate::editor;
 use crate::engine::Engine;
 use crate::fileicons;
@@ -337,6 +338,39 @@ pub struct App {
     /// `remoteBusy` (store.ts in-progress remote title): any running engine job disables
     /// Commit and Push… (CommitView.tsx:1108).
     pub commit_remote_busy: bool,
+
+    // ---- W6: the diff viewer (gap G10) ------------------------------------
+    /// One viewer instance per diff input key (`diff:<path>:<leftKey>:<rightKey>`,
+    /// diffInput.ts:105): the loaded sides, the chunk/gap model, the caret line the counter and
+    /// F7 follow. Prepared lazily from the poll (no file IO in the frame loop — the engine reads
+    /// happen in `open_diff`, exactly like the reference's `loadSide` round-trips).
+    pub diffs: std::collections::HashMap<String, diff::DiffModel>,
+    /// The input behind each key (title/sides/staging gate).
+    pub diff_data: std::collections::HashMap<String, diff::DiffData>,
+    /// Diff-viewer options (`loadDiffOptions`, diffOptions.ts:72-79; persisted to the shell's own
+    /// config dir — lessons §4.13, never the reference's).
+    pub diff_opts: diff::DiffViewOptions,
+    /// Background load outcomes: (input, sides result) — adopted by `diff_poll`.
+    pub diff_inbox: Arc<Mutex<Option<(diff::DiffData, Result<(String, String, bool), String>)>>>,
+    /// Gear / pane menus per instance key (a MenuState each: the two trees taught key collisions).
+    pub diff_gear_menu: MenuState,
+    pub diff_gear_at: Option<(f32, f32)>,
+    /// The instance the gear menu belongs to right now.
+    pub diff_gear_key: Option<String>,
+    /// The ignore/highlight pickers + the gear anchor point (pointer menus need .at(x,y),
+    /// W4 lesson).
+    pub diff_ignore_menu: MenuState,
+    pub diff_highlight_menu: MenuState,
+    pub diff_menu_at: Option<(f32, f32)>,
+    /// Boundary-hint state: (instance key, dir) while the two-press chain is pending
+    /// (`pendingFile` + navHint, DiffEditor.tsx:664-671, 644-648).
+    pub diff_pending_dir: Option<(String, i8)>,
+    /// When the hint expires (2500ms after the first boundary press).
+    pub diff_hint_until: f64,
+    /// The caret line per instance (0-based, right side): the counter's "current" + F7 anchor.
+    pub diff_caret: std::collections::HashMap<String, usize>,
+    /// Pending scroll target: (instance key, element suffix) applied through the poll's Tx.
+    pub diff_scroll_to: Option<(String, String)>,
 }
 
 /// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
@@ -505,6 +539,21 @@ impl App {
             commit_inbox: Arc::new(Mutex::new(None)),
             git_pending: Arc::new(AtomicUsize::new(0)),
             commit_remote_busy: false,
+            // W6: empty viewer registry + persisted options (config dir, lessons §4.13).
+            diffs: Default::default(),
+            diff_data: Default::default(),
+            diff_opts: diff::DiffViewOptions::load(&engine_dir_probe),
+            diff_inbox: Arc::new(Mutex::new(None)),
+            diff_gear_menu: MenuState::new(),
+            diff_gear_at: None,
+            diff_gear_key: None,
+            diff_ignore_menu: MenuState::new(),
+            diff_highlight_menu: MenuState::new(),
+            diff_menu_at: None,
+            diff_pending_dir: None,
+            diff_hint_until: 0.0,
+            diff_caret: Default::default(),
+            diff_scroll_to: None,
         }
     }
 }
@@ -2213,7 +2262,7 @@ pub fn git_poll(s: &mut App) -> bool {
 /// W2/W3 poll entry: git jobs, the clone worker, the finished file-op reload and the tree
 /// row caches, from `AppSpec::poll`.
 pub fn poll_all(s: &mut App) -> bool {
-    let mut dirty = git_poll(s) || clone_poll(s) || commit::commit_poll(s);
+    let mut dirty = git_poll(s) || clone_poll(s) || commit::commit_poll(s) || diff_poll(s);
     // G8-44: remoteBusy = an outstanding engine job (recomputed from the authoritative counter
     // so a finished thread clears it; the spawn arm sets it true immediately).
     let busy = s.git_pending.load(Ordering::SeqCst) > 0 || s.commit_panel.busy;
@@ -2435,6 +2484,29 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
     if menu::tree_dispatch(s, id, tx) {
         return;
     }
+    // W6 (G10): the diff.* action ids run against the focused viewer instance (the reference
+    // routes them through the DiffNavigator, diffNavigator.ts + compare.tsx:153-218).
+    if id.starts_with("diff.") {
+        if let Some((key, _)) = diff_focus(s) {
+            match id {
+                "diff.nextDifference" => diff_step(s, &key, 1),
+                "diff.prevDifference" => diff_step(s, &key, -1),
+                "diff.nextFile" | "diff.prevFile" => {
+                    let dir: i8 = if id.ends_with("nextFile") { 1 } else { -1 };
+                    if let Some((path, side)) = diff_chain_next(s, &key, dir) {
+                        open_diff_chain(s, &path, side.as_deref(), if dir > 0 { diff::Reveal::First } else { diff::Reveal::Last });
+                    }
+                }
+                "diff.showSettings" => s.diff_gear_menu.open(),
+                // diff.compareWith*/compareDirectories: separate comparison windows = W17
+                // (the ids stay routed to the menu stub notifications below).
+                _ => {}
+            }
+            if id != "diff.compareWith" && id != "diff.compareDirectories" && id != "diff.compareFiles" && id != "diff.compareWithClipboard" {
+                return;
+            }
+        }
+    }
     // W4 (G5/G6): the editor / find / save ids run against the tab model first.
     if id.starts_with("editor.") || id.starts_with("find.") || id == "file.save" {
         dispatch_editor(s, id, tx);
@@ -2480,6 +2552,10 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
                 save_tw_layout(s);
             }
             actions::Outcome::Stub(msg) => notify(s, msg),
+            // W6: a diff id reached the registry = no diff instance is focused (the focused ones
+            // are consumed above, before this match). Reference `when: "diffEditorFocus"` gates
+            // the action out entirely then; the honest visible shell equivalent is a quiet no-op.
+            actions::Outcome::DiffNav => {}
             actions::Outcome::ToggleCompact => {
                 // appearance.compactMode (the reference toggles :root[data-compact]; the bar
                 // follows 40 → 32px, g02-0).
@@ -4616,6 +4692,62 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
         dispatch_editor(s, "find.next", tx); // keymap:69 second binding
         return true;
     }
+    // ---- W6 chords (intellij-windows.ts:325-332): the diff viewer, while a diff host is
+    // active (the reference gates on `when: "diffEditorFocus"`; the shell's proxy = a loaded
+    // diff instance under the tab or the preview pane). F7 / Shift+F7 step, F4 Jump to Source,
+    // Ctrl+Shift+D the gear menu, Alt+Shift+Right/Left next/previous FILE (diff.nextFile/prevFile).
+    if matches!(&ev.key, Key::Function(7)) && !m.alt && !m.ctrl && !m.cmd && diff_focus(s).is_some() {
+        let key = diff_focus(s).map(|(k, _)| k).unwrap_or_default();
+        diff_step(s, &key, if m.shift { -1 } else { 1 });
+        return true;
+    }
+    // F4 = Jump to Source ONLY while the diff host itself holds focus: with a commit-tree row
+    // focused, F4 belongs to the tree (the reference gates diff keys on `when: "diffEditorFocus"`;
+    // the tree's own F4 = navigate-to-file stays in tree_key). Gate per lead directive 19:2x.
+    if matches!(&ev.key, Key::Function(4))
+        && !m.alt
+        && !m.ctrl
+        && !m.cmd
+        && diff_focus(s).is_some()
+        && !tx.focused().is_some_and(|f| f.contains("commit-row"))
+    {
+        let Some((kk, d)) = diff_focus(s) else { return false };
+        let c = s.diff_caret.get(&kk).copied().unwrap_or(0);
+        let path = d.source().unwrap_or_else(|| d.path.clone());
+        open_editor(s, &path, false, true);
+        if let Some(m2) = s.docs.get_mut(&path) {
+            let off = editor::goto_offset(&m2.text, c, 0);
+            m2.buffer.set_caret(off);
+            m2.caret_anchor = off;
+            m2.caret_focus = off;
+        }
+        return true;
+    }
+    if ev.is_command('d') && m.shift && !m.alt && diff_focus(s).is_some() {
+        // diff.showSettings (Ctrl+Shift+D): open the gear at its recorded anchor.
+        s.diff_gear_menu.open();
+        return true;
+    }
+    if m.alt && m.shift && !m.ctrl && diff_focus(s).is_some() {
+        match &ev.key {
+            // diff.nextFile / diff.prevFile (keymap:330-331): openNeighbour along the chain.
+            Key::Right => {
+                let Some((k, _)) = diff_focus(s) else { return false };
+                if let Some((path, side)) = diff_chain_next(s, &k, 1) {
+                    open_diff_chain(s, &path, side.as_deref(), diff::Reveal::First);
+                }
+                return true;
+            }
+            Key::Left => {
+                let Some((k, _)) = diff_focus(s) else { return false };
+                if let Some((path, side)) = diff_chain_next(s, &k, -1) {
+                    open_diff_chain(s, &path, side.as_deref(), diff::Reveal::Last);
+                }
+                return true;
+            }
+            _ => {}
+        }
+    }
     // editor.closeTab = Ctrl+F4 (keymap:184 — NOT Ctrl+W: in the intellij-windows preset Ctrl+W
     // is code.extendSelection, keymap:689; the brief's "Ctrl+W" follows the eclipse/vscode
     // presets. NOTE the fidelity choice: the shell follows the DEFAULT Windows preset).
@@ -5825,7 +5957,7 @@ fn editor_island(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .w_full()
         .radius(model::toolwindows::ISLAND_RADIUS)
         .fill(t.bg_island);
-    el.child(tab_strip(s, k, layer)).child(editor_host(s, k))
+    el.child(tab_strip(s, k, layer)).child(editor_host_diff(s, k, layer).unwrap_or_else(|| editor_host(s, k)))
 }
 
 /// The no-tab hint list (workbench/EditorArea.tsx:13-26, verbatim texts; shortcuts from
@@ -5910,7 +6042,13 @@ fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         let name = model::basename(&key);
         let dirty = tab_dirty(s, &key);
         let dupe = dupes.get(&key).cloned();
-        let plain = editor::tab_plain_text(&name, dupe.as_deref());
+        // W6 (G10 [dynamic-label]): diff tabs title through diffTitle (index.ts:164), not the
+        // file-name chain — `a.txt (HEAD ↔ Your version)`.
+        let plain = if tab.input.kind == "diff" {
+            s.diff_data.get(&key).map(|d| d.title()).unwrap_or_else(|| name.clone())
+        } else {
+            editor::tab_plain_text(&name, dupe.as_deref())
+        };
         let ax = editor::title_with_dirty(&plain, dirty);
         let is_active = active.as_deref() == Some(tab.id.as_str());
         let preview = tab.preview;
@@ -7312,9 +7450,1624 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     })
 }
 
+// ---------------------------------------------------------------------------
+// W6 (G10): the diff viewer — model load, one component, two hosts.
+// Spec: src/features/vcs/DiffEditor.tsx (toolbar 1044-1169, states 1217-1227,
+// step 650-709, stageChunk 776-803, labels 1171-1197), diffInput.ts,
+// diffOptions.ts. Self-rendered hunks (decision + evidence: docs/v5-log.md W6).
+// ---------------------------------------------------------------------------
+
+/// Row metrics: CodeMirror line rows (`--fs-small` 12px × lh 1.4 → ~17px), the label band
+/// `--h-row` 24px (DiffEditor.module.css:54), the `.cm-changeGutter` stripe 3px (cm.ts:390),
+/// both number gutters `minWidth 32` (cm.ts:342).
+mod diff_metrics {
+    pub const ROW_H: f32 = 17.0;
+    pub const LABEL_H: f32 = 24.0;
+    pub const TOOL_H: f32 = 30.0;
+    pub const GAP_H: f32 = 22.0;
+    pub const NUM_W: f32 = 44.0;
+    pub const STRIPE_W: f32 = 3.0;
+}
+
+/// `loadSide` (diffInput.ts:202-215) against the CURRENT engine: rev → `vcs_file_at`
+/// (`":0"`/`":"` = the index — ide-vcs accepts it, lib.rs:770); worktree → the live unsaved
+/// buffer when open (`readWorkingText` prefers documents, ops.ts:483-487) else `fs_read_text`;
+/// a NUL byte in the head is the `fs_probe` binary answer (bytes.rs:14 → the Binary state).
+pub fn diff_side_text(s: &mut App, data: &diff::DiffData, side: &diff::DiffSide) -> Option<String> {
+    let abs = abs_of_display(s, &data.path);
+    match side {
+        diff::DiffSide::Rev { rev, path, .. } => {
+            let target = path.as_ref().map(|p| abs_of_display(s, p)).unwrap_or_else(|| abs.clone());
+            s.engine.vcs_file_at(&target, rev).ok().flatten().or_else(|| Some(String::new()))
+        }
+        diff::DiffSide::Worktree { .. } => {
+            if let Some(m) = s.docs.get(&data.path) {
+                return Some(m.text.clone());
+            }
+            match s.engine.fs_read_text(&abs) {
+                Ok(t) if !t.as_bytes().iter().take(8000).any(|&b| b == 0) => Some(t),
+                _ => None,
+            }
+        }
+        diff::DiffSide::File { path, .. } => {
+            let p = abs_of_display(s, path);
+            s.engine.fs_read_text(&p).ok()
+        }
+        diff::DiffSide::Text { text, .. } => Some(text.clone()),
+        diff::DiffSide::History { .. } => None, // history_content side arrives with W13 (NOTE)
+    }
+}
+
+/// `openDiff` (diffInput.ts:132-134) → `openInput`: the tab transition + the background loads.
+/// `preview` uses the pane's preview slot (the chain boundary opens neighbours as previews);
+/// `fresh` drops the cached instance first (Refresh / a re-show after a mutation).
+pub fn open_diff(s: &mut App, data: diff::DiffData, preview: bool, activate: bool, fresh: bool) -> String {
+    let key = data.key();
+    if fresh {
+        s.diffs.remove(&key);
+    }
+    s.diff_data.insert(key.clone(), data.clone());
+    let wants_tab = activate || !preview;
+    if wants_tab {
+        match s.tabs.find_tab(&key, None) {
+            Some((pane_id, tab)) => {
+                s.tabs.activate_tab(&pane_id, &tab.id);
+                sync_tab_meta(s);
+            }
+            None => {
+                let pane = s.tabs.active_pane.clone();
+                let input = editor::EditorInput { kind: "diff", key: key.clone(), path: Some(data.path.clone()) };
+                let opts = editor::OpenOpts { preview, activate: true, preserve_preview: preview, ..Default::default() };
+                s.tabs.open_tab(&pane, input, opts);
+                s.nav.push(&format!("diff://{key}"));
+                sync_tab_meta(s);
+            }
+        }
+        if !preview {
+            s.preview_key = None;
+        }
+    }
+    // Reveal targeting on a cached instance (data.line wins over data.reveal, 591-616).
+    if let Some(l) = data.line {
+        s.diff_caret.insert(key.clone(), l);
+    }
+    if s.diffs.contains_key(&key) {
+        if data.reveal.is_some() {
+            diff_reveal(s, &key, data.reveal == Some(diff::Reveal::First));
+        }
+        return key;
+    }
+    let mut opts = s.diff_opts;
+    if let Some(m) = data.mode {
+        opts.mode = m;
+    }
+    // Placeholder (loading state, DiffEditor.tsx:1223-1226): loading=true keeps the body a
+    // spinner row until the loads land; it also dedupes double spawns.
+    let mut ph = diff::DiffModel::build("", "", opts);
+    ph.loading = true;
+    s.diffs.insert(key.clone(), ph);
+    spawn_diff_load(s, data);
+    key
+}
+
+/// The background side loads + chunk build on a worker (rune AGENTS: no file IO in the frame
+/// loop; mutations/reads stay engine-owned, AGENTS.md pitfall).
+fn spawn_diff_load(s: &mut App, data: diff::DiffData) {
+    let inbox = Arc::clone(&s.diff_inbox);
+    let dir = s.engine.config_dir().to_path_buf();
+    let root = s.root_path.clone();
+    let pending = Arc::clone(&s.git_pending);
+    let work = data.clone();
+    pending.fetch_add(1, Ordering::SeqCst);
+    std::thread::spawn(move || {
+        let result: Result<(String, String, bool), String> = (|| {
+            let mut engine = Engine::new(dir);
+            engine.open_project(std::path::Path::new(&root))?;
+            let abs = |p: &str| -> PathBuf {
+                if p.contains(':') || p.starts_with("//") {
+                    PathBuf::from(p.replace('/', "\\"))
+                } else {
+                    PathBuf::from(root.replace('/', "\\")).join(p.replace('/', "\\"))
+                }
+            };
+            let load = |engine: &mut Engine, side: &diff::DiffSide| -> Option<String> {
+                match side {
+                    diff::DiffSide::Rev { rev, path, .. } => {
+                        let target = path.as_ref().map(|p| abs(p)).unwrap_or_else(|| abs(&work.path));
+                        engine.vcs_file_at(&target, rev).ok().flatten().or_else(|| Some(String::new()))
+                    }
+                    diff::DiffSide::Worktree { .. } => match engine.fs_read_text(&abs(&work.path)) {
+                        Ok(t) if !t.as_bytes().iter().take(8000).any(|&b| b == 0) => Some(t),
+                        _ => None,
+                    },
+                    diff::DiffSide::File { path, .. } => engine.fs_read_text(&abs(path)).ok(),
+                    diff::DiffSide::Text { text, .. } => Some(text.clone()),
+                    diff::DiffSide::History { .. } => None,
+                }
+            };
+            let old = load(&mut engine, &work.left).unwrap_or_default();
+            let right = load(&mut engine, &work.right);
+            // Binary gate (fsProbe parity, fs.rs:31): a side missing OR carrying NUL bytes in
+            // its first 8 KiB flips the whole instance to the binary state (G10 item 57).
+            let nul = |s: &str| s.as_bytes().iter().take(8000).any(|&b| b == 0);
+            let binary = right.is_none() || nul(&old) || right.as_deref().is_some_and(nul);
+            Ok((old, right.unwrap_or_default(), binary))
+        })();
+        if let Ok(mut g) = inbox.lock() {
+            *g = Some((data, result));
+        }
+        pending.fetch_sub(1, Ordering::SeqCst);
+    });
+}
+
+/// Adopt finished loads (poll_all): rebuild the instance, seed the caret, toast failures
+/// (error state = the message row would render; the shell keeps the toast + removes the
+/// placeholder, NOTE one-line deviation from the reference's in-body error text).
+pub fn diff_poll(s: &mut App) -> bool {
+    let outcome = s.diff_inbox.lock().ok().and_then(|mut g| g.take());
+    let Some((data, result)) = outcome else {
+        // Hint expiry rides every poll (navHint 2.5s timer, DiffEditor.tsx:644-648).
+        if s.diff_pending_dir.is_some() && epoch_ms() > s.diff_hint_until {
+            s.diff_pending_dir = None;
+            return true;
+        }
+        return false;
+    };
+    let key = data.key();
+    let mut opts = s.diff_opts;
+    if let Some(m) = data.mode {
+        opts.mode = m;
+    }
+    match result {
+        Ok((old, new, binary)) => {
+            let mut model = diff::DiffModel::build(&old, &new, opts);
+            model.binary = binary;
+            s.diffs.insert(key.clone(), model);
+            if let Some(l) = data.line {
+                s.diff_caret.insert(key.clone(), l);
+            } else if data.reveal.is_some() {
+                diff_reveal(s, &key, data.reveal == Some(diff::Reveal::First));
+            }
+        }
+        Err(e) => {
+            s.diffs.remove(&key);
+            s.toast = Some(format!("Diff failed: {e}"));
+        }
+    }
+    true
+}
+
+/// `reveal` (DiffEditor.tsx:591-616): place the caret on the first/last difference.
+pub fn diff_reveal(s: &mut App, key: &str, first: bool) {
+    if let Some(m) = s.diffs.get(key) {
+        if let Some((_, c)) = m.reveal(first) {
+            s.diff_caret.insert(key.to_string(), c);
+        }
+    }
+}
+
+/// `setOpts` + persistence (saveDiffOptions, diffOptions.ts:81-87 — the shell writes its own
+/// config dir, lessons §4.13) + the rebuild both editors do on every option change (g10
+/// [toggle] note): each instance recomputes chunks from its stored texts.
+pub fn diff_set_opts(s: &mut App, f: impl FnOnce(&mut diff::DiffViewOptions)) {
+    f(&mut s.diff_opts);
+    let _ = s.diff_opts.save(&s.engine.config_dir().to_path_buf());
+    let keys: Vec<String> = s.diffs.keys().cloned().collect();
+    for k in keys {
+        let (Some(model), Some(data)) = (s.diffs.get(&k).cloned(), s.diff_data.get(&k).cloned()) else {
+            continue;
+        };
+        if model.loading {
+            continue; // not loaded yet; the worker builds with the NEW opts when it lands
+        }
+        let mut opts = s.diff_opts;
+        if let Some(m) = data.mode {
+            opts.mode = m;
+        }
+        let caret = s.diff_caret.get(&k).copied();
+        let mut fresh = diff::DiffModel::build(&model.old_text, &model.new_text, opts);
+        fresh.binary = model.binary;
+        s.diffs.insert(k.clone(), fresh);
+        if let Some(c) = caret {
+            s.diff_caret.insert(k, c);
+        }
+    }
+}
+
+/// `reload()` (Refresh button, DiffEditor.tsx:1136): re-run the side loads.
+pub fn diff_reload(s: &mut App, key: &str) {
+    let Some(data) = s.diff_data.get(key).cloned() else { return };
+    s.diffs.remove(key);
+    spawn_diff_load(s, data);
+}
+
+/// The instance a host scope shows: the tab host follows the active diff tab, the preview host
+/// the commit panel's single selection (exactly-one-file rule, LocalChangesView.tsx:473).
+pub fn diff_host_key(s: &App, scope: &str) -> Option<String> {
+    if scope == "tab" {
+        let tab = s.tabs.active_tab()?;
+        return (tab.input.kind == "diff").then_some(tab.input.key);
+    }
+    let path = s.commit_panel.preview_path.clone()?;
+    // DiffData.key() = `diff:{path}:{left}:{right}` where a working diff's path is the ABSOLUTE
+    // display path (diff_preview_view passes commit paths); match that prefix first, then the
+    // repo-relative form as the fallback.
+    let rel = path.strip_prefix(&format!("{}/", s.root_path)).unwrap_or(&path).replace('\\', "/");
+    let exact = format!("diff:{path}:");
+    let alt = format!("diff:{rel}:");
+    if let Some(k) = s.diff_data.keys().find(|k| k.starts_with(&exact) || k.starts_with(&alt)) {
+        return Some(k.clone());
+    }
+    s.diff_data.keys().find(|k| k.contains(&format!(":{rel}:")) || k.ends_with(&format!(":{rel}"))).cloned()
+}
+
+/// The focused viewer instance (toolbar/menu handlers resolve through the tab first, then the
+/// preview): mirrors `focusedDiffNavigator`.
+pub fn diff_focus(s: &App) -> Option<(String, diff::DiffData)> {
+    let key = diff_host_key(s, "tab").or_else(|| diff_host_key(s, "preview"))?;
+    let d = s.diff_data.get(&key).cloned()?;
+    Some((key, d))
+}
+
+/// `workingDiffData` + a regular tab (Git › Show Diff, vcs.showDiff Ctrl+D): HEAD (or index
+/// side for partially staged rows, changes.ts:17) ↔ working copy, with the untracked/added/
+/// deleted/rename forms (diffInput.ts:137-154).
+pub fn open_diff_for_path(s: &mut App, path: &str, staging_side: Option<&str>) {
+    let mut data = diff::DiffData::working(path, None, None, staging_side);
+    let rel = path.strip_prefix(&format!("{}/", s.root_path)).unwrap_or(path).replace('\\', "/");
+    // Status fpaths arrive absolute (same as `path` from the callers); accept either form.
+    let hit = |f: &ide_vcs::FileStatus| {
+        let p = crate::changes::strip_slash(&crate::changes::fpath(f)).replace('\\', "/");
+        p == path || p.ends_with(&format!("/{rel}")) || p == rel
+    };
+    let st = s
+        .commit_panel
+        .status
+        .iter()
+        .find(|f| hit(f))
+        .cloned()
+        .or_else(|| s.engine.vcs_status().ok()?.into_iter().find(|f| hit(f)));
+    if let Some(st) = st {
+        let kind = tree::effective_kind(st.staged, st.unstaged).map(|k| kind_word(k).to_string());
+        data = diff::DiffData::working(path, kind.as_deref(), st.renamed_from.as_deref(), staging_side);
+    }
+    open_diff(s, data, false, true, false);
+}
+
+fn kind_word(k: tree::VcsKind) -> &'static str {
+    match k {
+        tree::VcsKind::Modified => "modified",
+        tree::VcsKind::Renamed => "renamed",
+        tree::VcsKind::Added => "added",
+        tree::VcsKind::Deleted => "deleted",
+        tree::VcsKind::Untracked => "untracked",
+        tree::VcsKind::Ignored => "ignored",
+        tree::VcsKind::Conflicted => "conflicted",
+    }
+}
+
+/// The preview pane host (commit.rs delegates here): exactly one selection → the embedded viewer
+/// (g10 [reference]: embedded hides only the tab controls, toolbar/labels/counter identical);
+/// zero/many → the reference EmptyState lines (CommitView.tsx:456-458).
+pub fn diff_preview_pane(s: &App, k: &Kit, host_key: &str, layer: &mut Vec<El>) -> El {
+    let t = theme::tokens();
+    let path = s.commit_panel.preview_path.clone();
+    let mut col_el = col()
+        .key(host_key)
+        .role("region")
+        .label("Preview")
+        .grow(38.0)
+        .min_w(120.0)
+        .min_h(0.0)
+        .fill(t.bg_app);
+    let Some(_p) = path else {
+        let msg =
+            if s.commit_panel.status.is_empty() { "No changes to preview" } else { "Select a file to preview its changes" };
+        return col_el.child(
+            text(msg.to_string())
+                .key(format!("{host_key}-empty"))
+                .font(k.ty.ui)
+                .color(t.fg_subtle)
+                .label(msg.to_string())
+                .grow(1.0)
+                .items_center()
+                .justify_center(),
+        );
+    };
+    // Side loads spawn at selection time (`select`/`activate` call ensure_preview_model); the
+    // render arm stays read-only (no IO in the frame loop).
+    col_el = col_el.child(diff_viewer(s, k, "preview", host_key, layer));
+    col_el
+}
+
+/// The &App render half of the preview host (commit.rs preview_pane delegates here; side loads
+/// were already spawned by the selection handlers - rune AGENTS: no file IO in the frame loop).
+pub fn diff_preview_view(s: &App, k: &Kit, host_key: &str, layer: &mut Vec<El>) -> El {
+    let t = theme::tokens();
+    let col_el = col()
+        .key(host_key)
+        .role("region")
+        .label("Preview")
+        .grow(38.0)
+        .min_w(120.0)
+        .min_h(0.0)
+        .fill(t.bg_app);
+    if s.commit_panel.preview_path.is_none() {
+        let msg =
+            if s.commit_panel.status.is_empty() { "No changes to preview" } else { "Select a file to preview its changes" };
+        return col_el.child(
+            text(msg.to_string())
+                .key(format!("{host_key}-empty"))
+                .font(k.ty.ui)
+                .color(t.fg_subtle)
+                .label(msg.to_string())
+                .grow(1.0)
+                .items_center()
+                .justify_center(),
+        );
+    }
+    col_el.child(diff_viewer(s, k, "preview", host_key, layer))
+}
+/// Ensure a loaded (or loading) preview instance exists for the selected path.
+pub fn ensure_preview_model(s: &mut App, path: &str) {
+    let rel = path.strip_prefix(&format!("{}/", s.root_path)).unwrap_or(path).replace('\\', "/");
+    // Status fpaths carry the same absolute display form commit.rs stores in preview_path;
+    // match either form (relative repo paths show up through the tree/Show-Diff callers).
+    let Some(st) = s
+        .commit_panel
+        .status
+        .iter()
+        .find(|f| {
+            let p = crate::changes::strip_slash(&crate::changes::fpath(f)).replace('\\', "/");
+            p == path || p.ends_with(&format!("/{rel}"))
+        })
+        .cloned()
+    else {
+        return;
+    };
+    let side: Option<&str> = match crate::changes::group_of(&st) {
+        Some(crate::changes::GroupId::Staged) if crate::changes::is_partially_staged(&st) => Some("staged"),
+        Some(crate::changes::GroupId::Unstaged) if crate::changes::is_partially_staged(&st) => Some("unstaged"),
+        _ => None,
+    };
+    let kind = tree::effective_kind(st.staged, st.unstaged).map(|k| kind_word(k).to_string());
+    let data = diff::DiffData::working(path, kind.as_deref(), st.renamed_from.as_deref(), side);
+    let key = data.key();
+    if s.diffs.contains_key(&key) {
+        return;
+    }
+    open_diff(s, data, true, false, false);
+}
+
+/// The viewer for one instance/host (DiffEditor.tsx:1029-1246): toolbar → side labels → rows →
+/// nav-hint pill; binary = toolbar + message row (body hidden). aria-label = diffTitle (1236).
+pub fn diff_viewer(s: &App, k: &Kit, scope: &str, host_key: &str, layer: &mut Vec<El>) -> El {
+    let t = theme::tokens();
+    let Some(key) = diff_host_key(s, scope) else { return col().key(format!("{host_key}-none")) };
+    let Some(model) = s.diffs.get(&key) else { return col().key(format!("{host_key}-none")) };
+    let data = s.diff_data.get(&key);
+    let title = data.map(|d| d.title()).unwrap_or_default();
+    let caret = s.diff_caret.get(&key).copied();
+    let prefix = format!("{host_key}-{scope}");
+    let mut root = col()
+        .key(prefix.clone())
+        .role("region")
+        .label(title.clone())
+        .grow(1.0)
+        .min_h(0.0)
+        .w_full()
+        .fill(t.bg_app);
+    root = root.child(diff_toolbar(s, k, layer, &prefix, &key, model, data, caret));
+    if model.binary {
+        return root.child(
+            text("Binary files cannot be shown as text")
+                .key(format!("{prefix}-binary"))
+                .role("status")
+                .font(k.ty.ui)
+                .color(t.fg_subtle)
+                .pl(12.0)
+                .pt(8.0),
+        );
+    }
+    root = root.child(diff_labels(s, k, model, data, &prefix));
+    root = root.child(diff_body(s, k, model, &key, &prefix, caret));
+    if s.diff_pending_dir.as_ref().is_some_and(|(k2, _)| k2 == &key) && epoch_ms() < s.diff_hint_until {
+        let dir = s.diff_pending_dir.as_ref().map(|(_, d)| *d).unwrap_or(1);
+        let hint = diff::Step::hint(dir).to_string();
+        root = root.child(
+            row()
+                .key(format!("{prefix}-navhint"))
+                .role("status")
+                .h(24.0)
+                .shrink()
+                .items_center()
+                .justify_center()
+                .child(text(hint.clone()).font(k.ty.small).color(t.fg_strong).label(hint).key(format!("{prefix}-navhint-text"))),
+        );
+    }
+    root
+}
+
+/// The side-label band (1171-1197). split: two labels + EOL badges when `eolDiffers` + the
+/// editable/working-copy chips; unified: `left → right` with interleaved badges.
+fn diff_labels(s: &App, k: &Kit, model: &diff::DiffModel, data: Option<&diff::DiffData>, prefix: &str) -> El {
+    let t = theme::tokens();
+    let Some(d) = data else { return col().key(format!("{prefix}-labels-none")) };
+    let left = diff::side_label(&d.left);
+    let right = diff::side_label(&d.right);
+    let mode_split = s.diff_opts.mode == diff::DiffMode::Split;
+    let badge_l = diff::line_ending_badge(&model.old_text);
+    let badge_r = diff::line_ending_badge(&model.new_text);
+    let show_eol = badge_l != badge_r || diff::eol_only(&model.old_text, &model.new_text);
+    let right_badge: Option<&str> = match &d.right {
+        diff::DiffSide::Worktree { .. } => Some(if d.left_is_rev() { "working copy" } else { "editable" }),
+        diff::DiffSide::File { .. } => Some("editable"),
+        _ => None,
+    };
+    let mut band = row()
+        .key(format!("{prefix}-labels"))
+        .h(diff_metrics::LABEL_H)
+        .shrink()
+        .w_full()
+        .items_center()
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border);
+    if mode_split {
+        let mut l = row()
+            .key(format!("{prefix}-label-left"))
+            .grow(1.0)
+            .min_w(0.0)
+            .items_center()
+            .gap(8.0)
+            .pl(12.0)
+            .pr(12.0)
+            .child(text(left.clone()).font(k.ty.small).color(t.fg_secondary).truncate().label(left));
+        if show_eol {
+            l = l.child(diff_badge(k, format!("{prefix}-badge-l"), badge_l));
+        }
+        let mut r = row()
+            .key(format!("{prefix}-label-right"))
+            .grow(1.0)
+            .min_w(0.0)
+            .items_center()
+            .gap(8.0)
+            .pl(12.0)
+            .pr(12.0)
+            .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
+            .child(text(right.clone()).font(k.ty.small).color(t.fg_secondary).truncate().label(right));
+        if show_eol {
+            r = r.child(diff_badge(k, format!("{prefix}-badge-r"), badge_r));
+        }
+        if let Some(b) = right_badge {
+            r = r.child(diff_badge(k, format!("{prefix}-badge-editable"), b.to_string()));
+        }
+        band = band.child(l).child(r);
+    } else {
+        let mut l = row()
+            .key(format!("{prefix}-label-uni"))
+            .grow(1.0)
+            .min_w(0.0)
+            .items_center()
+            .gap(8.0)
+            .pl(12.0)
+            .child(
+                text(format!("{left} \u{2192} {right}"))
+                    .font(k.ty.small)
+                    .color(t.fg_secondary)
+                    .truncate()
+                    .label(format!("{left} → {right}")),
+            );
+        if show_eol {
+            l = l.child(diff_badge(k, format!("{prefix}-badge-l"), badge_l)).child(diff_badge(k, format!("{prefix}-badge-r"), badge_r));
+        }
+        band = band.child(l);
+    }
+    band
+}
+
+/// `.badge` (module.css:74-82): accent-soft pill, accent ink, fs-tiny.
+fn diff_badge(k: &Kit, key: String, shown: String) -> El {
+    let t = theme::tokens();
+    row()
+        .key(key)
+        .role("img")
+        .label(shown.clone())
+        .h(15.0)
+        .shrink()
+        .radius(3.0)
+        .pl(5.0)
+        .pr(5.0)
+        .center()
+        .fill(t.accent_soft)
+        .child(text(shown).font(k.ty.small).color(t.accent))
+}
+
+/// The toolbar (1044-1169), source order verbatim; deviations NOTE in coverage: the two pickers
+/// render as buttons (no kit Select), Copy Diff is a shell addition, aria-pressed ≈ a11y_selected.
+fn diff_toolbar(
+    s: &App,
+    k: &Kit,
+    layer: &mut Vec<El>,
+    prefix: &str,
+    key: &str,
+    model: &diff::DiffModel,
+    data: Option<&diff::DiffData>,
+    caret: Option<usize>,
+) -> El {
+    let t = theme::tokens();
+    let mut bar = row()
+        .key(format!("{prefix}-toolbar"))
+        .role("toolbar")
+        .label("Diff")
+        .h(diff_metrics::TOOL_H)
+        .shrink()
+        .w_full()
+        .items_center()
+        .pl(4.0)
+        .pr(4.0)
+        .gap(2.0)
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border);
+    bar = bar
+        .child(diff_button(k, format!("{prefix}-prev"), "Previous Difference", {
+            let kk = key.to_string();
+            move |a: &mut App, _tx: &mut rune::Tx| diff_step(a, &kk, -1)
+        }))
+        .child(diff_button(k, format!("{prefix}-next"), "Next Difference", {
+            let kk = key.to_string();
+            move |a: &mut App, _tx: &mut rune::Tx| diff_step(a, &kk, 1)
+        }));
+    // Jump to Source (1059-1067): only with a file-backed source side; opens the working file at
+    // the caret line (the reference maps through Chunk.mapLine, DiffEditor.tsx:747-752; the shell
+    // jumps to the same line number — NOTE byte mapping deferred).
+    if data.is_some_and(|d| d.source().is_some()) {
+        bar = bar.child(diff_button(k, format!("{prefix}-jump"), "Jump to Source", |a, _tx| {
+            let Some((kk, d)) = diff_focus(a) else { return };
+            let c = a.diff_caret.get(&kk).copied().unwrap_or(0);
+            let path = d.source().unwrap_or_else(|| d.path.clone());
+            open_editor(a, &path, false, true);
+            if let Some(m) = a.docs.get_mut(&path) {
+                let off = editor::goto_offset(&m.text, c, 0);
+                m.buffer.set_caret(off);
+                m.caret_anchor = off;
+                m.caret_focus = off;
+            }
+        }));
+    }
+    bar = bar.child(diff_sep(format!("{prefix}-sep1")));
+    let mode_split = s.diff_opts.mode == diff::DiffMode::Split;
+    bar = bar
+        .child(diff_toggle(k, format!("{prefix}-split"), "Side-by-side Viewer", &icons::SPLIT, mode_split, |a, _tx| {
+            diff_set_opts(a, |o| o.mode = diff::DiffMode::Split);
+        }))
+        .child(diff_toggle(k, format!("{prefix}-unified"), "Unified Viewer", &icons::LIST_FILES, !mode_split, |a, _tx| {
+            diff_set_opts(a, |o| o.mode = diff::DiffMode::Unified);
+        }));
+    bar = bar.child(diff_sep(format!("{prefix}-sep2")));
+    let ig = s.diff_opts.ignore;
+    bar = bar.child(diff_picker(k, format!("{prefix}-ignore"), "Ignore whitespace", ig.label(), |a, _tx| {
+        a.diff_menu_at = Some((300.0, 150.0));
+        a.diff_ignore_menu.open();
+    }));
+    let hl = s.diff_opts.highlight;
+    bar = bar.child(diff_picker(k, format!("{prefix}-highlight"), "Highlighting", hl.label(), |a, _tx| {
+        a.diff_menu_at = Some((300.0, 150.0));
+        a.diff_highlight_menu.open();
+    }));
+    bar = bar.child(diff_toggle(k, format!("{prefix}-collapse"), "Collapse Unchanged Fragments", &icons::COLLAPSE_ALL, s.diff_opts.collapse, |a, _tx| {
+        diff_set_opts(a, |o| o.collapse = !o.collapse);
+    }));
+    if mode_split {
+        bar = bar.child(diff_toggle(k, format!("{prefix}-sync"), "Synchronize Scrolling", &icons::LOCK, s.diff_opts.sync_scroll, |a, _tx| {
+            diff_set_opts(a, |o| o.sync_scroll = !o.sync_scroll);
+        }));
+    }
+    // editableB = a live writable right side (Worktree); canStage adds left-is-rev + repo root
+    // (DiffEditor.tsx:1026, 1114). Revert/Stage disable while count==0 / busy (1121, 1129).
+    let editable_b = data.is_some_and(|d| matches!(d.right, diff::DiffSide::Worktree { .. })) && !model.binary;
+    let can_stage =
+        editable_b && data.is_some_and(|d| diff::DiffData::is_worktree(&d.right) && d.left_is_rev() && s.engine.is_open());
+    let no_diffs = model.count() == 0 || model.binary;
+    let busy = s.git_pending.load(Ordering::SeqCst) > 0;
+    if editable_b {
+        bar = bar.child(diff_sep(format!("{prefix}-sep3")));
+        bar = bar.child(diff_button_gated(k, format!("{prefix}-revert"), "Revert Change", &icons::REVERT, no_diffs, |a, _tx| {
+            let Some((kk, d)) = diff_focus(a) else { return };
+            diff_revert_chunk(a, &kk, &d);
+        }));
+        if can_stage {
+            bar = bar.child(diff_button_gated(k, format!("{prefix}-stage"), "Stage Change (git add hunk)", &icons::PLUS, no_diffs || busy, |a, _tx| {
+                let Some((kk, d)) = diff_focus(a) else { return };
+                diff_stage_chunk(a, &kk, &d);
+            }));
+        }
+    }
+    bar = bar.child(diff_sep(format!("{prefix}-sep4")));
+    bar = bar.child(diff_button(k, format!("{prefix}-refresh"), "Refresh", |a, _tx| {
+        let Some((kk, _)) = diff_focus(a) else { return };
+        diff_reload(a, &kk);
+    }));
+    // margin-left:auto via a grow spacer BEFORE the counter (never w_full — the W5 0-width trap).
+    bar = bar.child(row().key(format!("{prefix}-push")).grow(1.0).min_w(0.0));
+    let ctext = model.counter_text(caret);
+    bar = bar.child(
+        text(ctext.clone())
+            .key(format!("{prefix}-count"))
+            .role("status")
+            .font(k.ty.small)
+            .color(t.fg_subtle)
+            .shrink()
+            .min_w(0.0)
+            .max_w(240.0)
+            .truncate()
+            .label(ctext),
+    );
+    bar = bar.child(diff_button(k, format!("{prefix}-copy-diff"), "Copy Diff for Clipboard", |a, tx| {
+        let Some((kk, _)) = diff_focus(a) else { return };
+        let txt = a.diffs.get(&kk).and_then(|m| a.diff_data.get(&kk).map(|d| diff::unified_patch(m, d))).unwrap_or_default();
+        tx.copy(txt);
+        notify(a, "Copied the diff to the clipboard");
+    }));
+    // Maximize / Restore (diff-editor-tab.tsx:14-23, tab host only; the shell's gesture is the
+    // hideAll stash toggle = g02-68's own behavior for Ctrl+Shift+F12, kept consistent: with all
+    // tool windows stashed the editor fills the frame = "maximized").
+    if prefix.ends_with("-tab") {
+        let maximized = s.tw.is_stashed();
+        bar = bar.child(diff_button(k, format!("{prefix}-maximize"), if maximized { "Restore Size" } else { "Maximize Editor" }, |a, _tx| {
+            a.tw.hide_all();
+            save_tw_layout(a);
+        }));
+    }
+    bar = bar.child(diff_button(k, format!("{prefix}-settings"), "Settings", |a, _tx| {
+        let Some((kk, _)) = diff_focus(a) else { return };
+        a.diff_gear_key = Some(kk);
+        a.diff_gear_at = a.diff_menu_at.or(Some((300.0, 150.0)));
+        a.diff_gear_menu.open();
+    }));
+    diff_popups(s, k, layer, prefix);
+    bar
+}
+
+fn diff_sep(key: String) -> El {
+    let t = theme::tokens();
+    row().key(key).w(1.0).h(14.0).shrink().fill(t.border_strong)
+}
+
+fn diff_button(_k: &Kit, key: String, label: &'static str, on_press: impl Fn(&mut App, &mut rune::Tx) + 'static) -> El {
+    let t = theme::tokens();
+    let sc = label_action(label).and_then(model::shortcut_label);
+    let aria = sc.map(|s| format!("{label} ({s})")).unwrap_or_else(|| label.to_string());
+    row()
+        .key(key)
+        .role("button")
+        .label(aria.clone())
+        .help(aria)
+        .w(24.0)
+        .h(24.0)
+        .shrink()
+        .radius(4.0)
+        .center()
+        .child(glyph(button_icon(label), 14.0).color(t.fg_muted))
+        .hover(t.bg_toolbar_hover)
+        .on_press(move |a: &mut App, tx: &mut rune::Tx| on_press(a, tx))
+}
+
+fn diff_button_gated(
+    _k: &Kit,
+    key: String,
+    label: &'static str,
+    ic: &'static Icon,
+    disabled: bool,
+    on_press: impl Fn(&mut App, &mut rune::Tx) + 'static,
+) -> El {
+    let t = theme::tokens();
+    row()
+        .key(key)
+        .role("button")
+        .label(label.to_string())
+        .help(label.to_string())
+        .aria_disabled(disabled)
+        .w(24.0)
+        .h(24.0)
+        .shrink()
+        .radius(4.0)
+        .center()
+        .child(glyph(ic, 14.0).color(if disabled { t.fg_faint } else { t.fg_muted }))
+        .hover(t.bg_toolbar_hover)
+        .on_press(move |a: &mut App, tx: &mut rune::Tx| {
+            if !disabled {
+                on_press(a, tx);
+            }
+        })
+}
+
+fn diff_toggle(
+    _k: &Kit,
+    key: String,
+    label: &'static str,
+    ic: &'static Icon,
+    pressed: bool,
+    on_press: impl Fn(&mut App, &mut rune::Tx) + 'static,
+) -> El {
+    // aria-pressed has no setter at this rev (W2 lesson): a11y_selected stands in.
+    let t = theme::tokens();
+    row()
+        .key(key)
+        .role("button")
+        .label(label.to_string())
+        .help(label.to_string())
+        .a11y_selected(pressed)
+        .w(24.0)
+        .h(24.0)
+        .shrink()
+        .radius(4.0)
+        .center()
+        .fill(if pressed { t.bg_selected } else { rune::Color::TRANSPARENT })
+        .child(glyph(ic, 14.0).color(if pressed { t.accent } else { t.fg_muted }))
+        .hover(t.bg_toolbar_hover)
+        .on_press(move |a: &mut App, tx: &mut rune::Tx| on_press(a, tx))
+}
+
+fn diff_picker(
+    k: &Kit,
+    key: String,
+    aria: &'static str,
+    value: &'static str,
+    on_press: impl Fn(&mut App, &mut rune::Tx) + 'static,
+) -> El {
+    let t = theme::tokens();
+    row()
+        .key(key)
+        .role("button")
+        .label(format!("{aria}: {value}"))
+        .help(aria.to_string())
+        .h(22.0)
+        .shrink()
+        .radius(4.0)
+        .pl(6.0)
+        .pr(6.0)
+        .items_center()
+        .gap(4.0)
+        .border_sides([1.0, 1.0, 1.0, 1.0], t.border_button)
+        .child(text(value.to_string()).font(k.ty.small).color(t.fg_secondary).label(value.to_string()))
+        .child(glyph(&icons::CHEVRON_DOWN, 10.0).color(t.fg_muted))
+        .hover(t.bg_toolbar_hover)
+        .on_press(move |a: &mut App, tx: &mut rune::Tx| on_press(a, tx))
+}
+
+fn button_icon(label: &str) -> &'static Icon {
+    match label {
+        "Previous Difference" => &icons::ARROW_UP,
+        "Next Difference" => &icons::ARROW_DOWN,
+        "Jump to Source" => &icons::EDIT,
+        "Refresh" => &icons::REFRESH,
+        "Copy Diff for Clipboard" => &icons::COPY,
+        "Settings" => &icons::SETTINGS,
+        "Maximize Editor" => &icons::FIT_CONTENT,
+        "Restore Size" => &icons::OPEN_IN_TOOL_WINDOW,
+        _ => &icons::SHOW,
+    }
+}
+
+fn label_action(label: &str) -> Option<&'static str> {
+    Some(match label {
+        "Previous Difference" => "diff.prevDifference",
+        "Next Difference" => "diff.nextDifference",
+        "Jump to Source" => "diff.jumpToSource",
+        "Settings" => "diff.showSettings",
+        _ => return None,
+    })
+}
+
+/// The gear + picker overlays (showSettings rows, DiffEditor.tsx:881-944, verbatim labels incl.
+/// "Align Changes" and the disabled-in-unified rules; the pickers mirror the submenu option
+/// lists — g10 behaviors bullet 74).
+fn diff_popups(s: &App, k: &Kit, layer: &mut Vec<El>, prefix: &str) {
+    let (x, y) = s.diff_menu_at.unwrap_or((300.0, 150.0));
+    let opts = s.diff_opts;
+    if s.diff_gear_menu.is_open() {
+        let mut menu = Menu::new(format!("{prefix}-gear"))
+            .label("Diff Settings")
+            .open_state(&s.diff_gear_menu, |a: &mut App| &mut a.diff_gear_menu)
+            .at(x, y)
+            .min_width(250.0)
+            .item(MenuItem::new("Viewer").key("diff-set-header-viewer").aria_disabled(true));
+        menu = menu.item(
+            MenuItem::new("Side-by-side Viewer")
+                .key("diff-set-split")
+                .checked(opts.mode == diff::DiffMode::Split)
+                .on_select(|a: &mut App| diff_set_opts(a, |o| o.mode = diff::DiffMode::Split)),
+        );
+        menu = menu.item(
+            MenuItem::new("Unified Viewer")
+                .key("diff-set-unified")
+                .checked(opts.mode == diff::DiffMode::Unified)
+                .on_select(|a: &mut App| diff_set_opts(a, |o| o.mode = diff::DiffMode::Unified)),
+        );
+        menu = menu.separator();
+        for p in diff::IgnorePolicy::ALL {
+            menu = menu.item(
+                MenuItem::new(p.label())
+                    .key(format!("diff-ignore-{}", p.as_str()))
+                    .checked(opts.ignore == p)
+                    .on_select(move |a: &mut App| diff_set_opts(a, |o| o.ignore = p)),
+            );
+        }
+        menu = menu.separator();
+        for h in diff::HighlightPolicy::ALL {
+            menu = menu.item(
+                MenuItem::new(h.label())
+                    .key(format!("diff-highlight-{}", h.as_str()))
+                    .checked(opts.highlight == h)
+                    .on_select(move |a: &mut App| diff_set_opts(a, |o| o.highlight = h)),
+            );
+        }
+        menu = menu
+            .separator()
+            .item(
+                MenuItem::new("Collapse Unchanged Fragments")
+                    .key("diff-set-collapse")
+                    .checked(opts.collapse)
+                    .on_select(|a: &mut App| diff_set_opts(a, |o| o.collapse = !o.collapse)),
+            )
+            .item(
+                MenuItem::new("Synchronize Scrolling")
+                    .key("diff-set-sync")
+                    .checked(opts.sync_scroll)
+                    .aria_disabled(opts.mode != diff::DiffMode::Split)
+                    .on_select(|a: &mut App| diff_set_opts(a, |o| o.sync_scroll = !o.sync_scroll)),
+            )
+            .item(
+                MenuItem::new("Align Changes")
+                    .key("diff-set-align")
+                    .checked(opts.align_changes)
+                    .aria_disabled(opts.mode != diff::DiffMode::Split)
+                    .on_select(|a: &mut App| diff_set_opts(a, |o| o.align_changes = !o.align_changes)),
+            );
+        menu.build_overlay(k, layer);
+    }
+    if s.diff_ignore_menu.is_open() {
+        let mut menu = Menu::new(format!("{prefix}-ignore-menu"))
+            .label("Ignore whitespace")
+            .open_state(&s.diff_ignore_menu, |a: &mut App| &mut a.diff_ignore_menu)
+            .at(x, y)
+            .min_width(250.0);
+        for p in diff::IgnorePolicy::ALL {
+            menu = menu.item(
+                MenuItem::new(p.label())
+                    .key(format!("diff-ignorepop-{}", p.as_str()))
+                    .checked(opts.ignore == p)
+                    .on_select(move |a: &mut App| {
+                        diff_set_opts(a, |o| o.ignore = p);
+                        a.diff_ignore_menu.close();
+                    }),
+            );
+        }
+        menu.build_overlay(k, layer);
+    }
+    if s.diff_highlight_menu.is_open() {
+        let mut menu = Menu::new(format!("{prefix}-highlight-menu"))
+            .label("Highlighting")
+            .open_state(&s.diff_highlight_menu, |a: &mut App| &mut a.diff_highlight_menu)
+            .at(x, y)
+            .min_width(200.0);
+        for h in diff::HighlightPolicy::ALL {
+            menu = menu.item(
+                MenuItem::new(h.label())
+                    .key(format!("diff-highlightpop-{}", h.as_str()))
+                    .checked(opts.highlight == h)
+                    .on_select(move |a: &mut App| {
+                        diff_set_opts(a, |o| o.highlight = h);
+                        a.diff_highlight_menu.close();
+                    }),
+            );
+        }
+        menu.build_overlay(k, layer);
+    }
+}
+
+/// The rows body: read-only rows (no editable field anywhere — the diff viewer is a paint of the
+/// model; g10 read-only item), keyboard-capturing stop (F7/Shift+F7, Up/Down caret).
+/// Split rows are ALIGNED pairs (diffScroll's unaligned panes scroll independently; the shell
+/// lists aligned rows and its sync-scroll option is model-only — declared NOTE: single shared
+/// scroller, no per-pane offset to sync headlessly).
+fn diff_body(s: &App, k: &Kit, model: &diff::DiffModel, key: &str, prefix: &str, caret: Option<usize>) -> El {
+    let t = theme::tokens();
+    let key_s = key.to_string();
+    let mut body = col()
+        .key(format!("{prefix}-body"))
+        .role("list")
+        .label("Diff")
+        .grow(1.0)
+        .min_h(0.0)
+        .w_full()
+        .tab_index(0)
+        .focusable(true)
+        .scroll(ScrollSpec::default())
+        .fill(t.bg_app)
+        .on_key(move |a: &mut App, ev: &KeyEvent, _tx: &mut rune::Tx| diff_key(a, ev, &key_s));
+    let cur_chunk = caret_chunk(model, caret);
+    if s.diff_opts.mode == diff::DiffMode::Split {
+        for (i, r) in model.rows_split().iter().enumerate() {
+            if let Some(gap) = r.gap {
+                body = body.child(diff_gap_row(k, model, key, format!("{prefix}-gap-{gap}"), gap));
+                continue;
+            }
+            let cells = row()
+                .key(format!("{prefix}-r{i}"))
+                .role("listitem")
+                .label(row_label(r))
+                .h(diff_metrics::ROW_H)
+                .shrink()
+                .w_full();
+            let left = match &r.left {
+                diff::Cell::Line(l) => diff_line_half(k, format!("{prefix}-r{i}-L"), l, in_chunk(model, l, cur_chunk), true),
+                diff::Cell::Blank => col().key(format!("{prefix}-r{i}-L-blank")).grow(1.0).min_w(0.0),
+            };
+            let right = match &r.right {
+                diff::Cell::Line(l) => diff_line_half(k, format!("{prefix}-r{i}-R"), l, in_chunk(model, l, cur_chunk), false),
+                diff::Cell::Blank => col().key(format!("{prefix}-r{i}-R-blank")).grow(1.0).min_w(0.0),
+            };
+            body = body.child(cells.child(left).child(right));
+        }
+    } else {
+        for (i, r) in model.rows().iter().enumerate() {
+            match r {
+                diff::Row::GapRow { gap } => body = body.child(diff_gap_row(k, model, key, format!("{prefix}-gap-{gap}"), *gap)),
+                diff::Row::Line(l) => {
+                    body = body.child(diff_line_row(k, format!("{prefix}-l{i}"), l, in_chunk(model, l, cur_chunk)))
+                }
+            }
+        }
+    }
+    body
+}
+
+/// True when the line sits in the chunk under the caret (the current-diff highlight: the
+/// reference marks it via the CodeMirror selection; here the caret chunk's rows get the
+/// modified stripe — g10 counter item's "current-diff highlight" half).
+fn in_chunk(model: &diff::DiffModel, l: &diff::DiffLine, cur: Option<usize>) -> bool {
+    let Some(ci) = cur else { return false };
+    let Some(ch) = model.chunks.get(ci) else { return false };
+    l.new.map(|n| (n as usize - 1) >= ch.from_b && (n as usize - 1) < ch.to_b)
+        .unwrap_or_else(|| l.old.map(|o| (o as usize - 1) >= ch.from_a && (o as usize - 1) < ch.to_a).unwrap_or(false))
+}
+
+/// The collapsed-unchanged widget (`.cm-collapsedLines`, cm.ts:393-400 + the g10 widget item):
+/// `N unchanged lines` band, click reveals a step in BOTH panes' coordinates (behaviour 76).
+fn diff_gap_row(k: &Kit, model: &diff::DiffModel, key: &str, egkey: String, gap: usize) -> El {
+    let t = theme::tokens();
+    let g = &model.gaps[gap];
+    let label = g.label();
+    let expand = g.expand_label();
+    let key_s = key.to_string();
+    row()
+        .key(egkey)
+        .role("button")
+        .label(label.clone())
+        .help(expand)
+        .h(diff_metrics::GAP_H)
+        .shrink()
+        .w_full()
+        .items_center()
+        .pl(diff_metrics::NUM_W + 10.0)
+        .fill(t.bg_elev)
+        .hover(t.bg_toolbar_hover)
+        .on_press(move |a: &mut App, _tx: &mut rune::Tx| diff_expand(a, &key_s, gap))
+        .child(text(label).font(k.ty.small).color(t.fg_subtle).label("unchanged lines"))
+}
+
+/// One expander click (the W5 expander state mutation through the model).
+pub fn diff_expand(s: &mut App, key: &str, gap: usize) {
+    if let Some(m) = s.diffs.get_mut(key) {
+        m.expand_gap(gap);
+    }
+}
+
+fn row_label(r: &diff::SplitRow) -> String {
+    let cell = |c: &diff::Cell| match c {
+        diff::Cell::Line(l) => l.text.chars().take(48).collect::<String>(),
+        diff::Cell::Blank => String::new(),
+    };
+    format!("{} {}", cell(&r.left), cell(&r.right)).trim().to_string()
+}
+
+/// The chunk under the caret (`updateChunkInfo`, DiffEditor.tsx:333-348).
+fn caret_chunk(model: &diff::DiffModel, caret: Option<usize>) -> Option<usize> {
+    let c = caret?;
+    let idx = model.current(Some(c));
+    (idx >= 0).then(|| idx as usize)
+}
+
+/// One full-width unified row: stripe + BOTH side numbers (g10 [field] "line numbers both
+/// sides") + text with word pills.
+fn diff_line_row(k: &Kit, key: String, l: &diff::DiffLine, current: bool) -> El {
+    let t = &theme::tokens();
+    let ax = format!("{} line {}: {}", diff_kind_word(l.kind), l.new.or(l.old).unwrap_or(0), clip_line(&l.text));
+    let nold = format!("{key}-nold");
+    let nnew = format!("{key}-nnew");
+    row()
+        .key(key)
+        .role("listitem")
+        .label(ax)
+        .h(diff_metrics::ROW_H)
+        .shrink()
+        .w_full()
+        .fill(line_bg(t, l.kind))
+        .child(diff_stripe(t, current, l.kind))
+        .child(diff_num(k, t, nold, l.old.map(|n| n.to_string()).unwrap_or_default()))
+        .child(diff_num(k, t, nnew, l.new.map(|n| n.to_string()).unwrap_or_default()))
+        .child(diff_text(k, l, word_bg(t, l.kind)))
+}
+
+/// One split half row (own number column only).
+fn diff_line_half(k: &Kit, key: String, l: &diff::DiffLine, current: bool, left: bool) -> El {
+    let t = &theme::tokens();
+    let numv = if left { l.old } else { l.new };
+    let ax = format!("{} line {}: {}", diff_kind_word(l.kind), numv.or(l.new.or(l.old)).unwrap_or(0), clip_line(&l.text));
+    let nkey = format!("{key}-num");
+    row()
+        .key(key)
+        .role("listitem")
+        .label(ax)
+        .grow(1.0)
+        .min_w(0.0)
+        .h(diff_metrics::ROW_H)
+        .shrink()
+        .fill(line_bg(t, l.kind))
+        .child(diff_stripe(t, current, l.kind))
+        .child(diff_num(k, t, nkey, numv.map(|n| n.to_string()).unwrap_or_default()))
+        .child(diff_text(k, l, word_bg(t, l.kind)))
+}
+
+fn diff_kind_word(kind: diff::LineKind) -> &'static str {
+    match kind {
+        diff::LineKind::Added => "added",
+        diff::LineKind::Removed => "removed",
+        diff::LineKind::Context => "unchanged",
+    }
+}
+
+/// `.cm-changeGutter` (cm.ts:390): 3px stripe, the kind's stripe colour; context rows carry it
+/// only inside the caret's chunk (current-diff marker).
+fn diff_stripe(t: &theme::Tokens, current: bool, kind: diff::LineKind) -> El {
+    let c = match kind {
+        diff::LineKind::Added => t.diff_inserted_stripe,
+        diff::LineKind::Removed => t.diff_deleted_stripe,
+        diff::LineKind::Context if current => t.diff_modified_stripe,
+        diff::LineKind::Context => rune::Color::TRANSPARENT,
+    };
+    row().w(diff_metrics::STRIPE_W).h(diff_metrics::ROW_H).shrink().fill(c)
+}
+
+/// `.cm-gutterElement` (cm.ts:342): minWidth 32, padding 0 8/12, `--fg-gutter` ink → fg_faint.
+fn diff_num(k: &Kit, t: &theme::Tokens, key: String, value: String) -> El {
+    text(value).key(key).font(k.ty.mono).color(t.fg_faint).w(diff_metrics::NUM_W).shrink().pl(12.0).pr(8.0)
+}
+
+fn diff_text(k: &Kit, l: &diff::DiffLine, word: rune::Color) -> El {
+    let t = theme::tokens();
+    let sign = match l.kind {
+        diff::LineKind::Added => "+",
+        diff::LineKind::Removed => "-",
+        diff::LineKind::Context => " ",
+    };
+    let mut e = text(format!("{sign}{}", l.text))
+        .font(k.ty.mono)
+        .color(t.fg_strong)
+        .shrink()
+        .min_w(0.0)
+        .truncate()
+        .label(l.text.clone());
+    let _ = k;
+    if !l.ranges.is_empty() {
+        // `cm-diffWord-*` (cm.ts:374-376): word fragments in the stripe colour.
+        let pills: Vec<(std::ops::Range<usize>, PillStyle)> = l
+            .ranges
+            .iter()
+            .filter_map(|(a, b)| {
+                let a = (*a).min(l.text.len());
+                let b = (*b).clamp(a, l.text.len());
+                (b > a).then(|| (a..b, PillStyle::new().bg(word)))
+            })
+            .collect();
+        if !pills.is_empty() {
+            e = e.pills(pills);
+        }
+    }
+    e
+}
+
+fn clip_line(s: &str) -> String {
+    let mut out: String = s.chars().take(96).collect();
+    if s.chars().count() > 96 {
+        out.push('\u{2026}');
+    }
+    out
+}
+
+/// `.cm-line.cm-diffLine-*` fine variant = `color-mix(--diff-* 28%, transparent)` (cm.ts:360-362;
+/// chunks here always carry inner fragments).
+fn line_bg(t: &theme::Tokens, kind: diff::LineKind) -> rune::Color {
+    match kind {
+        diff::LineKind::Added => t.diff_inserted.alpha(0.28),
+        diff::LineKind::Removed => t.diff_deleted.alpha(0.28),
+        diff::LineKind::Context => rune::Color::TRANSPARENT,
+    }
+}
+
+fn word_bg(t: &theme::Tokens, kind: diff::LineKind) -> rune::Color {
+    match kind {
+        diff::LineKind::Added => t.diff_inserted_stripe,
+        diff::LineKind::Removed => t.diff_deleted_stripe,
+        diff::LineKind::Context => t.diff_modified_stripe,
+    }
+}
+
+/// Pane keys (DiffEditor.tsx:843-875): F7/Shift+F7 step, Up/Down move the caret line the counter
+/// follows (the reference caret is the CodeMirror selection; the shell mirrors the line).
+pub fn diff_key(s: &mut App, ev: &KeyEvent, key: &str) -> bool {
+    let m = ev.mods;
+    let plain = !m.ctrl && !m.alt && !m.cmd;
+    match &ev.key {
+        Key::Function(7) if plain && m.shift => {
+            diff_step(s, key, -1);
+            true
+        }
+        Key::Function(7) if plain => {
+            diff_step(s, key, 1);
+            true
+        }
+        Key::Down if plain => {
+            let max = s.diffs.get(key).map(|mm| mm.new_lines.len().saturating_sub(1)).unwrap_or(0);
+            let c = s.diff_caret.get(key).copied().unwrap_or(usize::MAX).min(max);
+            s.diff_caret.insert(key.to_string(), (c + 1).min(max));
+            true
+        }
+        Key::Up if plain => {
+            let c = s.diff_caret.get(key).copied().unwrap_or(0);
+            s.diff_caret.insert(key.to_string(), c.saturating_sub(1));
+            true
+        }
+        _ => false,
+    }
+}
+
+/// `step(dir)` (650-709): move the RIGHT-pane caret to the next/previous chunk; past the
+/// boundary runs IDEA's two-press protocol (hint pill, second press opens the chain neighbour as
+/// a preview with reveal first/last). No wrap (the library's chunks end at either side).
+/// The scroll lands via `diff_scroll_to` (poll applies tx.scroll_into_view; the reference offsets
+/// one third down the scroller — the kit exposes into-view only, NOTE).
+pub fn diff_step(s: &mut App, key: &str, dir: i8) {
+    let Some(model) = s.diffs.get(key).cloned() else { return };
+    if model.binary || model.count() == 0 {
+        return;
+    }
+    let caret = s.diff_caret.get(key).copied();
+    match model.step(caret, dir) {
+        diff::Step::Chunk(_i, line) => {
+            s.diff_pending_dir = None;
+            s.diff_caret.insert(key.to_string(), line);
+            // The target row's element suffix (unified rows key `-l{row}`): the row index whose
+            // new-side number is `line+1`; split rows carry `-r{row}` (same index space because
+            // the reference scrolls one scroller here). Missing keys are harmless no-ops.
+            let rows = model.rows();
+            if let Some(ri) = rows.iter().position(|r| match r {
+                diff::Row::Line(l) => l.new == Some(line as u32 + 1),
+                diff::Row::GapRow { .. } => false,
+            }) {
+                s.diff_scroll_to = Some((key.to_string(), format!("-l{ri}")));
+            }
+        }
+        diff::Step::Boundary(d) => {
+            let again = s.diff_pending_dir.take().is_some_and(|(k2, dd)| k2 == key && dd == d);
+            if again {
+                if let Some((path, side)) = diff_chain_next(s, key, d) {
+                    open_diff_chain(s, &path, side.as_deref(), if d > 0 { diff::Reveal::First } else { diff::Reveal::Last });
+                }
+            } else {
+                s.diff_pending_dir = Some((key.to_string(), d));
+                s.diff_hint_until = epoch_ms() + 2500.0;
+                notify(s, diff::Step::hint(d));
+            }
+        }
+        diff::Step::Empty => {}
+    }
+}
+
+/// The chain neighbour path (chainNeighbour over the change list, diffInput.ts:117-124):
+/// next/previous status entry (binary/too-large skipping = fs_probe, deferred — the loads answer
+/// binary themselves, NOTE).
+fn diff_chain_next(s: &App, key: &str, dir: i8) -> Option<(String, Option<String>)> {
+    let data = s.diff_data.get(key)?;
+    let paths: Vec<(String, Option<String>)> = s
+        .commit_panel
+        .status
+        .iter()
+        .map(|f| {
+            let rel = crate::changes::strip_slash(&crate::changes::fpath(f)).to_string();
+            let side = match crate::changes::group_of(f) {
+                Some(crate::changes::GroupId::Staged) if crate::changes::is_partially_staged(f) => Some("staged".to_string()),
+                Some(crate::changes::GroupId::Unstaged) if crate::changes::is_partially_staged(f) => Some("unstaged".to_string()),
+                _ => None,
+            };
+            (format!("{}/{}", s.root_path, rel), side)
+        })
+        .collect();
+    let cur = paths.iter().position(|(p, _)| *p == data.path || p.ends_with(&data.path))?;
+    let nxt = if dir > 0 { cur.checked_add(1)? } else { cur.checked_sub(1)? };
+    paths.get(nxt).cloned()
+}
+
+/// openDiff(neighbour, {preview:true, reveal}) — boundary press reuses the preview slot.
+fn open_diff_chain(s: &mut App, path: &str, side: Option<&str>, reveal: diff::Reveal) {
+    let mut data = diff::DiffData::working(path, None, None, side);
+    let rel = path.strip_prefix(&format!("{}/", s.root_path)).unwrap_or(path).replace('\\', "/");
+    if let Some(st) = s
+        .commit_panel
+        .status
+        .iter()
+        .find(|f| crate::changes::strip_slash(&crate::changes::fpath(f)).replace('\\', "/") == rel)
+        .cloned()
+    {
+        let kind = tree::effective_kind(st.staged, st.unstaged).map(|k| kind_word(k).to_string());
+        data = diff::DiffData::working(path, kind.as_deref(), st.renamed_from.as_deref(), side);
+    }
+    data.reveal = Some(reveal);
+    open_diff(s, data, true, true, false);
+}
+
+/// `stageChunk` (DiffEditor.tsx:776-803): chunk → `chunkLines` → `hunksOverlapping`
+/// (hunks.ts:90-107) over `vcs_diff_hunks(index_text, worktree_text)` → `vcs_stage_hunks`. The
+/// reference spends three round-trips per click after `saveAll()` (workflow item 19); the shell
+/// batches the same reads into one engine job (buffers flush first). "Nothing to stage for this
+/// change" surfaces as the job error toast (logConsole line 795 ≈ the shell toast, NOTE).
+pub fn diff_stage_chunk(s: &mut App, key: &str, data: &diff::DiffData) {
+    let (Some(model), Some(line)) = (s.diffs.get(key).cloned(), s.diff_caret.get(key).copied()) else { return };
+    let idx = match model.current(Some(line)) {
+        i if i >= 0 => i as usize,
+        _ => return,
+    };
+    let Some(ch) = model.chunks.get(idx) else { return };
+    let (fa, ta, fb, tb) = diff::chunk_lines(ch);
+    let left_is_index = diff::DiffData::is_index(&data.left);
+    let (qa, qb) = if left_is_index { (fa, ta) } else { (-1, -1) };
+    let path = abs_of_display(s, &data.path);
+    flush_all_edits(s);
+    spawn_git(s, "Stage hunk", move |e, _on| {
+        let index_text = e.vcs_file_at(&path, ":0").ok().flatten().unwrap_or_default();
+        let worktree_text = e.fs_read_text(&path).unwrap_or_default();
+        let hunks: Vec<diff::HunkRef> = e
+            .vcs_diff_hunks(&index_text, &worktree_text)
+            .into_iter()
+            .map(|h| diff::HunkRef { start: h.start, lines: h.lines, old_start: h.old_start, old_lines: h.old_lines })
+            .collect();
+        let indices = diff::hunks_overlapping(&hunks, qa, qb, fb, tb);
+        if indices.is_empty() {
+            return Err("Nothing to stage for this change".into());
+        }
+        e.vcs_stage_hunks(&path, &indices)
+    });
+    s.commit_panel.pending_notice = Some("".to_string());
+}
+
+/// `revertChunk` (768-774 → applyChunk/revertUnifiedChunk, transferChunk a→b, diffOptions.ts:201-
+/// 223 "IDEA Rollback Lines"): replace the chunk's new-side lines with its old-side lines in the
+/// working text, write, reload the instance (attached doc sync: the shell drops the buffer mirror
+/// so the file reopens fresh — NOTE vs the reference's live doc transaction).
+pub fn diff_revert_chunk(s: &mut App, key: &str, data: &diff::DiffData) {
+    let (Some(model), Some(line)) = (s.diffs.get(key).cloned(), s.diff_caret.get(key).copied()) else { return };
+    let idx = match model.current(Some(line)) {
+        i if i >= 0 => i as usize,
+        _ => return,
+    };
+    let Some(ch) = model.chunks.get(idx) else { return };
+    let mut out = String::new();
+    for l in &model.new_lines[..ch.from_b.min(model.new_lines.len())] {
+        out.push_str(l);
+        out.push('\n');
+    }
+    for l in &model.old_lines[ch.from_a.min(model.old_lines.len())..ch.to_a.min(model.old_lines.len())] {
+        out.push_str(l);
+        out.push('\n');
+    }
+    for l in &model.new_lines[ch.to_b.min(model.new_lines.len())..] {
+        out.push_str(l);
+        out.push('\n');
+    }
+    let path = abs_of_display(s, &data.path);
+    flush_all_edits(s);
+    if std::fs::write(&path, out.as_bytes()).is_err() {
+        s.toast = Some("Revert failed: cannot write file".to_string());
+        return;
+    }
+    s.docs.remove(&data.path);
+    diff_reload(s, key);
+    tree_reload_soon(s);
+    s.commit_panel.rev += 1;
+    notify(s, "Reverted 1 change");
+}
+
+/// Apply the pending scroll target (poll_all): (instance key, "-l{row}" suffix) → the host
+/// prefix of the instance's current scope + the key (unified rows are keyed `-l{row}`).
+pub fn diff_apply_scroll(s: &mut App, tx: &mut rune::Tx) {
+    let Some((key, suffix)) = s.diff_scroll_to.take() else { return };
+    let prefix = if s.tabs.active_tab().is_some_and(|t| t.input.kind == "diff" && t.input.key == key) {
+        "editor-host-tab".to_string()
+    } else if s.tw.is_visible("git") && s.commit_panel.git_tab == "changes" {
+        "local-changes-preview-preview".to_string()
+    } else {
+        "commit-preview-preview".to_string()
+    };
+    tx.scroll_into_view_in(prefix.clone(), format!("{prefix}{suffix}"));
+}
+
+/// The editor-host arm: a diff tab renders the viewer (kind check FIRST; file tabs keep W4).
+pub fn editor_host_diff(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
+    if s.tabs.active_tab().is_some_and(|t| t.input.kind == "diff") {
+        return Some(diff_viewer(s, k, "tab", "editor-host", layer));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// W6: a fresh repo with a committed baseline + a multi-hunk working change + a
+    /// whitespace-only change + a unicode file (autocrlf=false recorded IN the repo, lessons §4.4
+    /// / §W5-1).
+    fn w6_repo(tag: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let recents = tmp.path().join(format!("recents-{tag}"));
+        let repo = tmp.path().join("repo");
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::write(
+            repo.join("a.txt"),
+            "keep1\nkeep2\nkeep3\nkeep4\nkeep5\nkeep6\nkeep7\nkeep8\nold\nkeep10\nkeep11\nkeep12\nkeep13\nkeep14\nkeep15\nlast\n",
+        )
+        .unwrap();
+        std::fs::write(repo.join("ws.txt"), "same  \nnext\n").unwrap();
+        std::fs::write(repo.join("中文.txt"), "line one\n第二行\n").unwrap();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(["-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["config", "core.autocrlf", "false"]);
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "base"]);
+        // Working changes: two hunks in a.txt; a whitespace-only edit in ws.txt.
+        std::fs::write(
+            repo.join("a.txt"),
+            "keep1\nkeep2\nCHANGED\nkeep4\nkeep5\nkeep6\nkeep7\nkeep8\nold\nkeep10\nkeep11\nkeep12\nkeep13\nkeep14\nkeep15\nLAST\n",
+        )
+        .unwrap();
+        std::fs::write(repo.join("ws.txt"), "same\nnext\n").unwrap();
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        (tmp, app, repo)
+    }
+
+    fn w6_display(app: &App, rel: &str) -> String {
+        format!("{}/{}", app.root_path.replace('\\', "/"), rel)
+    }
+
+    #[test]
+    fn w6_open_diff_tab_kind_and_title() {
+        // open_diff_for_path: a diff-kind tab titled `a.txt (HEAD ↔ Your version)` (diffInput).
+        let (_t, mut app, _repo) = w6_repo("tab");
+        let path = w6_display(&app, "a.txt");
+        open_diff_for_path(&mut app, &path, None);
+        let tab = app.tabs.active_tab().expect("a tab opened");
+        assert_eq!(tab.input.kind, "diff", "diff tab kind");
+        let data = app.diff_data.get(&tab.input.key).cloned().expect("input stored");
+        assert_eq!(data.title(), "a.txt (HEAD ↔ Your version)");
+        // Synchronous side reads agree with the async loader's source of truth.
+        let left = diff_side_text(&mut app, &data, &data.left).expect("HEAD text");
+        let right = diff_side_text(&mut app, &data, &data.right).expect("worktree text");
+        assert!(left.contains("old") && left.contains("last\n"), "HEAD baseline: {left}");
+        assert!(right.contains("CHANGED"), "working copy: {right}");
+        let m = diff::DiffModel::build(&left, &right, app.diff_opts);
+        assert_eq!(m.count(), 2, "two hunks = two differences");
+        assert_eq!(m.counter_text(None), "2 differences");
+    }
+
+    #[test]
+    fn w6_collapse_expand_and_caret_counter() {
+        // "N unchanged lines" between the two hunks (13 unchanged -> 3+3 margins, widget counts the
+        // remainder); the caret inside chunk 1 flips the counter to `{current} of {count}`.
+        let (_t, mut app, _repo) = w6_repo("fold");
+        let data = diff::DiffData::working(&w6_display(&app, "a.txt"), Some("modified"), None, None);
+        let left = diff_side_text(&mut app, &data, &data.left).unwrap();
+        let right = diff_side_text(&mut app, &data, &data.right).unwrap();
+        let mut m = diff::DiffModel::build(&left, &right, app.diff_opts);
+        assert_eq!(m.count(), 2);
+        // Gap 1 (between chunks) spans the unchanged run; margins 3+3 keep 6 visible, the
+        // widget counts the remainder (IDEA reports the new-side run length here).
+        let run = m.gaps[1].len();
+        assert!(run >= 6, "run folded: {run}");
+        assert_eq!(m.gaps[1].hidden(), run - 6);
+        assert_eq!(m.gaps[1].label(), format!("{n} unchanged {word}", n = run - 6, word = if run - 6 == 1 { "line" } else { "lines" }));
+        let rows_collapsed = m.rows().iter().filter(|r| matches!(r, diff::Row::GapRow { .. })).count();
+        m.expand_gap(1);
+        let rows_after = m.rows().iter().filter(|r| matches!(r, diff::Row::GapRow { .. })).count();
+        assert!(rows_after < rows_collapsed || m.gaps[1].hidden() == 0, "expand reveals lines");
+        // Caret navigation semantics: counter follows the right-pane caret.
+        let c = m.chunks[0].from_b;
+        assert_eq!(m.counter_text(Some(c)), "1 of 2 differences");
+        assert_eq!(m.counter_text(Some(m.chunks[1].from_b)), "2 of 2 differences");
+    }
+
+    #[test]
+    fn w6_ignore_whitespaces_toggle_changes_count() {
+        // ws.txt differs ONLY by trailing spaces: count 1 -> 0 under Ignore whitespaces (dump
+        // evidence mirrors this model fact).
+        let (_t, mut app, _repo) = w6_repo("ignore");
+        let data = diff::DiffData::working(&w6_display(&app, "ws.txt"), Some("modified"), None, None);
+        let left = diff_side_text(&mut app, &data, &data.left).unwrap();
+        let right = diff_side_text(&mut app, &data, &data.right).unwrap();
+        let m_none = diff::DiffModel::build(&left, &right, app.diff_opts);
+        assert_eq!(m_none.count(), 1, "exact whitespace: one difference");
+        assert!(m_none.counter_text(None).contains("Whitespace-only changes"));
+        let mut o = app.diff_opts;
+        o.ignore = diff::IgnorePolicy::Whitespace;
+        let m_w = diff::DiffModel::build(&left, &right, o);
+        assert_eq!(m_w.count(), 0);
+        assert_eq!(m_w.counter_text(None), "Whitespace-only changes");
+    }
+
+    #[test]
+    fn w6_word_highlight_ranges_present() {
+        // The a.txt hunk 1 pair "keep2" -> "CHANGED": single whole-token each (getInlineChunks
+        // keeps alphanumeric runs whole), no common token -> the WHOLE token is the fragment.
+        let (_t, mut app, _repo) = w6_repo("word");
+        let data = diff::DiffData::working(&w6_display(&app, "a.txt"), Some("modified"), None, None);
+        let left = diff_side_text(&mut app, &data, &data.left).unwrap();
+        let right = diff_side_text(&mut app, &data, &data.right).unwrap();
+        let m = diff::DiffModel::build(&left, &right, app.diff_opts);
+        let ch0 = &m.chunks[0];
+        let del = ch0.lines.iter().find(|l| l.kind == diff::LineKind::Removed).unwrap();
+        let add = ch0.lines.iter().find(|l| l.kind == diff::LineKind::Added).unwrap();
+        assert_eq!(del.ranges, vec![(0usize, 5)]);
+        assert_eq!(add.ranges, vec![(0usize, 7)]);
+        // Direct word_ranges proof (partial fragments keep the unchanged words out):
+        let (ra, rb) = diff::word_ranges("keep2 value", "keepX value");
+        assert_eq!(ra, vec![(0usize, 5)]);
+        assert_eq!(rb, vec![(0usize, 5)]);
+        let (pa, pb) = diff::word_ranges("hello brave world", "hello bright world");
+        assert_eq!(pa, vec![(6usize, 11)]);
+        assert_eq!(pb, vec![(6usize, 12)]);
+    }
+
+    #[test]
+    fn w6_step_no_wrap_boundary_two_press() {
+        // Past the first difference Shift+F7 = Boundary(-1); the second press would open the
+        // chain neighbour (diff_pending_dir records the protocol; hint strings verbatim).
+        let (_t, mut app, _repo) = w6_repo("step");
+        let path = w6_display(&app, "a.txt");
+        open_diff_for_path(&mut app, &path, None);
+        let key = app.tabs.active_tab().unwrap().input.key;
+        // Seed the model synchronously (the background loader also lands via diff_poll).
+        let data = app.diff_data.get(&key).cloned().unwrap();
+        let left = diff_side_text(&mut app, &data, &data.left).unwrap();
+        let right = diff_side_text(&mut app, &data, &data.right).unwrap();
+        let m = diff::DiffModel::build(&left, &right, app.diff_opts);
+        app.diffs.insert(key.clone(), m);
+        app.diff_caret.insert(key.clone(), 1);
+        assert!(matches!(app.diffs.get(&key).unwrap().step(Some(1), -1), diff::Step::Boundary(-1)));
+        // The boundary press arm: first press sets pending + hint.
+        diff_step(&mut app, &key, -1);
+        assert_eq!(app.diff_pending_dir, Some((key.clone(), -1)));
+        assert_eq!(diff::Step::hint(-1), "Press again to go to the previous file");
+        // Second press clears it (and opens a neighbour when the chain has one).
+        diff_step(&mut app, &key, -1);
+        assert!(app.diff_pending_dir.is_none());
+    }
+
+    #[test]
+    fn w6_stage_hunk_overlapping_map() {
+        // stageChunk's mapping (DiffEditor.tsx:786-798): visual chunk -> backend hunk indices
+        // over vcs_diff_hunks(index, worktree); then vcs_stage_hunks applies them (porcelain
+        // shows M in the first column, working keeps the rest).
+        let (_t, app, repo) = w6_repo("stage");
+        let rel = "a.txt";
+        let abs = repo.join(rel);
+        let index_text = app.engine.vcs_file_at(&abs, ":0").unwrap().unwrap();
+        let work_text = std::fs::read_to_string(&abs).unwrap().replace("\r\n", "\n");
+        let hunks = app.engine.vcs_diff_hunks(&index_text, &work_text);
+        assert_eq!(hunks.len(), 2, "git-parity hunk list");
+        // Chunk 0 (the CHANGED line) overlaps ONLY backend hunk 0.
+        let m = diff::DiffModel::build(&index_text, &work_text, app.diff_opts);
+        let (fa, ta, fb, tb) = diff::chunk_lines(&m.chunks[0]);
+        let refs: Vec<diff::HunkRef> =
+            hunks.iter().map(|h| diff::HunkRef { start: h.start, lines: h.lines, old_start: h.old_start, old_lines: h.old_lines }).collect();
+        let idx = diff::hunks_overlapping(&refs, fa, ta, fb, tb);
+        assert_eq!(idx, vec![0]);
+        // Apply through the facade (engine owns the index).
+        app.engine.vcs_stage_hunks(&abs, &[0]).unwrap();
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["status", "--porcelain", rel])
+            .output()
+            .unwrap();
+        let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        assert_eq!(line, format!("MM {rel}"), "first hunk staged, second stays working: {line}");
+        let staged_now = app.engine.vcs_file_at(&abs, ":0").unwrap().unwrap();
+        assert!(staged_now.contains("CHANGED") && staged_now.contains("last"), "only hunk 1 in the index");
+    }
+
+    #[test]
+    fn w6_options_persist_roundtrip() {
+        // setOpts persists to the shell's own config dir (diffOptions.ts localStorage equivalent;
+        // lessons §4.13: never the reference product dir).
+        let (_t, mut app, _repo) = w6_repo("opts");
+        let dir = app.engine.config_dir().to_path_buf();
+        diff_set_opts(&mut app, |o| {
+            o.mode = diff::DiffMode::Unified;
+            o.ignore = diff::IgnorePolicy::Whitespace;
+        });
+        let back = diff::DiffViewOptions::load(&dir);
+        assert_eq!(back.mode, diff::DiffMode::Unified);
+        assert_eq!(back.ignore, diff::IgnorePolicy::Whitespace);
+    }
+
+    #[test]
+    fn w6_error_state_toast_and_placeholder_removal() {
+        // G10 [state] error: a load that fails removes the placeholder and toasts (the reference
+        // renders the message in-body, DiffEditor.tsx:1227-1235; NOTE logged deviation). The
+        // inbox is fed directly (the worker's own paths only Err on open_project).
+        let (_t, mut app, _repo) = w6_repo("err");
+        let data = diff::DiffData::working(&w6_display(&app, "ghost.txt"), Some("modified"), None, None);
+        let key = data.key();
+        let mut ph = diff::DiffModel::build("", "", app.diff_opts);
+        ph.loading = true;
+        app.diff_data.insert(key.clone(), data.clone());
+        app.diffs.insert(key.clone(), ph);
+        *app.diff_inbox.lock().unwrap() = Some((data, Err("boom".into())));
+        assert!(diff_poll(&mut app), "poll adopted the outcome");
+        assert!(app.diffs.get(&key).is_none(), "placeholder dropped");
+        assert!(app.toast.as_deref().is_some_and(|t| t.contains("boom")), "error toasted: {:?}", app.toast);
+    }
+
+    #[test]
+    fn w6_preview_single_selection_drives_model() {
+        // W5's selection arm now spawns the preview model: select one file row ->
+        // ensure_preview_model -> a loading instance keyed by the working diff; select two ->
+        // preview_path cleared.
+        let (_t, mut app, _repo) = w6_repo("preview");
+        commit::commit_refresh(&mut app);
+        let p = &app.commit_panel;
+        let keys: Vec<String> =
+            p.rows_cache.iter().filter(|(n, _)| n.ty == crate::changes::NodeType::File).map(|(n, _)| n.key.clone()).collect();
+        assert!(!keys.is_empty(), "file rows exist");
+        commit::select(&mut app, &keys[0], false);
+        assert!(app.commit_panel.preview_path.is_some());
+        // The loading instance exists (placeholder until the worker lands; diff_poll swaps it).
+        let any = diff_host_key(&app, "preview").expect("preview instance key");
+        assert!(any.starts_with("diff:"));
+        // Wait for the loader (poll drains the inbox).
+        for _ in 0..200 {
+            if diff_poll(&mut app) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        let m = app.diffs.get(&any).expect("model after poll");
+        assert!(!m.loading, "load adopted");
+    }
+
+    #[test]
+    fn w6_split_layout_rects() {
+        // The split geometry contract (behaviour 81): 30px divider, panes = (w-30)/2 each.
+        let (pane, lx, dx, rx) = diff::split_layout(1000.0);
+        assert_eq!((pane, lx, dx, rx), (485.0, 0.0, 485.0, 515.0));
+    }
 
     fn recent(name: &str, path: &str, opened: f64, branch: Option<&str>) -> ide_workspace::RecentProject {
         ide_workspace::RecentProject {

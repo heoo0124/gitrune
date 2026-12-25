@@ -442,11 +442,17 @@ pub fn select(s: &mut App, key: &str, extend: bool) {
         None
     };
     p.rev += 1;
+    // W6: single-click selection drives the preview pane (embedded DiffEditor,
+    // LocalChangesView.tsx:473): spawn the side loads once per instance key.
+    let pp = p.preview_path.clone();
+    if let Some(pp) = pp {
+        crate::app::ensure_preview_model(s, &pp);
+    }
 }
 
-/// Enter / double-click: group/dir rows toggle expansion, file rows open the diff chain
-/// (openNode, CommitView.tsx:202-209). VIEWER = W6: the shell selects + fills the preview
-/// pane + reports the stub line (g07-40; NOTE in coverage).
+/// Enter / double-click: group/dir rows toggle expansion, file rows open the diff
+/// (openNode, CommitView.tsx:202-209 → openDiff). W6: a regular diff tab; the preview pane
+/// follows the selection too.
 pub fn activate(s: &mut App, key: &str, mode: Mode) {
     let node = {
         let p = &s.commit_panel;
@@ -460,9 +466,8 @@ pub fn activate(s: &mut App, key: &str, mode: Mode) {
     let path = node.path.clone().unwrap_or_default();
     s.commit_panel.preview_path = Some(path.clone());
     s.commit_panel.rev += 1;
-    if mode == Mode::Commit {
-        notify(s, &format!("Show Diff for {path} opens the diff viewer with W6 (vcs_file_at + fs_read_text)"));
-    }
+    let _ = mode;
+    crate::app::open_diff_for_path(s, &path, None);
 }
 
 pub fn toggle_expand(s: &mut App, key: &str) {
@@ -1199,12 +1204,13 @@ pub fn commit_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             open_move_dialog(s, selection_paths(s));
             true
         }
-        // Show Diff: the W6 viewer — preview + stub toast (the action id stays registered).
+        // Show Diff: the W6 viewer — regular diff tab (workingDiffData; the reference opens the
+        // DiffEditor through the editor service, compare.tsx:151 → openDiff).
         "vcs.showDiff" => {
             let paths = selection_paths(s);
             if let Some(p0) = paths.first() {
                 s.commit_panel.preview_path = Some(p0.clone());
-                notify(s, &format!("Show Diff for {p0} opens the diff viewer with W6 (vcs_file_at + fs_read_text)"));
+                crate::app::open_diff_for_path(s, p0, None);
             } else {
                 notify(s, "Show Diff: select a file first");
             }
@@ -1538,7 +1544,8 @@ fn file_menu(s: &App, mode: Mode) -> Vec<MenuEntry> {
                 if let Some(p0) = &sd {
                     a.commit_panel.preview_path = Some(p0.clone());
                     let _ = mode;
-                    notify(a, &format!("Show Diff for {p0} opens the diff viewer with W6 (vcs_file_at + fs_read_text)"));
+                    // W6: the viewer opens as a regular tab (openDiff, compare.tsx:151).
+                    crate::app::open_diff_for_path(a, p0, None);
                 }
                 a.commit_panel.rev += 1;
             }),
@@ -3061,7 +3068,7 @@ pub fn commit_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut split = row().key("commit-split").grow(1.0).min_h(0.0).w_full();
     split = split.child(left);
     if s.commit_panel.commit_diff_preview {
-        split = split.child(preview_pane(s, k, "commit-preview"));
+        split = split.child(preview_pane(s, k, "commit-preview", layer));
     }
     split
 }
@@ -3079,58 +3086,18 @@ pub fn local_changes_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut split = row().key("local-changes-split").grow(1.0).min_h(0.0).w_full();
     split = split.child(tree_col);
     if s.commit_panel.diff_preview {
-        split = split.child(preview_pane(s, k, "local-changes-preview"));
+        split = split.child(preview_pane(s, k, "local-changes-preview", layer));
     }
     split
 }
 
-/// The embedded diff preview shell: title bar path + the W6 NOTE body; without exactly one
-/// selection the reference's EmptyState line ("Select a file to preview its changes" /
-/// "No changes to preview", CommitView.tsx:456-458).
-fn preview_pane(s: &App, k: &Kit, key: &str) -> El {
-    let t = theme::tokens();
-    let path = s.commit_panel.preview_path.clone();
-    let mut col = col()
-        .key(key)
-        .role("region")
-        .label("Preview")
-        .grow(38.0)
-        .min_w(120.0)
-        .min_h(0.0)
-        .gap(2.0)
-        .pl(4.0)
-        .pr(4.0);
-    if let Some(p) = &path {
-        col = col.child(
-            text(ch::base_name(p).to_string())
-                .key(format!("{key}-title"))
-                .font(k.ty.small)
-                .color(t.fg_muted)
-                .truncate()
-                .label(ch::base_name(p).to_string()),
-        );
-        // W6 owns the DiffEditor; the shell keeps the selection + title, and the stub line
-        // names the data source (workingDiffData → vcs_file_at + fs_read_text). NOTE.
-        col = col.child(
-            text("Diff preview arrives with W6 (workingDiffData: vcs_file_at + fs_read_text)")
-                .key(format!("{key}-stub"))
-                .font(k.ty.small)
-                .color(t.fg_faint),
-        );
-    } else {
-        let msg = if s.commit_panel.status.is_empty() { "No changes to preview" } else { "Select a file to preview its changes" };
-        col = col.child(
-            text(msg.to_string())
-                .key(format!("{key}-empty"))
-                .font(k.ty.ui)
-                .color(t.fg_subtle)
-                .label(msg.to_string())
-                .grow(1.0)
-                .items_center()
-                .justify_center(),
-        );
-    }
-    col
+/// The embedded diff preview pane (W6): the same DiffEditor as the tab host, `embedded:true`
+/// variant (g10 [reference]: tab controls suppressed only; toolbar/labels/counter identical).
+/// Side loads spawn on selection (`select`/`activate` call `ensure_preview_model`); this render
+/// arm stays &App (no IO in the frame loop). Without exactly one selection: the EmptyState lines
+/// (CommitView.tsx:456-458), rendered by the shared view.
+fn preview_pane(s: &App, k: &Kit, key: &str, layer: &mut Vec<El>) -> El {
+    crate::app::diff_preview_view(s, k, key, layer)
 }
 
 /// The Commit window's content tabs (CommitTabs 136-154): "Commit" (id "changes") plus the

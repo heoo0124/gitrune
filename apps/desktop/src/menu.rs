@@ -1861,7 +1861,8 @@ pub fn tree_dispatch(s: &mut App, id: &str, tx: &mut dyn crate::app::UiOps) -> b
         "vcs.showDiff" => {
             s.tree_menu.close();
             match nodes.first() {
-                Some(n) => notify(s, &format!("Show Diff for {} opens the diff window with W10 (vcs_file_at + fs_read_text)", n.path)),
+                // W6: open the diff viewer tab (workingDiffData: vcs_file_at + fs_read_text).
+                Some(n) => crate::app::open_diff_for_path(s, &n.path, None),
                 None => notify(s, "Show Diff: select a file first"),
             }
             true

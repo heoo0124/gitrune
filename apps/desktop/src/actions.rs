@@ -800,6 +800,9 @@ pub enum Outcome {
     VcsCheckout,
     /// `vcs.commit` — opens the Commit tool window (the commit form itself is W8).
     ShowCommitToolWindow,
+    /// W6: a diff action id (DiffNavigator surface, compare.tsx:153-218). Consumed against the
+    /// focused viewer; the unfocused fallback is a no-op (reference `when: "diffEditorFocus"`).
+    DiffNav,
     /// `toolwindow.<id>` (and the View › Tool Windows rows): tri-state activation.
     #[allow(dead_code)]
     ToggleToolWindow(&'static str),
@@ -854,6 +857,12 @@ pub fn route(id: &str) -> Outcome {
         "window.toggleFullScreen" => Outcome::Stub("Full screen is a host-window op outside this slice"),
         "toolbar.customize" => Outcome::Stub("The Customize Main Toolbar dialog arrives with W15"),
         "view.toggleCompactMode" => Outcome::ToggleCompact,
+        // W6 (G10): the DiffNavigator surface (compare.tsx:153-218). app::dispatch consumes
+        // these FIRST while a diff instance is focused (the reference's `when: "diffEditorFocus"`);
+        // this arm is the unfocused fallback = `focusedDiffNavigator()?` no-ops in the reference.
+        // Registered (19:2x lead directive) so the ids are first-class, never ghost rows.
+        "diff.nextDifference" | "diff.prevDifference" | "diff.nextFile" | "diff.prevFile" | "diff.showSettings"
+        | "diff.jumpToSource" | "diff.applyLeftSide" | "diff.applyRightSide" => Outcome::DiffNav,
         _ => Outcome::NotImplemented,
     }
 }
@@ -1290,6 +1299,9 @@ mod tests {
         assert_eq!(route("toolwindow.project"), Outcome::ToggleToolWindow("project"));
         assert_eq!(route("view.notifications"), Outcome::ToggleToolWindow("notifications"));
         assert_eq!(route("file.nope"), Outcome::NotImplemented);
+        // W6: the DiffNavigator ids resolve (registered per lead 19:2x, compare.tsx:153-218).
+        assert_eq!(route("diff.nextDifference"), Outcome::DiffNav);
+        assert_eq!(route("diff.applyRightSide"), Outcome::DiffNav);
         assert_eq!(
             route("runAnything.show"),
             Outcome::Stub("Run Anything is not registered by the reference either (g03-18)")

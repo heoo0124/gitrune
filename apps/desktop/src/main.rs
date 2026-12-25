@@ -39,6 +39,8 @@ fn main() {
         on_key: Some(app::on_key_capture),
         poll: Some(|s: &mut app::App, _t: f64, tx: &mut rune::Tx| {
             let dirty = app::poll_all(s);
+            // W6: apply the pending diff scroll target (F7 step) once the rows are mounted.
+            app::diff_apply_scroll(s, tx);
             // W3 leftover ① (W4 fix): deferred focus RE-ISSUED on the next polls until it wins —
             // the closing menu hands focus back to its trigger a frame or two after the handler,
             // and the kit field's focusable element is keyed `input` INSIDE the keyed wrapper, so

@@ -653,6 +653,13 @@ pub fn keymap_shortcut(action: &str) -> Option<&'static str> {
         "vcs.rollback" => "Ctrl+Alt+Z",
         "vcs.addToVcs" => "Ctrl+Alt+A",
         "vcs.showDiff" => "Ctrl+D",
+        // Diff viewer (intellij-windows.ts:325-332; W6): the counter/toolbar hints read these.
+        "diff.nextDifference" => "F7",
+        "diff.prevDifference" => "Shift+F7",
+        "diff.jumpToSource" => "F4",
+        "diff.applyLeftSide" => "Ctrl+Alt+R",
+        "diff.applyRightSide" => "Ctrl+Alt+A",
+        "diff.showSettings" => "Ctrl+Shift+D",
         "vcs.nextChange" => "Ctrl+Alt+Shift+Down",
         "vcs.prevChange" => "Ctrl+Alt+Shift+Up",
         "vcs.branches" => "Ctrl+Shift+`",
@@ -1091,6 +1098,12 @@ impl ToolWindowStore {
             self.visible = visible;
             self.maximized = maximized;
         }
+    }
+
+    /// Whether hideAll currently stashes everything (W6: the Maximize/Restore toolbar label
+    /// follows it — stashed = the editor owns the frame).
+    pub fn is_stashed(&self) -> bool {
+        self.stashed.is_some()
     }
 
     /// `setToolWindowSize` (store.ts:511-540): ignore <80, clamp to 80..4000, rounded.
