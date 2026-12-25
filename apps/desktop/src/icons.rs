@@ -348,7 +348,7 @@ pub static DIFF: Icon = Icon {
     body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M5.85355 8.14645C5.65829 7.95118 5.34171 7.95118 5.14645 8.14645C4.95118 8.34171 4.95118 8.65829 5.14645 8.85355L7.29289 11H0.5C0.223858 11 0 11.2239 0 11.5C0 11.7761 0.223858 12 0.5 12H7.29289L5.14645 14.1464C4.95118 14.3417 4.95118 14.6583 5.14645 14.8536C5.34171 15.0488 5.65829 15.0488 5.85355 14.8536L8.85355 11.8536L9.20711 11.5L8.85355 11.1464L5.85355 8.14645Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M10.1464 1.14645C10.3417 0.951185 10.6583 0.951185 10.8536 1.14645C11.0488 1.34171 11.0488 1.65829 10.8536 1.85355L8.70711 4H15.5C15.7761 4 16 4.22386 16 4.5C16 4.77614 15.7761 5 15.5 5H8.70711L10.8536 7.14645C11.0488 7.34171 11.0488 7.65829 10.8536 7.85355C10.6583 8.04882 10.3417 8.04882 10.1464 7.85355L7.14645 4.85355L6.79289 4.5L7.14645 4.14645L10.1464 1.14645Z" fill="currentColor"/>"##,
 };
 
-/// `image/fitContent.svg` — the "maximize" icon (icons.tsx:244; Options 鈥?Maximize).
+/// `image/fitContent.svg` — the "maximize" icon (icons.tsx:244; Options — Maximize).
 pub static FIT_CONTENT: Icon = Icon {
     name: "gr-fit-content",
     view: 16.0,
@@ -362,7 +362,7 @@ pub static OPEN_IN_TOOL_WINDOW: Icon = Icon {
     body: r##"<path d="M9 7L5.5 10.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 10.5L5.5 10.5L5.5 7.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" stroke="currentColor"/>"##,
 };
 
-/// `toolwindows/terminal.svg` — Open In 鈥?Terminal (icons.tsx:345; hidden row, kept for parity).
+/// `toolwindows/terminal.svg` — Open In — Terminal (icons.tsx:345; hidden row, kept for parity).
 pub static TERMINAL: Icon = Icon {
     name: "gr-terminal",
     view: 16.0,

@@ -33,17 +33,17 @@ use rune_kit::{
 };
 
 use crate::actions;
+use crate::editor;
 use crate::engine::Engine;
 use crate::fileicons;
 use crate::icons;
 use crate::menu;
-use crate::tree;
-use crate::editor;
 use crate::model::{
     self, RecentRow, clone_dir_name, group_name_error, join_path, parse_clone_depth, project_color_index,
     project_initials, recent_rows, validate_clone,
 };
 use crate::theme;
+use crate::tree;
 
 /// Re-exported so `main.rs` can call `app::recents_dir_from_env()` (same entry point as V4).
 pub use crate::engine::recents_dir_from_env;
@@ -538,11 +538,7 @@ pub fn sync_tab_meta(s: &mut App) {
 pub fn active_path(s: &App) -> Option<&str> {
     let pane = s.tabs.panes.get(&s.tabs.active_pane)?;
     let active = pane.active.as_ref()?;
-    pane.tabs
-        .iter()
-        .find(|t| &t.id == active)
-        .and_then(|t| t.input.path.as_deref())
-        .or(s.active_doc.as_deref())
+    pane.tabs.iter().find(|t| &t.id == active).and_then(|t| t.input.path.as_deref()).or(s.active_doc.as_deref())
 }
 
 /// The active tab's mirrored document.
@@ -710,12 +706,8 @@ pub fn reopen_closed(s: &mut App) {
         notify(s, "Reopen Closed Tab: nothing to reopen");
         return;
     };
-    let key = s
-        .tabs
-        .panes
-        .get(&_pane_id)
-        .and_then(|p| p.tabs.iter().find(|t| t.id == _tab_id))
-        .map(|t| t.input.key.clone());
+    let key =
+        s.tabs.panes.get(&_pane_id).and_then(|p| p.tabs.iter().find(|t| t.id == _tab_id)).map(|t| t.input.key.clone());
     let Some(key) = key else { return };
     if !s.docs.contains_key(&key) {
         let abs = abs_of_display(s, &key);
@@ -907,7 +899,9 @@ pub fn dispatch_editor(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             // A split copies the active tab into the new pane as a REGULAR tab and activates the
             // new pane (tabs.ts:481-497 split semantics).
             let dir = if id.ends_with("Right") { editor::Dir::Row } else { editor::Dir::Column };
-            let input = tab_ref.and_then(|t| s.tabs.panes.get(&pane).and_then(|p| p.tabs.iter().find(|x| x.id == t)).map(|x| x.input.clone()));
+            let input = tab_ref.and_then(|t| {
+                s.tabs.panes.get(&pane).and_then(|p| p.tabs.iter().find(|x| x.id == t)).map(|x| x.input.clone())
+            });
             let new_pane = s.tabs.split_pane(&pane, dir);
             if let Some(input) = input {
                 s.tabs.open_tab(&new_pane, input, editor::OpenOpts { preview: false, ..Default::default() });
@@ -1742,7 +1736,6 @@ pub fn tree_copy_paths(s: &mut App, kind: &str, tx: &mut dyn UiOps) {
     s.toast = Some(format!("Copied {joined}"));
 }
 
-
 // ---------------------------------------------------------------------------
 // W2/W3: background git jobs (engine facade is blocking; never on the UI
 // thread — AGENTS.md, and the reference runs these through Tauri's async commands).
@@ -2064,7 +2057,11 @@ pub fn clone_poll(s: &mut App) -> bool {
 /// W2/W3: runs one blocking engine call off the UI thread; the outcome lands in `git_inbox` and
 /// [`git_poll`] adopts it (same pattern as the clone worker; `Engine::new` re-opens the repo in
 /// the worker because `ide_vcs::Repo` holds locks and is not shared).
-pub fn spawn_git(s: &mut App, label: &str, job: impl Fn(&Engine, &dyn Fn(String)) -> Result<(), String> + Send + 'static) {
+pub fn spawn_git(
+    s: &mut App,
+    label: &str,
+    job: impl Fn(&Engine, &dyn Fn(String)) -> Result<(), String> + Send + 'static,
+) {
     let label = label.to_string();
     let inbox = Arc::clone(&s.git_inbox);
     let progress = Arc::clone(&s.git_progress);
@@ -2161,8 +2158,7 @@ pub fn tree_refresh_caches(s: &mut App) -> bool {
             s.tree_deco_cache.insert(n.key.clone(), d);
         }
     }
-    s.tree_cut_cache =
-        s.file_clipboard.as_ref().filter(|(_, c)| *c).map(|(p, _)| p.clone()).unwrap_or_default();
+    s.tree_cut_cache = s.file_clipboard.as_ref().filter(|(_, c)| *c).map(|(p, _)| p.clone()).unwrap_or_default();
     true
 }
 
@@ -5373,12 +5369,8 @@ pub fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El 
         Vec::new()
     };
     let opts_menu_id = id.to_string();
-    let opts_state: MenuState = s
-        .tw_options_menu
-        .iter()
-        .find(|(i, _)| *i == id)
-        .map(|(_, m)| m.clone())
-        .unwrap_or_default();
+    let opts_state: MenuState =
+        s.tw_options_menu.iter().find(|(i, _)| *i == id).map(|(_, m)| m.clone()).unwrap_or_default();
     let options_menu = Menu::new(format!("tw-{id}-options-menu"))
         // aria-label "Project options" / "Commit options" (tx`${titleOf(tw)} options`, L683).
         .label(format!("{} options", tw.title))
@@ -5431,15 +5423,13 @@ pub fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El 
     }
     move_items.push(MenuEntry::Separator);
     move_items.push(MenuEntry::item(
-        MenuItem::new("Restore Default Layout")
-            .key(format!("tw-{id}-opt-move-reset"))
-            .on_select(|a: &mut App| {
-                a.tw = model::ToolWindowStore::new_default();
-                a.tw_left = model::toolwindows::DEFAULT_LEFT;
-                a.tw_right = model::toolwindows::DEFAULT_RIGHT;
-                a.tw_bottom = model::toolwindows::DEFAULT_BOTTOM;
-                save_tw_layout(a);
-            }),
+        MenuItem::new("Restore Default Layout").key(format!("tw-{id}-opt-move-reset")).on_select(|a: &mut App| {
+            a.tw = model::ToolWindowStore::new_default();
+            a.tw_left = model::toolwindows::DEFAULT_LEFT;
+            a.tw_right = model::toolwindows::DEFAULT_RIGHT;
+            a.tw_bottom = model::toolwindows::DEFAULT_BOTTOM;
+            save_tw_layout(a);
+        }),
     ));
     let options_menu = push_entries(options_menu, own_entries)
         .item(MenuItem::new("Move To").key(format!("tw-{id}-opt-move")).submenu_entries(move_items))
@@ -5660,7 +5650,8 @@ fn editor_empty_state(s: &App, k: &Kit) -> El {
 /// "Split Right" + "Tab Actions" + the overflow "Show Hidden Tabs" (EditorArea.tsx:465-506,
 /// Tabs.tsx:446-466).
 fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
-    let t = theme::tokens();    let pane_id = s.tabs.active_pane.clone();
+    let t = theme::tokens();
+    let pane_id = s.tabs.active_pane.clone();
     let Some(pane) = s.tabs.panes.get(&pane_id) else { return row().key("tab-strip") };
     let tabs = pane.tabs.clone();
     let active = pane.active.clone();
@@ -5843,11 +5834,11 @@ fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             tab_dirty(s, &p),
         );
         let on = active.as_deref() == Some(x.id.as_str());
-        overflow.push(MenuEntry::item(
-            MenuItem::new(label).key(format!("tabs-overflow-{id}")).checked(on).on_select(move |a: &mut App| {
+        overflow.push(MenuEntry::item(MenuItem::new(label).key(format!("tabs-overflow-{id}")).checked(on).on_select(
+            move |a: &mut App| {
                 activate_tab_id(a, &id);
-            }),
-        ));
+            },
+        )));
     }
     push_entries(
         Menu::new("tabs-overflow-menu")
@@ -5888,13 +5879,8 @@ fn editor_host(s: &App, k: &Kit) -> El {
     let Some(path) = active_path(s).map(str::to_string) else { return col().key("editor-host-none") };
     let Some(meta) = s.docs.get(&path) else { return col().key("editor-host-none") };
     let name = model::basename(&path);
-    let mut host = col()
-        .key("editor-host")
-        .role("region")
-        .label(format!("Editor {name}"))
-        .grow(1.0)
-        .min_h(0.0)
-        .w_full();
+    let mut host =
+        col().key("editor-host").role("region").label(format!("Editor {name}")).grow(1.0).min_h(0.0).w_full();
     if let Some(banner) = meta.banner() {
         host = host.child(
             row()
@@ -5910,8 +5896,13 @@ fn editor_host(s: &App, k: &Kit) -> El {
                 .gap(8.0)
                 .fill(t.bg_elev)
                 .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-                .child(glyph(if banner == editor::Banner::Library { &icons::HIDE } else { &icons::EDIT }, 14.0).color(t.warning))
-                .child(text(banner.text().to_string()).font(k.ty.ui).color(t.fg_strong).label(banner.text().to_string())),
+                .child(
+                    glyph(if banner == editor::Banner::Library { &icons::HIDE } else { &icons::EDIT }, 14.0)
+                        .color(t.warning),
+                )
+                .child(
+                    text(banner.text().to_string()).font(k.ty.ui).color(t.fg_strong).label(banner.text().to_string()),
+                ),
         );
     }
     if s.find.open {
@@ -5994,7 +5985,10 @@ fn find_bar(s: &App, k: &Kit) -> El {
                 .shrink()
                 .center()
                 .hover(t.bg_toolbar_hover)
-                .child(glyph(if s.find.replace_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 12.0).color(t.fg_muted))
+                .child(
+                    glyph(if s.find.replace_open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 12.0)
+                        .color(t.fg_muted),
+                )
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.find.replace_open = !a.find.replace_open),
         )
         .child(
@@ -6272,21 +6266,14 @@ fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         .items_center()
         .gap(4.0)
         .child(
-            row()
-                .key("status-nav")
-                .role("navigation")
-                .label("Breadcrumbs")
-                .items_center()
-                .gap(2.0)
-                .shrink()
-                .child(
-                    text(crumb_text.clone())
-                        .key("status-breadcrumbs")
-                        .font(k.ty.small)
-                        .color(t.fg_muted)
-                        .label(crumb_text)
-                        .truncate(),
-                ),
+            row().key("status-nav").role("navigation").label("Breadcrumbs").items_center().gap(2.0).shrink().child(
+                text(crumb_text.clone())
+                    .key("status-breadcrumbs")
+                    .font(k.ty.small)
+                    .color(t.fg_muted)
+                    .label(crumb_text)
+                    .truncate(),
+            ),
         )
         .child(row().key("editor-status-spacer").grow(1.0).min_w(8.0).shrink())
         .child(
@@ -6299,23 +6286,33 @@ fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
                 .label(caret)
                 .on_press(move |a: &mut App, tx: &mut rune::Tx| dispatch_editor(a, "navigate.gotoLine", tx)),
         )
-        .child(status_button(k, "status-eol", eol, "Line Separator", |a: &mut App, _tx: &mut rune::Tx| a.eol_menu.open()))
-        .child(status_button(k, "status-encoding", &enc, "File Encoding", |a: &mut App, _tx: &mut rune::Tx| a.enc_menu.open()))
+        .child(status_button(k, "status-eol", eol, "Line Separator", |a: &mut App, _tx: &mut rune::Tx| {
+            a.eol_menu.open()
+        }))
+        .child(status_button(k, "status-encoding", &enc, "File Encoding", |a: &mut App, _tx: &mut rune::Tx| {
+            a.enc_menu.open()
+        }))
         .child(status_button(k, "status-indent", &indent, "Indentation", |_a: &mut App, _tx: &mut rune::Tx| {}));
     if meta.read_only {
         let ro_path = path.clone();
-        row_el = row_el.child(status_button(k, "status-readonly", "Read-only", "Make file writable", move |a: &mut App, _tx: &mut rune::Tx| {
-            let p = abs_of_display(a, &ro_path);
-            match a.engine.fs_set_writable(&p, true) {
-                Ok(ro) => {
-                    if let Some(m) = a.docs.get_mut(&ro_path) {
-                        m.read_only = ro;
+        row_el = row_el.child(status_button(
+            k,
+            "status-readonly",
+            "Read-only",
+            "Make file writable",
+            move |a: &mut App, _tx: &mut rune::Tx| {
+                let p = abs_of_display(a, &ro_path);
+                match a.engine.fs_set_writable(&p, true) {
+                    Ok(ro) => {
+                        if let Some(m) = a.docs.get_mut(&ro_path) {
+                            m.read_only = ro;
+                        }
+                        notify(a, if ro { "Could not make the file writable" } else { "File is writable now" });
                     }
-                    notify(a, if ro { "Could not make the file writable" } else { "File is writable now" });
+                    Err(e) => notify(a, &format!("Toggle read-only failed: {e}")),
                 }
-                Err(e) => notify(a, &format!("Toggle read-only failed: {e}")),
-            }
-        }));
+            },
+        ));
     }
 
     // The EOL menu (StatusItems.tsx:252-257 rows verbatim, en dash + escapes; placement top-end).
@@ -6329,30 +6326,27 @@ fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
                 _ => ide_text::LineEnding::Cr,
             };
             let on = le_now == le;
-            MenuEntry::item(
-                MenuItem::new(label.to_string())
-                    .key(format!("eol-menu-{id}"))
-                    .checked(on)
-                    .on_select(move |a: &mut App| {
-                        let Some(p) = active_path(a).map(str::to_string) else { return };
-                        let doc = match a.docs.get(&p) {
-                            Some(m) => m.doc,
-                            None => return,
-                        };
-                        match a.engine.doc_set_line_ending(doc, le) {
-                            Ok(()) => {
-                                if let Some(m) = a.docs.get_mut(&p) {
-                                    m.line_ending = le;
-                                    // The buffer stays normalised (editor.rs DocMeta note); the
-                                    // next save writes `le`. The reference marks the document
-                                    // dirty here too (document.ts setLineEnding -> next save).
-                                    m.dirty = true;
-                                }
+            MenuEntry::item(MenuItem::new(label.to_string()).key(format!("eol-menu-{id}")).checked(on).on_select(
+                move |a: &mut App| {
+                    let Some(p) = active_path(a).map(str::to_string) else { return };
+                    let doc = match a.docs.get(&p) {
+                        Some(m) => m.doc,
+                        None => return,
+                    };
+                    match a.engine.doc_set_line_ending(doc, le) {
+                        Ok(()) => {
+                            if let Some(m) = a.docs.get_mut(&p) {
+                                m.line_ending = le;
+                                // The buffer stays normalised (editor.rs DocMeta note); the
+                                // next save writes `le`. The reference marks the document
+                                // dirty here too (document.ts setLineEnding -> next save).
+                                m.dirty = true;
                             }
-                            Err(e) => notify(a, &format!("Set line ending failed: {e}")),
                         }
-                    }),
-            )
+                        Err(e) => notify(a, &format!("Set line ending failed: {e}")),
+                    }
+                },
+            ))
         })
         .collect();
     push_entries(
@@ -6374,28 +6368,25 @@ fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         .map(|(id, label)| {
             let on = cur_enc.eq_ignore_ascii_case(id);
             let id: &'static str = id;
-            MenuEntry::item(
-                MenuItem::new(label.to_string())
-                    .key(format!("encoding-menu-{id}"))
-                    .checked(on)
-                    .on_select(move |a: &mut App| {
-                        let Some(p) = active_path(a).map(str::to_string) else { return };
-                        let doc = match a.docs.get(&p) {
-                            Some(m) => m.doc,
-                            None => return,
-                        };
-                        match a.engine.doc_set_encoding(doc, id, false) {
-                            Ok(enc) => {
-                                if let Some(m) = a.docs.get_mut(&p) {
-                                    m.encoding = enc.clone();
-                                    m.text = m.buffer.text.replace("\r\n", "\n").replace('\r', "\n");
-                                }
-                                notify(a, &format!("Convert to Encoding: {enc}"));
+            MenuEntry::item(MenuItem::new(label.to_string()).key(format!("encoding-menu-{id}")).checked(on).on_select(
+                move |a: &mut App| {
+                    let Some(p) = active_path(a).map(str::to_string) else { return };
+                    let doc = match a.docs.get(&p) {
+                        Some(m) => m.doc,
+                        None => return,
+                    };
+                    match a.engine.doc_set_encoding(doc, id, false) {
+                        Ok(enc) => {
+                            if let Some(m) = a.docs.get_mut(&p) {
+                                m.encoding = enc.clone();
+                                m.text = m.buffer.text.replace("\r\n", "\n").replace('\r', "\n");
                             }
-                            Err(e) => notify(a, &format!("Set encoding failed: {e}")),
+                            notify(a, &format!("Convert to Encoding: {enc}"));
                         }
-                    }),
-            )
+                        Err(e) => notify(a, &format!("Set encoding failed: {e}")),
+                    }
+                },
+            ))
         })
         .collect();
     push_entries(
@@ -6456,7 +6447,8 @@ fn tab_context_menu(
     let key = tab.input.key.clone();
     let name = model::basename(&key);
     let has_pinned = p.tabs.iter().any(|t| t.pinned);
-    let has_readonly = p.tabs.iter().any(|t| !t.pinned && s.docs.get(&t.input.key).map(|m| m.read_only).unwrap_or(false));
+    let has_readonly =
+        p.tabs.iter().any(|t| !t.pinned && s.docs.get(&t.input.key).map(|m| m.read_only).unwrap_or(false));
     let preview = tab.preview;
     let pinned = tab.pinned;
     let split_exists = s.tabs.pane_ids().len() > 1;
@@ -6467,7 +6459,8 @@ fn tab_context_menu(
             .key(format!("{menu_key}-close"))
             .shortcut(model::keymap_shortcut("editor.closeTab").unwrap_or("Ctrl+F4").to_string())
             .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.closeTab", tx);
             }),
     ));
@@ -6476,7 +6469,8 @@ fn tab_context_menu(
             .key(format!("{menu_key}-close-others"))
             .aria_disabled(count < 2)
             .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.closeOtherTabs", tx);
             }),
     ));
@@ -6485,7 +6479,8 @@ fn tab_context_menu(
             .key(format!("{menu_key}-close-left"))
             .aria_disabled(index <= 0)
             .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.closeTabsToLeft", tx);
             }),
     ));
@@ -6494,103 +6489,108 @@ fn tab_context_menu(
             .key(format!("{menu_key}-close-right"))
             .aria_disabled(index >= count.saturating_sub(1))
             .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.closeTabsToRight", tx);
             }),
     ));
+    items.push(MenuEntry::item(MenuItem::new("Close All Tabs").key(format!("{menu_key}-close-all")).on_select_tx(
+        move |a: &mut App, tx: &mut rune::Tx| {
+            a.tab_menu.close();
+            a.tab_actions_menu.close();
+            dispatch_editor(a, "editor.closeAllTabs", tx);
+        },
+    )));
     items.push(MenuEntry::item(
-        MenuItem::new("Close All Tabs")
-            .key(format!("{menu_key}-close-all"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
-                dispatch_editor(a, "editor.closeAllTabs", tx);
-            }),
-    ));
-    items.push(MenuEntry::item(
-        MenuItem::new("Close Unmodified Tabs")
-            .key(format!("{menu_key}-close-unmodified"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+        MenuItem::new("Close Unmodified Tabs").key(format!("{menu_key}-close-unmodified")).on_select_tx(
+            move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.closeUnmodifiedTabs", tx);
-            }),
+            },
+        ),
     ));
     if has_pinned {
         items.push(MenuEntry::item(
-            MenuItem::new("Close All but Pinned")
-                .key(format!("{menu_key}-close-unpinned"))
-                .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                    a.tab_menu.close(); a.tab_actions_menu.close();
+            MenuItem::new("Close All but Pinned").key(format!("{menu_key}-close-unpinned")).on_select_tx(
+                move |a: &mut App, tx: &mut rune::Tx| {
+                    a.tab_menu.close();
+                    a.tab_actions_menu.close();
                     // Pinned survive closeAll(keep_pinned=true) — the model's own rule.
                     let pane = a.tabs.active_pane.clone();
                     a.tabs.close_all(&pane, true);
                     close_released_docs(a);
                     let _ = tx;
-                }),
+                },
+            ),
         ));
     }
     if has_readonly {
         items.push(MenuEntry::item(
-            MenuItem::new("Close All Read-Only Tabs")
-                .key(format!("{menu_key}-close-readonly"))
-                .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                    a.tab_menu.close(); a.tab_actions_menu.close();
+            MenuItem::new("Close All Read-Only Tabs").key(format!("{menu_key}-close-readonly")).on_select_tx(
+                move |a: &mut App, tx: &mut rune::Tx| {
+                    a.tab_menu.close();
+                    a.tab_actions_menu.close();
                     dispatch_editor(a, "editor.closeAllReadonlyTabs", tx);
-                }),
+                },
+            ),
         ));
     }
     items.push(MenuEntry::Separator);
     items.push(MenuEntry::item(
-        MenuItem::new(if pinned { "Unpin Tab" } else { "Pin Tab" })
-            .key(format!("{menu_key}-pin"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+        MenuItem::new(if pinned { "Unpin Tab" } else { "Pin Tab" }).key(format!("{menu_key}-pin")).on_select_tx(
+            move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.pinTab", tx);
-            }),
+            },
+        ),
     ));
     if preview {
-        items.push(MenuEntry::item(
-            MenuItem::new("Keep Tab Open")
-                .key(format!("{menu_key}-keep"))
-                .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                    a.tab_menu.close(); a.tab_actions_menu.close();
-                    dispatch_editor(a, "editor.keepTabOpen", tx);
-                }),
-        ));
+        items.push(MenuEntry::item(MenuItem::new("Keep Tab Open").key(format!("{menu_key}-keep")).on_select_tx(
+            move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
+                dispatch_editor(a, "editor.keepTabOpen", tx);
+            },
+        )));
     }
     items.push(MenuEntry::Separator);
     items.push(MenuEntry::item(
-        MenuItem::new("Split and Move Right")
-            .key(format!("{menu_key}-split-move-right"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+        MenuItem::new("Split and Move Right").key(format!("{menu_key}-split-move-right")).on_select_tx(
+            move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.splitRight", tx);
-            }),
+            },
+        ),
     ));
     items.push(MenuEntry::item(
-        MenuItem::new("Split and Move Down")
-            .key(format!("{menu_key}-split-move-down"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+        MenuItem::new("Split and Move Down").key(format!("{menu_key}-split-move-down")).on_select_tx(
+            move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.splitDown", tx);
-            }),
+            },
+        ),
     ));
     items.push(MenuEntry::item(
         MenuItem::new("Split Right")
             .key(format!("{menu_key}-split-right"))
             .shortcut(model::keymap_shortcut("editor.splitRight").unwrap_or("").to_string())
             .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch_editor(a, "editor.splitRight", tx);
             }),
     ));
-    items.push(MenuEntry::item(
-        MenuItem::new("Split Down")
-            .key(format!("{menu_key}-split-down"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
-                dispatch_editor(a, "editor.splitDown", tx);
-            }),
-    ));
+    items.push(MenuEntry::item(MenuItem::new("Split Down").key(format!("{menu_key}-split-down")).on_select_tx(
+        move |a: &mut App, tx: &mut rune::Tx| {
+            a.tab_menu.close();
+            a.tab_actions_menu.close();
+            dispatch_editor(a, "editor.splitDown", tx);
+        },
+    )));
     if split_exists {
         for (label, id) in [
             ("Move to Opposite Group", "editor.moveToOppositeGroup"),
@@ -6606,62 +6606,61 @@ fn tab_context_menu(
                 "editor.unsplit" => "unsplit",
                 _ => "unsplit-all",
             };
-            items.push(MenuEntry::item(
-                MenuItem::new(label)
-                    .key(format!("{menu_key}-{key_id}"))
-                    .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                        a.tab_menu.close(); a.tab_actions_menu.close();
-                        dispatch_editor(a, id, tx);
-                    }),
-            ));
+            items.push(MenuEntry::item(MenuItem::new(label).key(format!("{menu_key}-{key_id}")).on_select_tx(
+                move |a: &mut App, tx: &mut rune::Tx| {
+                    a.tab_menu.close();
+                    a.tab_actions_menu.close();
+                    dispatch_editor(a, id, tx);
+                },
+            )));
         }
     }
     items.push(MenuEntry::Separator);
     let copy_key = key.clone();
     items.push(MenuEntry::item(
-        MenuItem::new("Copy Path/Reference…")
-            .key(format!("{menu_key}-copy-path"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+        MenuItem::new("Copy Path/Reference…").key(format!("{menu_key}-copy-path")).on_select_tx(
+            move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 // The W3 clipboard path (operations.ts:831-845): absolute path to the clipboard.
                 tree_reveal(a, &copy_key);
                 tree_copy_paths(a, "absolute", tx);
-            }),
+            },
+        ),
     ));
-    items.push(MenuEntry::item(
-        MenuItem::new("Reveal in Explorer")
-            .key(format!("{menu_key}-reveal"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
-                dispatch(a, "project.revealInFinder", tx);
-            }),
-    ));
+    items.push(MenuEntry::item(MenuItem::new("Reveal in Explorer").key(format!("{menu_key}-reveal")).on_select_tx(
+        move |a: &mut App, tx: &mut rune::Tx| {
+            a.tab_menu.close();
+            a.tab_actions_menu.close();
+            dispatch(a, "project.revealInFinder", tx);
+        },
+    )));
     let rename_key = key.clone();
     let rename_name = name.clone();
-    items.push(MenuEntry::item(
-        MenuItem::new("Rename File…")
-            .key(format!("{menu_key}-rename"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
-                tree_reveal(a, &rename_key);
-                let visible = a.tree_rows_cache.iter().any(|(n, _)| n.path == rename_key);
-                if visible {
-                    tree_select(a, &rename_key, false);
-                    tree_begin_rename(a);
-                } else {
-                    notify(a, &format!("Rename {rename_name}: reveal the file in the Project view first"));
-                }
-                let _ = tx;
-            }),
-    ));
+    items.push(MenuEntry::item(MenuItem::new("Rename File…").key(format!("{menu_key}-rename")).on_select_tx(
+        move |a: &mut App, tx: &mut rune::Tx| {
+            a.tab_menu.close();
+            a.tab_actions_menu.close();
+            tree_reveal(a, &rename_key);
+            let visible = a.tree_rows_cache.iter().any(|(n, _)| n.path == rename_key);
+            if visible {
+                tree_select(a, &rename_key, false);
+                tree_begin_rename(a);
+            } else {
+                notify(a, &format!("Rename {rename_name}: reveal the file in the Project view first"));
+            }
+            let _ = tx;
+        },
+    )));
     items.push(MenuEntry::Separator);
     items.push(MenuEntry::item(
-        MenuItem::new("Configure Editor Tabs…")
-            .key(format!("{menu_key}-configure"))
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.tab_menu.close(); a.tab_actions_menu.close();
+        MenuItem::new("Configure Editor Tabs…").key(format!("{menu_key}-configure")).on_select_tx(
+            move |a: &mut App, tx: &mut rune::Tx| {
+                a.tab_menu.close();
+                a.tab_actions_menu.close();
                 dispatch(a, "file.settings", tx);
-            }),
+            },
+        ),
     ));
     let trigger = row().key(format!("{menu_key}-trigger")).absolute(-4.0, -4.0).w(1.0).h(1.0).shrink();
     push_entries(
@@ -6745,20 +6744,21 @@ fn unsaved_card(s: &App, k: &Kit) -> Option<El> {
                                     .key("unsaved-dialog-discard"),
                             )
                             .child(
-                                Button::new("Save All").on_press(|a: &mut App, _tx: &mut rune::Tx| {
-                                    let pane = a.tabs.active_pane.clone();
-                                    let guard = a.close_guard.clone();
-                                    let id = guard.as_ref().and_then(|g| {
-                                        a.tabs.panes.get(&pane).and_then(|p| {
-                                            p.tabs.iter().find(|x| &x.input.key == g).map(|x| x.id.clone())
-                                        })
-                                    });
-                                    save_all(a);
-                                    a.close_guard = None;
-                                    if let Some(id) = id {
-                                        finish_close_tab(a, &pane, &id);
-                                    }
-                                })
+                                Button::new("Save All")
+                                    .on_press(|a: &mut App, _tx: &mut rune::Tx| {
+                                        let pane = a.tabs.active_pane.clone();
+                                        let guard = a.close_guard.clone();
+                                        let id = guard.as_ref().and_then(|g| {
+                                            a.tabs.panes.get(&pane).and_then(|p| {
+                                                p.tabs.iter().find(|x| &x.input.key == g).map(|x| x.id.clone())
+                                            })
+                                        });
+                                        save_all(a);
+                                        a.close_guard = None;
+                                        if let Some(id) = id {
+                                            finish_close_tab(a, &pane, &id);
+                                        }
+                                    })
                                     .build(k)
                                     .key("unsaved-dialog-save"),
                             ),
@@ -7441,10 +7441,7 @@ mod tests {
         tree_begin_new(&mut app, tree::NewKind::File, Some(root.clone()));
         app.editing.as_mut().unwrap().edit = TextEdit::new("assets");
         assert!(!tree_commit_new(&mut app));
-        assert_eq!(
-            app.editing.as_ref().and_then(|e| e.error.clone()).as_deref(),
-            Some("'assets' already exists")
-        );
+        assert_eq!(app.editing.as_ref().and_then(|e| e.error.clone()).as_deref(), Some("'assets' already exists"));
         app.editing = None;
     }
 
@@ -7596,7 +7593,8 @@ mod tests {
         tree_collapse_all(&mut app);
         let (rows2, _) = tree_visible(&app);
         // Rows follow the MODEL (visibility filters applied), not the raw listing count.
-        let root_visible = tree::visible_entries(&app.listings[&root].clone(), &app.tree_options, &ignored_names(&app)).len();
+        let root_visible =
+            tree::visible_entries(&app.listings[&root].clone(), &app.tree_options, &ignored_names(&app)).len();
         assert_eq!(rows2.len(), 1 + root_visible);
         // Ctrl+A selects all visible rows.
         assert!(tree_key(&mut app, TreeCmd::SelectAll, false, 600.0));
@@ -7630,7 +7628,15 @@ mod tests {
         // Single file: full git group + compare-with + local history submenu.
         let f = menu::CtxFlags::from_nodes(&[mk("C:/p/a.rs", false, false)], root, true, true);
         let ids = menu::context_ids(&f);
-        for want in ["vcs.commit", "vcs.addToVcs", "vcs.ignoreShared", "vcs.annotate", "vcs.rollback", "history", "diff.compareWith"] {
+        for want in [
+            "vcs.commit",
+            "vcs.addToVcs",
+            "vcs.ignoreShared",
+            "vcs.annotate",
+            "vcs.rollback",
+            "history",
+            "diff.compareWith",
+        ] {
             assert!(ids.contains(&want), "missing {want}");
         }
         assert!(!ids.contains(&"markAs"), "files never mark");

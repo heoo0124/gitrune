@@ -299,10 +299,9 @@ impl TabsState {
             return;
         }
         let noop = self.active_pane == pane_id
-            && self
-                .panes
-                .get(pane_id)
-                .is_some_and(|p| p.active.as_deref() == Some(tab_id) && p.mru.first().map(String::as_str) == Some(tab_id));
+            && self.panes.get(pane_id).is_some_and(|p| {
+                p.active.as_deref() == Some(tab_id) && p.mru.first().map(String::as_str) == Some(tab_id)
+            });
         if noop {
             return;
         }
@@ -447,11 +446,8 @@ impl TabsState {
             if already {
                 continue;
             }
-            let pane_id = if self.panes.contains_key(&entry.pane_id) {
-                entry.pane_id.clone()
-            } else {
-                self.active_pane.clone()
-            };
+            let pane_id =
+                if self.panes.contains_key(&entry.pane_id) { entry.pane_id.clone() } else { self.active_pane.clone() };
             let opts = OpenOpts { index: Some(entry.index), pinned: entry.pinned, ..Default::default() };
             let tab_id = self.open_tab(&pane_id, entry.input, opts);
             return Some((tab_id, pane_id));
@@ -523,7 +519,10 @@ impl TabsState {
             // `next = { ...next, closed: s.closed }`).
             self.closed.truncate(before);
         }
-        let dup = self.panes.get(to).and_then(|dst| dst.tabs.iter().find(|t| t.input.key == tab.input.key).map(|t| t.id.clone()));
+        let dup = self
+            .panes
+            .get(to)
+            .and_then(|dst| dst.tabs.iter().find(|t| t.input.key == tab.input.key).map(|t| t.id.clone()));
         if let Some(dup) = dup {
             self.activate_tab(to, &dup);
             self.active_pane = to.to_string();
@@ -649,7 +648,14 @@ impl TabsState {
 
     /// `enforceTabLimit` (tabs.ts:318-337): beyond `limit` unpinned tabs, drop `unchanged`
     /// (LRU unmodified) or plain LRU; never the active or the kept id.
-    pub fn enforce_tab_limit(&mut self, pane_id: &str, limit: usize, policy: &str, dirty: &dyn Fn(&Tab) -> bool, keep: Option<&str>) {
+    pub fn enforce_tab_limit(
+        &mut self,
+        pane_id: &str,
+        limit: usize,
+        policy: &str,
+        dirty: &dyn Fn(&Tab) -> bool,
+        keep: Option<&str>,
+    ) {
         loop {
             // Compute the victim inside an immutable pass, then mutate.
             let victim = {
@@ -752,11 +758,7 @@ pub fn disambiguate_titles(paths: &[String]) -> HashMap<String, String> {
 /// `{name} •` while the document has unsaved changes; `•` is U+2022 with one leading space.
 /// `dirty_mark` renders the tab dot for the strip's close-slot (the AX label keeps the text).
 pub fn title_with_dirty(name: &str, dirty: bool) -> String {
-    if dirty {
-        format!("{name} \u{2022}")
-    } else {
-        name.to_string()
-    }
+    if dirty { format!("{name} \u{2022}") } else { name.to_string() }
 }
 
 /// `TabItem.text` for the overflow list / type-ahead (EditorArea.tsx:203): `{name} — {dupe}`
@@ -846,11 +848,7 @@ impl DocMeta {
 
     /// The indentation widget label (StatusItems.tsx:331): `{n} spaces` or `Tab ({n})`.
     pub fn indent_label(&self) -> String {
-        if self.indent_with_tabs {
-            format!("Tab ({})", self.tab_size)
-        } else {
-            format!("{} spaces", self.tab_size)
-        }
+        if self.indent_with_tabs { format!("Tab ({})", self.tab_size) } else { format!("{} spaces", self.tab_size) }
     }
 
     /// The banner this document shows (document.ts:98-107 order: not readOnly → none; empty text
@@ -997,11 +995,7 @@ pub fn push_history(list: &mut Vec<String>, value: &str) {
 /// The query a freshly opened bar seeds from: the editor selection when non-empty (also
 /// multi-line), else the last global search (FindBar.tsx:204-227).
 pub fn seed_query(selection: &str, last_search: &str) -> String {
-    if !selection.is_empty() {
-        selection.to_string()
-    } else {
-        last_search.to_string()
-    }
+    if !selection.is_empty() { selection.to_string() } else { last_search.to_string() }
 }
 
 /// `findCount` + the current-match rule (FindBar.tsx:502-510, cm/find.ts:246-272): the caret's
@@ -1050,12 +1044,7 @@ fn build_regex(opts: &FindOptions) -> Option<regex::Regex> {
         let is_word = |c: char| c.is_alphanumeric() || c == '_';
         let first = opts.search.chars().next().is_some_and(is_word);
         let last = opts.search.chars().last().is_some_and(is_word);
-        pat = format!(
-            "{}(?:{}){}",
-            if first { r"\b" } else { "" },
-            pat,
-            if last { r"\b" } else { "" }
-        );
+        pat = format!("{}(?:{}){}", if first { r"\b" } else { "" }, pat, if last { r"\b" } else { "" });
     }
     let mut b = regex::RegexBuilder::new(&pat);
     if !opts.case_sensitive {
@@ -1074,7 +1063,13 @@ pub fn find_all(text: &str, opts: &FindOptions) -> Vec<Match> {
 /// `FindBar.tsx:502-510` — the counter formats verbatim:
 /// invalid regex → `Bad regex`; empty query → `` ; zero matches → `0 results`;
 /// otherwise `${current || "?"}/${total}` (capped display `+` handled by the caller's cap flag).
-pub fn find_counter(opts: &FindOptions, total: usize, current: Option<usize>, capped: bool, caret_inside: bool) -> String {
+pub fn find_counter(
+    opts: &FindOptions,
+    total: usize,
+    current: Option<usize>,
+    capped: bool,
+    caret_inside: bool,
+) -> String {
     if opts.search.is_empty() {
         return String::new();
     }
@@ -1162,10 +1157,8 @@ fn expand_groups(found: &str, template: &str) -> String {
 /// result is identical). Read-only documents are the caller's gate (FindBar returns false).
 pub fn replace_all(text: &str, opts: &FindOptions, use_preserve: bool) -> (String, usize) {
     let Some(re) = build_regex(opts) else { return (text.to_string(), 0) };
-    let matches: Vec<(usize, usize, String)> = re
-        .find_iter(text)
-        .map(|m| (m.start(), m.end(), replacement_for(m.as_str(), opts, use_preserve)))
-        .collect();
+    let matches: Vec<(usize, usize, String)> =
+        re.find_iter(text).map(|m| (m.start(), m.end(), replacement_for(m.as_str(), opts, use_preserve))).collect();
     if matches.is_empty() {
         return (text.to_string(), 0);
     }
@@ -1350,12 +1343,7 @@ pub fn breadcrumb_chain(root: &str, project_name: &str, path: &str) -> Vec<Crumb
             for label in shown {
                 if label == "\u{2026}" {
                     consumed = dirs.len() - 2;
-                    out.push(Crumb {
-                        label: label.to_string(),
-                        icon: "more",
-                        title: dirs.join("/"),
-                        path: None,
-                    });
+                    out.push(Crumb { label: label.to_string(), icon: "more", title: dirs.join("/"), path: None });
                     continue;
                 }
                 consumed += 1;
@@ -1370,7 +1358,8 @@ pub fn breadcrumb_chain(root: &str, project_name: &str, path: &str) -> Vec<Crumb
         }
     }
     let file = &path[path.rfind('/').map(|i| i + 1).unwrap_or(0)..];
-    let title = if !root.is_empty() && path.starts_with(root) { path[root.len() + 1..].to_string() } else { path.to_string() };
+    let title =
+        if !root.is_empty() && path.starts_with(root) { path[root.len() + 1..].to_string() } else { path.to_string() };
     out.push(Crumb { label: file.to_string(), icon: "file", title, path: Some(path.to_string()) });
     out
 }
@@ -1452,7 +1441,10 @@ mod tests {
         let c = open(&mut s, "p/c.rs");
         let pane = &s.panes[&s.active_pane];
         // Each new tab lands right of the active one (tabs.ts:150-152).
-        assert_eq!(pane.tabs.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec![a.as_str(), b.as_str(), c.as_str()]);
+        assert_eq!(
+            pane.tabs.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
+            vec![a.as_str(), b.as_str(), c.as_str()]
+        );
         // Closing the active tab activates the LEFT neighbour (default).
         s.close_tab(&s.active_pane.clone(), &c);
         assert_eq!(s.panes[&s.active_pane].active.as_deref(), Some(b.as_str()));
@@ -1503,7 +1495,10 @@ mod tests {
         // pinned first (tabs.ts:192-194), B follows.
         assert_eq!(s.panes[&s.active_pane].tabs[0].id, a);
         s.close_others(&s.active_pane.clone(), &b);
-        assert_eq!(s.panes[&s.active_pane].tabs.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec![a.as_str(), b.as_str()]);
+        assert_eq!(
+            s.panes[&s.active_pane].tabs.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
+            vec![a.as_str(), b.as_str()]
+        );
         // Close All (not keep-pinned) removes everything and the pane stays (last pane rule).
         let pane = s.active_pane.clone();
         s.close_all(&pane, false);
@@ -1542,7 +1537,8 @@ mod tests {
         assert_eq!(s.panes[&s.active_pane].tabs[0].id, r);
         // keepTab/promote: preview -> regular keeps it.
         let mut s2 = TabsState::initial();
-        let pv = s2.open_tab(&s2.active_pane.clone(), input("p/a.rs"), OpenOpts { preview: true, ..Default::default() });
+        let pv =
+            s2.open_tab(&s2.active_pane.clone(), input("p/a.rs"), OpenOpts { preview: true, ..Default::default() });
         s2.promote_tab(&s2.active_pane.clone(), &pv);
         let _r2 = open(&mut s2, "p/b.rs");
         assert_eq!(s2.panes[&s2.active_pane].tabs.len(), 2);
