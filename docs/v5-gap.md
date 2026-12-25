@@ -2,7 +2,7 @@
 
 > 生成：2026-12-24 22:5x，架构师。参照 = `main` 分支 Tauri 产品（前端源码即规格；0.1.36 实机截图仅作抽查核对）。
 > 逐项证据（1733 条，每条带 file:line + kind + shortcut + ipc + when 规则）在 **`docs/v5-gap-data/*.json`**（21 屏，本表每行引用之）。
-> 新 app 列现状基于 scaffold `6760176` 的 `--tree` dump 实测，非推测。
+> 新 app 列现状基于 scaffold `7e43941` 的 `--tree` dump 实测，非推测。
 > 出口标准（每切片）：该屏 `v5-gap-data` 全部 items 的字段集 diff 为空，或逐条写明豁免（三问模板见 v5-lessons §1-5）；新 app 证据 = `%TEMP%\v5gap\<屏号>-{tree.json,snap.png}`。
 
 ## 总表
