@@ -52,6 +52,8 @@ pub struct Tokens {
     pub bg_input: Color,
     /// `--border` (#26282c)
     pub border: Color,
+    /// `--border-popup` (tokens.css:45, #33353b dark): the balloon's border.
+    pub border_popup: Color,
     /// `--border-strong` (#40434a)
     pub border_strong: Color,
     /// `--border-button` (#40434a)
@@ -295,6 +297,7 @@ pub fn tokens() -> Tokens {
         bg_toolbar_hover: lookup("bg-toolbar-hover"),
         bg_input: lookup("bg-input"),
         border: lookup("border"),
+        border_popup: lookup("border-popup"),
         border_strong: lookup("border-strong"),
         border_button: lookup("border-button"),
         fg_strong: lookup("fg-strong"),

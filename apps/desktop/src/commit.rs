@@ -144,6 +144,20 @@ pub struct Panel {
     /// A success balloon a finished engine job should print INSTEAD of the generic
     /// "{label} finished" line (runOp `success`, ops.ts:80-84); Some("") = no balloon.
     pub pending_notice: Option<String>,
+    /// W8: the balloon KEY the running job owns (`vcs.remote` / `vcs.operation`,
+    /// ops.ts:179/407): the outcome replaces or expires that one item.
+    pub pending_notice_key: Option<&'static str>,
+    /// W8: a remote/operation job is running (its progress balloon was posted):
+    /// `useVcs.remoteBusy` + REMOTE_TITLE lookup for the outcome phrasing (ops.ts:117-128).
+    pub remote_progress: bool,
+    /// Which RemoteOp kind is running (`"fetch" | "pull" | "push" | …`).
+    pub remote_op: String,
+    /// W8: HEAD's commit BEFORE an update ran — the range start of "N files updated in
+    /// M commits" (ops.ts:211-220 `publishedTip`/before-after pair).
+    pub remote_head_before: Option<String>,
+    /// W8: `{upstream, ahead}` captured before a push (ops.ts:214-217): the success line
+    /// counts what the push carries, not what the branch is after it.
+    pub push_ahead: Option<(String, u32)>,
     // dialogs
     pub rollback: Option<RollbackDialog>,
     pub cl_prompt: Option<ChangelistPrompt>,
@@ -207,6 +221,11 @@ impl Panel {
             push_after_commit: false,
             preview_path: None,
             pending_notice: None,
+            pending_notice_key: None,
+            remote_progress: false,
+            remote_op: String::new(),
+            remote_head_before: None,
+            push_ahead: None,
             rollback: None,
             cl_prompt: None,
             move_dialog: None,
@@ -398,10 +417,7 @@ pub fn selected_files(s: &App) -> Vec<usize> {
 
 /// The absolute paths under the current selection.
 pub fn selection_paths(s: &App) -> Vec<String> {
-    selected_files(s)
-        .iter()
-        .map(|&i| ch::strip_slash(&ch::fpath(&s.commit_panel.status[i])).to_string())
-        .collect()
+    selected_files(s).iter().map(|&i| ch::strip_slash(&ch::fpath(&s.commit_panel.status[i])).to_string()).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -501,7 +517,8 @@ pub fn toggle_inclusion(s: &mut App, keys: &[String]) {
     let owned_files: Vec<FileStatus> = all.iter().filter_map(|&i| p.status.get(i).cloned()).collect();
     let effective = ch::with_list_defaults(&p.status, &root, &p.lists, &p.checks);
     let agg = ch::aggregate_check(&owned_files, &effective);
-    let target = if agg.on == owned_files.len() && !agg.indeterminate { ch::CheckState::None } else { ch::CheckState::All };
+    let target =
+        if agg.on == owned_files.len() && !agg.indeterminate { ch::CheckState::None } else { ch::CheckState::All };
     let single = nodes.len() == 1 && nodes[0].files.len() == 1;
     for n in &nodes {
         for &i in &n.files {
@@ -529,9 +546,9 @@ pub fn conflicts_included(s: &App) -> bool {
     let p = &s.commit_panel;
     let effective = ch::with_list_defaults(&p.status, &s.root_path, &p.lists, &p.checks);
     let plan = ch::plan_commit(&p.status, &effective);
-    plan.included.iter().any(|&i| {
-        tree::effective_kind(p.status[i].staged, p.status[i].unstaged) == Some(tree::VcsKind::Conflicted)
-    })
+    plan.included
+        .iter()
+        .any(|&i| tree::effective_kind(p.status[i].staged, p.status[i].unstaged) == Some(tree::VcsKind::Conflicted))
 }
 
 // ---------------------------------------------------------------------------
@@ -571,7 +588,8 @@ pub fn show_rollback(s: &mut App, paths: Vec<String>) {
         return;
     }
     let p = &mut s.commit_panel;
-    p.rollback = Some(RollbackDialog { files: cand.clone(), selected: cand.into_iter().collect(), delete_added: false });
+    p.rollback =
+        Some(RollbackDialog { files: cand.clone(), selected: cand.into_iter().collect(), delete_added: false });
     p.rev += 1;
 }
 
@@ -684,8 +702,10 @@ pub fn run_commit(s: &mut App, push: bool) {
             return;
         }
         ch::CommitBlock::NothingIncluded | ch::CommitBlock::Conflicts => {
+            // changeOps.tsx:42,47-52: warnings, group vcs (no "Don't Show Again" rule for
+            // errors only - warnings still offer it, notificationStore.ts:60-63).
             if let Some(w) = ch::commit_warning(block) {
-                notify(s, w);
+                crate::app::push_notification(s, crate::notify::Request::vcs(crate::notify::Level::Warning, w));
             }
             return;
         }
@@ -696,7 +716,10 @@ pub fn run_commit(s: &mut App, push: bool) {
     commit_refresh(s);
     let (options, included) = build_options(s);
     if included == 0 && !options.amend && s.commit_panel.branch_operation.as_deref() != Some("merge") {
-        notify(s, "No changes selected for commit");
+        crate::app::push_notification(
+            s,
+            crate::notify::Request::vcs(crate::notify::Level::Warning, crate::notify::NO_CHANGES_SELECTED),
+        );
         return;
     }
     // Before-commit checks (commitChecks.tsx): the shell has no reformat/analyzer engine
@@ -732,7 +755,9 @@ pub fn run_commit(s: &mut App, push: bool) {
 /// opens the Push dialog for detached HEAD / multi-root (remoteUi.tsx, W12); the shell's
 /// single repo with a target pushes directly (`vcs_remote` RemoteOp::Push equivalent).
 pub fn push_after_commit(s: &mut App) {
-    crate::app::spawn_git(s, "Pushing", |e, on| e.vcs_push(on));
+    // W8: a push is a REMOTE op - progress balloon "Pushing…" + "Push successful"/
+    // "Push failed" outcomes (ops.ts runRemote, REMOTE_TITLE push pair).
+    crate::app::remote_push(s);
 }
 
 /// Commit Options checkboxes (CommitOptions.tsx:61-110): the before-commit checks are the
@@ -842,7 +867,12 @@ pub fn commit_poll(s: &mut App) -> bool {
             let message = s.commit_panel.message.text.clone();
             // rememberMessage + amend reset + override pruning (changeOps.tsx:107-119).
             s.commit_panel.history = ch::remember_message(&s.commit_panel.history, &message);
-            let effective = ch::with_list_defaults(&s.commit_panel.status, &s.root_path, &s.commit_panel.lists, &s.commit_panel.checks);
+            let effective = ch::with_list_defaults(
+                &s.commit_panel.status,
+                &s.root_path,
+                &s.commit_panel.lists,
+                &s.commit_panel.checks,
+            );
             let plan = ch::plan_commit(&s.commit_panel.status, &effective);
             let committed: Vec<FileStatus> = plan.included.iter().map(|&i| s.commit_panel.status[i].clone()).collect();
             s.commit_panel.checks = ch::remaining_checks(&s.commit_panel.checks, &committed);
@@ -859,7 +889,8 @@ pub fn commit_poll(s: &mut App) -> bool {
             s.commit_panel.message = TextEdit::new(kept.clone());
             s.commit_panel.kept_message = (!empties).then_some(kept);
             save_state(s);
-            notify(s, &title);
+            // runOp success: group vcs, level INFO, the exact template (changeOps.tsx:84-104).
+            crate::app::push_notification(s, crate::notify::Request::vcs(crate::notify::Level::Info, title.clone()));
             let push = std::mem::take(&mut s.commit_panel.push_after_commit);
             commit_refresh(s);
             tree_reload_soon(s);
@@ -871,9 +902,15 @@ pub fn commit_poll(s: &mut App) -> bool {
             }
         }
         Err(e) => {
-            // runOp's failure format: "{op} failed" (ops.ts derived title).
+            // runOp's failure shape (ops.ts:91-97): title "{Commit|Amend commit} failed"
+            // (changeOps.tsx:75), body = the engine message, level ERROR, group vcs.
             s.commit_panel.push_after_commit = false;
-            notify(s, &format!("Commit failed: {e}"));
+            let label = if s.commit_panel.amend { "Amend commit" } else { "Commit" };
+            crate::app::push_notification(
+                s,
+                crate::notify::Request::vcs(crate::notify::Level::Error, crate::notify::op_failed(label))
+                    .body(e.clone()),
+            );
         }
     }
     s.commit_panel.rev += 1;
@@ -1366,14 +1403,38 @@ fn toolbar(s: &App, mode: Mode) -> El {
         .items_center()
         .child(tool_button("refresh", mk, "Refresh", None, &icons::REFRESH, None, tb_refresh));
     if mode == Mode::Local {
-        bar = bar.child(tool_button("commit", mk, "Commit…", model::shortcut_label("vcs.commit"), &icons::COMMIT, None, tb_commit));
+        bar = bar.child(tool_button(
+            "commit",
+            mk,
+            "Commit…",
+            model::shortcut_label("vcs.commit"),
+            &icons::COMMIT,
+            None,
+            tb_commit,
+        ));
     }
-    bar = bar.child(tool_button("rollback", mk, "Rollback…", model::shortcut_label("vcs.rollback"), &icons::UNDO, None, tb_rollback));
+    bar = bar.child(tool_button(
+        "rollback",
+        mk,
+        "Rollback…",
+        model::shortcut_label("vcs.rollback"),
+        &icons::UNDO,
+        None,
+        tb_rollback,
+    ));
     if mode == Mode::Local {
         bar = bar.child(tool_button("changelist", mk, "New Changelist…", None, &icons::CHANGELIST, None, tb_new_cl));
     }
     bar = bar
-        .child(tool_button("update", mk, "Update Project…", model::shortcut_label("vcs.update"), &icons::GIT_PULL, None, tb_update))
+        .child(tool_button(
+            "update",
+            mk,
+            "Update Project…",
+            model::shortcut_label("vcs.update"),
+            &icons::GIT_PULL,
+            None,
+            tb_update,
+        ))
         .child(tool_button("view", mk, "View Options", None, &icons::SHOW, None, tb_view));
     if mode == Mode::Commit {
         bar = bar.child(tool_button(
@@ -1442,38 +1503,33 @@ fn view_entries(s: &App, mode: Mode) -> Vec<MenuEntry> {
     let mut out = vec![
         // header row (Menu.tsx kind header): disabled row carrying the title (W3 pattern).
         MenuEntry::item(MenuItem::new("Group By").key("commit-opt-groupby-header").aria_disabled(true)),
+        MenuEntry::item(MenuItem::new("Directory").key("commit-opt-directory").checked(p.group_by_dir).on_select(
+            |a: &mut App| {
+                a.commit_panel.group_by_dir = !a.commit_panel.group_by_dir;
+                save_state(a);
+                a.commit_panel.rev += 1;
+            },
+        )),
         MenuEntry::item(
-            MenuItem::new("Directory")
-                .key("commit-opt-directory")
-                .checked(p.group_by_dir)
-                .on_select(|a: &mut App| {
-                    a.commit_panel.group_by_dir = !a.commit_panel.group_by_dir;
-                    save_state(a);
-                    a.commit_panel.rev += 1;
-                }),
-        ),
-        MenuEntry::item(
-            MenuItem::new("Staging State")
-                .key("commit-opt-staging")
-                .checked(p.group_by_staging)
-                .on_select(|a: &mut App| {
+            MenuItem::new("Staging State").key("commit-opt-staging").checked(p.group_by_staging).on_select(
+                |a: &mut App| {
                     a.commit_panel.group_by_staging = !a.commit_panel.group_by_staging;
                     save_state(a);
                     a.commit_panel.rev += 1;
-                }),
+                },
+            ),
         ),
     ];
     if mode == Mode::Local {
         out.push(MenuEntry::Separator);
         out.push(MenuEntry::item(
-            MenuItem::new("Show Diff Preview")
-                .key("commit-opt-diff-preview")
-                .checked(p.diff_preview)
-                .on_select(|a: &mut App| {
+            MenuItem::new("Show Diff Preview").key("commit-opt-diff-preview").checked(p.diff_preview).on_select(
+                |a: &mut App| {
                     a.commit_panel.diff_preview = !a.commit_panel.diff_preview;
                     save_state(a);
                     a.commit_panel.rev += 1;
-                }),
+                },
+            ),
         ));
     }
     out
@@ -1489,14 +1545,17 @@ fn file_menu(s: &App, mode: Mode) -> Vec<MenuEntry> {
     let untracked = refs.iter().any(|f| f.unstaged == Some(ChangeKind::Untracked));
     let deletable = ch::deletable_files(&refs);
     let to_ignore = {
-        let nodes: Vec<ch::ChangeNode> = s.commit_panel.selected.iter().filter_map(|k| node_by_key(&s.commit_panel, k)).cloned().collect();
+        let nodes: Vec<ch::ChangeNode> =
+            s.commit_panel.selected.iter().filter_map(|k| node_by_key(&s.commit_panel, k)).cloned().collect();
         let root = s.root_path.clone();
         ch::ignore_targets(&nodes, &[root], &s.commit_panel.status)
     };
     let some_changes_group = refs.iter().any(|f| ch::group_of(f) == Some(ch::GroupId::Changes));
     let first_path = refs.first().map(|f| ch::strip_slash(&ch::fpath(f)).to_string());
-    let kind_deleted =
-        refs.first().map(|f| tree::effective_kind(f.staged, f.unstaged) == Some(tree::VcsKind::Deleted)).unwrap_or(true);
+    let kind_deleted = refs
+        .first()
+        .map(|f| tree::effective_kind(f.staged, f.unstaged) == Some(tree::VcsKind::Deleted))
+        .unwrap_or(true);
     let has_cl = s
         .commit_panel
         .selected
@@ -1513,9 +1572,9 @@ fn file_menu(s: &App, mode: Mode) -> Vec<MenuEntry> {
                 .on_select(|a: &mut App| notify(a, "Accept Yours arrives with W7 (vcs_conflict_versions + vcs_stage)")),
         ));
         out.push(MenuEntry::item(
-            MenuItem::new("Accept Theirs")
-                .key("commit-menu-accept-theirs")
-                .on_select(|a: &mut App| notify(a, "Accept Theirs arrives with W7 (vcs_conflict_versions + vcs_stage)")),
+            MenuItem::new("Accept Theirs").key("commit-menu-accept-theirs").on_select(|a: &mut App| {
+                notify(a, "Accept Theirs arrives with W7 (vcs_conflict_versions + vcs_stage)")
+            }),
         ));
         out.push(MenuEntry::Separator);
     }
@@ -1618,13 +1677,16 @@ fn file_menu(s: &App, mode: Mode) -> Vec<MenuEntry> {
     if !to_ignore.is_empty() {
         let ig = to_ignore.clone();
         out.push(MenuEntry::item(
-            MenuItem::new("Add to .gitignore")
-                .key("commit-menu-ignore")
-                .help("vcs.ignoreShared")
-                .on_select(move |a: &mut App| {
+            MenuItem::new("Add to .gitignore").key("commit-menu-ignore").help("vcs.ignoreShared").on_select(
+                move |a: &mut App| {
                     a.commit_panel.menu.close();
-                    crate::menu::add_to_ignore(a, ig.iter().map(PathBuf::from).collect(), ide_vcs::IgnoreDestination::Gitignore);
-                }),
+                    crate::menu::add_to_ignore(
+                        a,
+                        ig.iter().map(PathBuf::from).collect(),
+                        ide_vcs::IgnoreDestination::Gitignore,
+                    );
+                },
+            ),
         ));
     }
     // Stage / Unstage (L345-357): the g07-41 negative fact — staging lives ONLY in these
@@ -1633,25 +1695,21 @@ fn file_menu(s: &App, mode: Mode) -> Vec<MenuEntry> {
     let any_staged = refs.iter().any(|f| f.staged.is_some());
     let sp = paths.clone();
     out.push(MenuEntry::item(
-        MenuItem::new("Stage")
-            .icon(&icons::PLUS)
-            .key("commit-menu-stage")
-            .aria_disabled(!any_unstaged)
-            .on_select(move |a: &mut App| {
+        MenuItem::new("Stage").icon(&icons::PLUS).key("commit-menu-stage").aria_disabled(!any_unstaged).on_select(
+            move |a: &mut App| {
                 a.commit_panel.menu.close();
                 stage(a, sp.iter().map(PathBuf::from).collect());
-            }),
+            },
+        ),
     ));
     let ust = paths.clone();
     out.push(MenuEntry::item(
-        MenuItem::new("Unstage")
-            .icon(&icons::MINUS)
-            .key("commit-menu-unstage")
-            .aria_disabled(!any_staged)
-            .on_select(move |a: &mut App| {
+        MenuItem::new("Unstage").icon(&icons::MINUS).key("commit-menu-unstage").aria_disabled(!any_staged).on_select(
+            move |a: &mut App| {
                 a.commit_panel.menu.close();
                 unstage(a, ust.iter().map(PathBuf::from).collect());
-            }),
+            },
+        ),
     ));
     out.push(MenuEntry::Separator);
     if has_cl {
@@ -1667,24 +1725,24 @@ fn file_menu(s: &App, mode: Mode) -> Vec<MenuEntry> {
         ));
     }
     // Shelve / patches (L361-363): W8 stubs (ids registered).
-    out.push(MenuEntry::item(
-        MenuItem::new("Shelve Changes\u{2026}").key("commit-menu-shelve").on_select(|a: &mut App| {
+    out.push(MenuEntry::item(MenuItem::new("Shelve Changes\u{2026}").key("commit-menu-shelve").on_select(
+        |a: &mut App| {
             a.commit_panel.menu.close();
             notify(a, "Shelve Changes… arrives with W8 (vcs_shelve)");
-        }),
-    ));
-    out.push(MenuEntry::item(
-        MenuItem::new("Create Patch\u{2026}").key("commit-menu-patch").on_select(|a: &mut App| {
+        },
+    )));
+    out.push(MenuEntry::item(MenuItem::new("Create Patch\u{2026}").key("commit-menu-patch").on_select(
+        |a: &mut App| {
             a.commit_panel.menu.close();
             notify(a, "Create Patch… arrives with W8 (vcs_create_patch + vcs_write_patch)");
-        }),
-    ));
-    out.push(MenuEntry::item(
-        MenuItem::new("Copy as Patch to Clipboard").key("commit-menu-copy-patch").on_select(|a: &mut App| {
+        },
+    )));
+    out.push(MenuEntry::item(MenuItem::new("Copy as Patch to Clipboard").key("commit-menu-copy-patch").on_select(
+        |a: &mut App| {
             a.commit_panel.menu.close();
             notify(a, "Copy as Patch to Clipboard arrives with W8 (vcs_create_patch)");
-        }),
-    ));
+        },
+    )));
     out.push(MenuEntry::Separator);
     // Show History / local history / annotate (L365-372): the log tab is W9; local history
     // (W3 dialog) and blame run for real.
@@ -1700,45 +1758,41 @@ fn file_menu(s: &App, mode: Mode) -> Vec<MenuEntry> {
             }),
     ));
     let lh = first_path.clone();
-    out.push(MenuEntry::item(
-        MenuItem::new("Show Local History").key("commit-menu-localhistory").on_select(move |a: &mut App| {
+    out.push(MenuEntry::item(MenuItem::new("Show Local History").key("commit-menu-localhistory").on_select(
+        move |a: &mut App| {
             a.commit_panel.menu.close();
             if let Some(p0) = &lh {
                 a.local_history = Some(p0.clone());
                 a.local_history_rows = crate::menu::list_local_history(a, p0, false);
             }
-        }),
-    ));
+        },
+    )));
     let an = first_path.clone();
-    out.push(MenuEntry::item(
-        MenuItem::new("Annotate with Git Blame").key("commit-menu-annotate").on_select(move |a: &mut App| {
+    out.push(MenuEntry::item(MenuItem::new("Annotate with Git Blame").key("commit-menu-annotate").on_select(
+        move |a: &mut App| {
             a.commit_panel.menu.close();
             if let Some(p0) = &an {
                 crate::menu::blame_path(a, p0.clone());
             }
-        }),
-    ));
+        },
+    )));
     out.push(MenuEntry::Separator);
     // Copy Path / Copy File Name (L374-375): one per line (copyChangePaths, 260-270).
     let cp = paths.clone();
-    out.push(MenuEntry::item(
-        MenuItem::new("Copy Path")
-            .icon(&icons::COPY)
-            .key("commit-menu-copy-path")
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                a.commit_panel.menu.close();
-                tx.copy(cp.join("\n"));
-            }),
-    ));
+    out.push(MenuEntry::item(MenuItem::new("Copy Path").icon(&icons::COPY).key("commit-menu-copy-path").on_select_tx(
+        move |a: &mut App, tx: &mut rune::Tx| {
+            a.commit_panel.menu.close();
+            tx.copy(cp.join("\n"));
+        },
+    )));
     let names: String = paths.iter().map(|p| ch::base_name(p)).collect::<Vec<_>>().join("\n");
     out.push(MenuEntry::item(
-        MenuItem::new("Copy File Name")
-            .icon(&icons::COPY)
-            .key("commit-menu-copy-name")
-            .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+        MenuItem::new("Copy File Name").icon(&icons::COPY).key("commit-menu-copy-name").on_select_tx(
+            move |a: &mut App, tx: &mut rune::Tx| {
                 a.commit_panel.menu.close();
                 tx.copy(names.clone());
-            }),
+            },
+        ),
     ));
     out
 }
@@ -1758,28 +1812,29 @@ fn list_menu(s: &App, id: &str, active: bool, count: usize) -> Vec<MenuEntry> {
         .map(|f| ch::strip_slash(&ch::fpath(f)).to_string())
         .collect();
     let set: HashSet<&str> = paths.iter().map(|p| p.as_str()).collect();
-    let any_staged = s.commit_panel.status.iter().any(|f| set.contains(ch::strip_slash(&ch::fpath(f))) && f.staged.is_some());
-    let any_unstaged = s.commit_panel.status.iter().any(|f| set.contains(ch::strip_slash(&ch::fpath(f))) && f.unstaged.is_some());
+    let any_staged =
+        s.commit_panel.status.iter().any(|f| set.contains(ch::strip_slash(&ch::fpath(f))) && f.staged.is_some());
+    let any_unstaged =
+        s.commit_panel.status.iter().any(|f| set.contains(ch::strip_slash(&ch::fpath(f))) && f.unstaged.is_some());
     let mut out: Vec<MenuEntry> = Vec::new();
     if count > 0 {
         let cid = id.to_string();
         out.push(MenuEntry::item(
-            MenuItem::new("Commit\u{2026}")
-                .key("commit-list-commit")
-                .help("vcs.changelist.commit")
-                .on_select(move |a: &mut App| {
+            MenuItem::new("Commit\u{2026}").key("commit-list-commit").help("vcs.changelist.commit").on_select(
+                move |a: &mut App| {
                     a.commit_panel.menu.close();
                     commit_list(a, &cid);
-                }),
+                },
+            ),
         ));
     }
     out.push(MenuEntry::Separator);
-    out.push(MenuEntry::item(
-        MenuItem::new("New Changelist\u{2026}").key("commit-list-new").on_select(|a: &mut App| {
+    out.push(MenuEntry::item(MenuItem::new("New Changelist\u{2026}").key("commit-list-new").on_select(
+        |a: &mut App| {
             a.commit_panel.menu.close();
             open_new_changelist(a, Vec::new());
-        }),
-    ));
+        },
+    )));
     let eid = id.to_string();
     out.push(MenuEntry::item(
         MenuItem::new("Edit Changelist\u{2026}")
@@ -1793,18 +1848,20 @@ fn list_menu(s: &App, id: &str, active: bool, count: usize) -> Vec<MenuEntry> {
     // The ACTIVE list never offers Set Active / Delete (g07 row 39; changelistMenu.test.ts).
     if !active {
         let aid = id.to_string();
-        out.push(MenuEntry::item(
-            MenuItem::new("Set Active Changelist").key("commit-list-setactive").on_select(move |a: &mut App| {
+        out.push(MenuEntry::item(MenuItem::new("Set Active Changelist").key("commit-list-setactive").on_select(
+            move |a: &mut App| {
                 a.commit_panel.menu.close();
                 set_active_changelist(a, &aid);
-            }),
-        ));
+            },
+        )));
         let did = id.to_string();
         out.push(MenuEntry::item(
-            MenuItem::new("Delete Changelist\u{2026}").key("commit-list-delete").danger(true).on_select(move |a: &mut App| {
-                a.commit_panel.menu.close();
-                delete_changelist(a, &did);
-            }),
+            MenuItem::new("Delete Changelist\u{2026}").key("commit-list-delete").danger(true).on_select(
+                move |a: &mut App| {
+                    a.commit_panel.menu.close();
+                    delete_changelist(a, &did);
+                },
+            ),
         ));
     }
     out.push(MenuEntry::Separator);
@@ -1821,42 +1878,38 @@ fn list_menu(s: &App, id: &str, active: bool, count: usize) -> Vec<MenuEntry> {
     ));
     let st: Vec<String> = paths.clone();
     out.push(MenuEntry::item(
-        MenuItem::new("Stage")
-            .icon(&icons::PLUS)
-            .key("commit-list-stage")
-            .aria_disabled(!any_unstaged)
-            .on_select(move |a: &mut App| {
+        MenuItem::new("Stage").icon(&icons::PLUS).key("commit-list-stage").aria_disabled(!any_unstaged).on_select(
+            move |a: &mut App| {
                 a.commit_panel.menu.close();
                 stage(a, st.iter().map(PathBuf::from).collect());
-            }),
+            },
+        ),
     ));
     let ust: Vec<String> = paths.clone();
     out.push(MenuEntry::item(
-        MenuItem::new("Unstage")
-            .icon(&icons::MINUS)
-            .key("commit-list-unstage")
-            .aria_disabled(!any_staged)
-            .on_select(move |a: &mut App| {
+        MenuItem::new("Unstage").icon(&icons::MINUS).key("commit-list-unstage").aria_disabled(!any_staged).on_select(
+            move |a: &mut App| {
                 a.commit_panel.menu.close();
                 unstage(a, ust.iter().map(PathBuf::from).collect());
-            }),
+            },
+        ),
     ));
     // Shelve / Create Patch ride on the header too (CommitView.tsx:241-247, only when the
     // list has files) — g07 row 39.
     if count > 0 {
         out.push(MenuEntry::Separator);
-        out.push(MenuEntry::item(
-            MenuItem::new("Shelve Changes\u{2026}").key("commit-list-shelve").on_select(|a: &mut App| {
+        out.push(MenuEntry::item(MenuItem::new("Shelve Changes\u{2026}").key("commit-list-shelve").on_select(
+            |a: &mut App| {
                 a.commit_panel.menu.close();
                 notify(a, "Shelve Changes… arrives with W8 (vcs_shelve)");
-            }),
-        ));
-        out.push(MenuEntry::item(
-            MenuItem::new("Create Patch\u{2026}").key("commit-list-patch").on_select(|a: &mut App| {
+            },
+        )));
+        out.push(MenuEntry::item(MenuItem::new("Create Patch\u{2026}").key("commit-list-patch").on_select(
+            |a: &mut App| {
                 a.commit_panel.menu.close();
                 notify(a, "Create Patch… arrives with W8 (vcs_create_patch + vcs_write_patch)");
-            }),
-        ));
+            },
+        )));
     }
     out
 }
@@ -1887,11 +1940,7 @@ fn check_mark(i: usize, agg: &ch::Aggregate, label: &str) -> El {
         .border_sides([1.0, 1.0, 1.0, 1.0], if on { t.accent } else { t.border_strong })
         .child(inner);
     // aria-checked: mixed → checked_mixed(), true/false → checked().
-    if agg.indeterminate {
-        base.checked_mixed()
-    } else {
-        base.checked(agg.checked)
-    }
+    if agg.indeterminate { base.checked_mixed() } else { base.checked(agg.checked) }
 }
 
 /// One change-tree row (renderNode, CommitView.tsx:748-825): [check][chevron][icon][label]
@@ -1923,15 +1972,14 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
     // Inclusion checkbox in every mode except "local" (CommitView.tsx:512).
     if mode == Mode::Commit {
         let key = n.key.clone();
-        content = content.child(
-            check_mark(i, &agg, &n.label).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
-                toggle_inclusion(a, &[key.clone()]);
-            }),
-        );
+        content = content.child(check_mark(i, &agg, &n.label).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+            toggle_inclusion(a, &[key.clone()]);
+        }));
     }
     // Chevron column (16px, chevron-right/down) for expandable rows only (Tree.tsx:727).
     if n.ty != ch::NodeType::File {
-        content = content.child(glyph(if expanded { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 16.0).color(t.fg_muted));
+        content = content
+            .child(glyph(if expanded { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 16.0).color(t.fg_muted));
     }
     // Icons: group rows render NONE (L808); dir folder/folder-open; file fileIconName (L810).
     if n.ty == ch::NodeType::Dir {
@@ -1948,7 +1996,13 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
         let ic: &'static rune::Icon =
             fileicons::by_name().get(tree::file_icon_name(&n.label)).copied().unwrap_or(&fileicons::FT_FILE);
         content = content.child(
-            row().key(format!("commit-icon-{i}")).w(16.0).h(16.0).shrink().center().child(glyph(ic, 16.0).color(t.fg_muted)),
+            row()
+                .key(format!("commit-icon-{i}"))
+                .w(16.0)
+                .h(16.0)
+                .shrink()
+                .center()
+                .child(glyph(ic, 16.0).color(t.fg_muted)),
         );
     }
     // Label: files carry the per-kind VCS colour (KIND_COLOR, L757 + tooltip KIND_LABEL);
@@ -1980,7 +2034,8 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
     // Group trailing count ("1 file" / "N files", L816; list comment rides as detail L822).
     if n.ty == ch::NodeType::Group {
         let cnt = ch::file_count(n.files.len());
-        content = content.child(text(cnt.clone()).key(format!("commit-count-{i}")).font(k.ty.small).color(t.fg_subtle).label(cnt));
+        content = content
+            .child(text(cnt.clone()).key(format!("commit-count-{i}")).font(k.ty.small).color(t.fg_subtle).label(cnt));
     }
     // "partial" badge for partially staged files (L817-821).
     if n.ty == ch::NodeType::File
@@ -1996,7 +2051,9 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
         );
     }
     if let Some(d) = &n.detail {
-        content = content.child(text(d.clone()).key(format!("commit-detail-{i}")).font(k.ty.small).color(t.fg_subtle).label(d.clone()));
+        content = content.child(
+            text(d.clone()).key(format!("commit-detail-{i}")).font(k.ty.small).color(t.fg_subtle).label(d.clone()),
+        );
     }
     let key = n.key.clone();
     let key2 = key.clone();
@@ -2034,11 +2091,21 @@ fn row_aria(n: &ch::ChangeNode, agg: &ch::Aggregate, mode: Mode) -> String {
     if mode == Mode::Local {
         return n.label.clone();
     }
-    let state = if agg.indeterminate { "mixed" } else if agg.checked { "checked" } else { "unchecked" };
+    let state = if agg.indeterminate {
+        "mixed"
+    } else if agg.checked {
+        "checked"
+    } else {
+        "unchecked"
+    };
     format!("{} {state}", n.label)
 }
 
-fn node_aggregate(n: &ch::ChangeNode, checks: &HashMap<String, ch::CheckState>, status: &[FileStatus]) -> ch::Aggregate {
+fn node_aggregate(
+    n: &ch::ChangeNode,
+    checks: &HashMap<String, ch::CheckState>,
+    status: &[FileStatus],
+) -> ch::Aggregate {
     let owned: Vec<FileStatus> = n.files.iter().filter_map(|&i| status.get(i).cloned()).collect();
     ch::aggregate_check(&owned, checks)
 }
@@ -2163,12 +2230,8 @@ pub fn tree_key(s: &mut App, ev: &KeyEvent, mode: Mode, tx: &mut rune::Tx) -> bo
         }
         Key::Function(4) => {
             // F4 = Jump to Source (L685-690).
-            let path = s
-                .commit_panel
-                .lead
-                .clone()
-                .and_then(|k| node_by_key(&s.commit_panel, &k))
-                .and_then(|n| n.path.clone());
+            let path =
+                s.commit_panel.lead.clone().and_then(|k| node_by_key(&s.commit_panel, &k)).and_then(|n| n.path.clone());
             if let Some(p0) = path {
                 open_editor(s, &p0, false, true);
                 return true;
@@ -2270,13 +2333,15 @@ fn commit_bar(s: &App, k: &Kit) -> El {
         });
     // Subject counter (L982-986): ONLY when limitSubject && first line > subjectLimit.
     let first = p.message.text.split('\n').next().unwrap_or("").to_string();
-    let counter = (s.settings.vcs.commit.limit_subject && first.chars().count() > s.settings.vcs.commit.subject_limit as usize).then(|| {
-        text(format!("{}/{}", first.chars().count(), s.settings.vcs.commit.subject_limit))
-            .key("commit-subject-counter")
-            .help("Subject line length")
-            .font(k.ty.small)
-            .color(t.fg_faint)
-    });
+    let counter = (s.settings.vcs.commit.limit_subject
+        && first.chars().count() > s.settings.vcs.commit.subject_limit as usize)
+        .then(|| {
+            text(format!("{}/{}", first.chars().count(), s.settings.vcs.commit.subject_limit))
+                .key("commit-subject-counter")
+                .help("Subject line length")
+                .font(k.ty.small)
+                .color(t.fg_faint)
+        });
     let mut bar = row().key("commit-bar").h(32.0).shrink().gap(4.0).pl(12.0).pr(6.0).items_center();
     bar = bar.child(amend).child(history);
     bar = bar.child(row().key("commit-bar-grow").grow(1.0).min_w(0.0));
@@ -2340,13 +2405,18 @@ fn message_field(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         limit_body: s.settings.vcs.commit.limit_body,
         body_limit: s.settings.vcs.commit.body_limit as usize,
     };
-    let problems: Vec<String> = ch::message_problems(&p.message.text, cfg)
-        .into_iter()
-        .filter(|x| !x.starts_with("Subject line"))
-        .collect();
+    let problems: Vec<String> =
+        ch::message_problems(&p.message.text, cfg).into_iter().filter(|x| !x.starts_with("Subject line")).collect();
     if !problems.is_empty() {
         let joined = problems.join(" \u{b7} ");
-        col = col.child(text(joined.clone()).key("commit-inspections").role("status").font(k.ty.small).color(t.fg_faint).label(joined));
+        col = col.child(
+            text(joined.clone())
+                .key("commit-inspections")
+                .role("status")
+                .font(k.ty.small)
+                .color(t.fg_faint)
+                .label(joined),
+        );
     }
     // Failed before-commit checks (role=alert with the warning glyph, L1027-1047): wired;
     // the shell's check engine produces no problems (W11/W15) so the block stays empty.
@@ -2372,14 +2442,12 @@ fn message_field(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .enumerate()
             .map(|(i, m)| {
                 let label = ch::history_label(m);
-                MenuEntry::item(
-                    MenuItem::new(label.clone())
-                        .key(format!("commit-history-{i}"))
-                        .on_select(move |a: &mut App| {
-                            a.commit_panel.history_menu.close();
-                            apply_history(a, i);
-                        }),
-                )
+                MenuEntry::item(MenuItem::new(label.clone()).key(format!("commit-history-{i}")).on_select(
+                    move |a: &mut App| {
+                        a.commit_panel.history_menu.close();
+                        apply_history(a, i);
+                    },
+                ))
             })
             .collect();
         let (x, y) = p.history_at.unwrap_or((240.0, 620.0));
@@ -2558,12 +2626,24 @@ fn options_popup(s: &App, k: &Kit, layer: &mut Vec<El>) {
         .child(text("Git").key("commit-opt-title-git").font(k.ty.ui_medium).color(t.fg_strong).label("Git"))
         .child(author)
         .child(opt_checkbox("commit-opt-signoff", "Sign-off commit", p.sign_off, opt_signoff, k))
-        .child(text("Commit Checks").key("commit-opt-title-checks").font(k.ty.ui_medium).color(t.fg_strong).label("Commit Checks"))
+        .child(
+            text("Commit Checks")
+                .key("commit-opt-title-checks")
+                .font(k.ty.ui_medium)
+                .color(t.fg_strong)
+                .label("Commit Checks"),
+        )
         .child(opt_checkbox("commit-opt-reformat", "Reformat code", c.reformat, opt_reformat, k))
         .child(opt_checkbox("commit-opt-optimize", "Optimize imports", c.optimize_imports, opt_optimize, k))
         .child(opt_checkbox("commit-opt-cleanup", "Cleanup", c.cleanup, opt_cleanup, k))
         .child(opt_checkbox("commit-opt-hooks", "Run Git hooks", p.run_hooks, opt_hooks, k))
-        .child(text("Advanced Commit Checks").key("commit-opt-title-advanced").font(k.ty.ui_medium).color(t.fg_strong).label("Advanced Commit Checks"))
+        .child(
+            text("Advanced Commit Checks")
+                .key("commit-opt-title-advanced")
+                .font(k.ty.ui_medium)
+                .color(t.fg_strong)
+                .label("Advanced Commit Checks"),
+        )
         .child(opt_checkbox("commit-opt-analyze", "Analyze code", c.analyze_code, opt_analyze, k))
         // "Check TODO" carries the inline Configure link (CommitOptions.tsx:52-58 + 95-107):
         // a button row running action file.settings (the shell's W15 settings stub notes it).
@@ -2586,20 +2666,16 @@ fn options_popup(s: &App, k: &Kit, layer: &mut Vec<El>) {
                         }),
                 ),
         )
-        .child(Button::new("Close").variant(ButtonVariant::Ghost).on_press(opt_close).build(k).key("commit-options-close"));
+        .child(
+            Button::new("Close").variant(ButtonVariant::Ghost).on_press(opt_close).build(k).key("commit-options-close"),
+        );
     // IDEA opens the options WITHOUT focusing the Author field (L130): no autofocus here.
-    layer.push(
-        col()
-            .key("commit-options-anchor")
-            .absolute(x, y)
-            .w_full()
-            .h_full()
-            .child(col_el)
-            .on_press(|a: &mut App, _tx: &mut rune::Tx| {
-                a.commit_panel.options_open = false;
-                a.commit_panel.rev += 1;
-            }),
-    );
+    layer.push(col().key("commit-options-anchor").absolute(x, y).w_full().h_full().child(col_el).on_press(
+        |a: &mut App, _tx: &mut rune::Tx| {
+            a.commit_panel.options_open = false;
+            a.commit_panel.rev += 1;
+        },
+    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -2629,7 +2705,13 @@ fn dialog_card(key: &str, title: &str, children: Vec<El>, k: &Kit, close: fn(&mu
                 .radius(theme::radius_popup())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
-                .child(text(title.to_string()).key(format!("{key}-title")).font(k.ty.ui_medium).color(t.fg_strong).label(title.to_string()))
+                .child(
+                    text(title.to_string())
+                        .key(format!("{key}-title"))
+                        .font(k.ty.ui_medium)
+                        .color(t.fg_strong)
+                        .label(title.to_string()),
+                )
                 .children(children),
         )
         // Click outside the card closes (the reference's backdrop button).
@@ -2707,7 +2789,13 @@ pub fn rollback_card(s: &App, k: &Kit) -> Option<El> {
     let body = ch::rollback_message(selected, total);
     let has_added =
         dlg.files.iter().any(|&i| s.commit_panel.status.get(i).is_some_and(|f| f.staged == Some(ChangeKind::Added)));
-    let mut list = col().key("rollback-files").role("group").label("Files to roll back").gap(2.0).max_h(240.0).scroll(ScrollSpec::default());
+    let mut list = col()
+        .key("rollback-files")
+        .role("group")
+        .label("Files to roll back")
+        .gap(2.0)
+        .max_h(240.0)
+        .scroll(ScrollSpec::default());
     for &i in &dlg.files {
         let Some(f) = s.commit_panel.status.get(i) else { continue };
         let path = ch::fpath(f);
@@ -2749,7 +2837,9 @@ pub fn rollback_card(s: &App, k: &Kit) -> Option<El> {
                             a.commit_panel.rev += 1;
                         }),
                 )
-                .child(text(name.clone()).font(k.ty.ui).color(kind.map_or(t.fg_strong, |x| vcs_color(&t, x))).label(name))
+                .child(
+                    text(name.clone()).font(k.ty.ui).color(kind.map_or(t.fg_strong, |x| vcs_color(&t, x))).label(name),
+                )
                 .child(text(dir.clone()).font(k.ty.small).color(t.fg_subtle).label(dir)),
         );
     }
@@ -2790,11 +2880,7 @@ pub fn rollback_card(s: &App, k: &Kit) -> Option<El> {
     Some(dialog_card(
         "rollback-dialog",
         "Rollback Changes",
-        vec![
-            text(body.clone()).key("rollback-message").font(k.ty.ui).color(t.fg_strong).label(body),
-            list,
-            bottom,
-        ],
+        vec![text(body.clone()).key("rollback-message").font(k.ty.ui).color(t.fg_strong).label(body), list, bottom],
         k,
         rb_close,
     ))
@@ -2811,9 +2897,7 @@ pub fn changelist_card(s: &App, k: &Kit) -> Option<El> {
     // line only renders once a name was typed (`{value.name && error && ...}`).
     let live = ch::validate_list_name(&s.commit_panel.lists, &pr.name.text, pr.id.as_deref());
     let valid = live.is_none();
-    let shown = pr.error.clone().or_else(|| {
-        live.filter(|_| !pr.name.text.trim().is_empty())
-    });
+    let shown = pr.error.clone().or_else(|| live.filter(|_| !pr.name.text.trim().is_empty()));
     let mut children = vec![
         row()
             .key("cl-name-row")
@@ -2860,7 +2944,8 @@ pub fn changelist_card(s: &App, k: &Kit) -> Option<El> {
         opt_checkbox("cl-set-active", "Set active", pr.set_active, cl_toggle_active, k),
     ];
     if let Some(err) = &shown {
-        children.push(text(err.clone()).key("cl-error").role("alert").font(k.ty.small).color(t.danger).label(err.clone()));
+        children
+            .push(text(err.clone()).key("cl-error").role("alert").font(k.ty.small).color(t.danger).label(err.clone()));
     }
     children.push(
         row()
@@ -2868,12 +2953,7 @@ pub fn changelist_card(s: &App, k: &Kit) -> Option<El> {
             .justify_end()
             .child(Button::new("Cancel").variant(ButtonVariant::Ghost).on_press(cl_close).build(k).key("cl-cancel"))
             .child(
-                Button::new("OK")
-                    .variant(ButtonVariant::Submit)
-                    .disabled(!valid)
-                    .on_press(cl_ok)
-                    .build(k)
-                    .key("cl-ok"),
+                Button::new("OK").variant(ButtonVariant::Submit).disabled(!valid).on_press(cl_ok).build(k).key("cl-ok"),
             ),
     );
     Some(dialog_card("changelist-dialog", title, children, k, cl_close))
@@ -2885,7 +2965,8 @@ pub fn move_card(s: &App, k: &Kit) -> Option<El> {
     let d = s.commit_panel.move_dialog.as_ref()?;
     let t = theme::tokens();
     let hint = ch::file_count(d.paths.len());
-    let mut select_row = col().key("move-existing-select").role("listbox").label("Existing changelist").gap(2.0).shrink();
+    let mut select_row =
+        col().key("move-existing-select").role("listbox").label("Existing changelist").gap(2.0).shrink();
     for l in &s.commit_panel.lists.lists {
         let id = l.id.clone();
         let label = if l.id == s.commit_panel.lists.active { format!("{} (active)", l.name) } else { l.name.clone() };
@@ -2939,7 +3020,9 @@ pub fn move_card(s: &App, k: &Kit) -> Option<El> {
                 ),
         );
         if let Some(err) = &d.error {
-            children.push(text(err.clone()).key("move-error").role("alert").font(k.ty.small).color(t.danger).label(err.clone()));
+            children.push(
+                text(err.clone()).key("move-error").role("alert").font(k.ty.small).color(t.danger).label(err.clone()),
+            );
         }
     }
     children.push(
@@ -2990,7 +3073,11 @@ pub fn delete_list_card(s: &App, k: &Kit) -> Option<El> {
 pub fn delete_files_card(s: &App, k: &Kit) -> Option<El> {
     let d = s.commit_panel.delete_files.as_ref()?;
     let t = theme::tokens();
-    let question = if d.names.len() == 1 { format!("Delete '{}'?", d.names[0]) } else { format!("Delete {} items?", d.names.len()) };
+    let question = if d.names.len() == 1 {
+        format!("Delete '{}'?", d.names[0])
+    } else {
+        format!("Delete {} items?", d.names.len())
+    };
     let body = format!("{question} Items are moved to the Trash.");
     Some(dialog_card(
         "delete-files-dialog",
@@ -3104,7 +3191,8 @@ fn preview_pane(s: &App, k: &Kit, key: &str, layer: &mut Vec<El>) -> El {
 /// shelf/stash tabs (bodies arrive with W8 — rows render with labels, NOTE).
 pub fn commit_tabs(s: &App, k: &Kit) -> El {
     let t = theme::tokens();
-    let mut bar = row().key("commit-tabs").role("tablist").label("Commit").h(30.0).shrink().gap(2.0).pl(8.0).items_center();
+    let mut bar =
+        row().key("commit-tabs").role("tablist").label("Commit").h(30.0).shrink().gap(2.0).pl(8.0).items_center();
     for (id, label) in [("changes", "Commit"), ("shelf", "Shelf"), ("stashes", "Stash")] {
         let active = s.commit_panel.tab == id;
         bar = bar.child(
@@ -3119,7 +3207,12 @@ pub fn commit_tabs(s: &App, k: &Kit) -> El {
                 .pl(8.0)
                 .pr(8.0)
                 .center()
-                .child(text(label.to_string()).font(k.ty.small).color(if active { t.fg_strong } else { t.fg_muted }).label(label.to_string()))
+                .child(
+                    text(label.to_string())
+                        .font(k.ty.small)
+                        .color(if active { t.fg_strong } else { t.fg_muted })
+                        .label(label.to_string()),
+                )
                 .hover(t.bg_toolbar_hover)
                 .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                     a.commit_panel.tab = id;
@@ -3156,7 +3249,12 @@ pub fn git_tabs(s: &App, k: &Kit) -> El {
                 .pl(8.0)
                 .pr(8.0)
                 .center()
-                .child(text(label.to_string()).font(k.ty.small).color(if active { t.fg_strong } else { t.fg_muted }).label(label.to_string()))
+                .child(
+                    text(label.to_string())
+                        .font(k.ty.small)
+                        .color(if active { t.fg_strong } else { t.fg_muted })
+                        .label(label.to_string()),
+                )
                 .hover(t.bg_toolbar_hover)
                 .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                     a.commit_panel.git_tab = id;
@@ -3184,13 +3282,7 @@ pub fn git_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
 
 fn placeholder_pane(s: &App, k: &Kit, key: &str, msg: &str) -> El {
     let _ = s;
-    col()
-        .key(format!("{key}-body"))
-        .role("region")
-        .label(msg.to_string())
-        .grow(1.0)
-        .min_h(0.0)
-        .w_full()
-        .pl(8.0)
-        .child(text(msg.to_string()).key(format!("{key}-placeholder")).font(k.ty.ui).color(theme::tokens().fg_muted).pt(12.0))
+    col().key(format!("{key}-body")).role("region").label(msg.to_string()).grow(1.0).min_h(0.0).w_full().pl(8.0).child(
+        text(msg.to_string()).key(format!("{key}-placeholder")).font(k.ty.ui).color(theme::tokens().fg_muted).pt(12.0),
+    )
 }

@@ -455,3 +455,45 @@ pub static REVERT: Icon = Icon {
     view: 16.0,
     body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M5.85363 1.85355C6.04889 1.65829 6.04889 1.34171 5.85363 1.14645C5.65837 0.951184 5.34178 0.951184 5.14652 1.14645L1.64652 4.64645L1.29297 5L1.64652 5.35355L5.14652 8.85355C5.34178 9.04882 5.65837 9.04882 5.85363 8.85355C6.04889 8.65829 6.04889 8.34171 5.85363 8.14645L3.20718 5.5H10.5001C12.4331 5.5 14.0001 7.067 14.0001 9C14.0001 10.933 12.4331 12.5 10.5001 12.5H5.50008C5.22393 12.5 5.00008 12.7239 5.00008 13C5.00008 13.2761 5.22393 13.5 5.50008 13.5H10.5001C12.9854 13.5 15.0001 11.4853 15.0001 9C15.0001 6.51472 12.9854 4.5 10.5001 4.5H3.20718L5.85363 1.85355Z" fill="currentColor"/>"##,
 };
+
+/// `openidea/general/unlocked.svg` — "unlock": the status bar's WRITABLE state glyph
+/// (StatusItems.tsx:387 `Icon name={meta.readOnly ? "lock" : "unlock"}`); path copied from
+/// the reference asset verbatim.
+pub static UNLOCK: Icon = Icon {
+    name: "gr-unlock",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M6 4C6 2.89543 6.89543 2 8 2C9.10457 2 10 2.89543 10 4H11C11 2.34315 9.65685 1 8 1C6.34315 1 5 2.34315 5 4V6C3.89543 6 3 6.89543 3 8V12C3 13.1046 3.89543 14 5 14H11C12.1046 14 13 13.1046 13 12V8C13 6.89543 12.1046 6 11 6H6V4ZM5 7C4.44772 7 4 7.44772 4 8V12C4 12.5523 4.44772 13 5 13H11C11.5523 13 12 12.5523 12 12V8C12 7.44772 11.5523 7 11 7H5ZM8 8.5C7.72386 8.5 7.5 8.72386 7.5 9V11C7.5 11.2761 7.72386 11.5 8 11.5C8.27614 11.5 8.5 11.2761 8.5 11V9C8.5 8.72386 8.27614 8.5 8 8.5Z" fill="currentColor"/>"##,
+};
+
+/// The balloon level icons (Feedback.tsx:135 LEVEL_ICON: info/warning/error/check). The
+/// shape is the reference's own artwork path data; the shell tints it through
+/// `.level-${level}` — var(--info)/--warning/--danger, Feedback.module.css:131-145 — where
+/// the reference bakes the accent colour into the SVG (same visual result, NOTE in coverage).
+/// Geometry: `status/info.svg` — circle r=7 + stem + dot.
+pub static STATUS_INFO: Icon = Icon {
+    name: "gr-status-info",
+    view: 16.0,
+    body: r##"<circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M7 11C7 11.5523 7.44772 12 8 12C8.55228 12 9 11.5523 9 11L9 8.5C9 7.94771 8.55228 7.5 8 7.5C7.44771 7.5 7 7.94772 7 8.5L7 11Z" fill="#fff"/><path d="M8 4C7.44771 4 7 4.44772 7 5C7 5.55228 7.44771 6 8 6C8.55228 6 9 5.55228 9 5C9 4.44772 8.55228 4 8 4Z" fill="#fff"/>"##,
+};
+
+/// Geometry: `status/error.svg` — filled circle r=7 + white exclamation.
+pub static STATUS_ERROR: Icon = Icon {
+    name: "gr-status-error",
+    view: 16.0,
+    body: r##"<circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M9 5C9 4.44772 8.55228 4 8 4C7.44772 4 7 4.44772 7 5V7.5C7 8.05229 7.44772 8.5 8 8.5C8.55229 8.5 9 8.05228 9 7.5L9 5Z" fill="#fff"/><path d="M8 12C8.55228 12 9 11.5523 9 11C9 10.4477 8.55228 10 8 10C7.44772 10 7 10.4477 7 11C7 11.5523 7.44772 12 8 12Z" fill="#fff"/>"##,
+};
+
+/// Geometry: `status/warning.svg` — rounded triangle + white exclamation.
+pub static STATUS_WARNING: Icon = Icon {
+    name: "gr-status-warning",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M1.27603 10.8634L6.3028 1.98903C7.04977 0.670323 8.94893 0.670326 9.69589 1.98903L14.7227 10.8634C15.516 12.2639 14.5047 14 12.8956 14H3.10308C1.494 14 0.482737 12.2639 1.27603 10.8634Z" fill="currentColor"/><path d="M9 5C9 4.44772 8.55228 4 8 4C7.44772 4 7 4.44772 7 5V7.5C7 8.05229 7.44772 8.5 8 8.5C8.55229 8.5 9 8.05228 9 7.5L9 5Z" fill="#fff"/><path d="M8 12C8.55228 12 9 11.5523 9 11C9 10.4477 8.55228 10 8 10C7.44772 10 7 10.4477 7 11C7 11.5523 7.44772 12 8 12Z" fill="#fff"/>"##,
+};
+
+/// Geometry: `run/stop.svg` — the rounded square of the task Cancel control
+/// (StatusBar.tsx:78,84 `IconButton icon="stop"`).
+pub static STOP: Icon = Icon {
+    name: "gr-stop",
+    view: 16.0,
+    body: r##"<rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1"/>"##,
+};

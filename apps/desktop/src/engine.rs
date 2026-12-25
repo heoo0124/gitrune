@@ -81,13 +81,7 @@ impl Engine {
     /// see [`recents_dir_from_env`]).
     pub fn new(config_dir: PathBuf) -> Self {
         let recents = RecentProjects::load(&config_dir);
-        Self {
-            config_dir,
-            recents,
-            repo: None,
-            documents: None,
-            doc_defaults: std::sync::Mutex::new(None),
-        }
+        Self { config_dir, recents, repo: None, documents: None, doc_defaults: std::sync::Mutex::new(None) }
     }
 
     /// The document registry of the current project (commands/doc.rs's host-side `Documents`):
@@ -393,13 +387,22 @@ impl Engine {
         repo.delete_branch(branch, force).map_err(err)
     }
 
-    /// The reference has no bare `vcs_fetch` command: Fetch runs through `vcs_remote` with
-    /// `RemoteOp::Fetch` (commands/vcs.rs). This facade method is that operation, streaming git's
-    /// progress lines to `on_output`. Blocking — call off the UI thread.
-    pub fn vcs_fetch(&self, on_output: &dyn Fn(String)) -> EngineResult<()> {
+    /// W8: deletes a branch AND returns the restore payload (the reference's
+    /// `vcs_delete_branch` returns `DeletedBranch`, branchOps.ts:334 — Restore/View Commits
+    /// / Delete Tracked Branch all read it).
+    pub fn vcs_delete_branch_info(&self, branch: &str) -> EngineResult<ide_vcs::DeletedBranch> {
+        self.vcs_delete_branch_restorable(branch)
+    }
+
+    /// Mirrors `vcs_fetch` with the caller's cancellation token (the reference's `vcs_remote`
+    /// carries a `RequestId` the Cancel action cancels through `cancel_request`, ops.ts:138-143).
+    pub fn vcs_fetch_cancellable(
+        &self,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
         let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
-        let cancel = ide_core::CancellationToken::new();
-        repo.fetch(&cancel, on_output).map_err(err)
+        repo.fetch(cancel, on_output).map_err(err)
     }
 
     /// Update Project / Pull…: `vcs_remote` with `RemoteOp::Pull { rebase }` (the reference's
@@ -410,11 +413,97 @@ impl Engine {
         repo.pull(rebase, &cancel, on_output).map_err(err)
     }
 
+    /// `vcs_remote` with `RemoteOp::Pull { rebase }`, cancellable through `cancel`.
+    pub fn vcs_update_cancellable(
+        &self,
+        rebase: bool,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.pull(rebase, cancel, on_output).map_err(err)
+    }
+
     /// Push…: `vcs_remote` with `RemoteOp::Push`. Blocking — call off the UI thread.
     pub fn vcs_push(&self, on_output: &dyn Fn(String)) -> EngineResult<()> {
         let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
         let cancel = ide_core::CancellationToken::new();
         repo.push(false, false, &cancel, on_output).map_err(err)
+    }
+
+    /// `vcs_remote` with `RemoteOp::Push`, cancellable (the progress balloon's Cancel link).
+    pub fn vcs_push_cancellable(
+        &self,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.push(false, false, cancel, on_output).map_err(err)
+    }
+
+    /// `vcs_remote` with `RemoteOp::DeleteBranch { branch }` (branchOps.ts:444): the balloon's
+    /// "Delete Tracked Branch" action.
+    pub fn vcs_delete_remote_branch(
+        &self,
+        branch: &str,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.delete_remote_branch(branch, cancel, on_output).map_err(err)
+    }
+
+    /// `vcs_remote` with `RemoteOp::DeleteRemoteTag { tag, remote }` (branchOps.ts:424-428).
+    pub fn vcs_delete_remote_tag(
+        &self,
+        tag: &str,
+        remote: &str,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.delete_remote_tag(tag, remote, cancel, on_output).map_err(err)
+    }
+
+    /// `delete_branch_restorable` (vcs.rs): IDEA's Restore needs the tip + upstream + whether
+    /// the branch was unmerged (branchOps.ts:334-347).
+    pub fn vcs_delete_branch_restorable(&self, branch: &str) -> EngineResult<ide_vcs::DeletedBranch> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.delete_branch_restorable(branch).map_err(err)
+    }
+
+    /// `restore_branch` (vcs.rs): the "Restore" action of the deleted-branch balloon.
+    pub fn vcs_restore_branch(&self, deleted: &ide_vcs::DeletedBranch) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.restore_branch(deleted).map_err(err)
+    }
+
+    /// `delete_tag` → the `DeletedTag` the Restore action needs (branchOps.ts:389, 404).
+    pub fn vcs_delete_tag_restorable(&self, name: &str) -> EngineResult<ide_vcs::DeletedTag> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.delete_tag(name).map_err(err)
+    }
+
+    /// `restore_tag` (branchOps.ts:404).
+    pub fn vcs_restore_tag(&self, deleted: &ide_vcs::DeletedTag) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.restore_tag(deleted).map_err(err)
+    }
+
+    /// `vcs_branch_info` for ahead/behind counting in the push/fetch summaries (ops.ts:214-220).
+    pub fn branch_info(&self) -> EngineResult<ide_vcs::BranchInfo> {
+        self.vcs_branch_info()
+    }
+
+    /// `vcs_diff_revisions(HEAD, upstream)`-shaped count for the Update result ("N files
+    /// updated in M commits", ops.ts:318-360): changed files between two revs.
+    pub fn updated_counts(&self, from: &str, to: &str) -> (usize, usize) {
+        let files = self.vcs_diff_revisions(from, to).map(|v| v.len()).unwrap_or(0);
+        let commits = self
+            .vcs_log(&ide_vcs::LogQuery { range: Some(format!("{from}..{to}")), ..ide_vcs::LogQuery::default() })
+            .map(|v| v.len())
+            .unwrap_or(0);
+        (files, commits)
     }
 
     /// Mirrors `remove_recent_project`.
@@ -508,7 +597,12 @@ impl Engine {
 
     /// Mirrors `vcs_line_hunks` (vcs.rs:38 → ops): the file's current-text hunks against HEAD
     /// (or the index). Kept for the gutter/commit-dialog consumers.
-    pub fn vcs_line_hunks(&self, path: &Path, current_text: &str, against_index: bool) -> EngineResult<Vec<ide_vcs::LineHunk>> {
+    pub fn vcs_line_hunks(
+        &self,
+        path: &Path,
+        current_text: &str,
+        against_index: bool,
+    ) -> EngineResult<Vec<ide_vcs::LineHunk>> {
         let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
         repo.line_hunks(path, current_text, against_index, encoding_rs::UTF_8).map_err(err)
     }
@@ -616,7 +710,11 @@ impl Engine {
     /// Mirrors `vcs_create_tag` (vcs.rs:565): tag `name` on `commit`; annotated when `message`
     /// is given.
     pub fn vcs_create_tag(&self, name: &str, commit: &str, message: Option<&str>) -> EngineResult<()> {
-        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.create_tag(name, commit, message, false).map_err(err)
+        self.repo
+            .as_ref()
+            .ok_or_else(|| "no project open".to_string())?
+            .create_tag(name, commit, message, false)
+            .map_err(err)
     }
 
     /// Mirrors `vcs_delete_tag` (vcs.rs:330).
@@ -628,7 +726,8 @@ impl Engine {
     /// reachable commit. (No bare `vcs_rev_parse` command exists — the reference's Go to
     /// Hash/Branch/Tag dialog searches the log itself, historyActions.tsx:255-274; NOTE.)
     pub fn resolve_rev(&self, rev: &str) -> EngineResult<Option<String>> {
-        let query = ide_vcs::LogQuery { branch: Some(rev.to_string()), limit: 1, summary_only: true, ..Default::default() };
+        let query =
+            ide_vcs::LogQuery { branch: Some(rev.to_string()), limit: 1, summary_only: true, ..Default::default() };
         Ok(self.vcs_log(&query).ok().and_then(|v| v.into_iter().next().map(|c| c.id)))
     }
 
@@ -639,14 +738,23 @@ impl Engine {
 
     /// Mirrors `vcs_diff_numstat` (vcs.rs:690): added/removed lines between two revisions,
     /// limited to `paths` (empty = every file) — the details pane's `+A −R` chip.
-    pub fn vcs_diff_numstat(&self, from: &str, to: &str, paths: &[String]) -> EngineResult<Vec<ide_vcs::FileLineStats>> {
+    pub fn vcs_diff_numstat(
+        &self,
+        from: &str,
+        to: &str,
+        paths: &[String],
+    ) -> EngineResult<Vec<ide_vcs::FileLineStats>> {
         self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.diff_numstat(from, to, paths).map_err(err)
     }
 
     /// Mirrors `vcs_revision_children` (vcs.rs:145): one immutable-revision directory (names
     /// ending `/` are directories) — the Browse Repository at Revision tree.
     pub fn vcs_revision_children(&self, revision: &str, directory: &str) -> EngineResult<Vec<String>> {
-        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.revision_children(revision, directory).map_err(err)
+        self.repo
+            .as_ref()
+            .ok_or_else(|| "no project open".to_string())?
+            .revision_children(revision, directory)
+            .map_err(err)
     }
 
     /// Mirrors `vcs_revision_files` (vcs.rs:157): every file of a revision (the Browse dialog's

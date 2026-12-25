@@ -22,6 +22,7 @@ use crate::app::{self, App, UiOps};
 use crate::diff;
 use crate::icons;
 use crate::log::{self, BranchNodeKind, RefKind};
+use crate::notify;
 use crate::theme;
 
 /// GitLog.module.css:48-57: the filter bar is 32px tall.
@@ -53,8 +54,20 @@ pub fn log_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .items_center()
             .justify_center()
             .gap(6.0)
-            .child(text("Version control is not configured").key("log-empty-title").font(k.ty.ui_medium).color(t.fg_strong).label("Version control is not configured"))
-            .child(text("The project is not a Git repository.").key("log-empty-body").font(k.ty.ui).color(t.fg_muted).label("The project is not a Git repository."));
+            .child(
+                text("Version control is not configured")
+                    .key("log-empty-title")
+                    .font(k.ty.ui_medium)
+                    .color(t.fg_strong)
+                    .label("Version control is not configured"),
+            )
+            .child(
+                text("The project is not a Git repository.")
+                    .key("log-empty-body")
+                    .font(k.ty.ui)
+                    .color(t.fg_muted)
+                    .label("The project is not a Git repository."),
+            );
     }
     let mut panes = row().key("log-split").role("region").label("Log").grow(1.0).min_h(0.0).w_full();
     if p.opts.show_branches {
@@ -123,7 +136,13 @@ fn branches_pane(s: &App, k: &Kit) -> El {
                 .w_full(),
         )
         .children(branch_rows(s, k));
-    col().key("log-branches-pane").grow(BRANCH_FRAC).min_w(120.0).h_full().shrink().child(row().key("log-branches-row").grow(1.0).min_h(0.0).child(bar).child(tree))
+    col()
+        .key("log-branches-pane")
+        .grow(BRANCH_FRAC)
+        .min_w(120.0)
+        .h_full()
+        .shrink()
+        .child(row().key("log-branches-row").grow(1.0).min_h(0.0).child(bar).child(tree))
 }
 
 fn tool_button(key: &str, label: &str, icon: &'static rune::Icon, action: &'static str, k: &Kit) -> El {
@@ -147,7 +166,14 @@ fn branch_rows(s: &App, k: &Kit) -> Vec<El> {
     let mut out: Vec<El> = Vec::new();
     let visible = nodes.iter().filter(|n| n.kind != BranchNodeKind::Group);
     if !p.branch_field.text.is_empty() && visible.clone().all(|n| n.kind == BranchNodeKind::Head) {
-        out.push(text("No matching branches").key("log-branch-empty").font(k.ty.small).color(t.fg_muted).pl(8.0).label("No matching branches"));
+        out.push(
+            text("No matching branches")
+                .key("log-branch-empty")
+                .font(k.ty.small)
+                .color(t.fg_muted)
+                .pl(8.0)
+                .label("No matching branches"),
+        );
     }
     for (i, n) in nodes.iter().enumerate() {
         let selected = p.branch_selected.iter().any(|k2| k2 == &n.key);
@@ -206,20 +232,45 @@ fn branch_rows(s: &App, k: &Kit) -> Vec<El> {
                     a.log_panel.branch_menu.open();
                 }
             });
-        el = el
-            .child(crate::app::glyph(glyph_name, 16.0).color(t.fg_muted))
-            .child(text(n.label.clone()).key(format!("log-branch-label-{i}")).font(k.ty.ui).color(if n.current { t.fg_strong } else { t.fg }).truncate().grow(1.0).min_w(0.0).label(n.label.clone()));
+        el = el.child(crate::app::glyph(glyph_name, 16.0).color(t.fg_muted)).child(
+            text(n.label.clone())
+                .key(format!("log-branch-label-{i}"))
+                .font(k.ty.ui)
+                .color(if n.current { t.fg_strong } else { t.fg })
+                .truncate()
+                .grow(1.0)
+                .min_w(0.0)
+                .label(n.label.clone()),
+        );
         // Trailing detail (GitLog.tsx:352-362): current + sync chips when non-zero.
         if n.current || n.ahead > 0 || n.behind > 0 {
             let mut detail = row().key(format!("log-branch-detail-{i}")).gap(3.0).items_center().shrink();
             if n.current {
-                detail = detail.child(text("current").key(format!("log-branch-current-{i}")).font(k.ty.small).color(t.fg_muted).label("current"));
+                detail = detail.child(
+                    text("current")
+                        .key(format!("log-branch-current-{i}"))
+                        .font(k.ty.small)
+                        .color(t.fg_muted)
+                        .label("current"),
+                );
             }
             if n.behind > 0 {
-                detail = detail.child(crate::app::glyph(&icons::ARROW_DOWN, 12.0).color(t.fg_muted)).child(text(n.behind.to_string()).key(format!("log-branch-behind-{i}")).font(k.ty.small).color(t.fg_muted).label("behind"));
+                detail = detail.child(crate::app::glyph(&icons::ARROW_DOWN, 12.0).color(t.fg_muted)).child(
+                    text(n.behind.to_string())
+                        .key(format!("log-branch-behind-{i}"))
+                        .font(k.ty.small)
+                        .color(t.fg_muted)
+                        .label("behind"),
+                );
             }
             if n.ahead > 0 {
-                detail = detail.child(crate::app::glyph(&icons::ARROW_UP, 12.0).color(t.fg_muted)).child(text(n.ahead.to_string()).key(format!("log-branch-ahead-{i}")).font(k.ty.small).color(t.fg_muted).label("ahead"));
+                detail = detail.child(crate::app::glyph(&icons::ARROW_UP, 12.0).color(t.fg_muted)).child(
+                    text(n.ahead.to_string())
+                        .key(format!("log-branch-ahead-{i}"))
+                        .font(k.ty.small)
+                        .color(t.fg_muted)
+                        .label("ahead"),
+                );
             }
             el = el.child(detail);
         }
@@ -268,7 +319,13 @@ fn filter_bar(s: &App, k: &Kit) -> El {
         .pl(6.0)
         .pr(8.0);
     if !p.opts.show_branches {
-        bar = bar.child(tool_button("log-tool-show-branches", "Show Branches", &icons::ARROW_RIGHT, "vcs.log.showBranches", k));
+        bar = bar.child(tool_button(
+            "log-tool-show-branches",
+            "Show Branches",
+            &icons::ARROW_RIGHT,
+            "vcs.log.showBranches",
+            k,
+        ));
     }
     // Text field + embedded Regex / Match Case toggles (GitLog.tsx:918-940).
     let field = row()
@@ -295,12 +352,26 @@ fn filter_bar(s: &App, k: &Kit) -> El {
                 .min_w(0.0),
         )
         .child(filter_toggle(k, "log-toggle-regex", "Regex", &icons::MINUS, p.filters.regex, "vcs.log.filter.regex"))
-        .child(filter_toggle(k, "log-toggle-case", "Match Case", &icons::EDIT, p.filters.match_case, "vcs.log.filter.matchCase"));
+        .child(filter_toggle(
+            k,
+            "log-toggle-case",
+            "Match Case",
+            &icons::EDIT,
+            p.filters.match_case,
+            "vcs.log.filter.matchCase",
+        ));
     bar = bar.child(field);
     bar = bar
         .child(chip(s, k, "branch", "Branch", branch_value(p), "log-chip-branch"))
         .child(chip(s, k, "user", "User", p.filters.authors.join(", "), "log-chip-user"))
-        .child(chip(s, k, "date", "Date", p.filters.date.as_ref().map(|d| d.label.clone()).unwrap_or_default(), "log-chip-date"))
+        .child(chip(
+            s,
+            k,
+            "date",
+            "Date",
+            p.filters.date.as_ref().map(|d| d.label.clone()).unwrap_or_default(),
+            "log-chip-date",
+        ))
         .child(chip(s, k, "paths", "Paths", paths_value(p), "log-chip-paths"));
     bar = bar.child(col().key("log-filters-grow").grow(1.0).min_w(0.0).h(1.0).shrink());
     bar = bar
@@ -362,8 +433,24 @@ fn chip(_s: &App, k: &Kit, which: &'static str, label: &str, value: String, key:
         });
     if set {
         el = el
-            .child(text(format!("{label}:")).key(format!("{key}-label")).font(k.ty.ui).color(t.fg).truncate().max_w(220.0).label(a11y.clone()))
-            .child(text(value.clone()).key(format!("{key}-value")).font(k.ty.ui_medium).color(t.fg_strong).truncate().max_w(220.0).label(value))
+            .child(
+                text(format!("{label}:"))
+                    .key(format!("{key}-label"))
+                    .font(k.ty.ui)
+                    .color(t.fg)
+                    .truncate()
+                    .max_w(220.0)
+                    .label(a11y.clone()),
+            )
+            .child(
+                text(value.clone())
+                    .key(format!("{key}-value"))
+                    .font(k.ty.ui_medium)
+                    .color(t.fg_strong)
+                    .truncate()
+                    .max_w(220.0)
+                    .label(value),
+            )
             .child(
                 IconButton::new(&icons::CLOSE)
                     .variant(IconButtonVariant::Ghost)
@@ -388,18 +475,16 @@ fn chip(_s: &App, k: &Kit, which: &'static str, label: &str, value: String, key:
             );
     } else {
         el = el
-            .child(text(label.to_string()).key(format!("{key}-label")).font(k.ty.ui).color(t.fg).label(label.to_string()))
+            .child(
+                text(label.to_string()).key(format!("{key}-label")).font(k.ty.ui).color(t.fg).label(label.to_string()),
+            )
             .child(crate::app::glyph(&icons::CHEVRON_DOWN, 12.0).color(t.fg_muted));
     }
     el
 }
 
 fn branch_value(p: &log::Panel) -> String {
-    if let Some(r) = &p.filters.range {
-        r.clone()
-    } else {
-        p.filters.branches.join(", ")
-    }
+    if let Some(r) = &p.filters.range { r.clone() } else { p.filters.branches.join(", ") }
 }
 
 fn paths_value(p: &log::Panel) -> String {
@@ -435,8 +520,15 @@ fn commits_pane(s: &App, k: &Kit) -> El {
         .scroll(rune::ScrollSpec::default())
         .on_key(move |a: &mut App, ev: &KeyEvent, _tx| log_key(a, ev));
     if p.commits.is_empty() {
-        let msg = if p.loading { "Loading…" } else if p.head_commit.is_some() || !p.commits.is_empty() { "No commits match the filters" } else { "No commits yet" };
-        list = list.child(text(msg).key("log-empty").font(k.ty.ui).color(t.fg_muted).pt(12.0).pl(8.0).label(msg.to_string()));
+        let msg = if p.loading {
+            "Loading…"
+        } else if p.head_commit.is_some() || !p.commits.is_empty() {
+            "No commits match the filters"
+        } else {
+            "No commits yet"
+        };
+        list = list
+            .child(text(msg).key("log-empty").font(k.ty.ui).color(t.fg_muted).pt(12.0).pl(8.0).label(msg.to_string()));
     }
     for (i, c) in p.commits.iter().enumerate() {
         let g = p.graph.get(i);
@@ -501,13 +593,23 @@ fn commits_pane(s: &App, k: &Kit) -> El {
         let graph = match g {
             Some(g) => {
                 let sh: Shape = log::paint_row_shape(g, is_head, None, &palette);
-                row().key(format!("log-graph-{i}")).role("img").label("Commit graph").w((g.width.max(1) as f32) * log::LANE + 4.0).shrink().h(log::ROW).shape(sh)
+                row()
+                    .key(format!("log-graph-{i}"))
+                    .role("img")
+                    .label("Commit graph")
+                    .w((g.width.max(1) as f32) * log::LANE + 4.0)
+                    .shrink()
+                    .h(log::ROW)
+                    .shape(sh)
             }
-            None => row().key(format!("log-graph-{i}")).role("img").label("Commit graph").w(log::LANE).shrink().h(log::ROW),
+            None => {
+                row().key(format!("log-graph-{i}")).role("img").label("Commit graph").w(log::LANE).shrink().h(log::ROW)
+            }
         };
         row_el = row_el.child(graph);
         if bookmarked {
-            row_el = row_el.child(crate::app::glyph(&icons::CHANGELIST, 12.0).key(format!("log-bookmark-{i}")).color(t.fg_muted));
+            row_el = row_el
+                .child(crate::app::glyph(&icons::CHANGELIST, 12.0).key(format!("log-bookmark-{i}")).color(t.fg_muted));
         }
         let badges = log::ref_labels(&c.refs, p.opts.compact_refs, p.opts.tag_names, &remote_names);
         if p.opts.refs_on_left {
@@ -568,9 +670,14 @@ fn commits_pane(s: &App, k: &Kit) -> El {
     }
     if p.loading {
         list = list.child(
-            row().key("log-loading-row").gap(6.0).items_center().pl(8.0).h(log::ROW).shrink().child(
-                text("Loading…").key("log-loading").font(k.ty.small).color(t.fg_subtle).label("Loading…"),
-            ),
+            row()
+                .key("log-loading-row")
+                .gap(6.0)
+                .items_center()
+                .pl(8.0)
+                .h(log::ROW)
+                .shrink()
+                .child(text("Loading…").key("log-loading").font(k.ty.small).color(t.fg_subtle).label("Loading…")),
         );
     }
     if p.commits.iter().any(|c| c.log_position.unwrap_or(0) > 0) {
@@ -586,7 +693,9 @@ fn commits_pane(s: &App, k: &Kit) -> El {
         );
     }
     if let Some(e) = &p.error {
-        list = list.child(text(e.clone()).key("log-error").role("alert").font(k.ty.small).color(t.danger).pl(8.0).label(e.clone()));
+        list = list.child(
+            text(e.clone()).key("log-error").role("alert").font(k.ty.small).color(t.danger).pl(8.0).label(e.clone()),
+        );
     }
     col().key("log-commits-pane").grow(COMMIT_FRAC).min_w(25.0).h_full().shrink().child(filter_bar(s, k)).child(list)
 }
@@ -612,7 +721,11 @@ fn refs_el(badges: &[log::RefLabel], i: usize, k: &Kit) -> El {
                 .items_center()
                 .shrink()
                 .child(row().key(format!("log-ref-{i}-{j}-glyph")).w(11.0).h(11.0).shrink().radius(2.0).fill(color))
-                .child(if b.text.is_empty() { row().key(format!("log-ref-{i}-{j}-noname")).w(0.0).h(0.0).shrink() } else { text(b.text.clone()).font(k.ty.small).color(t.fg).truncate().label(b.text.clone()) }),
+                .child(if b.text.is_empty() {
+                    row().key(format!("log-ref-{i}-{j}-noname")).w(0.0).h(0.0).shrink()
+                } else {
+                    text(b.text.clone()).font(k.ty.small).color(t.fg).truncate().label(b.text.clone())
+                }),
         );
     }
     out
@@ -702,40 +815,77 @@ fn details_pane(s: &App, k: &Kit) -> El {
             .shrink()
             .items_center()
             .justify_center()
-            .child(text("Select a commit to view changes").key("log-details-empty").font(k.ty.ui).color(t.fg_muted).label("Select a commit to view changes"));
+            .child(
+                text("Select a commit to view changes")
+                    .key("log-details-empty")
+                    .font(k.ty.ui)
+                    .color(t.fg_muted)
+                    .label("Select a commit to view changes"),
+            );
     };
     let Some(commit) = p.commits.iter().find(|c| c.id == id).cloned() else {
         return col().key("log-details").grow(DETAIL_FRAC).min_w(15.0).h_full().shrink();
     };
-    let files: Vec<ide_vcs::ChangedFile> = p.files.as_ref().filter(|(fid, _)| *fid == id).map(|(_, f)| f.clone()).unwrap_or_default();
+    let files: Vec<ide_vcs::ChangedFile> =
+        p.files.as_ref().filter(|(fid, _)| *fid == id).map(|(_, f)| f.clone()).unwrap_or_default();
     let rows = log::file_rows(&files, &p.file_stats, p.opts.group_by_directory);
-    let mut files_col = col().key("log-files").role("tree").label("Changed files").grow(0.6).min_h(60.0).w_full().shrink().scroll(rune::ScrollSpec::default());
-    let count_label = format!("{}{}", log::file_count(files.len()), if p.selected.len() > 1 { format!(" in {} commits", p.selected.len()) } else { String::new() });
-    let mut head = row().key("log-files-toolbar").role("toolbar").label("Changed files").w_full().h(BAR_H).shrink().items_center().gap(4.0).pl(4.0).child(
-        IconButton::new(&icons::DIFF)
-            .variant(IconButtonVariant::Ghost)
-            .control_size(rune_kit::ControlSize::Small)
-            .label("Show Diff")
-            .help("Show Diff")
-            .on_press(|a: &mut App, tx: &mut rune::Tx| {
-                let id = a.log_panel.lead.clone();
-                let f = a.log_panel.file_sel.clone();
-                open_file_diff(a, tx, id.as_deref(), f.as_deref(), false);
-            })
-            .build(k)
-            .key("log-files-show-diff"),
-    ).child(
-        IconButton::new(&icons::REVERT)
-            .variant(IconButtonVariant::Ghost)
-            .control_size(rune_kit::ControlSize::Small)
-            .label("Revert Selected Changes")
-            .help("Revert Selected Changes")
-            .on_press(|a: &mut App, _tx: &mut rune::Tx| a.toast = Some("Revert Selected Changes: engine wiring lands with W8 (NOTE)".into()))
-            .build(k)
-            .key("log-files-revert"),
-    ).child(
-        text(if files.is_empty() || p.loading { String::new() } else { count_label.clone() }).key("log-files-count").font(k.ty.small).color(t.fg_muted).label(count_label.clone()),
+    let mut files_col = col()
+        .key("log-files")
+        .role("tree")
+        .label("Changed files")
+        .grow(0.6)
+        .min_h(60.0)
+        .w_full()
+        .shrink()
+        .scroll(rune::ScrollSpec::default());
+    let count_label = format!(
+        "{}{}",
+        log::file_count(files.len()),
+        if p.selected.len() > 1 { format!(" in {} commits", p.selected.len()) } else { String::new() }
     );
+    let mut head = row()
+        .key("log-files-toolbar")
+        .role("toolbar")
+        .label("Changed files")
+        .w_full()
+        .h(BAR_H)
+        .shrink()
+        .items_center()
+        .gap(4.0)
+        .pl(4.0)
+        .child(
+            IconButton::new(&icons::DIFF)
+                .variant(IconButtonVariant::Ghost)
+                .control_size(rune_kit::ControlSize::Small)
+                .label("Show Diff")
+                .help("Show Diff")
+                .on_press(|a: &mut App, tx: &mut rune::Tx| {
+                    let id = a.log_panel.lead.clone();
+                    let f = a.log_panel.file_sel.clone();
+                    open_file_diff(a, tx, id.as_deref(), f.as_deref(), false);
+                })
+                .build(k)
+                .key("log-files-show-diff"),
+        )
+        .child(
+            IconButton::new(&icons::REVERT)
+                .variant(IconButtonVariant::Ghost)
+                .control_size(rune_kit::ControlSize::Small)
+                .label("Revert Selected Changes")
+                .help("Revert Selected Changes")
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| {
+                    app::show_status_info(a, "Revert Selected Changes: engine wiring lands with W17 (NOTE)")
+                })
+                .build(k)
+                .key("log-files-revert"),
+        )
+        .child(
+            text(if files.is_empty() || p.loading { String::new() } else { count_label.clone() })
+                .key("log-files-count")
+                .font(k.ty.small)
+                .color(t.fg_muted)
+                .label(count_label.clone()),
+        );
     if !files.is_empty() && !p.file_stats.is_empty() {
         let added: u32 = p.file_stats.iter().map(|s2| s2.added).sum();
         let removed: u32 = p.file_stats.iter().map(|s2| s2.removed).sum();
@@ -747,8 +897,20 @@ fn details_pane(s: &App, k: &Kit) -> El {
                 .min_w(0.0)
                 .justify_end()
                 .shrink()
-                .child(text(format!("+{added}")).key("log-files-added").font(k.ty.mono).color(t.vcs_added).label(format!("{added} lines added")))
-                .child(text(format!("\u{2212}{removed}")).key("log-files-removed").font(k.ty.mono).color(t.vcs_deleted).label(format!("{removed} lines deleted"))),
+                .child(
+                    text(format!("+{added}"))
+                        .key("log-files-added")
+                        .font(k.ty.mono)
+                        .color(t.vcs_added)
+                        .label(format!("{added} lines added")),
+                )
+                .child(
+                    text(format!("\u{2212}{removed}"))
+                        .key("log-files-removed")
+                        .font(k.ty.mono)
+                        .color(t.vcs_deleted)
+                        .label(format!("{removed} lines deleted")),
+                ),
         );
     }
     files_col = files_col.child(head);
@@ -807,9 +969,24 @@ fn details_pane(s: &App, k: &Kit) -> El {
                 }
             })
             .child(crate::app::glyph(if r.dir { &icons::FOLDER } else { &icons::EDIT }, 16.0).color(t.fg_muted))
-            .child(text(r.label.clone()).key(format!("log-file-{i}-label")).font(k.ty.ui).color(color).truncate().grow(1.0).min_w(0.0).help(if r.dir { r.key.clone() } else { rename_tip(r) }).label(r.label.clone()));
+            .child(
+                text(r.label.clone())
+                    .key(format!("log-file-{i}-label"))
+                    .font(k.ty.ui)
+                    .color(color)
+                    .truncate()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .help(if r.dir { r.key.clone() } else { rename_tip(r) })
+                    .label(r.label.clone()),
+            );
         if let Some(old) = &r.old_path {
-            el = el.child(text(format!("renamed from {}", old.rsplit('/').next().unwrap_or(old))).font(k.ty.small).color(t.fg_muted).label("renamed"));
+            el = el.child(
+                text(format!("renamed from {}", old.rsplit('/').next().unwrap_or(old)))
+                    .font(k.ty.small)
+                    .color(t.fg_muted)
+                    .label("renamed"),
+            );
         }
         if !r.dir && (r.added > 0 || r.removed > 0) {
             el = el.child(
@@ -817,14 +994,31 @@ fn details_pane(s: &App, k: &Kit) -> El {
                     .key(format!("log-file-{i}-stats"))
                     .gap(4.0)
                     .shrink()
-                    .child(text(format!("+{}", r.added)).font(k.ty.small).color(t.vcs_added).label(format!("{} lines added", r.added)))
-                    .child(text(format!("\u{2212}{}", r.removed)).font(k.ty.small).color(t.vcs_deleted).label(format!("{} lines deleted", r.removed))),
+                    .child(
+                        text(format!("+{}", r.added))
+                            .font(k.ty.small)
+                            .color(t.vcs_added)
+                            .label(format!("{} lines added", r.added)),
+                    )
+                    .child(
+                        text(format!("\u{2212}{}", r.removed))
+                            .font(k.ty.small)
+                            .color(t.vcs_deleted)
+                            .label(format!("{} lines deleted", r.removed)),
+                    ),
             );
         }
         files_col = files_col.child(el);
     }
     if files.is_empty() && !p.loading {
-        files_col = files_col.child(text("Select a file to preview its changes").key("log-files-hint").font(k.ty.small).color(t.fg_muted).pl(8.0).label("Select a file to preview its changes"));
+        files_col = files_col.child(
+            text("Select a file to preview its changes")
+                .key("log-files-hint")
+                .font(k.ty.small)
+                .color(t.fg_muted)
+                .pl(8.0)
+                .label("Select a file to preview its changes"),
+        );
     }
     // Message block (GitLog.tsx:2762-2812).
     let details = p.details.as_ref().filter(|(did, _)| *did == id).map(|(_, d)| d.clone());
@@ -848,7 +1042,13 @@ fn details_pane(s: &App, k: &Kit) -> El {
         .pb(10.0)
         .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
         .scroll(rune::ScrollSpec::default());
-    msg = msg.child(text(subject.clone()).key("log-msg-subject").font(rune::TextStyle { weight: 700.0, ..k.ty.ui }).color(t.fg_strong).label(subject.clone()));
+    msg = msg.child(
+        text(subject.clone())
+            .key("log-msg-subject")
+            .font(rune::TextStyle { weight: 700.0, ..k.ty.ui })
+            .color(t.fg_strong)
+            .label(subject.clone()),
+    );
     if !body.is_empty() {
         msg = msg.child(text(body.clone()).key("log-msg-body").font(k.ty.ui).color(t.fg).label(body));
     }
@@ -864,21 +1064,37 @@ fn details_pane(s: &App, k: &Kit) -> El {
                 .help("Copy revision number")
                 .on_press(move |a: &mut App, tx: &mut rune::Tx| {
                     tx.copy_text(&id_full);
-                    a.toast = Some("Copied the revision number".into());
+                    // clipboard-only in the reference (historyActions.tsx:283): hint channel.
+                    app::show_status_info(a, "Copied the revision number");
                 })
                 .build(k)
                 .key("log-msg-hash"),
         )
-        .child(text(format!("{} <{}>", commit.author, commit.email)).font(k.ty.ui).color(t.fg).label(format!("{} {}", commit.author, commit.email)))
+        .child(
+            text(format!("{} <{}>", commit.author, commit.email))
+                .font(k.ty.ui)
+                .color(t.fg)
+                .label(format!("{} {}", commit.author, commit.email)),
+        )
         .child(text(format!("on {}", local_string(commit.time_ms))).font(k.ty.ui).color(t.fg).label("on"));
     msg = msg.child(meta);
     if log::shows_committer(&commit) {
-        let s2 = format!("Committed by {} <{}> {}", commit.committer, commit.committer_email, local_string(commit.commit_time_ms));
+        let s2 = format!(
+            "Committed by {} <{}> {}",
+            commit.committer,
+            commit.committer_email,
+            local_string(commit.commit_time_ms)
+        );
         msg = msg.child(text(s2.clone()).key("log-msg-committer").font(k.ty.ui).color(t.fg_muted).label(s2));
     }
     if !commit.parents.is_empty() {
         let label = if commit.parents.len() > 1 { "Merge of" } else { "Parent" };
-        let mut pr = row().key("log-msg-parents").gap(4.0).items_center().shrink().child(text(format!("{label}:")).font(k.ty.ui).color(t.fg_muted).label(label));
+        let mut pr = row()
+            .key("log-msg-parents")
+            .gap(4.0)
+            .items_center()
+            .shrink()
+            .child(text(format!("{label}:")).font(k.ty.ui).color(t.fg_muted).label(label));
         for (j, par) in commit.parents.iter().enumerate() {
             let short: String = par.chars().take(8).collect();
             let full = par.clone();
@@ -902,19 +1118,43 @@ fn details_pane(s: &App, k: &Kit) -> El {
         msg = msg.child(pr);
     }
     if let Some(d) = &details {
-        let bl = if d.containing_branches.is_empty() { "Containing branches: None".to_string() } else { format!("Containing branches: {}", d.containing_branches.join(", ")) };
+        let bl = if d.containing_branches.is_empty() {
+            "Containing branches: None".to_string()
+        } else {
+            format!("Containing branches: {}", d.containing_branches.join(", "))
+        };
         msg = msg.child(text(bl.clone()).key("log-msg-branches").font(k.ty.ui).color(t.fg_muted).label(bl));
-        let sig = format!("Signature: {}{}", log::signature_label(&d.signature), if d.signer.is_empty() { String::new() } else { format!(" · {}", d.signer) });
+        let sig = format!(
+            "Signature: {}{}",
+            log::signature_label(&d.signature),
+            if d.signer.is_empty() { String::new() } else { format!(" · {}", d.signer) }
+        );
         msg = msg.child(
             text(sig.clone())
                 .key("log-msg-signature")
                 .font(k.ty.ui)
                 .color(t.fg_muted)
-                .help([d.signer.clone(), d.key.clone(), d.fingerprint.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n"))
+                .help(
+                    [d.signer.clone(), d.key.clone(), d.fingerprint.clone()]
+                        .into_iter()
+                        .filter(|s| !s.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                )
                 .label(sig),
         );
     }
-    let mut out = col().key("log-details").role("region").label("Details").grow(DETAIL_FRAC).min_w(15.0).h_full().shrink().child(files_col).child(col().key("log-details-split").h(4.0).w_full().shrink()).child(msg);
+    let mut out = col()
+        .key("log-details")
+        .role("region")
+        .label("Details")
+        .grow(DETAIL_FRAC)
+        .min_w(15.0)
+        .h_full()
+        .shrink()
+        .child(files_col)
+        .child(col().key("log-details-split").h(4.0).w_full().shrink())
+        .child(msg);
     if !commit.refs.is_empty() {
         let remote: HashSet<String> = p.branches.iter().filter(|b| b.remote).map(|b| b.name.clone()).collect();
         let badges = log::ref_labels(&commit.refs, false, true, &remote);
@@ -932,11 +1172,7 @@ fn rename_tip(r: &log::FileRow) -> String {
 }
 
 fn file_a11y(r: &log::FileRow) -> String {
-    if r.dir {
-        format!("{} folder", r.label)
-    } else {
-        format!("{} {}", kind_word(r.kind), r.key)
-    }
+    if r.dir { format!("{} folder", r.label) } else { format!("{} {}", kind_word(r.kind), r.key) }
 }
 
 fn kind_word(k: Option<ide_vcs::ChangeKind>) -> &'static str {
@@ -978,15 +1214,23 @@ fn civil(ms: f64) -> (i64, u32, u32) {
 /// `commitFileDiffData` (diffInput.ts:162-182): added/root → empty left
 /// "(does not exist)"; deleted → empty right "(deleted)"; renames diff
 /// `oldPath@parent` and the title keeps `f (parent8 ↔ short8)`.
-pub fn open_file_diff(s: &mut App, tx: &mut dyn UiOps, commit_id: Option<&str>, file_key: Option<&str>, activate: bool) {
+pub fn open_file_diff(
+    s: &mut App,
+    tx: &mut dyn UiOps,
+    commit_id: Option<&str>,
+    file_key: Option<&str>,
+    activate: bool,
+) {
     let _ = tx;
     let (Some(id), Some(key)) = (commit_id, file_key) else {
-        s.toast = Some("Select a changed file first".into());
+        // actions.tsx:344 verbatim (group vcs, info).
+        app::push_notification(s, notify::Request::vcs(notify::Level::Info, "Select a changed file to show its diff"));
         return;
     };
     let Some(commit) = s.log_panel.commits.iter().find(|c| c.id == id).cloned() else { return };
     let Some(f) = s.log_panel.files.as_ref().and_then(|(_, fs)| fs.iter().find(|f| f.path == key).cloned()) else {
-        s.toast = Some("The file list has not loaded yet".into());
+        // Shell-only timing arm: transient hint (deviation D-6).
+        app::show_status_info(s, "The file list has not loaded yet");
         return;
     };
     let root = s.root_path.clone();
@@ -1007,7 +1251,12 @@ pub fn open_file_diff(s: &mut App, tx: &mut dyn UiOps, commit_id: Option<&str>, 
     } else {
         diff::DiffSide::Rev { rev: commit.id.clone(), path: None, label: Some(commit.short_id.clone()) }
     };
-    let chain: Vec<String> = s.log_panel.files.as_ref().map(|(_, fs)| fs.iter().map(|x| format!("{root}/{}", x.path).replace('\\', "/")).collect()).unwrap_or_default();
+    let chain: Vec<String> = s
+        .log_panel
+        .files
+        .as_ref()
+        .map(|(_, fs)| fs.iter().map(|x| format!("{root}/{}", x.path).replace('\\', "/")).collect())
+        .unwrap_or_default();
     let data = diff::DiffData {
         path: path.replace('\\', "/"),
         left,
@@ -1033,7 +1282,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
         let (x, y) = p.menu_at.unwrap_or((400.0, 200.0));
         let entries = commit_menu_entries(s);
         app::push_entries(
-            Menu::new("log-commit-menu").label("Commits").open_state(&p.commit_menu, |a: &mut App| &mut a.log_panel.commit_menu).at(x, y).placement(Placement::BottomStart).min_width(300.0),
+            Menu::new("log-commit-menu")
+                .label("Commits")
+                .open_state(&p.commit_menu, |a: &mut App| &mut a.log_panel.commit_menu)
+                .at(x, y)
+                .placement(Placement::BottomStart)
+                .min_width(300.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1043,7 +1297,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
         let row_key = p.branch_menu_row.clone().unwrap_or_default();
         let entries = branch_menu_entries(s, &row_key);
         app::push_entries(
-            Menu::new("log-branch-menu").label("Branch actions").open_state(&p.branch_menu, |a: &mut App| &mut a.log_panel.branch_menu).at(x, y).placement(Placement::BottomStart).min_width(280.0),
+            Menu::new("log-branch-menu")
+                .label("Branch actions")
+                .open_state(&p.branch_menu, |a: &mut App| &mut a.log_panel.branch_menu)
+                .at(x, y)
+                .placement(Placement::BottomStart)
+                .min_width(280.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1052,7 +1311,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
         let (x, y) = p.menu_at.unwrap_or((600.0, 300.0));
         let entries = file_menu_entries(s);
         app::push_entries(
-            Menu::new("log-file-menu").label("Changed file").open_state(&p.file_menu, |a: &mut App| &mut a.log_panel.file_menu).at(x, y).placement(Placement::BottomStart).min_width(260.0),
+            Menu::new("log-file-menu")
+                .label("Changed file")
+                .open_state(&p.file_menu, |a: &mut App| &mut a.log_panel.file_menu)
+                .at(x, y)
+                .placement(Placement::BottomStart)
+                .min_width(260.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1060,7 +1324,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.graph_menu.is_open() {
         let entries = graph_menu_entries(s);
         app::push_entries(
-            Menu::new("log-graph-menu").label("Graph Options").open_state(&p.graph_menu, |a: &mut App| &mut a.log_panel.graph_menu).at(700.0, 90.0).placement(Placement::BottomStart).min_width(260.0),
+            Menu::new("log-graph-menu")
+                .label("Graph Options")
+                .open_state(&p.graph_menu, |a: &mut App| &mut a.log_panel.graph_menu)
+                .at(700.0, 90.0)
+                .placement(Placement::BottomStart)
+                .min_width(260.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1068,7 +1337,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.view_menu.is_open() {
         let entries = view_menu_entries(s);
         app::push_entries(
-            Menu::new("log-view-menu").label("View Options").open_state(&p.view_menu, |a: &mut App| &mut a.log_panel.view_menu).at(740.0, 90.0).placement(Placement::BottomStart).min_width(280.0),
+            Menu::new("log-view-menu")
+                .label("View Options")
+                .open_state(&p.view_menu, |a: &mut App| &mut a.log_panel.view_menu)
+                .at(740.0, 90.0)
+                .placement(Placement::BottomStart)
+                .min_width(280.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1076,7 +1350,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.bookmark_menu.is_open() {
         let entries = bookmark_menu_entries(s);
         app::push_entries(
-            Menu::new("log-bookmark-menu").label("Bookmarked Commits").open_state(&p.bookmark_menu, |a: &mut App| &mut a.log_panel.bookmark_menu).at(700.0, 120.0).placement(Placement::BottomStart).min_width(260.0),
+            Menu::new("log-bookmark-menu")
+                .label("Bookmarked Commits")
+                .open_state(&p.bookmark_menu, |a: &mut App| &mut a.log_panel.bookmark_menu)
+                .at(700.0, 120.0)
+                .placement(Placement::BottomStart)
+                .min_width(260.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1084,7 +1363,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.user_menu.is_open() {
         let entries = user_menu_entries(s);
         app::push_entries(
-            Menu::new("log-user-menu").label("Filter by User").open_state(&p.user_menu, |a: &mut App| &mut a.log_panel.user_menu).at(320.0, 90.0).placement(Placement::BottomStart).min_width(260.0),
+            Menu::new("log-user-menu")
+                .label("Filter by User")
+                .open_state(&p.user_menu, |a: &mut App| &mut a.log_panel.user_menu)
+                .at(320.0, 90.0)
+                .placement(Placement::BottomStart)
+                .min_width(260.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1092,7 +1376,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.date_menu.is_open() {
         let entries = date_menu_entries(s);
         app::push_entries(
-            Menu::new("log-date-menu").label("Filter by Date").open_state(&p.date_menu, |a: &mut App| &mut a.log_panel.date_menu).at(400.0, 90.0).placement(Placement::BottomStart).min_width(220.0),
+            Menu::new("log-date-menu")
+                .label("Filter by Date")
+                .open_state(&p.date_menu, |a: &mut App| &mut a.log_panel.date_menu)
+                .at(400.0, 90.0)
+                .placement(Placement::BottomStart)
+                .min_width(220.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1100,7 +1389,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.paths_menu.is_open() {
         let entries = paths_menu_entries(s);
         app::push_entries(
-            Menu::new("log-paths-menu").label("Filter by Paths").open_state(&p.paths_menu, |a: &mut App| &mut a.log_panel.paths_menu).at(470.0, 90.0).placement(Placement::BottomStart).min_width(260.0),
+            Menu::new("log-paths-menu")
+                .label("Filter by Paths")
+                .open_state(&p.paths_menu, |a: &mut App| &mut a.log_panel.paths_menu)
+                .at(470.0, 90.0)
+                .placement(Placement::BottomStart)
+                .min_width(260.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1108,7 +1402,12 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.recent_menu.is_open() {
         let entries = recent_menu_entries(s);
         app::push_entries(
-            Menu::new("log-recent-menu").label("Recent Filters").open_state(&p.recent_menu, |a: &mut App| &mut a.log_panel.recent_menu).at(640.0, 120.0).placement(Placement::BottomStart).min_width(260.0),
+            Menu::new("log-recent-menu")
+                .label("Recent Filters")
+                .open_state(&p.recent_menu, |a: &mut App| &mut a.log_panel.recent_menu)
+                .at(640.0, 120.0)
+                .placement(Placement::BottomStart)
+                .min_width(260.0),
             entries,
         )
         .build_overlay(k, layer);
@@ -1196,13 +1495,23 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             true
         }
         "vcs.log.copyRevision" => {
-            let ids: Vec<String> = if p.selected.is_empty() { p.lead.clone().into_iter().collect() } else { p.selected.clone() };
-            let shorts: Vec<String> = ids.iter().filter_map(|cid| p.commits.iter().find(|c| &c.id == cid)).map(|c| c.short_id.clone()).collect();
+            let ids: Vec<String> =
+                if p.selected.is_empty() { p.lead.clone().into_iter().collect() } else { p.selected.clone() };
+            let shorts: Vec<String> = ids
+                .iter()
+                .filter_map(|cid| p.commits.iter().find(|c| &c.id == cid))
+                .map(|c| c.short_id.clone())
+                .collect();
             if shorts.is_empty() {
                 return true;
             }
             tx.copy_text(&shorts.join("\n"));
-            s.toast = Some(if shorts.len() > 1 { format!("Copied {n} revision numbers", n = shorts.len()) } else { "Copied the revision number".into() });
+            let hint = if shorts.len() > 1 {
+                format!("Copied {n} revision numbers", n = shorts.len())
+            } else {
+                "Copied the revision number".to_string()
+            };
+            app::show_status_info(s, &hint);
             true
         }
         "vcs.log.copyMessage" => {
@@ -1215,7 +1524,7 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
                 .or_else(|| p.commits.iter().find(|c| c.id == idc).map(|c| c.message.clone()));
             if let Some(t) = text {
                 tx.copy_text(&t);
-                s.toast = Some("Copied the commit message".into());
+                app::show_status_info(s, "Copied the commit message");
             }
             true
         }
@@ -1224,7 +1533,7 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             true
         }
         "vcs.log.newTab" => {
-            s.toast = Some("Extra log tabs (In Tool Window / In Editor / External) land with W17 (NOTE)".into());
+            app::show_status_info(s, "Extra log tabs (In Tool Window / In Editor / External) land with W17 (NOTE)");
             true
         }
         "vcs.log.recentFilters" => {
@@ -1247,7 +1556,12 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
                     p.cursor = log::index_of(&ids, &par).unwrap_or(0);
                     log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &par, false, false);
                 } else {
-                    s.toast = Some(format!("Commit is outside the loaded history · {}", cur.chars().take(8).collect::<String>()));
+                    // The reference's neighbour walk is silent when the commit is not loaded; the
+                    // shell keeps a transient hint so the keypress answers (NOTE D-6).
+                    app::show_status_info(
+                        s,
+                        &format!("Commit is outside the loaded history · {}", cur.chars().take(8).collect::<String>()),
+                    );
                 }
             }
             true
@@ -1268,7 +1582,15 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             if ids.is_empty() {
                 return true;
             }
-            app::spawn_git(s, "Cherry-picking", move |e, on| e.vcs_cherry_pick(&ids, on));
+            // operations.tsx:271-299: progress "Cherry-picking", success `Cherry-picked
+            // {label}`; the failure title "Cherry-pick failed" comes from the runner.
+            let label =
+                if ids.len() == 1 { commit_label_for(&s.log_panel, &ids[0]) } else { notify::commits_text(ids.len()) };
+            app::spawn_git_notice(s, "Cherry-picking", move |e, on| match e.vcs_cherry_pick(&ids, on) {
+                Ok(()) => Ok(notify::JobNotice::info_key(format!("Cherry-picked {label}"), notify::KEY_OPERATION)),
+                Err(_err) if conflicted(e) => Ok(notify::JobNotice::None),
+                Err(err) => Err(err),
+            });
             s.log_panel.rev += 1;
             true
         }
@@ -1277,13 +1599,28 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             if ids.is_empty() {
                 return true;
             }
-            app::spawn_git(s, "Reverting", move |e, on| e.vcs_revert(&ids, on));
+            let label =
+                if ids.len() == 1 { commit_label_for(&s.log_panel, &ids[0]) } else { notify::commits_text(ids.len()) };
+            app::spawn_git_notice(s, "Reverting", move |e, on| match e.vcs_revert(&ids, on) {
+                Ok(()) => Ok(notify::JobNotice::info_key(format!("Reverted {label}"), notify::KEY_OPERATION)),
+                Err(_err) if conflicted(e) => Ok(notify::JobNotice::None),
+                Err(err) => Err(err),
+            });
             s.log_panel.rev += 1;
             true
         }
         "vcs.log.resetBranch" => {
             let Some(id) = p.lead.clone() else { return true };
-            app::spawn_git(s, "Resetting", move |e, on| e.vcs_reset(&id, ide_vcs::ResetMode::Mixed, on));
+            // operations.tsx:342-348: `Reset {head} to {short} ({mode})`.
+            let head = {
+                let h = s.engine.branch_label();
+                if h.is_empty() { "HEAD".to_string() } else { h }
+            };
+            let short = id.chars().take(8).collect::<String>();
+            app::spawn_git_notice(s, "Resetting", move |e, on| {
+                e.vcs_reset(&id, ide_vcs::ResetMode::Mixed, on)?;
+                Ok(notify::JobNotice::info_key(notify::reset_success(&head, &short, "mixed"), notify::KEY_OPERATION))
+            });
             s.log_panel.rev += 1;
             true
         }
@@ -1291,12 +1628,28 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             let sel: Vec<String> = p.selected.clone();
             if sel.len() == 2 {
                 let data = diff::DiffData {
-                    path: format!("compare:{}…{}", sel[1].chars().take(8).collect::<String>(), sel[0].chars().take(8).collect::<String>()),
-                    left: diff::DiffSide::Rev { rev: sel[1].clone(), path: None, label: Some(sel[1].chars().take(8).collect()) },
-                    right: diff::DiffSide::Rev { rev: sel[0].clone(), path: None, label: Some(sel[0].chars().take(8).collect()) },
+                    path: format!(
+                        "compare:{}…{}",
+                        sel[1].chars().take(8).collect::<String>(),
+                        sel[0].chars().take(8).collect::<String>()
+                    ),
+                    left: diff::DiffSide::Rev {
+                        rev: sel[1].clone(),
+                        path: None,
+                        label: Some(sel[1].chars().take(8).collect()),
+                    },
+                    right: diff::DiffSide::Rev {
+                        rev: sel[0].clone(),
+                        path: None,
+                        label: Some(sel[0].chars().take(8).collect()),
+                    },
                     line: None,
                     line_side: None,
-                    title: Some(format!("Compare Versions ({} ↔ {})", sel[1].chars().take(8).collect::<String>(), sel[0].chars().take(8).collect::<String>())),
+                    title: Some(format!(
+                        "Compare Versions ({} ↔ {})",
+                        sel[1].chars().take(8).collect::<String>(),
+                        sel[0].chars().take(8).collect::<String>()
+                    )),
                     reveal: None,
                     embedded: false,
                     mode: None,
@@ -1304,12 +1657,13 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
                 };
                 app::open_diff(s, data, false, true, true);
             } else {
-                s.toast = Some("Compare Versions needs exactly two commits".into());
+                // historyActions.tsx:323 verbatim (group vcs, info).
+                app::push_notification(s, notify::Request::vcs(notify::Level::Info, "Select two commits to compare"));
             }
             true
         }
         "vcs.log.browseAtRevision" => {
-            s.toast = Some("Browse Repository at Revision (RevisionBrowser.tsx) lands with W17 (NOTE)".into());
+            app::show_status_info(s, "Browse Repository at Revision (RevisionBrowser.tsx) lands with W17 (NOTE)");
             true
         }
         "vcs.log.newBranch" => {
@@ -1326,15 +1680,17 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             true
         }
         "vcs.log.pushToHere" => {
-            app::spawn_git(s, "Pushing", |e, on| e.vcs_push(on));
+            // W8: a push is a REMOTE op (progress balloon +
+            // "Push successful"/"Push failed" under vcs.remote).
+            app::remote_push(s);
             true
         }
         "vcs.log.external" => {
-            s.toast = Some("Open in External Tool (vcs_open_external_log) lands with W17 (NOTE)".into());
+            app::show_status_info(s, "Open in External Tool (vcs_open_external_log) lands with W17 (NOTE)");
             true
         }
         "vcs.log.createPatch" => {
-            s.toast = Some("Create Patch… arrives with the W8 shelf/patch slice (NOTE)".into());
+            app::show_status_info(s, "Create Patch… arrives with the W13 shelf/patch slice (NOTE)");
             true
         }
         "vcs.log.filter.regex" => {
@@ -1347,8 +1703,12 @@ pub fn log_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             p.rev += 1;
             true
         }
-        "vcs.log.editMessage" | "vcs.log.fixup" | "vcs.log.squashInto" | "vcs.log.drop" | "vcs.log.interactiveRebase" => {
-            s.toast = Some(format!("{id}: history rewriting from the Log lands with W17 (NOTE)"));
+        "vcs.log.editMessage"
+        | "vcs.log.fixup"
+        | "vcs.log.squashInto"
+        | "vcs.log.drop"
+        | "vcs.log.interactiveRebase" => {
+            app::show_status_info(s, &format!("{id}: history rewriting from the Log lands with W17 (NOTE)"));
             true
         }
         _ => false,
@@ -1408,7 +1768,13 @@ fn paths_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
-                .child(text("Filter by Paths").key("log-paths-title").font(k.ty.ui_medium).color(t.fg_strong).label("Filter by Paths"))
+                .child(
+                    text("Filter by Paths")
+                        .key("log-paths-title")
+                        .font(k.ty.ui_medium)
+                        .color(t.fg_strong)
+                        .label("Filter by Paths"),
+                )
                 .child(
                     col()
                         .key("log-paths-tree")
@@ -1438,35 +1804,56 @@ fn paths_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                                     log::push_or_toggle(&mut a.log_panel.filters.paths, &c2);
                                     a.log_panel.tab_rev += 1;
                                 })
-                                .child(row().key(format!("log-paths-box-{i}")).w(12.0).h(12.0).shrink().radius(2.0).border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong).fill(if on { t.accent } else { rune::Color::TRANSPARENT }))
+                                .child(
+                                    row()
+                                        .key(format!("log-paths-box-{i}"))
+                                        .w(12.0)
+                                        .h(12.0)
+                                        .shrink()
+                                        .radius(2.0)
+                                        .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
+                                        .fill(if on { t.accent } else { rune::Color::TRANSPARENT }),
+                                )
                                 .child(text(c.clone()).font(k.ty.ui).color(t.fg).truncate().label(c.clone()))
                         })),
                 )
-                .child(
-                    col()
-                        .key("log-paths-checked")
-                        .role("list")
-                        .label("Checked paths")
-                        .w_full()
-                        .gap(2.0)
-                        .children(checked.iter().enumerate().map(|(i, x)| {
-                            row().key(format!("log-paths-item-{i}")).role("listitem").label(x.clone()).h(20.0).shrink().w_full().child(text(x.clone()).font(k.ty.small).color(t.fg).truncate().label(x.clone()))
-                        })),
-                )
+                .child(col().key("log-paths-checked").role("list").label("Checked paths").w_full().gap(2.0).children(
+                    checked.iter().enumerate().map(|(i, x)| {
+                        row()
+                            .key(format!("log-paths-item-{i}"))
+                            .role("listitem")
+                            .label(x.clone())
+                            .h(20.0)
+                            .shrink()
+                            .w_full()
+                            .child(text(x.clone()).font(k.ty.small).color(t.fg).truncate().label(x.clone()))
+                    }),
+                ))
                 .child(
                     row()
                         .key("log-paths-actions")
                         .w_full()
                         .justify_end()
                         .gap(8.0)
-                        .child(Button::new("Cancel").variant(ButtonVariant::Ghost).on_press(|a: &mut App, _tx: &mut rune::Tx| a.log_panel.paths_open = false).build(k).key("log-paths-cancel"))
-                        .child(Button::new("OK").on_press(|a: &mut App, _tx: &mut rune::Tx| {
-                            let sel = a.log_panel.filters.paths.clone();
-                            log::push_path_recent(&mut a.log_panel.path_recents, &sel);
-                            a.log_panel.paths_open = false;
-                            a.log_panel.rev += 1;
-                            app::log_persist(a);
-                        }).build(k).key("log-paths-ok")),
+                        .child(
+                            Button::new("Cancel")
+                                .variant(ButtonVariant::Ghost)
+                                .on_press(|a: &mut App, _tx: &mut rune::Tx| a.log_panel.paths_open = false)
+                                .build(k)
+                                .key("log-paths-cancel"),
+                        )
+                        .child(
+                            Button::new("OK")
+                                .on_press(|a: &mut App, _tx: &mut rune::Tx| {
+                                    let sel = a.log_panel.filters.paths.clone();
+                                    log::push_path_recent(&mut a.log_panel.path_recents, &sel);
+                                    a.log_panel.paths_open = false;
+                                    a.log_panel.rev += 1;
+                                    app::log_persist(a);
+                                })
+                                .build(k)
+                                .key("log-paths-ok"),
+                        ),
                 ),
         );
     layer.push(list);
@@ -1478,14 +1865,21 @@ fn header(key: &str, label: &str) -> rune_kit::MenuEntry {
 
 fn check_item(key: &str, label: &str, on: bool) -> rune_kit::MenuEntry {
     let k = key.to_string();
-    rune_kit::MenuEntry::item(MenuItem::new(label.to_string()).key(k.clone()).checked(on).on_select_tx(move |a: &mut App, _tx| toggle_option(a, &k)))
+    rune_kit::MenuEntry::item(
+        MenuItem::new(label.to_string())
+            .key(k.clone())
+            .checked(on)
+            .on_select_tx(move |a: &mut App, _tx| toggle_option(a, &k)),
+    )
 }
 
 fn radio_item(key: &str, label: &str, on: bool, sort: &'static str) -> rune_kit::MenuEntry {
-    rune_kit::MenuEntry::item(MenuItem::new(label.to_string()).key(key.to_string()).checked(on).on_select_tx(move |a: &mut App, _tx| {
-        a.log_panel.opts.sort = sort;
-        apply_options(a);
-    }))
+    rune_kit::MenuEntry::item(MenuItem::new(label.to_string()).key(key.to_string()).checked(on).on_select_tx(
+        move |a: &mut App, _tx| {
+            a.log_panel.opts.sort = sort;
+            apply_options(a);
+        },
+    ))
 }
 
 fn action_item(_s: &App, id: &'static str, label: &str, key: &str, disabled: bool) -> rune_kit::MenuEntry {
@@ -1508,19 +1902,35 @@ pub fn commit_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
     let multi = p.selected.len() > 1;
     let has = p.lead.is_some();
     let mut out: Vec<rune_kit::MenuEntry> = Vec::new();
-    out.push(action_item(s, "vcs.log.copyRevision", if multi { "Copy Revision Numbers" } else { "Copy Revision Number" }, "log-menu-copy-revision", !has));
+    out.push(action_item(
+        s,
+        "vcs.log.copyRevision",
+        if multi { "Copy Revision Numbers" } else { "Copy Revision Number" },
+        "log-menu-copy-revision",
+        !has,
+    ));
     let bookmarked = p.lead.as_ref().is_some_and(|id| p.bookmarks.contains_key(&log::Panel::bookmark_key(id)));
-    out.push(mi("log-menu-bookmark", if bookmarked { "Remove Commit Bookmark" } else { "Bookmark Commit" }, move |a: &mut App, _tx| {
-        let id = a.log_panel.lead.clone();
-        let summary = a.log_panel.commits.iter().find(|c| Some(&c.id) == id.as_ref()).map(|c| c.summary.clone()).unwrap_or_default();
-        if let Some(id) = id {
-            let key = log::Panel::bookmark_key(&id);
-            log::toggle_bookmark(&mut a.log_panel.bookmarks, key, summary);
-            save_bookmarks_now(a);
-            app::log_persist(a);
-            a.log_panel.tab_rev += 1;
-        }
-    }));
+    out.push(mi(
+        "log-menu-bookmark",
+        if bookmarked { "Remove Commit Bookmark" } else { "Bookmark Commit" },
+        move |a: &mut App, _tx| {
+            let id = a.log_panel.lead.clone();
+            let summary = a
+                .log_panel
+                .commits
+                .iter()
+                .find(|c| Some(&c.id) == id.as_ref())
+                .map(|c| c.summary.clone())
+                .unwrap_or_default();
+            if let Some(id) = id {
+                let key = log::Panel::bookmark_key(&id);
+                log::toggle_bookmark(&mut a.log_panel.bookmarks, key, summary);
+                save_bookmarks_now(a);
+                app::log_persist(a);
+                a.log_panel.tab_rev += 1;
+            }
+        },
+    ));
     out.push(action_item(s, "vcs.log.copyMessage", "Copy Commit Message", "log-menu-copy-message", !has));
     out.push(action_item(s, "vcs.log.createPatch", "Create Patch…", "log-menu-create-patch", !has));
     out.push(action_item(s, "vcs.log.cherryPick", "Cherry-Pick", "log-menu-cherry", !has));
@@ -1529,7 +1939,13 @@ pub fn commit_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
         out.push(action_item(s, "vcs.log.goToChild", "Go to Child Commit", "log-menu-child", !has));
         out.push(action_item(s, "vcs.log.browseAtRevision", "Browse Repository at Revision", "log-menu-browse", !has));
     } else {
-        out.push(action_item(s, "vcs.log.compareVersions", "Compare Versions", "log-menu-compare", p.selected.len() != 2));
+        out.push(action_item(
+            s,
+            "vcs.log.compareVersions",
+            "Compare Versions",
+            "log-menu-compare",
+            p.selected.len() != 2,
+        ));
     }
     out.push(rune_kit::MenuEntry::Separator);
     out.push(action_item(s, "vcs.log.revert", "Revert Commits", "log-menu-revert", !has));
@@ -1539,7 +1955,13 @@ pub fn commit_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
         out.push(action_item(s, "vcs.log.fixup", "Fixup Commit", "log-menu-fixup", !has));
         out.push(action_item(s, "vcs.log.squashInto", "Squash Into Above", "log-menu-squash", !has));
         out.push(action_item(s, "vcs.log.drop", "Drop Commit", "log-menu-drop", !has));
-        out.push(action_item(s, "vcs.log.interactiveRebase", "Interactively Rebase from Here…", "log-menu-rebase", !has));
+        out.push(action_item(
+            s,
+            "vcs.log.interactiveRebase",
+            "Interactively Rebase from Here…",
+            "log-menu-rebase",
+            !has,
+        ));
     }
     out.push(rune_kit::MenuEntry::Separator);
     out.push(action_item(s, "vcs.log.newBranch", "New Branch on Commit…", "log-menu-new-branch", !has));
@@ -1579,19 +2001,24 @@ pub fn file_menu_entries(_s: &App) -> Vec<rune_kit::MenuEntry> {
             let _ = tx;
         }),
         mi("log-file-menu-before", "Compare Before with Local", |a: &mut App, tx| {
-            a.toast = Some("Compare Before with Local uses the parent revision (same flow)".into());
+            app::show_status_info(a, "Compare Before with Local uses the parent revision (same flow)");
             let _ = tx;
         }),
         rune_kit::MenuEntry::Separator,
         mi("log-file-menu-get", "Get from Revision", |a: &mut App, _tx| {
-            a.toast = Some("Get from Revision: the confirm dialog + write lands with W8's file ops (NOTE)".into());
+            app::show_status_info(a, "Get from Revision: the confirm dialog + write lands with W17 (NOTE)");
         }),
     ]
 }
 
 /// Branch/tag context menu (branchMenu.ts:51-148; current-branch arm 74-85).
 pub fn branch_menu_entries(s: &App, row_key: &str) -> Vec<rune_kit::MenuEntry> {
-    let name: String = row_key.strip_prefix("b:").or(row_key.strip_prefix("t:")).or(row_key.strip_prefix("r:")).unwrap_or(row_key).to_string();
+    let name: String = row_key
+        .strip_prefix("b:")
+        .or(row_key.strip_prefix("t:"))
+        .or(row_key.strip_prefix("r:"))
+        .unwrap_or(row_key)
+        .to_string();
     let tag = row_key.starts_with("t:");
     let current = s.log_panel.branches.iter().any(|b| b.name == name && b.current);
     let mut out: Vec<rune_kit::MenuEntry> = Vec::new();
@@ -1613,13 +2040,45 @@ pub fn branch_menu_entries(s: &App, row_key: &str) -> Vec<rune_kit::MenuEntry> {
         let n = name.clone();
         out.push(mi("log-branch-menu-merge", "Merge", move |a: &mut App, _tx| {
             let n = n.clone();
-            app::spawn_git_quiet(a, &format!("Merging {}", n.clone()), move |e| e.vcs_merge(&n));
+            let current = a.engine.branch_label();
+            let cur = if current.is_empty() { "HEAD".to_string() } else { current };
+            app::spawn_git_notice(a, &format!("Merge {n} into {cur}"), move |e, _on| {
+                match e.vcs_merge(&n) {
+                    Ok(()) => Ok(notify::JobNotice::info(notify::merged_into(&n, &cur))),
+                    Err(err) => {
+                        // openConflictsInstead (branchOps.ts:225-230): a conflicted stop
+                        // opens the conflicts flow, not an error balloon.
+                        let conflicted = e
+                            .vcs_status()
+                            .map(|s| s.iter().any(|f| f.unstaged == Some(ide_vcs::ChangeKind::Conflicted)))
+                            .unwrap_or(false);
+                        if conflicted {
+                            return Ok(notify::JobNotice::None);
+                        }
+                        Err(err)
+                    }
+                }
+            });
             a.log_panel.rev += 1;
         }));
         let n3 = name.clone();
         out.push(mi("log-branch-menu-rebase", "Rebase Current onto Selected", move |a: &mut App, _tx| {
             let n = n3.clone();
-            app::spawn_git_quiet(a, &format!("Rebasing onto {}", n.clone()), move |e| e.vcs_rebase(&n));
+            let current = a.engine.branch_label();
+            let cur = if current.is_empty() { "HEAD".to_string() } else { current };
+            app::spawn_git_notice(a, &format!("Rebase {cur} onto {n}"), move |e, _on| match e.vcs_rebase(&n) {
+                Ok(()) => Ok(notify::JobNotice::info(notify::rebased_onto(&cur, &n))),
+                Err(err) => {
+                    let conflicted = e
+                        .vcs_status()
+                        .map(|s| s.iter().any(|f| f.unstaged == Some(ide_vcs::ChangeKind::Conflicted)))
+                        .unwrap_or(false);
+                    if conflicted {
+                        return Ok(notify::JobNotice::None);
+                    }
+                    Err(err)
+                }
+            });
             a.log_panel.rev += 1;
         }));
     }
@@ -1632,20 +2091,71 @@ pub fn branch_menu_entries(s: &App, row_key: &str) -> Vec<rune_kit::MenuEntry> {
     let n5 = name.clone();
     out.push(mi("log-branch-menu-diff", "Show Diff with Working Tree", move |a: &mut App, tx| {
         let _ = tx;
-        a.toast = Some(format!("Branch diff of {} opens the comparison flow with W17 (NOTE)", n5.clone()));
+        app::show_status_info(a, &format!("Branch diff of {} opens the comparison flow with W17 (NOTE)", n5.clone()));
     }));
     if tag {
         let n = name.clone();
         out.push(mi("log-branch-menu-delete", "Delete", move |a: &mut App, _tx| {
             let n = n.clone();
-            app::spawn_git_quiet(a, "Deleting tag", move |e| e.vcs_delete_tag(&n));
+            // branchOps.ts:387-421: key vcs.deletedTag.{name}; Restore (runOp "Restore tag
+            // {n}" -> "Restored tag {n}") and, when remotes exist, the remote deletion.
+            let remotes: Vec<String> = a
+                .branches
+                .iter()
+                .filter(|b| b.remote)
+                .filter_map(|b| b.name.split('/').next().map(str::to_string))
+                .collect::<Vec<_>>()
+                .into_iter()
+                .collect::<std::collections::HashSet<_>>()
+                .into_iter()
+                .collect();
+            app::spawn_git_notice(a, &format!("Delete tag {n}"), move |e, _on| {
+                let deleted = e.vcs_delete_tag_restorable(&n)?;
+                let mut actions = vec![notify::Action {
+                    label: "Restore".into(),
+                    run: notify::ActionRun::RestoreTag(deleted.clone()),
+                }];
+                if !remotes.is_empty() {
+                    actions.push(notify::Action {
+                        label: if remotes.len() == 1 { "Delete on Remote".into() } else { "Delete on Remotes".into() },
+                        run: notify::ActionRun::DeleteTagOnRemotes { tag: n.clone(), remotes: remotes.clone() },
+                    });
+                }
+                Ok(notify::JobNotice::Info {
+                    title: notify::deleted_tag(&n),
+                    body: None,
+                    key: Some(notify::deleted_tag_key(&n)),
+                    actions,
+                })
+            });
             a.log_panel.rev += 1;
         }));
     } else if !current {
         let n = name.clone();
         out.push(mi("log-branch-menu-delete", "Delete", move |a: &mut App, _tx| {
             let n = n.clone();
-            app::spawn_git_quiet(a, "Deleting branch", move |e| e.vcs_delete_branch(&n, false));
+            app::spawn_git_notice(a, &format!("Delete branch {n}"), move |e, _on| {
+                let deleted = e.vcs_delete_branch_info(&n)?;
+                let mut actions = vec![notify::Action {
+                    label: "Restore".into(),
+                    run: notify::ActionRun::RestoreBranch(deleted.clone()),
+                }];
+                if deleted.unmerged {
+                    actions.push(notify::Action::runs("View Commits", "vcs.showLog"));
+                }
+                if let Some(up) = deleted.upstream.clone() {
+                    actions.push(notify::Action {
+                        label: "Delete Tracked Branch".into(),
+                        run: notify::ActionRun::DeleteTrackedBranch(up),
+                    });
+                }
+                Ok(notify::JobNotice::Info {
+                    title: notify::deleted_branch(&n),
+                    body: deleted.unmerged.then(|| notify::UNMERGED_DISCARDED.to_string()),
+                    key: Some(notify::deleted_branch_key(&n)),
+                    actions,
+                })
+            });
             a.log_panel.rev += 1;
         }));
         let n = name.clone();
@@ -1662,6 +2172,20 @@ pub fn branch_menu_entries(s: &App, row_key: &str) -> Vec<rune_kit::MenuEntry> {
     }
     let _ = name;
     out
+}
+
+/// One commit's balloon label (operations.tsx:276): `short(id) \u{201c}summary\u{201d}`.
+fn commit_label_for(p: &log::Panel, id: &str) -> String {
+    match p.commits.iter().find(|c| c.id == id) {
+        Some(c) => notify::commit_label(&c.id.chars().take(8).collect::<String>(), &c.summary),
+        None => id.chars().take(8).collect(),
+    }
+}
+
+/// A stopped-on-conflicts operation is not an error balloon (branchOps.ts:225-230, the
+/// runOp `onError: openConflictsInstead` arm): the conflicts flow answers instead.
+fn conflicted(e: &crate::engine::Engine) -> bool {
+    e.vcs_status().map(|st| st.iter().any(|f| f.unstaged == Some(ide_vcs::ChangeKind::Conflicted))).unwrap_or(false)
 }
 
 fn graph_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
@@ -1710,7 +2234,11 @@ fn bookmark_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
         .take(30)
         .map(|(key, summary)| {
             let k2 = key.clone();
-            rune_kit::MenuEntry::item(MenuItem::new(summary.clone()).key(format!("log-bookmark-menu-{}", short_key(&k2))).on_select_tx(move |a: &mut App, tx| reveal_key(a, tx, &k2)))
+            rune_kit::MenuEntry::item(
+                MenuItem::new(summary.clone())
+                    .key(format!("log-bookmark-menu-{}", short_key(&k2)))
+                    .on_select_tx(move |a: &mut App, tx| reveal_key(a, tx, &k2)),
+            )
         })
         .collect();
     if v.is_empty() {
@@ -1731,7 +2259,13 @@ fn reveal_key(a: &mut App, _tx: &mut rune::Tx, key: &str) {
 fn user_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
     let p = &s.log_panel;
     let mut out: Vec<rune_kit::MenuEntry> = Vec::new();
-    for (i, set) in p.recents.iter().filter_map(|f| if f.authors.is_empty() { None } else { Some(f.authors.clone()) }).take(5).enumerate() {
+    for (i, set) in p
+        .recents
+        .iter()
+        .filter_map(|f| if f.authors.is_empty() { None } else { Some(f.authors.clone()) })
+        .take(5)
+        .enumerate()
+    {
         let label = set.join(", ");
         out.push(mi(&format!("log-user-menu-recent-{i}"), label.clone(), move |a: &mut App, _tx| {
             a.log_panel.filters.authors = set.clone();
@@ -1756,7 +2290,7 @@ fn user_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
     }
     out.push(rune_kit::MenuEntry::Separator);
     out.push(mi("log-user-menu-select", "Select…", |a: &mut App, _tx| {
-        a.toast = Some("Free-text author chooser: the typed popup covers the common case (NOTE)".into());
+        app::show_status_info(a, "Free-text author chooser: the typed popup covers the common case (NOTE)");
     }));
     out
 }
@@ -1772,7 +2306,8 @@ fn date_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
                 .key(format!("log-date-menu-{i}"))
                 .checked(s.log_panel.filters.date.as_ref().is_some_and(|d| d.label == l))
                 .on_select_tx(move |a: &mut App, _tx| {
-                    a.log_panel.filters.date = Some(log::LogDate { label: l.clone(), after: Some(after), before: None });
+                    a.log_panel.filters.date =
+                        Some(log::LogDate { label: l.clone(), after: Some(after), before: None });
                     a.log_panel.rev += 1;
                 }),
         ));
@@ -1781,7 +2316,11 @@ fn date_menu_entries(s: &App) -> Vec<rune_kit::MenuEntry> {
     out.push(mi("log-date-menu-select", "Select…", |a: &mut App, _tx| {
         let after = a.log_panel.now_ms - 7.0 * log::DAY_MS;
         let before = a.log_panel.now_ms;
-        a.log_panel.filters.date = Some(log::LogDate { label: log::date_range_label(Some(after), Some(before)), after: Some(after), before: Some(before) });
+        a.log_panel.filters.date = Some(log::LogDate {
+            label: log::date_range_label(Some(after), Some(before)),
+            after: Some(after),
+            before: Some(before),
+        });
         a.log_panel.rev += 1;
     }));
     out
@@ -1833,9 +2372,14 @@ fn branch_popup(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let p = &s.log_panel;
     let query = p.popup_field.text.clone();
     let sel = p.filters.branches.clone();
-    let mut names: Vec<String> = p.branches.iter().filter(|b| !b.name.ends_with("/HEAD")).map(|b| b.name.clone()).collect();
+    let mut names: Vec<String> =
+        p.branches.iter().filter(|b| !b.name.ends_with("/HEAD")).map(|b| b.name.clone()).collect();
     names.sort();
-    let filtered: Vec<String> = names.into_iter().filter(|n| query.is_empty() || n.to_lowercase().contains(&query.to_lowercase())).take(24).collect();
+    let filtered: Vec<String> = names
+        .into_iter()
+        .filter(|n| query.is_empty() || n.to_lowercase().contains(&query.to_lowercase()))
+        .take(24)
+        .collect();
     let mut list = col()
         .key("log-branch-popup")
         .role("dialog")
@@ -1909,7 +2453,7 @@ fn branch_popup(s: &App, k: &Kit, layer: &mut Vec<El>) {
         Button::new("Select…")
             .variant(ButtonVariant::Ghost)
             .on_press(|a: &mut App, _tx: &mut rune::Tx| {
-                a.toast = Some("The choose-many dialog (free-text ranges) lands with W17 (NOTE)".into());
+                app::show_status_info(a, "The choose-many dialog (free-text ranges) lands with W17 (NOTE)");
             })
             .build(k)
             .key("log-branch-popup-select"),
@@ -1958,7 +2502,13 @@ fn goto_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
-                .child(text("Go to Hash/Branch/Tag").key("log-goto-title").font(k.ty.ui_medium).color(t.fg_strong).label("Go to Hash/Branch/Tag"))
+                .child(
+                    text("Go to Hash/Branch/Tag")
+                        .key("log-goto-title")
+                        .font(k.ty.ui_medium)
+                        .color(t.fg_strong)
+                        .label("Go to Hash/Branch/Tag"),
+                )
                 .child(
                     TextInput::new(&s.log_panel.goto_edit)
                         .label("Enter hash or branch/tag name")
@@ -1989,7 +2539,9 @@ fn goto_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                         .shrink()
                         .w_full(),
                 )
-                .children(err.map(|e| text(e.clone()).key("log-goto-error").role("alert").font(k.ty.small).color(t.danger).label(e))),
+                .children(err.map(|e| {
+                    text(e.clone()).key("log-goto-error").role("alert").font(k.ty.small).color(t.danger).label(e)
+                })),
         );
     layer.push(card);
 }
@@ -2022,7 +2574,9 @@ fn tag_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
-                .child(text("Create Tag").key("log-tag-title").font(k.ty.ui_medium).color(t.fg_strong).label("Create Tag"))
+                .child(
+                    text("Create Tag").key("log-tag-title").font(k.ty.ui_medium).color(t.fg_strong).label("Create Tag"),
+                )
                 .child(
                     TextInput::new(&s.log_panel.tag_edit)
                         .label("Tag name")
@@ -2058,7 +2612,13 @@ fn tag_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                                     a.log_panel.tag_open = false;
                                     if !name.is_empty() {
                                         if let Some(commit) = commit {
-                                            app::spawn_git_quiet(a, "Creating tag", move |e| e.vcs_create_tag(&name, &commit, None));
+                                            // operations.tsx:426-427: runOp `Create tag {name}`; success
+                                            // `Created tag {name} on {short}`.
+                                            let on_short = commit.chars().take(8).collect::<String>();
+                                            app::spawn_git_notice(a, &format!("Create tag {name}"), move |e, _on| {
+                                                e.vcs_create_tag(&name, &commit, None)?;
+                                                Ok(notify::JobNotice::info(notify::created_tag(&name, Some(&on_short))))
+                                            });
                                             a.log_panel.rev += 1;
                                         }
                                     }
@@ -2101,7 +2661,13 @@ fn rename_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
-                .child(text(format!("Rename Branch {from}")).key("log-rename-title").font(k.ty.ui_medium).color(t.fg_strong).label(format!("Rename Branch {from}")))
+                .child(
+                    text(format!("Rename Branch {from}"))
+                        .key("log-rename-title")
+                        .font(k.ty.ui_medium)
+                        .color(t.fg_strong)
+                        .label(format!("Rename Branch {from}")),
+                )
                 .child(
                     TextInput::new(&s.log_panel.rename_edit)
                         .label("New name")
@@ -2136,7 +2702,13 @@ fn rename_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                                     a.log_panel.rename_branch = None;
                                     if !to.is_empty() {
                                         let from = from.clone();
-                                        app::spawn_git_quiet(a, "Renaming branch", move |e| e.vcs_rename_branch(&from, &to));
+                                        // branchOps.ts:271-272: runOp `Rename branch {from}`, success
+                                        // `Renamed branch {from} to {to}`.
+                                        let from_name = from.clone();
+                                        app::spawn_git_notice(a, &format!("Rename branch {from}"), move |e, _on| {
+                                            e.vcs_rename_branch(&from, &to)?;
+                                            Ok(notify::JobNotice::info(notify::renamed_branch(&from_name, &to)))
+                                        });
                                         a.log_panel.rev += 1;
                                     }
                                 })
@@ -2157,7 +2729,7 @@ fn toggle_option(a: &mut App, key: &str) {
         "log-graph-menu-no-merges" => o.no_merges = !o.no_merges,
         "log-graph-menu-collapse" => o.collapse_linear = !o.collapse_linear,
         "log-graph-menu-linearize" => {
-            a.toast = Some("Linearize merges (JetBrains Bek fragments) is not ported (NOTE in coverage)".into());
+            app::show_status_info(a, "Linearize merges (JetBrains Bek fragments) is not ported (NOTE in coverage)");
             return;
         }
         "log-view-menu-compact-refs" => o.compact_refs = !o.compact_refs,
@@ -2204,7 +2776,9 @@ mod tests_view {
     #[test]
     fn w7_lane_palette_order_matches_spec() {
         let p = lane_palette();
-        let hex = |c: rune::Color| format!("{:02x}{:02x}{:02x}", (c.r * 255.0) as u32, (c.g * 255.0) as u32, (c.b * 255.0) as u32);
+        let hex = |c: rune::Color| {
+            format!("{:02x}{:02x}{:02x}", (c.r * 255.0) as u32, (c.g * 255.0) as u32, (c.b * 255.0) as u32)
+        };
         assert_eq!(hex(p[0]), "3871e1", "--accent leads the cycle (graph.ts:577)");
         assert_eq!(hex(p[1]), "73bd79", "--vcs-added second");
         assert_eq!(hex(p[7]), "f57e84", "--danger last");

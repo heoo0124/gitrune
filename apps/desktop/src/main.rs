@@ -22,6 +22,19 @@ fn main() {
     if let Some(path) = app::open_arg(rune::extra_args()) {
         app::open_project(&mut state, &path);
     }
+    // W8 evidence hooks (harness-only; the reference has no equivalents - NOTE):
+    // --notice-fade-ms N shortens the NEXT balloon's countdown so the fade-out can be
+    // observed in seconds instead of the spec's 10 s / 5 min; --git-cancel runs the remote
+    // job's Cancel path (ops.ts:138-143 cancelRemote).
+    if let Some(ms) = app::notice_fade_override(rune::extra_args()) {
+        state.notice_fade_ms = Some(ms);
+    }
+    if let Some(w) = app::external_write_arg(rune::extra_args()) {
+        state.external_write = Some(w);
+    }
+    if app::git_cancel_arg(rune::extra_args()) {
+        app::cancel_git_task(&mut state);
+    }
     // g01-1: default 1440×900, minimum 800×500, and on Windows the window is frameless with
     // the app drawing the 40px title bar (`decorations:false`, tauri.windows.conf.json:7-13).
     // `Titlebar::new(40.0).controls(false)` = Rune's custom Windows frame (resize edges, Aero
@@ -37,8 +50,14 @@ fn main() {
         // lone-Alt release also fires when no element holds focus (the capture hook sees the
         // same events first when one does).
         on_key: Some(app::on_key_capture),
-        poll: Some(|s: &mut app::App, _t: f64, tx: &mut rune::Tx| {
+        poll: Some(|s: &mut app::App, t: f64, tx: &mut rune::Tx| {
+            // W8: the balloon countdown runs on the LOGICAL clock (rune AGENTS: timers are
+            // events fed back through poll; `Tx::wake_at` arms on the same clock).
+            s.clock_now = t;
             let dirty = app::poll_all(s);
+            if let Some(due) = s.notice_next_due {
+                tx.wake_at(due);
+            }
             // W6: apply the pending diff scroll target (F7 step) once the rows are mounted.
             app::diff_apply_scroll(s, tx);
             // W3 leftover ① (W4 fix): deferred focus RE-ISSUED on the next polls until it wins —
@@ -56,7 +75,10 @@ fn main() {
                 let owned = tx.focused().is_some_and(|f| f == scope || f.ends_with("/input") || f == "input");
                 // W7: the Log dialogs (goto/tag/rename) reuse this retry slot; the
                 // tree-only cache bump stays gated on `editing`.
-                let want = s.editing.is_some() || s.log_panel.goto_open || s.log_panel.tag_open || s.log_panel.rename_branch.is_some();
+                let want = s.editing.is_some()
+                    || s.log_panel.goto_open
+                    || s.log_panel.tag_open
+                    || s.log_panel.rename_branch.is_some();
                 if !owned && left > 0 && want {
                     tx.focus_when_shown(scope.clone(), false);
                     s.pending_focus = Some((scope, left - 1));

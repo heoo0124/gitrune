@@ -811,6 +811,11 @@ pub struct DocMeta {
     /// owns the truth; `on_selection` copies it here so a `&App` render can read it).
     pub caret_anchor: usize,
     pub caret_focus: usize,
+    /// W8: the (mtime_ms, len) stamp of the file the last time the shell READ or SAVED it
+    /// (documents.rs:906 `unchanged`). The save path warns "changed on disk" only when the
+    /// stamp moved AND the bytes differ from the buffer: a dirty buffer legitimately
+    /// differs from disk, so the reference compares against the LAST SEEN disk state.
+    pub disk_stamp: Option<(i64, u64)>,
 }
 
 impl DocMeta {
@@ -843,6 +848,7 @@ impl DocMeta {
             indent_with_tabs: tabs.1,
             caret_anchor: 0,
             caret_focus: 0,
+            disk_stamp: None,
         }
     }
 

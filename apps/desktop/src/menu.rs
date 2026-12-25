@@ -6,29 +6,22 @@
 //! ProjectView.tsx,contextMenu.ts}`; labels resolve through the en.json text catalog keys the
 //! reference passes to `tx()` (English identity, g04-125).
 
-use rune::{
-    El, HasPopup, Icon, Key, KeyEvent, ScrollSpec, TextEdit, col, icon, row, text,
-};
+use rune::{El, HasPopup, Icon, Key, KeyEvent, ScrollSpec, TextEdit, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuEntry, MenuItem, Placement, TextInput};
 
-use crate::{fileicons, icons, model, theme, tree};
 use crate::app::{
-    App, EditingKind, notify, open_file_in_tree, read_dir, save_tw_layout, tree_activate,
-    tree_begin_delete, tree_begin_new, tree_begin_rename, tree_build, tree_bump, tree_collapse_all,
-    tree_commit_delete, tree_commit_rename, tree_copy_paths, tree_copy_selection, tree_expand_all, tree_key,
-    tree_paste, tree_reveal, tree_select, tree_select_opened, tree_selected_nodes, tree_toggle, tree_type,
-    tree_visible, TreeCmd,
+    App, EditingKind, TreeCmd, notify, open_file_in_tree, read_dir, save_tw_layout, tree_activate, tree_begin_delete,
+    tree_begin_new, tree_begin_rename, tree_build, tree_bump, tree_collapse_all, tree_commit_delete,
+    tree_commit_rename, tree_copy_paths, tree_copy_selection, tree_expand_all, tree_key, tree_paste, tree_reveal,
+    tree_select, tree_select_opened, tree_selected_nodes, tree_toggle, tree_type, tree_visible,
 };
+use crate::{fileicons, icons, model, theme, tree};
 
 /// The tree toolbar + title switcher live in the tool-window header (the reference renders the
 /// pane's `headerActions` inside the header row, ToolWindows.tsx:657/749).
 pub fn project_header(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let t = theme::tokens();
-    let mode_label = tree::VIEW_MODES
-        .iter()
-        .find(|(id, _)| *id == s.tree_mode)
-        .map(|(_, l)| *l)
-        .unwrap_or("Project");
+    let mode_label = tree::VIEW_MODES.iter().find(|(id, _)| *id == s.tree_mode).map(|(_, l)| *l).unwrap_or("Project");
     // "Project ▾": label = current mode + chevron-down 12 (useProjectTitleMenu,
     // HeaderActions.tsx:7-19; ToolWindows.tsx:723-742, menu aria-label "Project views").
     let title_btn = Menu::new("tw-project-title-menu")
@@ -192,13 +185,12 @@ pub fn project_options_entries(s: &App) -> Vec<MenuEntry> {
     ] {
         let on = s.tree_options.sort_by == want;
         out.push(MenuEntry::item(
-            MenuItem::new(label.to_string())
-                .key(format!("tw-project-sort-{key}"))
-                .checked(on)
-                .on_select(move |a: &mut App| {
+            MenuItem::new(label.to_string()).key(format!("tw-project-sort-{key}")).checked(on).on_select(
+                move |a: &mut App| {
                     a.tree_options.sort_by = want;
                     save_tree_options_pub(a);
-                }),
+                },
+            ),
         ));
     }
     out.push(MenuEntry::Separator);
@@ -210,9 +202,27 @@ pub fn project_options_entries(s: &App) -> Vec<MenuEntry> {
         |o| o.autoscroll_from_source,
         |o, v| o.autoscroll_from_source = v,
     ));
-    out.push(option_toggle(s, "autoscrollToSource", "Autoscroll to Source", |o| o.autoscroll_to_source, |o, v| o.autoscroll_to_source = v));
-    out.push(option_toggle(s, "singleClickOpen", "Open Files with Single Click", |o| o.single_click_open, |o, v| o.single_click_open = v));
-    out.push(option_toggle(s, "singleClickExpand", "Expand Directories with Single Click", |o| o.single_click_expand, |o, v| o.single_click_expand = v));
+    out.push(option_toggle(
+        s,
+        "autoscrollToSource",
+        "Autoscroll to Source",
+        |o| o.autoscroll_to_source,
+        |o, v| o.autoscroll_to_source = v,
+    ));
+    out.push(option_toggle(
+        s,
+        "singleClickOpen",
+        "Open Files with Single Click",
+        |o| o.single_click_open,
+        |o, v| o.single_click_open = v,
+    ));
+    out.push(option_toggle(
+        s,
+        "singleClickExpand",
+        "Expand Directories with Single Click",
+        |o| o.single_click_expand,
+        |o, v| o.single_click_expand = v,
+    ));
     out.push(option_toggle(s, "previewTab", "Enable Preview Tab", |o| o.preview_tab, |o, v| o.preview_tab = v));
     out
 }
@@ -265,10 +275,7 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let decos: Vec<(String, tree::Deco)> = if s.tree_built_for == s.tree_rev {
         s.tree_deco_cache.iter().map(|(k, d)| (k.clone(), d.clone())).collect()
     } else {
-        crate::app::tree_decorations(s)
-            .entries_ref()
-            .map(|(p, d)| (p.clone(), d.clone()))
-            .collect()
+        crate::app::tree_decorations(s).entries_ref().map(|(p, d)| (p.clone(), d.clone())).collect()
     };
     let deco_of = |path: &str| {
         decos.iter().find(|(p, _)| p == path).map(|(_, d)| d.clone()).or_else(|| {
@@ -379,7 +386,7 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                     .shrink()
                     .center()
                     // Excluded folders dim their icon only (dimIcon, ProjectView.tsx:296,312).
-                    .child(glyph(icon, 16.0).color(if n.excluded { t.fg_muted.alpha(0.55) } else { t.fg_muted }))
+                    .child(glyph(icon, 16.0).color(if n.excluded { t.fg_muted.alpha(0.55) } else { t.fg_muted })),
             );
         if n.placeholder.is_some() {
             content = content.child(tree_inline_editor(s, k, i));
@@ -454,7 +461,8 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     }
     // Loading rows for pending folders (Tree.tsx:669-679, g04-37): loads run inline so this is
     // transient — kept for field-set parity.
-    let pending: Vec<String> = if s.tree_built_for == s.tree_rev { s.tree_pending_cache.clone() } else { tree_pending(s) };
+    let pending: Vec<String> =
+        if s.tree_built_for == s.tree_rev { s.tree_pending_cache.clone() } else { tree_pending(s) };
     for (j, dir) in pending.iter().enumerate() {
         el = el.child(
             row()
@@ -528,21 +536,15 @@ fn tree_inline_editor(s: &App, k: &Kit, i: usize) -> El {
         // and `tree_begin_new` focuses it explicitly with `Tx::focus_when_shown`.
         .key("tree-inline-input")
         .h(tree::metrics::INPUT_H);
-    let mut out = row()
-        .key("tree-inline")
-        .gap(6.0)
-        .items_center()
-        .shrink()
-        .min_w(tree::metrics::INPUT_MIN_W)
-        .child(
-            // Stable wrapper key too: the placeholder ROW index moves while the name is typed
-            // (rows re-sort), and a re-keyed element re-mounts the field -> focus dies again.
-            row()
-                .key("tree-inline-box")
-                .border_sides([1.0, 1.0, 1.0, 1.0], if error.is_some() { t.danger } else { t.accent })
-                .radius(tree::metrics::INPUT_RADIUS)
-                .child(field),
-        );
+    let mut out = row().key("tree-inline").gap(6.0).items_center().shrink().min_w(tree::metrics::INPUT_MIN_W).child(
+        // Stable wrapper key too: the placeholder ROW index moves while the name is typed
+        // (rows re-sort), and a re-keyed element re-mounts the field -> focus dies again.
+        row()
+            .key("tree-inline-box")
+            .border_sides([1.0, 1.0, 1.0, 1.0], if error.is_some() { t.danger } else { t.accent })
+            .radius(tree::metrics::INPUT_RADIUS)
+            .child(field),
+    );
     if let Some(err) = error {
         out = out.child(
             text(err.clone())
@@ -576,13 +578,12 @@ fn tree_context_menu(s: &App, k: &Kit, layer: &mut Vec<El>, trigger: El) -> El {
 /// A context row dispatching a registry id (the reference resolves { kind: "action" } through
 /// the Menu, Menu.tsx:80-93; here the same ids flow through `dispatch`).
 fn ctx_item(id: &'static str, label: &str, key: &str, icon: Option<&'static Icon>, sc: Option<&str>) -> MenuItem {
-    let mut item = MenuItem::new(label.to_string())
-        .key(format!("tree-menu-{key}"))
-        .help(id.to_string())
-        .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
+    let mut item = MenuItem::new(label.to_string()).key(format!("tree-menu-{key}")).help(id.to_string()).on_select_tx(
+        move |a: &mut App, tx: &mut rune::Tx| {
             a.tree_menu.close();
             crate::app::dispatch(a, id, tx);
-        });
+        },
+    );
     if let Some(i) = icon {
         item = item.icon(i);
     }
@@ -618,15 +619,10 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
     // g04-43..45 New ▸ File / Directory (newMenuItems, contextMenu.ts:54-94; the JVM/Python
     // Package arms need the Project Structure source-root model — no java/kotlin roots exist in
     // GitRune's spec surface here, so "Directory" renders, g04-45's plain-project arm).
-    items.push(MenuEntry::item(
-        MenuItem::new("New")
-            .key("tree-menu-new")
-            .icon(&icons::PLUS)
-            .submenu_entries(vec![
-                ctx_entry("project.newFile", "File", "new-file", Some(&fileicons::FT_FILE), Some("Alt+Insert")),
-                ctx_entry("project.newFolder", "Directory", "new-dir", Some(&fileicons::FOLDER), None),
-            ]),
-    ));
+    items.push(MenuEntry::item(MenuItem::new("New").key("tree-menu-new").icon(&icons::PLUS).submenu_entries(vec![
+        ctx_entry("project.newFile", "File", "new-file", Some(&fileicons::FT_FILE), Some("Alt+Insert")),
+        ctx_entry("project.newFolder", "Directory", "new-dir", Some(&fileicons::FOLDER), None),
+    ])));
     items.push(MenuEntry::Separator);
     // g04-46/47 Cut / Copy (disabled when the selection holds only roots, L168/176).
     items.push(MenuEntry::item(
@@ -642,38 +638,34 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
     let lead_name = lead.as_ref().map(|n| tree::name_of(&n.path).to_string()).unwrap_or_default();
     let lead_rel = lead.as_ref().map(|n| tree::relative_to(&s.root_path, &n.path)).unwrap_or_default();
     items.push(MenuEntry::item(
-        MenuItem::new("Copy Path/Reference\u{2026}")
-            .key("tree-menu-copy-path")
-            .submenu_entries(vec![
-                MenuEntry::item(
-                    MenuItem::new("Absolute Path")
-                        .key("tree-menu-copy-abs")
-                        .shortcut(model::shortcut_label("project.copyAbsolutePath").unwrap_or("Ctrl+Shift+C").to_string())
-                        .on_select_tx(move |a: &mut App, tx| {
-                            a.tree_menu.close();
-                            tx.copy(lead_path.clone());
-                            a.toast = Some(format!("Copied {lead_path}"));
-                        }),
-                ),
-                MenuEntry::item(
-                    MenuItem::new("File Name")
-                        .key("tree-menu-copy-name")
-                        .on_select_tx(move |a: &mut App, tx| {
-                            a.tree_menu.close();
-                            tx.copy(lead_name.clone());
-                            a.toast = Some(format!("Copied {lead_name}"));
-                        }),
-                ),
-                MenuEntry::item(
-                    MenuItem::new("Path From Content Root")
-                        .key("tree-menu-copy-rel")
-                        .on_select_tx(move |a: &mut App, tx| {
-                            a.tree_menu.close();
-                            tx.copy(lead_rel.clone());
-                            a.toast = Some(format!("Copied {lead_rel}"));
-                        }),
-                ),
-            ]),
+        MenuItem::new("Copy Path/Reference\u{2026}").key("tree-menu-copy-path").submenu_entries(vec![
+            MenuEntry::item(
+                MenuItem::new("Absolute Path")
+                    .key("tree-menu-copy-abs")
+                    .shortcut(model::shortcut_label("project.copyAbsolutePath").unwrap_or("Ctrl+Shift+C").to_string())
+                    .on_select_tx(move |a: &mut App, tx| {
+                        a.tree_menu.close();
+                        tx.copy(lead_path.clone());
+                        // operations.ts:839-846 copyPaths -> `editor.showHint` (the transient status
+                        // line), NOT a balloon; the shell routes it to workbench.info (deviation D-6).
+                        crate::app::show_status_info(a, &format!("Copied {lead_path}"));
+                    }),
+            ),
+            MenuEntry::item(MenuItem::new("File Name").key("tree-menu-copy-name").on_select_tx(
+                move |a: &mut App, tx| {
+                    a.tree_menu.close();
+                    tx.copy(lead_name.clone());
+                    crate::app::show_status_info(a, &format!("Copied {lead_name}"));
+                },
+            )),
+            MenuEntry::item(MenuItem::new("Path From Content Root").key("tree-menu-copy-rel").on_select_tx(
+                move |a: &mut App, tx| {
+                    a.tree_menu.close();
+                    tx.copy(lead_rel.clone());
+                    crate::app::show_status_info(a, &format!("Copied {lead_rel}"));
+                },
+            )),
+        ]),
     ));
     // g04-49 Paste: disabled while the clipboard is empty (canPaste, operations.ts:622-624).
     let can_paste = s.file_clipboard.is_some();
@@ -684,7 +676,13 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
     items.push(MenuEntry::Separator);
     // g04-50 Jump to Source: shown when the selection includes files (L206).
     if !files.is_empty() {
-        items.push(ctx_entry("project.open", "Jump to Source", "jump", Some(&icons::EDIT), model::shortcut_label("project.open")));
+        items.push(ctx_entry(
+            "project.open",
+            "Jump to Source",
+            "jump",
+            Some(&icons::EDIT),
+            model::shortcut_label("project.open"),
+        ));
     }
     // g04-51 Find Usages: single non-dir inside the project (inProject && singleFile, L213).
     // The reference stubs usage search to [] (operations.ts:17-22): "No usages of '<name>'
@@ -732,7 +730,13 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
     // hides (L129-133) — the project root yields no Refactor row (contextMenu.test.ts:177-185).
     let mut refactor: Vec<MenuEntry> = Vec::new();
     if single.as_ref().is_some_and(|n| !n.root) {
-        refactor.push(ctx_entry("project.rename", "Rename\u{2026}", "rename", None, model::shortcut_label("project.rename")));
+        refactor.push(ctx_entry(
+            "project.rename",
+            "Rename\u{2026}",
+            "rename",
+            None,
+            model::shortcut_label("project.rename"),
+        ));
     }
     if !non_root.is_empty() {
         let move_label = if non_root.len() == 1 {
@@ -746,7 +750,13 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
             "Copy\u{2026}"
         };
         refactor.push(ctx_entry("project.move", move_label, "move", None, model::shortcut_label("project.move")));
-        refactor.push(ctx_entry("project.copyElement", copy_label, "copyel", None, model::shortcut_label("project.copyElement")));
+        refactor.push(ctx_entry(
+            "project.copyElement",
+            copy_label,
+            "copyel",
+            None,
+            model::shortcut_label("project.copyElement"),
+        ));
         refactor.push(MenuEntry::Separator);
         refactor.push(ctx_entry("project.delete", "Safe Delete\u{2026}", "safedel", None, Some("Delete")));
     }
@@ -759,29 +769,38 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
     // Hidden per spec; registered in actions.rs only through the native menu spec.
     // g04-60 Delete…: always present, disabled for root-only selections (L274-280).
     items.push(MenuEntry::item(
-        ctx_item("project.delete", "Delete\u{2026}", "delete", Some(&icons::TRASH), model::shortcut_label("project.delete"))
-            .aria_disabled(non_root.is_empty())
-            .danger(true),
+        ctx_item(
+            "project.delete",
+            "Delete\u{2026}",
+            "delete",
+            Some(&icons::TRASH),
+            model::shortcut_label("project.delete"),
+        )
+        .aria_disabled(non_root.is_empty())
+        .danger(true),
     ));
     items.push(MenuEntry::Separator);
     // g04-61 Contributed projectView group (Run/Debug '…'): no contribution exists in GitRune
     // (g04-61) — absent exactly like the reference.
     // g04-62..65 Open In ▸: the reveal row (dynamic OS label, contextMenu.ts:460-465), Terminal
     // hidden (terminal.openAt unregistered, g04-64), contributed openIn group empty (g04-65).
-    let reveal_label = if cfg!(windows) { "Explorer" } else if cfg!(target_os = "linux") { "Files" } else { "Finder" };
-    items.push(MenuEntry::item(
-        MenuItem::new("Open In")
-            .key("tree-menu-openin")
-            .submenu_entries(vec![MenuEntry::item(
-                MenuItem::new(reveal_label.to_string())
-                    .key("tree-menu-reveal")
-                    .icon(&icons::EXTERNAL_LINK)
-                    .on_select_tx(|a: &mut App, tx| {
-                        a.tree_menu.close();
-                        tree_reveal_in_finder(a, tx);
-                    }),
-            )]),
-    ));
+    let reveal_label = if cfg!(windows) {
+        "Explorer"
+    } else if cfg!(target_os = "linux") {
+        "Files"
+    } else {
+        "Finder"
+    };
+    items.push(MenuEntry::item(MenuItem::new("Open In").key("tree-menu-openin").submenu_entries(vec![
+        MenuEntry::item(
+            MenuItem::new(reveal_label.to_string()).key("tree-menu-reveal").icon(&icons::EXTERNAL_LINK).on_select_tx(
+                |a: &mut App, tx| {
+                    a.tree_menu.close();
+                    tree_reveal_in_finder(a, tx);
+                },
+            ),
+        ),
+    ])));
     items.push(MenuEntry::Separator);
     // g04-66..68 Local History ▸ (single node only; hidden if both children are missing — both
     // ids exist): Show History (vcs.localHistory, history_list_dir/history_restore) +
@@ -791,22 +810,27 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
         let dir = single.as_ref().map(|n| n.dir).unwrap_or(false);
         let hist = vec![
             MenuEntry::item(
-                MenuItem::new("Show History")
-                    .key("tree-menu-localhistory")
-                    .help("vcs.localHistory")
-                    .on_select(move |a: &mut App| {
+                MenuItem::new("Show History").key("tree-menu-localhistory").help("vcs.localHistory").on_select(
+                    move |a: &mut App| {
                         a.tree_menu.close();
                         a.local_history = Some(path.clone());
                         // history_list_dir (commands/history.rs:14): snapshots, newest first.
                         a.local_history_rows = list_local_history(a, &path, dir);
-                    }),
+                    },
+                ),
             ),
             ctx_entry("localHistory.putLabel", "Put Label\u{2026}", "putlabel", None, None),
         ];
         items.push(MenuEntry::item(MenuItem::new("Local History").key("tree-menu-history").submenu_entries(hist)));
     }
     // g04-69 Reload from Disk (project.reloadFromDisk, Ctrl+Alt+Y).
-    items.push(ctx_entry("project.reloadFromDisk", "Reload from Disk", "reload", Some(&icons::REFRESH), model::shortcut_label("project.reloadFromDisk")));
+    items.push(ctx_entry(
+        "project.reloadFromDisk",
+        "Reload from Disk",
+        "reload",
+        Some(&icons::REFRESH),
+        model::shortcut_label("project.reloadFromDisk"),
+    ));
     items.push(MenuEntry::Separator);
     // g04-70..89 Git ▸ — only inside a git project (contextMenu.ts:318; hidden entirely when the
     // selection leaves the root — Scratches rule L150-151).
@@ -814,7 +838,8 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
         let dirs = nodes.iter().any(|n| n.dir);
         let commit_label = if dirs || nodes.len() > 1 { "Commit\u{2026}" } else { "Commit File\u{2026}" };
         // vcsArg (operations.ts:882-885): single path or the whole selection for Add/ignore.
-        let arg_paths: Vec<std::path::PathBuf> = nodes.iter().filter(|n| !n.root).map(|n| std::path::PathBuf::from(&n.path)).collect();
+        let arg_paths: Vec<std::path::PathBuf> =
+            nodes.iter().filter(|n| !n.root).map(|n| std::path::PathBuf::from(&n.path)).collect();
         let arg_shared = std::rc::Rc::new(arg_paths);
         let mut git: Vec<MenuEntry> = Vec::new();
         git.push(ctx_entry("vcs.commit", commit_label, "git-commit", None, model::shortcut_label("vcs.commit")));
@@ -833,10 +858,8 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
         if !nodes.is_empty() && non_root.len() == nodes.len() {
             let p1 = std::rc::Rc::clone(&arg_shared);
             let p2 = std::rc::Rc::clone(&arg_shared);
-            git.push(MenuEntry::item(
-                MenuItem::new("Add to .gitignore")
-                    .key("tree-menu-gitignore")
-                    .submenu_entries(vec![
+            git.push(MenuEntry::item(MenuItem::new("Add to .gitignore").key("tree-menu-gitignore").submenu_entries(
+                vec![
                         MenuEntry::item(
                             MenuItem::new(".gitignore")
                                 .key("tree-menu-ignore-shared")
@@ -855,8 +878,8 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
                                     add_to_ignore(a, (*p2).clone(), ide_vcs::IgnoreDestination::LocalExclude);
                                 }),
                         ),
-                    ]),
-            ));
+                    ],
+            )));
         }
         git.push(MenuEntry::Separator);
         // g04-74 Annotate (single file only, L336; unbound [] per keymaps → no shortcut text).
@@ -868,7 +891,13 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
         // — placeholders never reach the menu; rows render.
         git.push(ctx_entry("vcs.compareWithBranch", "Compare with Branch\u{2026}", "git-branch-cmp", None, None));
         git.push(ctx_entry("vcs.showHistory", "Show History", "git-history", None, None));
-        git.push(ctx_entry("vcs.rollback", "Rollback\u{2026}", "git-rollback", None, model::shortcut_label("vcs.rollback")));
+        git.push(ctx_entry(
+            "vcs.rollback",
+            "Rollback\u{2026}",
+            "git-rollback",
+            None,
+            model::shortcut_label("vcs.rollback"),
+        ));
         git.push(MenuEntry::Separator);
         git.push(ctx_entry("vcs.push", "Push\u{2026}", "git-push", None, model::shortcut_label("vcs.push")));
         git.push(ctx_entry("vcs.update", "Pull\u{2026}", "git-pull", None, model::shortcut_label("vcs.update")));
@@ -876,14 +905,27 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
         git.push(ctx_entry("vcs.merge", "Merge\u{2026}", "git-merge", None, None));
         git.push(ctx_entry("vcs.rebase", "Rebase\u{2026}", "git-rebase", None, None));
         git.push(MenuEntry::Separator);
-        git.push(ctx_entry("vcs.branches", "Branches\u{2026}", "git-branches", None, model::shortcut_label("vcs.branches")));
-        git.push(ctx_entry("vcs.newBranch", "New Branch\u{2026}", "git-newbranch", None, model::shortcut_label("vcs.newBranch")));
+        git.push(ctx_entry(
+            "vcs.branches",
+            "Branches\u{2026}",
+            "git-branches",
+            None,
+            model::shortcut_label("vcs.branches"),
+        ));
+        git.push(ctx_entry(
+            "vcs.newBranch",
+            "New Branch\u{2026}",
+            "git-newbranch",
+            None,
+            model::shortcut_label("vcs.newBranch"),
+        ));
         git.push(ctx_entry("vcs.newTag", "New Tag\u{2026}", "git-newtag", None, None));
         git.push(ctx_entry("vcs.resetHead", "Reset HEAD\u{2026}", "git-resethead", None, None));
         git.push(MenuEntry::Separator);
         git.push(ctx_entry("vcs.stash", "Stash Changes\u{2026}", "git-stash", None, None));
         git.push(ctx_entry("vcs.unstash", "Unstash Changes\u{2026}", "git-unstash", None, None));
-        items.push(MenuEntry::item(MenuItem::new("Git").key("tree-menu-git").icon(&icons::BRANCH).submenu_entries(git)));
+        items
+            .push(MenuEntry::item(MenuItem::new("Git").key("tree-menu-git").icon(&icons::BRANCH).submenu_entries(git)));
         items.push(MenuEntry::Separator);
     }
     // g04-90..92 Compare selections: exactly 2 dirs / exactly 2 files, else the single-node
@@ -897,7 +939,13 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
     if two_files {
         items.push(ctx_entry("diff.compareFiles", "Compare Files", "cmp-files", Some(&icons::DIFF), None));
     } else if single.is_some() {
-        items.push(ctx_entry("diff.compareWith", "Compare With\u{2026}", "cmp-with", Some(&icons::DIFF), model::shortcut_label("project.compareWith")));
+        items.push(ctx_entry(
+            "diff.compareWith",
+            "Compare With\u{2026}",
+            "cmp-with",
+            Some(&icons::DIFF),
+            model::shortcut_label("project.compareWith"),
+        ));
     }
     // g04-93 Mark Directory as ▸: inside project, single non-root dir (L392); the current role
     // is filtered out (L405-407); Unmark / "Cancel Exclusion" row when one is set (L408-417).
@@ -930,12 +978,16 @@ pub fn tree_context_entries(s: &App) -> Vec<MenuEntry> {
         if let Some(cur) = current.clone() {
             let rel2 = rel.clone();
             mark.push(MenuEntry::item(
-                MenuItem::new(if cur == "excluded" { "Cancel Exclusion".to_string() } else { format!("Unmark as {}", role_label(&cur)) })
-                    .key("tree-menu-mark-unmark")
-                    .on_select(move |a: &mut App| {
-                        a.tree_menu.close();
-                        mark_directory(a, &rel2, None);
-                    }),
+                MenuItem::new(if cur == "excluded" {
+                    "Cancel Exclusion".to_string()
+                } else {
+                    format!("Unmark as {}", role_label(&cur))
+                })
+                .key("tree-menu-mark-unmark")
+                .on_select(move |a: &mut App| {
+                    a.tree_menu.close();
+                    mark_directory(a, &rel2, None);
+                }),
             ));
         }
         items.push(MenuEntry::item(MenuItem::new("Mark Directory as").key("tree-menu-mark").submenu_entries(mark)));
@@ -1527,11 +1579,32 @@ pub fn put_label_card(s: &App, k: &Kit) -> Option<El> {
                                             Some(h) if !value.is_empty() => {
                                                 let root = std::path::PathBuf::from(&a.root_path);
                                                 match h.put_label(&root, &value) {
-                                                    Ok(()) => a.toast = Some(format!("Label '{value}' added to Local History")),
-                                                    Err(e) => a.toast = Some(format!("Cannot put label: {e}")),
+                                                    // localHistoryActions.ts:20-24: INFO balloon, key
+                                                    // "localHistory.label", verbatim title.
+                                                    Ok(()) => {
+                                                        crate::app::push_notification(
+                                                            a,
+                                                            crate::notify::Request::new(
+                                                                crate::notify::Level::Info,
+                                                                format!("Label '{value}' added to Local History"),
+                                                            )
+                                                            .key("localHistory.label"),
+                                                        );
+                                                    }
+                                                    // :27 ERROR "Cannot put label" + message body.
+                                                    Err(e) => {
+                                                        crate::app::notify_error(a, "Cannot put label", &e.to_string())
+                                                    }
                                                 }
                                             }
-                                            _ => a.toast = Some("Local History is unavailable for this project".into()),
+                                            // Shell-only arm (the reference's history_put_label
+                                            // either resolves or throws): reported as an error
+                                            // balloon with the same title (NOTE D-6).
+                                            _ => crate::app::notify_error(
+                                                a,
+                                                "Cannot put label",
+                                                "Local History is unavailable for this project",
+                                            ),
                                         }
                                     })
                                     .build(k)
@@ -1579,10 +1652,19 @@ pub fn local_history_card(s: &App, k: &Kit) -> Option<El> {
                             if std::fs::write(std::path::Path::new(&p), text).is_ok() {
                                 read_dir(a, &tree::parent_of(&p));
                                 a.vcs_status = a.engine.vcs_status().unwrap_or_default();
-                                a.toast = Some(format!("Reverted {}", tree::name_of(&p)));
+                                // LocalHistory.tsx:105-106 runOp success: `{baseName} reverted`
+                                // (group defaults to system here; this screen is not vcs-group).
+                                crate::app::push_notification(
+                                    a,
+                                    crate::notify::Request::new(
+                                        crate::notify::Level::Info,
+                                        format!("{} reverted", tree::name_of(&p)),
+                                    ),
+                                );
                             }
                         }
-                        None => a.toast = Some("no Local History snapshot".into()),
+                        // Shell-only reachability arm: reported as info (NOTE D-6).
+                        None => crate::app::notify(a, "no Local History snapshot"),
                     }
                 }),
         );
@@ -1726,7 +1808,9 @@ pub fn add_to_ignore(s: &mut App, paths: Vec<std::path::PathBuf>, dest: ide_vcs:
         ide_vcs::IgnoreDestination::Gitignore => "Add to .gitignore",
         ide_vcs::IgnoreDestination::LocalExclude => "Add to .git/info/exclude",
     };
-    crate::app::spawn_git_quiet(s, label, move |e: &crate::engine::Engine| e.vcs_add_to_ignore(&paths, dest).map(|_| ()));
+    crate::app::spawn_git_quiet(s, label, move |e: &crate::engine::Engine| {
+        e.vcs_add_to_ignore(&paths, dest).map(|_| ())
+    });
     crate::app::tree_reload_soon(s);
 }
 
@@ -1735,11 +1819,7 @@ pub fn add_to_ignore(s: &mut App, paths: Vec<std::path::PathBuf>, dest: ide_vcs:
 pub fn blame_path(s: &mut App, path: String) {
     crate::app::spawn_git_quiet(s, &format!("Annotate {}", tree::name_of(&path)), move |e: &crate::engine::Engine| {
         let lines = e.vcs_blame(std::path::Path::new(&path))?;
-        let head: Vec<String> = lines
-            .iter()
-            .take(2)
-            .map(|l| format!("{} ({})", l.summary, l.author))
-            .collect();
+        let head: Vec<String> = lines.iter().take(2).map(|l| format!("{} ({})", l.summary, l.author)).collect();
         eprintln!("gitrune: blame {} -> {} lines", path, lines.len());
         if head.is_empty() {
             return Err("file has no blame (untracked?)".to_string());
@@ -2038,8 +2118,7 @@ impl CtxFlags {
         let single = nodes.len() == 1;
         let non_root = nodes.iter().any(|n| !n.root);
         let in_project = !root.is_empty() && nodes.iter().all(|n| tree::is_same_or_inside(&n.path, root));
-        let single_dir_nonroot =
-            single && lead.is_some_and(|n| n.dir && !n.root && n.placeholder.is_none());
+        let single_dir_nonroot = single && lead.is_some_and(|n| n.dir && !n.root && n.placeholder.is_none());
         Self {
             has_lead: lead.is_some(),
             single,
@@ -2139,12 +2218,8 @@ mod tests {
         // No git group outside a git project (contextMenu.ts:318).
         assert!(!ids.contains(&"vcs.commit"));
         assert!(!ids.contains(&"diff.compareWith") == false);
-        let two = CtxFlags::from_nodes(
-            &[node("C:/p/src", true, false), node("C:/p/docs", true, false)],
-            ROOT,
-            true,
-            false,
-        );
+        let two =
+            CtxFlags::from_nodes(&[node("C:/p/src", true, false), node("C:/p/docs", true, false)], ROOT, true, false);
         assert!(two.two_dirs);
         let ids2 = context_ids(&two);
         assert!(ids2.contains(&"diff.compareDirectories"));

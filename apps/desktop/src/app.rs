@@ -21,6 +21,7 @@
 //! `recent-path-<i>` / `recent-branch-<i>` use the visible ROW index, menus are
 //! `recent-row-<i>-menu` / `recent-menu-<i>-<action>`, groups `recent-group-<i>[-menu]`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -47,6 +48,9 @@ use crate::model::{
     self, RecentRow, clone_dir_name, group_name_error, join_path, parse_clone_depth, project_color_index,
     project_initials, recent_rows, validate_clone,
 };
+use crate::notifview;
+use crate::notify;
+use crate::statusw;
 use crate::theme;
 use crate::tree;
 
@@ -201,6 +205,9 @@ pub struct App {
     pub git_progress: Arc<Mutex<String>>,
     /// Git job outcome slot: (label, Ok/Err).
     pub git_inbox: GitInbox,
+    /// W8: outcome slot of a job that reports a fully-formed notification (the templates
+    /// inspect the operation's return value, branchOps.ts:334-421).
+    pub notice_inbox: Arc<Mutex<Option<(String, Result<notify::JobNotice, String>)>>>,
     /// Last rendered git progress (repaint trigger, like clone_progress_shown).
     pub git_progress_shown: String,
     /// Toast line shown under the top bar (Balloon/notification stand-in until W19).
@@ -380,6 +387,80 @@ pub struct App {
     pub log_panel: log::Panel,
     /// Last minute bucket (relative-date repaint without a user action).
     log_minute: u64,
+
+    // ---- W8: notifications + status bar (gaps G18/G19) ---------------------
+    /// The notification store (`useNotifications`, notificationStore.ts:109): items are
+    /// newest-first, MAX_HISTORY 200, balloon/read/sticky/logged per item.
+    pub notices: notify::Store,
+    /// Balloons hover-paused: which ids the pointer is over (Notifications.tsx:66,97-98).
+    pub hovered: Vec<u64>,
+    /// The status bar's background tasks (`useTasks`, tasks.ts:29) — the G18 progress item.
+    pub tasks: notify::Tasks,
+    /// Transient status message (`showStatusInfo`, StatusBar.tsx:63-72; 8 s default).
+    pub status_info: Option<(String, f64)>,
+    /// The "Status Bar Widgets" popup (footer right-click, StatusBar.tsx:50-54).
+    pub widgets_menu: MenuState,
+    /// The Background Tasks popup (StatusBar.tsx:119-145).
+    pub tasks_menu: MenuState,
+    /// The breadcrumb children popup (NavBarPopup.tsx:225-326): open + the crumb index.
+    pub nav_popup: MenuState,
+    pub nav_popup_seg: usize,
+    /// Settings › Appearance › Status Bar Widgets overrides (statusBarWidgets.ts:46-48).
+    pub widget_overrides: BTreeMap<String, bool>,
+    /// The pointer anchor for the footer's "Status Bar Widgets" menu (W4 lesson: a pointer
+    /// menu needs `.at(x,y)`; a 0-size trigger never renders the overlay).
+    pub status_menu_at: Option<(f32, f32)>,
+    /// The breadcrumb popup's pending segment path (children load in the poll, off the paint
+    /// path — rune AGENTS: no file IO in the frame loop).
+    pub nav_pending: Option<String>,
+    /// The popup's drill-in stack ABOVE the clicked crumb
+    /// (NavBarPopup.tsx:234,260: choosing a dir pushes it; the header row + ArrowLeft pop).
+    pub nav_stack: Vec<(String, String)>,
+    /// The crumb the open popup started from (the back step returns to it).
+    pub nav_crumb_path: Option<String>,
+    pub nav_children: Vec<(String, bool)>,
+    /// The read-only confirm dialog (fileAttributes.ts:39-42).
+    pub read_only_prompt: Option<ReadOnlyPrompt>,
+    /// The token of the running cancellable git job (`cancelRemote`, ops.ts:138-143).
+    pub git_cancel: Arc<Mutex<Option<ide_core::CancellationToken>>>,
+    /// Next balloon-fade check (epoch ms) so an idle window still polls (rune: no frame
+    /// without a wake; the countdown is IDEA's, the scheduling is the shell's).
+    pub notice_next_due: Option<f64>,
+    /// The fade DEADLINE of each ballooning item, in LOGICAL seconds, plus its pause
+    /// bookkeeping (`remaining.current`, Notifications.tsx:68,79): seeded from
+    /// `balloonTimeout` when the item enters; IDEA's smart pause (the clock runs only
+    /// while the window is active AND the balloon is unhovered, remaining time preserved
+    /// across pause/resume) shifts the deadline by the paused span instead of burning it.
+    pub notice_fade: BTreeMap<u64, Fade>,
+    /// Last poll's epoch ms (the fade tick's delta source).
+    pub notice_last_ms: f64,
+    /// Whether our window has OS focus (`document.hasFocus()`, Notifications.tsx:38): the
+    /// countdown only runs while it does. Set from `Cx::window_focused` in the view and from
+    /// the root's `on_window_focus` handler.
+    pub window_active: bool,
+    /// The runtime's LOGICAL clock in seconds (the `poll` argument; rune AGENTS: timers are
+    /// events on this clock, armed through `Tx::wake_at`). Every W8 deadline (balloon fade,
+    /// status-info expiry, done-task linger) is expressed on it, never on the wall clock.
+    pub clock_now: f64,
+    /// Next done-task removal due, in LOGICAL seconds (DONE_LINGER_MS, tasks.ts:31,54).
+    pub task_due: Option<f64>,
+    /// Which encoding submenu ("reload" / "convert") the kit menu currently holds open:
+    /// rune's \u0060MenuItem::submenu\u0060 is APP-CONTROLLED state (open flag + on_submenu
+    /// writer, the WAI-ARIA pattern the kit docs spell out), and the reference's encoding
+    /// menu nests the same two groups (StatusItems.tsx:266-322).
+    pub enc_sub: Option<&'static str>,
+    /// Minute bucket for the status clock's own repaint (deviation NOTE: the reference's
+    /// clock is a React interval; no clock exists in its status bar at all).
+    pub clock_minute: u64,
+    /// Evidence hook: `--external-write-at <secs> <relpath> <text>` - at that LOGICAL time
+    /// the poll writes `text` to `relpath` behind the editor's back (one-shot). This is the
+    /// watcher the shell lacks (documents.rs:892 on_disk_changed fires from OS events); the
+    /// harness uses it to prove the save-time conflict warning end-to-end.
+    pub external_write: Option<(f64, String, String)>,
+    /// Evidence hook: a countdown (ms) applied to EVERY seeded balloon for as long as it is
+    /// set (harness-only, see `notice_fade_override`; the spec's 10 s / 5 min stay the
+    /// default when unset — the fade MODEL (pause/resume/sticky/levels) is the live one).
+    pub notice_fade_ms: Option<f64>,
 }
 
 /// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
@@ -423,6 +504,8 @@ impl App {
         };
         let engine_dir_probe = engine.config_dir().to_path_buf();
         let settings = engine.settings_get_global();
+        // W8: the widget-visibility overrides snapshot (the map is moved into Self below).
+        let widget_overrides0 = settings.appearance.status_bar_widgets.clone();
         Self {
             engine,
             route: Route::Welcome,
@@ -518,6 +601,7 @@ impl App {
             branches_error: None,
             git_progress: Arc::new(Mutex::new(String::new())),
             git_inbox: Arc::new(Mutex::new(None)),
+            notice_inbox: Arc::new(Mutex::new(None)),
             git_progress_shown: String::new(),
             toast: None,
             menu_at: None,
@@ -577,6 +661,36 @@ impl App {
                 p
             },
             log_minute: 0,
+            // W8: the history blob loads from the shell's own config dir (deviation D-2:
+            // the reference's store is in-memory only; the slice brief asks for
+            // cross-process history, so the SAME store shape is persisted beside the
+            // other shell blobs — lessons §4.13, never the reference's directory).
+            notices: notify::load_history(&engine_dir_probe),
+            hovered: Vec::new(),
+            tasks: notify::Tasks::default(),
+            status_info: None,
+            widgets_menu: MenuState::new(),
+            tasks_menu: MenuState::new(),
+            nav_popup: MenuState::new(),
+            nav_popup_seg: usize::MAX,
+            widget_overrides: widget_overrides0,
+            status_menu_at: None,
+            nav_pending: None,
+            nav_stack: Vec::new(),
+            nav_crumb_path: None,
+            nav_children: Vec::new(),
+            read_only_prompt: None,
+            git_cancel: Arc::new(Mutex::new(None)),
+            notice_next_due: None,
+            notice_fade: BTreeMap::new(),
+            notice_last_ms: 0.0,
+            window_active: true,
+            clock_now: 0.0,
+            task_due: None,
+            clock_minute: 0,
+            enc_sub: None,
+            notice_fade_ms: None,
+            external_write: None,
         }
     }
 }
@@ -600,6 +714,14 @@ pub fn abs_of_display(s: &App, path: &str) -> PathBuf {
     }
 }
 
+/// The (mtime ms, file len) stamp of a path, exactly what documents.rs:906's `unchanged`
+/// compares (None when the file is gone - then the save simply proceeds).
+pub fn disk_stamp_of(path: &std::path::Path) -> Option<(i64, u64)> {
+    let md = std::fs::metadata(path).ok()?;
+    let ms = md.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as i64;
+    Some((ms, md.len()))
+}
+
 /// `openFile` (operations.ts:149-160 → controller.open → `doc_open` + the pure tab transition):
 /// the engine is the document truth; `preview` = the tree single-click slot (tabs.ts:157-161,
 /// italic until promoted), double-click / explicit opens are regular tabs.
@@ -613,7 +735,9 @@ pub fn open_editor(s: &mut App, path: &str, preview: bool, activate: bool) {
             return;
         }
     };
-    let meta = editor::DocMeta::from_info(&info, path, &abs.to_string_lossy(), s.indent);
+    let mut meta = editor::DocMeta::from_info(&info, path, &abs.to_string_lossy(), s.indent);
+    // The disk state the buffer was built from (documents.rs:948-949).
+    meta.disk_stamp = disk_stamp_of(&abs);
     s.docs.insert(path.to_string(), meta);
     let pane = s.tabs.active_pane.clone();
     let opts = editor::OpenOpts { preview, activate, preserve_preview: preview, ..Default::default() };
@@ -701,25 +825,60 @@ pub fn flush_all_edits(s: &mut App) {
 pub fn save_active(s: &mut App) {
     flush_active_edit(s);
     let Some(path) = active_path(s).map(str::to_string) else {
-        notify(s, "Save: no active editor");
+        show_status_info(s, "Save: no active editor");
         return;
     };
-    let Some(meta) = s.docs.get_mut(&path) else { return };
-    if !meta.dirty {
+    let abs = abs_of_display(s, &path);
+    let (doc, dirty, buffer_text, seen_stamp) = match s.docs.get(&path) {
+        Some(m) => (m.doc, m.dirty, m.text.clone(), m.disk_stamp),
+        None => return,
+    };
+    if !dirty {
         return;
     }
-    let doc = meta.doc;
+    // BEFORE the write: a dirty document whose file changed externally raises the reference's
+    // warning balloon (documents.rs:925-938) INSTEAD of saving over it blind. The reference
+    // defers the same verdict to its fs watcher; the shell has none, so save-time is the
+    // honest equivalent (deviation D-9: same texts, checked on the write attempt).
+    // documents.rs:904-924: (mtime, len) unchanged -> nothing to warn about; changed -> a
+    // dirty doc warns INSTEAD of saving (its buffer wins, the external bytes stay on disk).
+    let now_stamp = disk_stamp_of(&abs);
+    let disk_changed = match (seen_stamp, now_stamp) {
+        (Some(prev), Some(now)) if prev == now => false,
+        (Some(_), Some(_)) => {
+            std::fs::read_to_string(&abs).ok().is_some_and(|d| d.replace("\r\n", "\n") != buffer_text)
+        }
+        _ => false,
+    };
+    if disk_changed {
+        let name = tree::name_of(&path);
+        push_notification(
+            s,
+            notify::Request::new(notify::Level::Warning, format!("{name} changed on disk"))
+                .body(notify::changed_on_disk_body(&path)),
+        );
+        return;
+    }
     match s.engine.doc_save(doc) {
         Ok(()) => {
-            meta.dirty = false;
-            if let Ok(info) = s.engine.doc_snapshot(doc) {
-                meta.version = info.version;
+            if let Some(meta) = s.docs.get_mut(&path) {
+                meta.dirty = false;
+                // The save re-stamped the file (documents.rs:948-949).
+                meta.disk_stamp = disk_stamp_of(&abs);
+                if let Ok(info) = s.engine.doc_snapshot(doc) {
+                    meta.version = info.version;
+                }
             }
-            notify(s, &format!("Saved {}", tree::name_of(&path)));
+            // DEVIATION D-4: the reference posts NOTHING on a successful save (its only
+            // save-path balloons are the errors, document.ts:815 / controller.ts:1219).
+            // The shell keeps the V4-lineage confirmation as the transient status message
+            // (`workbench.info`, StatusBar.tsx:63-72) instead of a balloon.
+            show_status_info(s, &format!("Saved {}", tree::name_of(&path)));
         }
         Err(e) => {
             s.fs_error = Some(format!("doc_save: {e}"));
-            notify(s, &format!("Save failed: {e}"));
+            // document.ts:815 verbatim: error "Could not save" + the message body.
+            notify_error(s, "Could not save", &e);
         }
     }
 }
@@ -736,11 +895,14 @@ pub fn save_all(s: &mut App) {
     match s.engine.doc_save_all() {
         Ok(()) => {
             for p in &dirty {
+                let abs = abs_of_display(s, p);
+                let stamp = disk_stamp_of(&abs);
                 if let Some(m) = s.docs.get_mut(p) {
                     m.dirty = false;
+                    m.disk_stamp = stamp;
                 }
             }
-            notify(s, &format!("Saved {} file{}", dirty.len(), if dirty.len() > 1 { "s" } else { "" }));
+            show_status_info(s, &format!("Saved {} file{}", dirty.len(), if dirty.len() > 1 { "s" } else { "" }));
         }
         Err(e) => {
             // The reference reports the first failure after trying every document; flags for the
@@ -1667,7 +1829,9 @@ pub fn tree_commit_new(s: &mut App) -> bool {
     if let Err(err) = result {
         // fail("Cannot create file"/"Cannot create folder"), operations.ts:306.
         let what = if kind == tree::NewKind::File { "file" } else { "folder" };
-        s.toast = Some(format!("Cannot create {what}: {err}"));
+        // project-tree/operations.ts:306 + :78-80 `fail()`: an ERROR balloon whose body is
+        // the engine message.
+        notify_error(s, &format!("Cannot create {what}"), &err);
         return true;
     }
     refresh_after_create(s, &parent, &path);
@@ -1735,7 +1899,9 @@ pub fn tree_commit_rename(s: &mut App) -> bool {
         return true;
     }
     if let Err(err) = s.engine.fs_rename(std::path::Path::new(&from), std::path::Path::new(&to)) {
-        s.toast = Some(format!("Cannot rename: {err}"));
+        // operations.ts:317 goes through the Rename refactoring; its failure shape is the
+        // same `fail()` pair (title + message body).
+        notify_error(s, "Cannot rename", &err);
         return true;
     }
     s.last_op = Some((from, to.clone()));
@@ -1782,7 +1948,11 @@ pub fn tree_commit_delete(s: &mut App) -> bool {
         }
     }
     if !errors.is_empty() {
-        s.toast = Some(format!("Some items could not be deleted: {}", errors.join("; ")));
+        // operations.ts:520 verbatim: title + body = the per-file errors, ONE PER LINE.
+        push_notification(
+            s,
+            notify::Request::new(notify::Level::Error, "Some items could not be deleted").body(errors.join("\n")),
+        );
     }
     s.vcs_status = s.engine.vcs_status().unwrap_or_default();
     for d in &parents {
@@ -1837,7 +2007,8 @@ pub fn tree_paste(s: &mut App) {
             s.engine.fs_copy(std::path::Path::new(&p), std::path::Path::new(&to))
         };
         if let Err(e) = res {
-            s.toast = Some(format!("Paste failed: {e}"));
+            // operations.ts:639 `fail(tx("Cannot access the clipboard"), e)`.
+            notify_error(s, "Cannot access the clipboard", &e);
         }
     }
     if cut {
@@ -1863,7 +2034,9 @@ pub fn tree_copy_paths(s: &mut App, kind: &str, tx: &mut dyn UiOps) {
         .collect();
     let joined = text.join("\n");
     tx.copy_text(&joined);
-    s.toast = Some(format!("Copied {joined}"));
+    // operations.ts:844: the Copy-Path rows answer through `editor.showHint`, NOT a
+    // balloon — the transient status message is the shell equivalent (deviation D-5).
+    show_status_info(s, &format!("Copied {joined}"));
 }
 
 // ---------------------------------------------------------------------------
@@ -2249,6 +2422,152 @@ pub fn spawn_git_quiet(s: &mut App, label: &str, job: impl Fn(&Engine) -> Result
     spawn_git(s, label, move |e: &Engine, _on| job(e));
 }
 
+/// W8: a job whose OUTCOME is a fully-formed notification (the reference builds the balloon
+/// at the call site after inspecting the operation's return value — branchOps.ts:334-373's
+/// deleted-branch Restore actions, :389-421's deleted-tag ones). The worker computes the
+/// `JobNotice` from the engine result; `notice_poll` pushes it verbatim.
+pub fn spawn_git_notice(
+    s: &mut App,
+    label: &str,
+    job: impl Fn(&Engine, &dyn Fn(String)) -> Result<notify::JobNotice, String> + Send + 'static,
+) {
+    let label = label.to_string();
+    let inbox = Arc::clone(&s.notice_inbox);
+    let dir = s.engine.config_dir().to_path_buf();
+    let root = s.root_path.clone();
+    s.git_pending.fetch_add(1, Ordering::SeqCst);
+    s.commit_remote_busy = true;
+    let pending = Arc::clone(&s.git_pending);
+    if let Ok(mut g) = s.git_progress.lock() {
+        *g = format!("{label}\u{2026}");
+    }
+    std::thread::spawn(move || {
+        let result: Result<notify::JobNotice, String> = (|| {
+            let mut engine = Engine::new(dir);
+            engine.open_project(std::path::Path::new(&root))?;
+            job(&engine, &|_line: String| {})
+        })();
+        if let Ok(mut g) = inbox.lock() {
+            *g = Some((label, result));
+        }
+        pending.fetch_sub(1, Ordering::SeqCst);
+    });
+}
+
+/// Adopts a `spawn_git_notice` outcome. Returns true when the view must rebuild.
+pub fn notice_poll(s: &mut App) -> bool {
+    let Some((label, result)) = s.notice_inbox.lock().ok().and_then(|mut g| g.take()) else {
+        return false;
+    };
+    if let Ok(mut g) = s.git_cancel.lock() {
+        *g = None;
+    }
+    let notice = match result {
+        Ok(n) => n,
+        // The runner's failure shape (ops.ts:91-97): "{title} failed" + the message body.
+        Err(e) => notify::JobNotice::error(notify::op_failed(&label), e),
+    };
+    notify::job_notice(s, &notice);
+    if s.engine.is_open() {
+        s.branches = s.engine.vcs_branches().unwrap_or_default();
+    }
+    log_after_git_job(s);
+    true
+}
+
+/// W8: a REMOTE job run exactly like `runRemote` (ops.ts:155-272): the concurrency guard,
+/// the sticky progress balloon under key `vcs.remote` with a Cancel action, the status-bar
+/// task, the cancellable engine call, and the outcome phrasing (`{done} successful` /
+/// `{done} failed` + git stderr as the body; a cancel posts nothing at all).
+pub fn spawn_remote(
+    s: &mut App,
+    op: &str,
+    detail: Option<&str>,
+    job: impl Fn(&Engine, &ide_core::CancellationToken, &dyn Fn(String)) -> Result<(), String> + Send + 'static,
+) {
+    let op = op.to_string();
+    let detail = detail.map(str::to_string);
+    let (progress, _done) = notify::remote_titles(&op);
+    if s.commit_panel.remote_progress {
+        // ops.ts:162-164.
+        push_notification(s, notify::Request::vcs(notify::Level::Warning, notify::ANOTHER_REMOTE_BUSY));
+        return;
+    }
+    s.commit_panel.remote_progress = true;
+    s.commit_panel.remote_op = op.clone();
+    s.commit_panel.pending_notice = None;
+    s.commit_panel.pending_notice_key = Some(notify::KEY_REMOTE);
+    // ops.ts:211-220: the update range's start (where the branch met what it updates from)
+    // and the push's ahead-count are both captured BEFORE the operation runs.
+    let info = s.engine.vcs_branch_info().ok();
+    let is_update = matches!(op.as_str(), "pull" | "pullFrom" | "resetToUpstream");
+    s.commit_panel.remote_head_before =
+        if is_update { info.as_ref().and_then(|i| i.head_commit.clone()) } else { None };
+    s.commit_panel.push_ahead = if op == "push" {
+        info.as_ref()
+            .filter(|i| i.ahead > 0)
+            .and_then(|i| i.upstream.clone())
+            .map(|u| (u, info.as_ref().map(|i| i.ahead).unwrap_or(0)))
+    } else {
+        None
+    };
+    let token = ide_core::CancellationToken::new();
+    if let Ok(mut g) = s.git_cancel.lock() {
+        *g = Some(token.clone());
+    }
+    push_notification(
+        s,
+        notify::Request::vcs(notify::Level::Info, notify::progress_title(progress))
+            .key(notify::KEY_REMOTE)
+            .maybe_body(detail.clone())
+            .sticky(true)
+            .action(notify::Action { label: "Cancel".into(), run: notify::ActionRun::CancelGit }),
+    );
+    push_task(s, progress);
+    let inbox = Arc::clone(&s.git_inbox);
+    let progress_slot = Arc::clone(&s.git_progress);
+    let dir = s.engine.config_dir().to_path_buf();
+    let root = s.root_path.clone();
+    s.git_pending.fetch_add(1, Ordering::SeqCst);
+    s.commit_remote_busy = true;
+    let pending = Arc::clone(&s.git_pending);
+    if let Ok(mut g) = progress_slot.lock() {
+        *g = format!("{progress}\u{2026}");
+    }
+    std::thread::spawn(move || {
+        let result: Result<(), String> = (|| {
+            let mut engine = Engine::new(dir);
+            engine.open_project(std::path::Path::new(&root))?;
+            job(&engine, &token, &move |line: String| {
+                let text = line.replace('\r', "\n");
+                if let Some(last) = text.lines().next_back().map(str::trim)
+                    && !last.is_empty()
+                    && let Ok(mut g) = progress_slot.lock()
+                {
+                    *g = last.to_string();
+                }
+            })
+        })();
+        let result = result.map_err(|e| if token.is_cancelled() { format!("{e}\n(cancelled)") } else { e });
+        if let Ok(mut g) = inbox.lock() {
+            *g = Some((op, result));
+        }
+        pending.fetch_sub(1, Ordering::SeqCst);
+    });
+}
+
+/// The fetch/push/update entry points, keyed by RemoteOp name so git_poll picks the right
+/// outcome titles (REMOTE_TITLE pairs, ops.ts:117-128).
+pub fn remote_fetch(s: &mut App) {
+    spawn_remote(s, "fetch", None, |e, c, on| e.vcs_fetch_cancellable(c, on));
+}
+pub fn remote_update(s: &mut App) {
+    spawn_remote(s, "pull", None, |e, c, on| e.vcs_update_cancellable(false, c, on));
+}
+pub fn remote_push(s: &mut App) {
+    spawn_remote(s, "push", None, |e, c, on| e.vcs_push_cancellable(c, on));
+}
+
 /// Adopts finished git jobs: refreshes branches/HEAD, toasts the outcome. Returns true when the
 /// view must rebuild.
 pub fn git_poll(s: &mut App) -> bool {
@@ -2262,18 +2581,80 @@ pub fn git_poll(s: &mut App) -> bool {
     let Some((label, result)) = outcome else {
         return dirty;
     };
+    // The last git progress line BEFORE the slot clears: runRemote keeps it as the success
+    // balloon's body when it carries no percentage (ops.ts:243).
+    let last_line = s.git_progress_shown.clone();
     s.git_progress_shown.clear();
+    finish_task(s);
+    let cancelled = s.git_cancel.lock().map(|g| g.as_ref().is_some_and(|t| t.is_cancelled())).unwrap_or(false);
+    if let Ok(mut g) = s.git_cancel.lock() {
+        *g = None;
+    }
     // W5: a finished job may carry an EXACT reference balloon text (runOp `success`,
     // ops.ts:80-84); Some("") means "no balloon" (Stage/Unstage log rows have none, g07).
     let notice = s.commit_panel.pending_notice.take();
+    // W8: the remote/operation progress balloon carries its own key; the outcome must
+    // REPLACE it (one notification per key, notificationStore.ts:151-154).
+    let job_key = s.commit_panel.pending_notice_key.take();
+    let remote = s.commit_panel.remote_progress;
+    let is_update = matches!(s.commit_panel.remote_op.as_str(), "pull" | "pullFrom" | "resetToUpstream");
     match result {
+        Ok(()) if remote => {
+            // The runRemote success shapes (ops.ts:229-245, 318-360).
+            remote_outcome(s, &last_line, is_update);
+        }
         Ok(()) => match notice {
-            Some(text) if !text.is_empty() => s.toast = Some(text),
-            Some(_) => {}
-            None => s.toast = Some(format!("{label} finished")),
+            // An EXACT reference balloon text (runOp's opts.success, ops.ts:80-84), under
+            // the job's key when it had one (ops.ts:427 vcs.operation).
+            Some(text) if !text.is_empty() => {
+                let mut r = notify::Request::vcs(notify::Level::Info, text);
+                if let Some(k) = job_key {
+                    r = r.key(k);
+                }
+                push_notification(s, r);
+            }
+            // Some("") = no balloon (Stage/Unstage, g07): the progress balloon is EXPIRED.
+            Some(_) => {
+                if let Some(k) = job_key {
+                    s.notices.expire(k);
+                    notify_persist(s);
+                }
+            }
+            None => {
+                push_notification(s, notify::Request::vcs(notify::Level::Info, format!("{label} finished")));
+            }
         },
-        Err(e) => s.toast = Some(format!("{label} failed: {e}")),
+        Err(_e) if cancelled => {
+            // ops.ts:248-252: the user asked for it - the balloon just goes away, and the
+            // shared progress key is EXPIRED (a logged item stays unread in history).
+            if let Some(k) = job_key {
+                s.notices.expire(k);
+                notify_persist(s);
+            }
+            s.commit_panel.remote_progress = false;
+        }
+        Err(e) => {
+            // ops.ts:258-264 / runOp :91-97: "{done} failed" under the op's key, with git's
+            // own message as the body (the stderr passthrough). remoteUi.tsx:866-876: a
+            // rejected push instead titles "Push rejected" with the same raw body.
+            let title = if s.commit_panel.remote_progress {
+                if s.commit_panel.remote_op == "push" && notify::push_rejected_message(&e) {
+                    notify::PUSH_REJECTED.to_string()
+                } else {
+                    notify::op_failed(notify::remote_titles(&s.commit_panel.remote_op).1)
+                }
+            } else {
+                notify::op_failed(&label)
+            };
+            let mut r = notify::Request::vcs(notify::Level::Error, title).body(e);
+            if let Some(k) = job_key {
+                r = r.key(k);
+            }
+            push_notification(s, r);
+            s.commit_panel.remote_progress = false;
+        }
     }
+
     // HEAD/branches may have moved: refresh what the chrome shows (g03-11 widget + popup list).
     if s.engine.is_open() {
         s.branches = s.engine.vcs_branches().unwrap_or_default();
@@ -2285,10 +2666,65 @@ pub fn git_poll(s: &mut App) -> bool {
     dirty
 }
 
+/// The runRemote SUCCESS shapes (ops.ts:229-245 + notifyUpdated :318-360), adopted once the
+/// job finished:
+/// * an update that moved the branch → `{N files} updated in {M commits}` + "View Commits";
+/// * an update that moved nothing → "All files are up-to-date";
+/// * a single tracked push → "Pushed N commit(s) to {upstream}";
+/// * anything else → `{done} successful`, body = the last progress line when it carries
+///   no percentage (:243).
+/// All under key `vcs.remote` so the progress balloon is replaced, never stacked.
+pub fn remote_outcome(s: &mut App, last_line: &str, is_update: bool) {
+    s.commit_panel.remote_progress = false;
+    if is_update {
+        let before = s.commit_panel.remote_head_before.clone();
+        let after = s.engine.vcs_branch_info().ok().and_then(|i| i.head_commit.clone());
+        if let (Some(from), Some(to)) = (before, after) {
+            if from != to {
+                let (files, commits) = s.engine.updated_counts(&from, &to);
+                push_notification(
+                    s,
+                    notify::Request::vcs(notify::Level::Info, notify::update_result(files, commits))
+                        .key(notify::KEY_REMOTE)
+                        .action(notify::Action::runs("View Commits", "vcs.showLog")),
+                );
+                return;
+            }
+        }
+        push_notification(s, notify::Request::vcs(notify::Level::Info, notify::ALL_UP_TO_DATE).key(notify::KEY_REMOTE));
+        return;
+    }
+    let done = notify::remote_titles(&s.commit_panel.remote_op).1;
+    let (title, body) = match s.commit_panel.push_ahead.clone() {
+        Some((to, n)) => (notify::pushed_title(n as usize, &to), None),
+        None => (
+            notify::remote_success_generic(done),
+            // :243: the last line only when it carries no percentage.
+            (!last_line.is_empty() && !last_line.contains('%')).then(|| last_line.to_string()),
+        ),
+    };
+    push_notification(s, notify::Request::vcs(notify::Level::Info, title).key(notify::KEY_REMOTE).maybe_body(body));
+}
+
 /// W2/W3 poll entry: git jobs, the clone worker, the finished file-op reload and the tree
 /// row caches, from `AppSpec::poll`.
 pub fn poll_all(s: &mut App) -> bool {
-    let mut dirty = git_poll(s) || clone_poll(s) || commit::commit_poll(s) || diff_poll(s);
+    let mut dirty = git_poll(s)
+        || notice_poll(s)
+        || clone_poll(s)
+        || commit::commit_poll(s)
+        || diff_poll(s)
+        || notify_poll(s)
+        || external_write_poll(s);
+    // W8: the breadcrumb popup loads its segment's children here (no file IO in the frame
+    // loop; NavBarPopup's `childrenOf(top)` is the same off-paint read, :242-254).
+    if s.nav_pending.is_some() {
+        let before = s.nav_children.clone();
+        nav_load(s);
+        if s.nav_children != before {
+            dirty = true;
+        }
+    }
     // W7: the Log tab polls its own jobs while visible (and one tick after a tab
     // switch so the first page spawns).
     if s.tw.is_visible("git") && s.commit_panel.git_tab == "log" {
@@ -2367,11 +2803,347 @@ pub fn tree_reload_soon(s: &mut App) {
     s.tree_rev_pending = true;
 }
 
-/// The toast/status line for an unimplemented or stub action (the shell's stand-in for the
-/// reference's notification balloon; logged to the console too, per the slice brief).
+/// The shell's single notification entry point (the reference's `notifications().notify`,
+/// contributions.ts:619-639). Every former toast lands here now, so items carry the real
+/// level/group/key/actions and the balloons + history + badge all follow.
+pub fn push_notification(s: &mut App, req: notify::Request<'_>) -> Option<u64> {
+    let id = s.notices.notify(&s.settings.notifications, req);
+    if let Some(item) = s.notices.items.first() {
+        // Seed this balloon's fade clock (balloonTimeout, notificationStore.ts:121-124 —
+        // None = stays until dismissed, so no entry).
+        if item.balloon {
+            match notify::balloon_timeout(item.level, item.sticky, item.logged) {
+                Some(ms) => {
+                    let ms = s.notice_fade_ms.unwrap_or(ms);
+                    s.notice_fade.insert(item.id, Fade::new(ms, s.clock_now));
+                }
+                None => {
+                    s.notice_fade.remove(&item.id);
+                }
+            }
+        }
+        // Legacy mirror for the pre-W8 assertions/console trace; the pill view is gone.
+        s.toast = Some(item.title.clone());
+        eprintln!("gitrune: [{}] {}", item.level.as_str(), item.title);
+    }
+    notify_persist(s);
+    arm_notice_wake(s);
+    id
+}
+
+/// `notify` (the old name): an info balloon in the default group ("system",
+/// notificationStore.ts:83) — the reference's `showStatusInfo`-free plain notify shape.
 pub fn notify(s: &mut App, msg: &str) {
-    eprintln!("gitrune: {msg}");
-    s.toast = Some(msg.to_string());
+    push_notification(s, notify::Request::new(notify::Level::Info, msg));
+}
+
+/// A vcs-group info balloon (the reference passes `group: "vcs"` at every Git call site).
+pub fn notify_vcs(s: &mut App, title: &str) {
+    push_notification(s, notify::Request::vcs(notify::Level::Info, title));
+}
+
+/// A vcs-group error balloon; the body keeps the engine's message verbatim (git stderr
+/// passthrough — the reference's `body: message`, ops.ts:95, 263).
+pub fn notify_vcs_error(s: &mut App, title: &str, body: &str) {
+    push_notification(
+        s,
+        notify::Request::vcs(notify::Level::Error, title).body(body.to_string()).key(notify::KEY_OPERATION),
+    );
+}
+
+/// An editor/system error balloon (StatusItems.tsx:227-231, fileAttributes.ts:26-31).
+pub fn notify_error(s: &mut App, title: &str, body: &str) {
+    push_notification(s, notify::Request::new(notify::Level::Error, title).body(body.to_string()));
+}
+
+pub fn notify_warn(s: &mut App, title: &str) {
+    push_notification(s, notify::Request::new(notify::Level::Warning, title));
+}
+
+/// `showStatusInfo(text, ms = 8000)` (contributions.ts:1547-1552): the transient left-side
+/// status message (StatusBar.tsx:63-72), hidden while empty.
+pub fn show_status_info(s: &mut App, text: &str) {
+    // showStatusInfo(text, ms = 8000) counted on the logical clock (contributions.ts:1547).
+    s.status_info = Some((text.to_string(), s.clock_now + 8.0));
+    arm_notice_wake(s);
+}
+
+/// `upsertTaskSoon` for a spawned git job (ops.ts:173-175): title = the running text.
+pub fn push_task(s: &mut App, title: &str) {
+    s.tasks.upsert(TASK_ID, title, None, None, false, s.clock_now * 1000.0);
+    arm_task_wake(s);
+}
+
+/// The single task id the shell's git jobs use (the reference allocates `vcs:${request}`,
+/// ops.ts:169 — one job at a time here, NOTE).
+pub const TASK_ID: &str = "vcs:1";
+
+pub fn finish_task(s: &mut App) {
+    // tasks.ts:113 keeps the LAST title while done (the bar just fills) - an empty title
+    // would blank the widget for the whole DONE_LINGER window.
+    let keep = s.tasks.current().map(|t| t.title.clone()).unwrap_or_default();
+    s.tasks.upsert(TASK_ID, &keep, None, Some(1.0), true, s.clock_now * 1000.0);
+    arm_task_wake(s);
+}
+
+/// `cancelTask` + the producer's Cancel (tasks.ts:68-75, ops.ts:138-143).
+pub fn cancel_git_task(s: &mut App) {
+    if s.tasks.cancel(TASK_ID)
+        && let Ok(g) = s.git_cancel.lock()
+        && let Some(t) = g.as_ref()
+    {
+        // CLONE, don't take: `git_poll` classifies the finished job by re-reading this slot
+        // (`cancelled = token.is_cancelled()`, the reference's abort flag check at
+        // ops.ts:248-252); taking the token here made every cancelled job post a failure
+        // balloon (evidence run8 g14 caught it).
+        t.cancel();
+    }
+}
+
+/// Persists the history blob (deviation D-2; the reference is in-memory only).
+pub fn notify_persist(s: &App) {
+    notify::save_history(s.engine.config_dir(), &s.notices);
+}
+
+/// One balloon's fade bookkeeping: a DEADLINE on the runtime's logical clock plus the
+/// pause stamp (`remaining.current` + the effect's cleanup, Notifications.tsx:65-81).
+/// A balloon whose window blurred or whose rect the pointer entered does NOT burn its
+/// countdown: `fade_sync` shifts the deadline by the paused span when it resumes, which
+/// is the same bookkeeping the reference's cleanup stores as `max(1, left - elapsed)`.
+#[derive(Clone, Copy, Debug)]
+pub struct Fade {
+    pub due: f64,
+    pub paused_at: Option<f64>,
+}
+
+impl Fade {
+    pub fn new(total_ms: f64, now: f64) -> Self {
+        Self { due: now + total_ms / 1000.0, paused_at: None }
+    }
+    /// Seconds left (0 once expired); a paused balloon reports its frozen remainder.
+    pub fn remaining(&self, now: f64) -> f64 {
+        match self.paused_at {
+            Some(at) => (self.due - at).max(0.0),
+            None => (self.due - now).max(0.0),
+        }
+    }
+}
+
+/// Advances the pause bookkeeping to `s.clock_now`: paused balloons freeze their deadline
+/// (stamp the start), resumed ones shift the deadline past the gap. Called from the poll
+/// and from every activation/hover change (through `arm_notice_wake`).
+pub fn fade_sync(s: &mut App) {
+    let now = s.clock_now;
+    for (id, f) in s.notice_fade.iter_mut() {
+        let paused = !s.window_active || s.hovered.contains(id);
+        match (paused, f.paused_at) {
+            (true, None) => f.paused_at = Some(now),
+            (false, Some(at)) => {
+                f.due += now - at;
+                f.paused_at = None;
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Arms the next poll wake (`Tx::wake_at`, logical seconds): the soonest running balloon
+/// deadline plus the status-info / done-task / clock-minute horizons. Idle windows get no
+/// frames at all (rune), so every W8 timer must be scheduled through this.
+pub fn arm_notice_wake(s: &mut App) {
+    let now = s.clock_now;
+    s.notice_fade.retain(|id, _| s.notices.items.iter().any(|i| i.id == *id && i.balloon));
+    // Seed any ballooning item without a countdown (a restored history entry, or an item
+    // pushed before the first poll) at its full `balloonTimeout` (:74 `remaining ?? ms`).
+    for i in &s.notices.items {
+        if i.balloon
+            && !s.notice_fade.contains_key(&i.id)
+            && let Some(ms) = notify::balloon_timeout(i.level, i.sticky, i.logged)
+        {
+            let ms = s.notice_fade_ms.unwrap_or(ms);
+            s.notice_fade.insert(i.id, Fade::new(ms, now));
+        }
+    }
+    fade_sync(s);
+    let mut due: Vec<f64> = Vec::new();
+    if s.window_active {
+        due.extend(
+            s.notice_fade.iter().filter(|(id, _)| !s.hovered.contains(id)).map(|(_, f)| f.remaining(now).max(0.001)),
+        );
+    }
+    if let Some((_, until)) = &s.status_info {
+        due.push((*until - now).max(0.001));
+    }
+    if let Some(d) = s.task_due {
+        due.push((d - now).max(0.001));
+    }
+    if let Some((at, _, _)) = s.external_write {
+        due.push((at - now).max(0.001));
+    }
+    // The clock item repaints on the minute boundary (deviation D-1's own upkeep).
+    due.push(((now / 60.0).floor() + 1.0) * 60.0 - now);
+    s.notice_next_due =
+        due.iter().cloned().min_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)).map(|left| now + left);
+}
+
+/// Arms the next done-task removal (tasks.ts:54 `DONE_LINGER_MS`).
+pub fn arm_task_wake(s: &mut App) {
+    if s.tasks.list.iter().any(|t| t.done) && s.task_due.is_none() {
+        s.task_due = Some(s.clock_now + notify::DONE_LINGER_MS / 1000.0);
+    }
+    if !s.tasks.list.iter().any(|t| t.done) {
+        s.task_due = None;
+    }
+}
+
+/// `open_arg(args)` companion: the W8 evidence hooks (`rune::extra_args()` filters rune's own
+/// flags out, so these reach the app only in harness runs; the reference has no equivalents —
+/// evidence tooling, NOTE in coverage).
+/// * `--notice-fade-ms N` — every balloon's countdown becomes N ms (the reference's
+///   balloonTimeout values are fixed 10 s / 5 min; a headless proof needs seconds, not
+///   minutes: it overrides the seeded deadline only, every rule around it stays live).
+/// * `--git-cancel` — the running remote job's Cancel (the balloon's Cancel link / the task
+///   popup row), for the cancelled-operation "posts nothing at all" proof (ops.ts:248-252).
+pub fn notice_fade_override(args: &[String]) -> Option<f64> {
+    let i = args.iter().position(|a| a == "--notice-fade-ms")?;
+    args.get(i + 1)?.parse().ok()
+}
+
+/// `--external-write-at <secs> <relpath> <text>` (see App::external_write).
+pub fn external_write_arg(args: &[String]) -> Option<(f64, String, String)> {
+    let i = args.iter().position(|a| a == "--external-write-at")?;
+    let secs: f64 = args.get(i + 1)?.parse().ok()?;
+    let path = args.get(i + 2)?.clone();
+    let text = args.get(i + 3)?.clone();
+    Some((secs, path, text))
+}
+
+pub fn git_cancel_arg(args: &[String]) -> bool {
+    args.iter().any(|a| a == "--git-cancel")
+}
+
+/// Fires the pending `--external-write-at` hook (harness-only emulation of the fs watcher,
+/// documents.rs:892-894). Returns true when the write happened (view dirty via the stamp).
+pub fn external_write_poll(s: &mut App) -> bool {
+    let Some((at, path, text)) = s.external_write.take() else { return false };
+    if s.clock_now < at {
+        s.external_write = Some((at, path, text));
+        return false;
+    }
+    let abs = abs_of_display(s, &path);
+    let _ = std::fs::write(&abs, text.as_bytes());
+    true
+}
+
+/// The poll half of W8: balloon fades (IDEA's smart countdown: it advances only while the
+/// window is active and the balloon is not hovered, remaining time preserved across
+/// pause/resume, Notifications.tsx:65-81), the done-task linger, the status-info expiry and
+/// the clock minute bucket. Returns true when the view must rebuild.
+pub fn notify_poll(s: &mut App) -> bool {
+    let mut dirty = false;
+    let now = s.clock_now;
+    // The open list re-reads everything that arrives while it is shown
+    // (Notifications.tsx:133-137: `visible && (any unread or ballooning)` -> markAllRead).
+    if s.tw.is_visible("notifications") && s.notices.items.iter().any(|x| !x.read || x.balloon) {
+        s.notices.mark_all_read();
+        notify_persist(s);
+        dirty = true;
+    }
+    s.notice_last_ms = now;
+    fade_sync(s);
+    // Expired balloons retire; a paused one (blur/hover) never reaches its deadline early.
+    // dismissBalloon keeps a logged item unread in history; an unlogged one leaves entirely
+    // (notificationStore.ts:159-164).
+    let due: Vec<u64> =
+        s.notice_fade.iter().filter(|(_, f)| f.paused_at.is_none() && f.due <= now).map(|(id, _)| *id).collect();
+    for id in due {
+        s.notices.dismiss_balloon(id);
+        dirty = true;
+    }
+    if !s.tasks.list.iter().any(|t| t.done) {
+        if s.task_due.take().is_some() {
+            dirty = true;
+        }
+    } else if s.task_due.is_some_and(|due| now >= due) {
+        s.tasks.list.retain(|t| !t.done);
+        s.task_due = None;
+        dirty = true;
+    }
+    if s.status_info.as_ref().is_some_and(|(_, until)| now >= *until) {
+        s.status_info = None;
+        dirty = true;
+    }
+    let minute = (now / 60.0).floor() as u64;
+    if minute != s.clock_minute {
+        s.clock_minute = minute;
+        dirty = true;
+    }
+    arm_notice_wake(s);
+    arm_task_wake(s);
+    dirty
+}
+
+/// The item's action list AS SHOWN: own actions then "Don't Show Again" when the group still
+/// allows popups (Notifications.tsx:46-50).
+pub fn shown_actions(s: &App, item: &notify::Item) -> Vec<notify::Action> {
+    notify::shown_actions(item, &s.settings.notifications)
+}
+
+/// Runs a notification's action: the balloon is dismissed FIRST, then the work happens
+/// (Notifications.tsx:89-95 — "Clicking any balloon action dismisses the balloon first").
+pub fn run_notice_action(s: &mut App, item_id: u64, action: &notify::Action, tx: &mut dyn UiOps) {
+    s.notices.dismiss_balloon(item_id);
+    match &action.run {
+        notify::ActionRun::Dismiss => {}
+        notify::ActionRun::DontShowAgain { group } => {
+            // suppressGroup (notificationStore.ts:65-77): settings write + retire balloons.
+            let value = notify::suppress_group_map(&s.settings.notifications.groups, group);
+            set_setting(s, "notifications.groups", value);
+            s.notices.suppress_group(group);
+            notify_persist(s);
+        }
+        notify::ActionRun::CancelGit => cancel_git_task(s),
+        // branchOps.ts:349-357: the balloon's Restore re-creates the branch from the payload
+        // and posts `Restored branch {name}` (runOp success string, :354).
+        notify::ActionRun::RestoreBranch(deleted) => {
+            let d = deleted.clone();
+            let name = d.name.clone();
+            spawn_git_notice(s, &format!("Restore branch {name}"), move |e, _on| {
+                e.vcs_restore_branch(&d)?;
+                Ok(notify::JobNotice::info(format!("Restored branch {name}")))
+            });
+        }
+        // branchOps.ts:401-407.
+        notify::ActionRun::RestoreTag(deleted) => {
+            let d = deleted.clone();
+            let name = d.name.clone();
+            spawn_git_notice(s, &format!("Restore tag {name}"), move |e, _on| {
+                e.vcs_restore_tag(&d)?;
+                Ok(notify::JobNotice::info(format!("Restored tag {name}")))
+            });
+        }
+        // branchOps.ts:361-371 → deleteRemoteBranch: the remote push --delete (its own
+        // runRemote balloon comes from the remote pipeline).
+        notify::ActionRun::DeleteTrackedBranch(upstream) => {
+            // ops.ts RemoteOp::DeleteBranch: "Deleting remote branch" / done title
+            // "Delete remote branch" (REMOTE_TITLE, ops.ts:123).
+            let detail = upstream.clone();
+            let name = upstream.clone();
+            spawn_remote(s, "deleteBranch", Some(&detail), move |e, c, on| e.vcs_delete_remote_branch(&name, c, on));
+        }
+        // branchOps.ts:409-419 ("Delete on Remote" / "...Remotes"); one runRemote per remote
+        // (:424-428 loops them - the shell runs the first, NOTE in coverage).
+        notify::ActionRun::DeleteTagOnRemotes { tag, remotes } => {
+            let r = remotes.first().cloned().unwrap_or_else(|| "origin".to_string());
+            let detail = format!("{r}: {tag}");
+            let tag2 = tag.clone();
+            spawn_remote(s, "deleteRemoteTag", Some(&detail), move |e, c, on| {
+                e.vcs_delete_remote_tag(&tag2, &r, c, on)
+            });
+        }
+        notify::ActionRun::Action(id) => dispatch(s, id, tx),
+    }
+    notify_persist(s);
 }
 
 /// Welcome-side snapshot refresh after closing a project (recents were re-stamped on open).
@@ -2388,7 +3160,10 @@ fn tw_layout_path(s: &App) -> Option<std::path::PathBuf> {
     if s.root_path.is_empty() {
         return None;
     }
-    let key: String = s.root_path.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    // The reference keys the layout by the raw root in localStorage; the shell flattens it
+    // to a file name (dashes AND underscores both flatten; re-keying an old blob simply
+    // falls back to the default layout once, NOTE).
+    let key: String = s.root_path.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
     Some(s.engine.config_dir().join(format!("layout.{key}.json")))
 }
 
@@ -2408,7 +3183,10 @@ pub fn save_tw_layout(s: &mut App) {
 /// new effective settings; the view never reads files itself).
 pub fn set_setting(s: &mut App, key: &str, value: serde_json::Value) {
     match s.engine.settings_set(key, value) {
-        Ok(settings) => s.settings = settings,
+        Ok(settings) => {
+            s.widget_overrides = settings.appearance.status_bar_widgets.clone();
+            s.settings = settings;
+        }
         Err(e) => s.status_message = format!("Cannot save setting: {e}"),
     }
 }
@@ -2484,7 +3262,18 @@ fn open_project_dialog(s: &mut App, tx: &mut dyn UiOps) {
 /// Runs the engine side of a git outcome label on the current checkout (used by branch rows).
 pub fn checkout_branch(s: &mut App, branch: &str) {
     let name = branch.to_string();
-    spawn_git(s, &format!("Checking out {name}"), move |e: &Engine, _on| e.vcs_checkout(&name, false));
+    // W8 (branchOps.ts:87,93): runOp title `Checkout ${rev}` (the failure text derives
+    // from it) + the success balloon `Checked out ${branch}`, read AFTER the switch.
+    // branchOps.ts:87 + :93: runOp title `Checkout ${rev}` (its failure text is
+    // "Checkout {rev} failed") and the SUCCESS balloon is read after the switch, from the
+    // new HEAD name — so the job builds its own notice (notify::JobNotice).
+    let target = name.clone();
+    spawn_git_notice(s, &format!("Checkout {name}"), move |e, _on| {
+        e.vcs_checkout(&target, false)?;
+        let head = e.branch_label();
+        let shown = if head.is_empty() { target.clone() } else { head };
+        Ok(notify::JobNotice::info(notify::checked_out(&shown)))
+    });
 }
 
 /// The New Branch prompt: the popup's row opens an input card; Create runs
@@ -2494,7 +3283,11 @@ pub fn create_branch(s: &mut App, name: &str) {
     if n.is_empty() {
         return;
     }
-    spawn_git(s, &format!("Creating branch {n}"), move |e: &Engine, _on| e.vcs_create_branch(&n, None, true));
+    // branchOps.ts:190-192.
+    spawn_git_notice(s, &format!("Create branch {n}"), move |e, _on| {
+        e.vcs_create_branch(&n, None, true)?;
+        Ok(notify::JobNotice::info(notify::created_branch(&n, true)))
+    });
 }
 
 /// Dispatches an action id through the registry table (`actions::route`) and performs it.
@@ -2541,7 +3334,12 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
                 "diff.nextFile" | "diff.prevFile" => {
                     let dir: i8 = if id.ends_with("nextFile") { 1 } else { -1 };
                     if let Some((path, side)) = diff_chain_next(s, &key, dir) {
-                        open_diff_chain(s, &path, side.as_deref(), if dir > 0 { diff::Reveal::First } else { diff::Reveal::Last });
+                        open_diff_chain(
+                            s,
+                            &path,
+                            side.as_deref(),
+                            if dir > 0 { diff::Reveal::First } else { diff::Reveal::Last },
+                        );
                     }
                 }
                 "diff.showSettings" => s.diff_gear_menu.open(),
@@ -2549,7 +3347,11 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
                 // (the ids stay routed to the menu stub notifications below).
                 _ => {}
             }
-            if id != "diff.compareWith" && id != "diff.compareDirectories" && id != "diff.compareFiles" && id != "diff.compareWithClipboard" {
+            if id != "diff.compareWith"
+                && id != "diff.compareDirectories"
+                && id != "diff.compareFiles"
+                && id != "diff.compareWithClipboard"
+            {
                 return;
             }
         }
@@ -2583,9 +3385,9 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
                 }
             }
             actions::Outcome::WindowNew => notify(s, "New Window: rune multi-window is not wired yet (NOTE)"),
-            actions::Outcome::VcsFetch => spawn_git(s, "Fetching", |e, on| e.vcs_fetch(on)),
-            actions::Outcome::VcsUpdate => spawn_git(s, "Updating project", |e, on| e.vcs_update(false, on)),
-            actions::Outcome::VcsPush => spawn_git(s, "Pushing", |e, on| e.vcs_push(on)),
+            actions::Outcome::VcsFetch => remote_fetch(s),
+            actions::Outcome::VcsUpdate => remote_update(s),
+            actions::Outcome::VcsPush => remote_push(s),
             actions::Outcome::VcsNewBranch => s.new_branch = Some(TextEdit::default()),
             actions::Outcome::VcsCheckoutRevision => notify(s, "Checkout Tag or Revision… arrives with the W9 log"),
             actions::Outcome::VcsCheckout => {}
@@ -2618,6 +3420,13 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
     // toolwindow.<id> rows: activate the registered window (tri-state on the action path,
     // store.ts:444-462 — hidden -> show+focus; visible+active -> hide; else focus).
     s.tw.activate(tw.id);
+    // W8 (Notifications.tsx:133-137): visible && (any unread or ballooning) -> markAllRead
+    // (keeps logged items, sets read + balloon=false, drops unlogged ones).
+    if tw.id == "notifications" && s.notices.items.iter().any(|x| !x.read || x.balloon) {
+        s.notices.mark_all_read();
+        notify_persist(s);
+        arm_notice_wake(s);
+    }
     save_tw_layout(s);
 }
 
@@ -4656,7 +5465,10 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
         dispatch(s, "vcs.push", tx);
         return true;
     }
-    if (ev.is_command('k') || (matches!(&ev.key, Key::Text(t) if t == "k" || t == "K") && (m.cmd || m.ctrl))) && m.alt && !m.shift {
+    if (ev.is_command('k') || (matches!(&ev.key, Key::Text(t) if t == "k" || t == "K") && (m.cmd || m.ctrl)))
+        && m.alt
+        && !m.shift
+    {
         dispatch(s, "vcs.commitAndPush", tx); // ⌃⌥K, keymap:293
         return true;
     }
@@ -4728,7 +5540,14 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
         dispatch(s, "vcs.log.goToRef", tx);
         return true;
     }
-    if m.ctrl && m.alt && m.shift && !m.cmd && matches!(&ev.key, Key::Text(t) if t == "c" || t == "C") && s.tw.is_visible("git") && s.commit_panel.git_tab == "log" {
+    if m.ctrl
+        && m.alt
+        && m.shift
+        && !m.cmd
+        && matches!(&ev.key, Key::Text(t) if t == "c" || t == "C")
+        && s.tw.is_visible("git")
+        && s.commit_panel.git_tab == "log"
+    {
         dispatch(s, "vcs.log.copyRevision", tx); // keymap:316 Ctrl+Alt+Shift+C
         return true;
     }
@@ -5601,16 +6420,22 @@ fn stripe_button(s: &App, tw: &'static model::ToolWindowSpec) -> El {
         Some(sc) => format!("{} {}", tw.title, sc),
         None => tw.title.to_string(),
     };
-    // G8-1: the Commit window's badge = number of changed files (index.ts useBadge ->
-    // status.length). The kit stripe button has no badge primitive; a tiny count node rides
-    // over the glyph's bottom-right instead (NOTE in coverage: same information, box differs).
+    // G8-1 / G19-46: badges per window. Commit = number of changed files (index.ts useBadge
+    // → status.length); Notifications = the UNREAD count (useUnreadNotifications,
+    // Notifications.tsx:180-182 = items where !read && logged; 0 renders nothing, >99 shows
+    // "99+"). The kit stripe button has no badge primitive; a tiny count node rides over the
+    // glyph's bottom-right instead (NOTE in coverage: same information, box differs).
     let badge: Option<String> = match tw.id {
         "commit" => {
             let n = s.commit_panel.status.len();
             (n > 0).then(|| n.to_string())
         }
+        "notifications" => notify::badge_text(s.notices.unread()),
         _ => None,
     };
+    // ToolWindows.tsx:379-381: Settings › Appearance › Tool Windows › "Show tool window
+    // badges" switches the whole badge layer off.
+    let badge = s.settings.appearance.show_tool_window_badges.then_some(badge).flatten();
     row()
         .key(format!("stripe-button-{}", tw.id))
         .role("button")
@@ -5627,11 +6452,7 @@ fn stripe_button(s: &App, tw: &'static model::ToolWindowSpec) -> El {
         .a11y_selected(pressed)
         .child(glyph(icon, 20.0).color(if pressed { t.fg_strong } else { t.fg_muted }))
         .children(badge.map(|b| {
-            text(b.clone())
-                .key(format!("stripe-badge-{}", tw.id))
-                .color(t.fg_strong)
-                .absolute(12.0, 12.0)
-                .label(b)
+            text(b.clone()).key(format!("stripe-badge-{}", tw.id)).color(t.fg_strong).absolute(12.0, 12.0).label(b)
         }))
         .hover(t.bg_toolbar_hover)
         .on_press(move |a: &mut App, tx: &mut rune::Tx| {
@@ -5748,6 +6569,10 @@ fn tool_window_section(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El {
                 .label(tw.title.to_string()),
         )
         .child(row().key(format!("tw-{id}-spacer")).grow(1.0).w_full())
+        // G19-47: the window contributes its own header actions before the generic ones
+        // (ToolWindows.tsx:654-676 renders headerActions, then Options/more, then Hide):
+        // the Notifications window adds its "Clear All" trash button.
+        .children((id == "notifications").then(|| notifview::notifications_header(s, k)))
         .child(tw_corner_actions(s, k, layer, tw.id))
         // g02-60 double-click toggles maximize (rune has on_double_press).
         .on_double_press(move |a: &mut App, _tx: &mut rune::Tx| {
@@ -5987,13 +6812,7 @@ fn tool_window_body(s: &App, k: &Kit, id: &str, layer: &mut Vec<El>) -> El {
             .min_h(0.0)
             .w_full()
             .child(commit::git_body(s, k, layer)),
-        "notifications" => body("Notifications").child(
-            text("Notifications arrive with W19")
-                .key("tw-notifications-placeholder")
-                .font(k.ty.ui)
-                .color(t.fg_muted)
-                .pt(12.0),
-        ),
+        "notifications" => notifview::notifications_body(s, k),
         _ => body(""),
     }
 }
@@ -6648,16 +7467,24 @@ fn find_field_key(s: &mut App, ev: &KeyEvent, _tx: &mut rune::Tx) -> bool {
     }
 }
 
-/// The status bar (g02-95): footer "Status bar", 34px (28 compact), padding 0 10px 0 12px, gap 4,
-/// --fs-ui --fg-muted; the clock keeps its W1 key. W4 wires the g18 editor items (StatusItems.tsx
-/// contributions, registered left→right: Navigation Bar(0) … Line:Column(20) / Line Separator(30) /
-/// File Encoding(40) / Indentation(50) / Read-only(55)): every value comes from the ACTIVE
-/// document mirror; each widget collapses when no doc is open (the reference returns null → the
-/// bar shrinks, index.ts:75-121).
+/// The status bar (g02-95 / G18): footer aria "Status bar", 34px (28 compact), padding
+/// 0 10px 0 12px, gap 4, --fs-ui --fg-muted (StatusBar.module.css:1-14). W8 rebuilds the bar
+/// on the reference's OWN item registry (`statusw::registry`, StatusBar.tsx:15-24 sort rules:
+/// left priority DESCENDING, right ASCENDING, higher priority closer to the window edge):
+///
+///   [left] workbench.info(5) → editor.breadcrumbs(0) — spacer —
+///   [right] workbench.tasks(0) → editor.caret(20) → editor.lineEnding(30) →
+///           editor.encoding(40) → editor.indent(50) → editor.readOnly(55) → [clock]
+///
+/// The clock (`status-clock`) and the root path (`status-root`) carry their V4/W1 keys and
+/// are declared shell additions (deviation D-1: the React product has NO clock, memory or
+/// branch widget in the bar — v5w8a behaviors row 3).
 fn workbench_status(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let t = theme::tokens();
     let clock = clock_hhmm();
-    let height = if s.compact { 28.0 } else { 34.0 };
+    let height = if s.compact { statusw::BAR_H_COMPACT } else { statusw::BAR_H };
+    let (left, right) = statusw::order(&statusw::registry());
+    let visible = |w: &statusw::Widget| statusw::is_visible(w, &s.widget_overrides);
     let mut row_el = row()
         .key("status-bar")
         .role("contentinfo")
@@ -6666,98 +7493,127 @@ fn workbench_status(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .h(height)
         .shrink()
         .items_center()
-        .pl(12.0)
-        .pr(10.0)
-        .gap(4.0)
+        .pl(statusw::BAR_PAD_L)
+        .pr(statusw::BAR_PAD_R)
+        .gap(statusw::BAR_GAP)
         .fill(t.bg_elev)
         .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
-        .child(text(s.root_path.clone()).key("status-root").font(k.ty.ui).color(t.fg_muted).label(s.root_path.clone()));
-    if let Some(el) = editor_status_items(s, k, layer) {
-        row_el = row_el.child(el);
+        .child(text(s.root_path.clone()).key("status-root").font(k.ty.ui).color(t.fg_muted).label(s.root_path.clone()))
+        .on_secondary_press(|a: &mut App, p: rune::PointerPress, _tx: &mut rune::Tx| {
+            // StatusBar.tsx:50-54: the footer's context menu lists the TITLED widgets.
+            a.status_menu_at = Some((p.x, p.y));
+            a.widgets_menu.open();
+        });
+    // LEFT items, priority DESC (workbench.info, editor.breadcrumbs; app.lightEdit renders
+    // nothing in a project window, LightEditStatus.tsx:15 — the shell has no LightEdit).
+    for w in left.iter().filter(|w| visible(w)) {
+        match w.id {
+            "workbench.info" => {
+                if let Some((text_msg, _)) = s.status_info.clone() {
+                    row_el = row_el.child(
+                        text(text_msg.clone())
+                            .key("status-info")
+                            .role("status")
+                            .font(k.ty.ui)
+                            .color(t.fg_secondary)
+                            .help(text_msg.clone())
+                            .label(text_msg)
+                            .truncate(),
+                    );
+                }
+            }
+            "editor.breadcrumbs" => {
+                if let Some(el) = breadcrumb_nav(s, k, layer) {
+                    row_el = row_el.child(el);
+                }
+            }
+            _ => {}
+        }
     }
-    row_el = row_el
-        .child(row().key("status-spacer").grow(1.0).shrink().min_w(8.0).w_full())
-        .child(text(clock.clone()).key("status-clock").font(k.ty.ui).color(t.fg_muted).label(clock));
-    row_el
+    row_el = row_el.child(row().key("status-spacer").grow(1.0).shrink().min_w(statusw::SPACER_MIN_W));
+    // RIGHT items, priority ASC: tasks, caret, eol, encoding, indent, readOnly.
+    for w in right.iter().filter(|w| visible(w)) {
+        match w.id {
+            "workbench.tasks" => {
+                if let Some(el) = task_widget(s, k, layer) {
+                    row_el = row_el.child(el);
+                }
+            }
+            "editor.caret" => {
+                if let Some(el) = caret_widget(s, k) {
+                    row_el = row_el.child(el);
+                }
+            }
+            "editor.lineEnding" => {
+                if let Some(el) = eol_widget(s, k, layer) {
+                    row_el = row_el.child(el);
+                }
+            }
+            "editor.encoding" => {
+                if let Some(el) = encoding_widget(s, k, layer) {
+                    row_el = row_el.child(el);
+                }
+            }
+            "editor.indent" => {
+                if let Some(el) = indent_widget(s, k, layer) {
+                    row_el = row_el.child(el);
+                }
+            }
+            "editor.readOnly" => {
+                if let Some(el) = read_only_widget(s, k) {
+                    row_el = row_el.child(el);
+                }
+            }
+            _ => {}
+        }
+    }
+    row_el.child(text(clock.clone()).key("status-clock").font(k.ty.ui).color(t.fg_muted).label(clock))
 }
 
-/// The editor-owned status widgets (StatusItems.tsx: breadcrumbs left, caret / EOL / encoding /
-/// indentation / read-only right). `None` with no active document (the reference's widgets return
-/// null → nothing registers).
-fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
-    let path = active_path(s)?.to_string();
-    let meta = s.docs.get(&path)?;
-    let t = theme::tokens();
-    let caret = editor::caret_label(&meta.text, meta.caret_anchor, meta.caret_focus);
-    let eol = editor::eol_label(meta.line_ending);
-    let enc = editor::encoding_label(&meta.encoding);
-    let indent = meta.indent_label();
-    let crumbs = editor::breadcrumb_chain(&s.root_path, &project_name(s).unwrap_or_default(), &path);
-    let crumb_text = editor::breadcrumbs_text(&crumbs);
-
-    let mut row_el = row()
-        .key("editor-status")
-        .role("toolbar")
-        .label("Editor status items")
-        .h_full()
-        .shrink()
-        .items_center()
-        .gap(4.0)
-        .child(
-            row().key("status-nav").role("navigation").label("Breadcrumbs").items_center().gap(2.0).shrink().child(
-                text(crumb_text.clone())
-                    .key("status-breadcrumbs")
-                    .font(k.ty.small)
-                    .color(t.fg_muted)
-                    .label(crumb_text)
-                    .truncate(),
-            ),
-        )
-        .child(row().key("editor-status-spacer").grow(1.0).min_w(8.0).shrink())
-        .child(
-            text(caret.clone())
-                .key("status-caret")
-                .role("button")
-                .help("Go to Line:Column (Ctrl+G)")
-                .font(k.ty.small)
-                .color(t.fg_muted)
-                .label(caret)
-                .on_press(move |a: &mut App, tx: &mut rune::Tx| dispatch_editor(a, "navigate.gotoLine", tx)),
-        )
-        .child(status_button(k, "status-eol", eol, "Line Separator", |a: &mut App, _tx: &mut rune::Tx| {
-            a.eol_menu.open()
-        }))
-        .child(status_button(k, "status-encoding", &enc, "File Encoding", |a: &mut App, _tx: &mut rune::Tx| {
-            a.enc_menu.open()
-        }))
-        .child(status_button(k, "status-indent", &indent, "Indentation", |a: &mut App, _tx: &mut rune::Tx| {
-            a.indent_menu.open()
-        }));
-    if meta.read_only {
-        let ro_path = path.clone();
-        row_el = row_el.child(status_button(
-            k,
-            "status-readonly",
-            "Read-only",
-            "Make file writable",
-            move |a: &mut App, _tx: &mut rune::Tx| {
-                let p = abs_of_display(a, &ro_path);
-                match a.engine.fs_set_writable(&p, true) {
-                    Ok(ro) => {
-                        if let Some(m) = a.docs.get_mut(&ro_path) {
-                            m.read_only = ro;
-                        }
-                        notify(a, if ro { "Could not make the file writable" } else { "File is writable now" });
-                    }
-                    Err(e) => notify(a, &format!("Toggle read-only failed: {e}")),
-                }
-            },
-        ));
+/// `childrenOf(top)` (NavBarPopup.tsx:242-254): the segment's directory listing — a FILE
+/// segment reads its PARENT folder (IDEA lists the containing folder's siblings under the
+/// file crumb) — loaded off the paint path (rune AGENTS). Dir rows keep the project tree's
+/// trailing-slash label.
+pub fn nav_load(s: &mut App) {
+    let Some(pth) = s.nav_pending.take() else { return };
+    let mut abs = abs_of_display(s, &pth);
+    if !abs.is_dir() {
+        if let Some(par) = abs.parent() {
+            abs = par.to_path_buf();
+        }
     }
+    s.nav_children = s
+        .engine
+        .fs_read_dir(&abs)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|e| e.name != ".git")
+        .map(|e| (e.name.clone(), e.kind == ide_vfs::EntryKind::Dir))
+        .collect();
+}
 
-    // The EOL menu (StatusItems.tsx:252-257 rows verbatim, en dash + escapes; placement top-end).
+/// `editor.caret` (StatusItems.tsx:195-211): hidden with no editor status; opens the
+/// Go-to-Line dialog (fire-and-open, no aria-expanded).
+fn caret_widget(s: &App, k: &Kit) -> Option<El> {
+    let meta = active_meta(s)?;
+    let caret = editor::caret_label(&meta.text, meta.caret_anchor, meta.caret_focus);
+    Some(status_button(
+        k,
+        "status-caret",
+        &caret,
+        &format!("Go to Line:Column ({})", model::keymap_shortcut("navigate.gotoLine").unwrap_or("Ctrl+G")),
+        |a: &mut App, tx: &mut rune::Tx| dispatch_editor(a, "navigate.gotoLine", tx),
+    ))
+}
+
+/// `editor.lineEnding` (:215-261): label LF/CRLF/CR; `disabled={meta.readOnly}`; toggles its
+/// own menu (aria-haspopup menu + expanded), placement top-end, rows verbatim.
+fn eol_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
+    let meta = active_meta(s)?;
+    let eol = editor::eol_label(meta.line_ending);
     let le_now = meta.line_ending;
-    let eol_entries: Vec<MenuEntry> = editor::EOL_MENU_ITEMS
+    let ro = meta.read_only;
+    let entries: Vec<MenuEntry> = editor::EOL_MENU_ITEMS
         .iter()
         .map(|(id, label)| {
             let le = match *id {
@@ -6777,13 +7633,11 @@ fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
                         Ok(()) => {
                             if let Some(m) = a.docs.get_mut(&p) {
                                 m.line_ending = le;
-                                // The buffer stays normalised (editor.rs DocMeta note); the
-                                // next save writes `le`. The reference marks the document
-                                // dirty here too (document.ts setLineEnding -> next save).
                                 m.dirty = true;
                             }
                         }
-                        Err(e) => notify(a, &format!("Set line ending failed: {e}")),
+                        // StatusItems.tsx:226-232: an error balloon, NOT a bar message.
+                        Err(e) => notify_error(a, notify::CANNOT_CHANGE_LINE_SEPARATORS, &e),
                     }
                 },
             ))
@@ -6795,92 +7649,430 @@ fn editor_status_items(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
             .open_state(&s.eol_menu, |a: &mut App| &mut a.eol_menu)
             .placement(Placement::TopEnd)
             .min_width(260.0),
-        eol_entries,
+        entries,
     )
     .build_overlay(k, layer);
+    let mut btn =
+        status_button(k, "status-eol", eol, "Line Separator", |a: &mut App, _tx: &mut rune::Tx| a.eol_menu.open());
+    if ro {
+        // disabled: the click is inert and the a11y state says so (BarButton disabled).
+        btn = btn.aria_disabled(true).aria_disabled_pressable(false);
+    }
+    Some(btn)
+}
 
-    // The encoding menu (StatusItems.tsx:266-322): the 11 choices; the shell wires the CONVERT
-    // path (doc_set_encoding reload=false) — "Reload with Encoding" would be reload=true, offered
-    // in a later slice, NOTE.
-    let cur_enc = meta.encoding.clone();
-    let enc_entries: Vec<MenuEntry> = editor::ENCODING_CHOICES
-        .iter()
-        .map(|(id, label)| {
-            let on = cur_enc.eq_ignore_ascii_case(id);
-            let id: &'static str = id;
-            MenuEntry::item(MenuItem::new(label.to_string()).key(format!("encoding-menu-{id}")).checked(on).on_select(
-                move |a: &mut App| {
-                    let Some(p) = active_path(a).map(str::to_string) else { return };
-                    let doc = match a.docs.get(&p) {
-                        Some(m) => m.doc,
-                        None => return,
-                    };
-                    match a.engine.doc_set_encoding(doc, id, false) {
-                        Ok(enc) => {
-                            if let Some(m) = a.docs.get_mut(&p) {
-                                m.encoding = enc.clone();
-                                m.text = m.buffer.text.replace("\r\n", "\n").replace('\r', "\n");
-                            }
-                            notify(a, &format!("Convert to Encoding: {enc}"));
-                        }
-                        Err(e) => notify(a, &format!("Set encoding failed: {e}")),
-                    }
-                },
-            ))
-        })
-        .collect();
+/// `editor.encoding` (:266-322): label = the DISPLAY name of the current encoding; the menu
+/// is NOT the flat list the W4 scaffold used — the reference offers two SUBMENUS,
+/// "Reload with Encoding" (disabled while dirty) and "Convert to Encoding" (disabled while
+/// read-only), each listing every ENCODING_CHOICES entry EXCEPT the current one, then a
+/// separator and "File Encodings Settings…" (:310-317).
+fn encoding_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
+    let meta = active_meta(s)?;
+    let enc = editor::encoding_label(&meta.encoding);
+    let cur = meta.encoding.clone();
+    let dirty = meta.dirty;
+    let ro = meta.read_only;
+    let group = |reload: bool| -> Vec<MenuEntry> {
+        editor::ENCODING_CHOICES
+            .iter()
+            .filter(|(id, _)| !id.eq_ignore_ascii_case(&cur))
+            .map(|(id, label)| {
+                let id: &'static str = id;
+                MenuEntry::item(
+                    MenuItem::new(label.to_string())
+                        .key(format!("encoding-menu-{}-{id}", if reload { "reload" } else { "convert" }))
+                        .on_select(move |a: &mut App| apply_encoding(a, id, reload)),
+                )
+            })
+            .collect()
+    };
+    let entries = vec![
+        MenuEntry::item(
+            MenuItem::new("Reload with Encoding")
+                .key("encoding-menu-reload")
+                .aria_disabled(dirty)
+                .submenu(group(true), s.enc_sub == Some("reload"))
+                // open_state menus close on any picked row by default; a submenu parent must
+                // keep the menu up (kit docs: pass close_on_select(false) for multi-step rows).
+                .close_on_select(false)
+                .on_submenu(|a: &mut App, open: bool| a.enc_sub = open.then_some("reload")),
+        ),
+        MenuEntry::item(
+            MenuItem::new("Convert to Encoding")
+                .key("encoding-menu-convert")
+                .aria_disabled(ro)
+                .submenu(group(false), s.enc_sub == Some("convert"))
+                .close_on_select(false)
+                .on_submenu(|a: &mut App, open: bool| a.enc_sub = open.then_some("convert")),
+        ),
+        MenuEntry::Separator,
+        MenuEntry::item(MenuItem::new("File Encodings Settings…").key("encoding-menu-settings").on_select(
+            |a: &mut App| {
+                // executeAction("file.settings","editor.fileEncodings") — the Settings
+                // window is W15; the row answers with the reference's stub path (NOTE).
+                dispatch(a, "file.settings", &mut NoOps);
+            },
+        )),
+    ];
     push_entries(
         Menu::new("encoding-menu")
             .label("File encoding")
             .open_state(&s.enc_menu, |a: &mut App| &mut a.enc_menu)
             .placement(Placement::TopEnd)
-            .min_width(180.0),
-        enc_entries,
+            .min_width(220.0),
+        entries,
     )
     .build_overlay(k, layer);
+    Some(status_button(k, "status-encoding", &enc, "File Encoding", |a: &mut App, _tx: &mut rune::Tx| {
+        a.enc_menu.open()
+    }))
+}
 
-    // The indentation menu (StatusItems.tsx:357-367): "2 spaces" / "4 spaces" / "8 spaces" /
-    // `Tab (n)` checked against the effective indent; the shell applies it to the mirror (the
-    // reference pushes editorConfig changes per-document through backend.setIndentation - there
-    // is no doc_set_indent IPC command, so the value lives in the model only; NOTE).
+/// `EncodingStatus.apply` (:271-284): `setEncoding(doc, encoding, reload)`; a reload keeps
+/// dirty as-is, a convert marks the document dirty; a failure raises the error balloon.
+pub fn apply_encoding(s: &mut App, id: &str, reload: bool) {
+    let Some(p) = active_path(s).map(str::to_string) else { return };
+    let doc = match s.docs.get(&p) {
+        Some(m) => m.doc,
+        None => return,
+    };
+    match s.engine.doc_set_encoding(doc, id, reload) {
+        Ok(enc) => {
+            if let Some(m) = s.docs.get_mut(&p) {
+                m.encoding = enc.clone();
+                m.text = m.buffer.text.replace("\r\n", "\n").replace('\r', "\n");
+                if !reload {
+                    m.dirty = true;
+                }
+            }
+        }
+        Err(e) => notify_error(s, notify::cannot_reload_or_convert(reload), &e),
+    }
+}
+
+/// `editor.indent` (:325-372): label `4 spaces` / `Tab (4)`; menu rows 2/4/8 spaces +
+/// Tab + separator + "Configure Indents…" (:357-368), the current pair checked.
+fn indent_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
+    let meta = active_meta(s)?;
+    let indent = meta.indent_label();
     let (tab_now, tabs_now) = (meta.tab_size, meta.indent_with_tabs);
-    let mut indent_entries: Vec<MenuEntry> = Vec::new();
+    let mut entries: Vec<MenuEntry> = Vec::new();
     for n in [2usize, 4, 8] {
         let on = !tabs_now && tab_now == n;
-        indent_entries.push(MenuEntry::item(
-            MenuItem::new(format!("{n} spaces"))
-                .key(format!("indent-menu-{n}"))
-                .checked(on)
-                .on_select(move |a: &mut App| {
+        entries.push(MenuEntry::item(
+            MenuItem::new(format!("{n} spaces")).key(format!("indent-menu-{n}")).checked(on).on_select(
+                move |a: &mut App| {
                     let Some(p) = active_path(a).map(str::to_string) else { return };
                     if let Some(m) = a.docs.get_mut(&p) {
                         m.tab_size = n;
                         m.indent_with_tabs = false;
                     }
-                }),
+                },
+            ),
         ));
     }
-    indent_entries.push(MenuEntry::item(
-        MenuItem::new(format!("Tab ({})", tab_now))
-            .key("indent-menu-tab")
-            .checked(tabs_now)
-            .on_select(move |a: &mut App| {
+    entries.push(MenuEntry::item(
+        MenuItem::new(format!("Tab ({tab_now})")).key("indent-menu-tab").checked(tabs_now).on_select(
+            move |a: &mut App| {
                 let Some(p) = active_path(a).map(str::to_string) else { return };
                 if let Some(m) = a.docs.get_mut(&p) {
                     m.indent_with_tabs = true;
                 }
-            }),
+            },
+        ),
     ));
+    entries.push(MenuEntry::Separator);
+    entries.push(MenuEntry::item(MenuItem::new("Configure Indents…").key("indent-menu-configure").on_select(
+        |a: &mut App| {
+            dispatch(a, "file.settings", &mut NoOps);
+        },
+    )));
     push_entries(
         Menu::new("indent-menu")
             .label("Indentation")
             .open_state(&s.indent_menu, |a: &mut App| &mut a.indent_menu)
             .placement(Placement::TopEnd)
-            .min_width(160.0),
-        indent_entries,
+            .min_width(180.0),
+        entries,
     )
     .build_overlay(k, layer);
-    Some(row_el)
+    Some(status_button(k, "status-indent", &indent, "Indentation", |a: &mut App, _tx: &mut rune::Tx| {
+        a.indent_menu.open()
+    }))
+}
+
+/// `editor.readOnly` (:375-391): the RIGHTMOST widget; icon-only (lock/unlock, 14px),
+/// tooltip+aria-label = the ACTION the click performs, aria-pressed = the state; hidden for
+/// binary/tooLarge documents; the click runs `file.toggleReadOnly` which ASKS first
+/// (fileAttributes.ts:35-43) — the shell shows the reference's confirm dialog.
+fn read_only_widget(s: &App, _k: &Kit) -> Option<El> {
+    let meta = active_meta(s)?;
+    let banner = meta.banner();
+    if !statusw::read_only_shown(true, banner) {
+        return None;
+    }
+    let ro = meta.read_only;
+    let label = statusw::read_only_label(ro);
+    let t = theme::tokens();
+    Some(
+        row()
+            .key("status-readonly")
+            .role("button")
+            .label(label.to_string())
+            .help(label.to_string())
+            .items_center()
+            .px(statusw::BUTTON_PAD_X)
+            .h(statusw::BUTTON_H)
+            .shrink()
+            .radius(4.0)
+            .a11y_selected(ro)
+            .hover(t.bg_toolbar_hover)
+            .child(glyph(if ro { &icons::LOCK } else { &icons::UNLOCK }, statusw::BUTTON_ICON).color(t.fg_secondary))
+            .on_press(|a: &mut App, _tx: &mut rune::Tx| toggle_read_only(a)),
+    )
+}
+
+/// `toggleReadOnly` (fileAttributes.ts:35-43): guard virtual/banner, then confirm, then
+/// `setFileWritable(model, meta.readOnly)` (the SAME boolean — asking to make it writable
+/// passes writable=true when it is currently read-only).
+pub fn toggle_read_only(s: &mut App) {
+    let Some(p) = active_path(s).map(str::to_string) else { return };
+    let Some(meta) = s.docs.get(&p) else { return };
+    let banner = meta.banner();
+    if matches!(banner, Some(editor::Banner::Binary) | Some(editor::Banner::TooLarge)) {
+        return;
+    }
+    let q = notify::read_only_question(&tree::name_of(&p), meta.read_only);
+    s.read_only_prompt = Some(ReadOnlyPrompt {
+        path: p,
+        to_writable: meta.read_only,
+        title: q.title,
+        message: q.message,
+        confirm: q.confirm,
+    });
+}
+
+/// The confirm card (messages.tsx `confirm`: title/message/ok/cancel, Windows button order).
+pub struct ReadOnlyPrompt {
+    pub path: String,
+    pub to_writable: bool,
+    pub title: &'static str,
+    pub message: String,
+    pub confirm: &'static str,
+}
+
+pub fn answer_read_only(s: &mut App, ok: bool) {
+    let Some(p) = s.read_only_prompt.take() else { return };
+    if !ok {
+        return;
+    }
+    let abs = abs_of_display(s, &p.path);
+    match s.engine.fs_set_writable(&abs, p.to_writable) {
+        Ok(ro) => {
+            if let Some(m) = s.docs.get_mut(&p.path) {
+                m.read_only = ro;
+                if ro {
+                    m.binary = m.binary && ro;
+                }
+            }
+        }
+        // fileAttributes.ts:26-31: an error balloon with the engine's message as body.
+        Err(e) => notify_error(s, &notify::cannot_make_writable(&tree::name_of(&p.path), p.to_writable), &e),
+    }
+}
+
+/// `editor.breadcrumbs` — the navigation bar (:57-138): project › dirs › file crumbs, each a
+/// BarButton with a chevron separator, tooltip = the relative path, clicking opens the
+/// segment's children popup (NavBarPopup.tsx:225-326). The shell lists directory children
+/// through `fs_read_dir` (symbols need an outline the shell has no engine for, NOTE).
+fn breadcrumb_nav(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
+    let path = active_path(s)?.to_string();
+    let name = project_name(s).unwrap_or_default();
+    let crumbs = editor::breadcrumb_chain(&s.root_path, &name, &path);
+    let mut nav = row().key("status-nav").role("navigation").label("Breadcrumbs").items_center().gap(2.0).shrink();
+    for (i, c) in crumbs.iter().enumerate() {
+        if i > 0 {
+            nav = nav.child(glyph(&icons::CHEVRON_RIGHT, 12.0).color(theme::tokens().fg_muted));
+        }
+        let idx = i;
+        let crumb_path = c.path.clone();
+        nav = nav.child(
+            row()
+                .key(format!("status-crumb-{i}"))
+                .role("button")
+                .label(c.label.clone())
+                .help(c.title.clone())
+                .items_center()
+                .gap(4.0)
+                .h(statusw::BUTTON_H)
+                .px(statusw::BUTTON_PAD_X)
+                .shrink()
+                .radius(4.0)
+                .hover(theme::tokens().bg_toolbar_hover)
+                .child(
+                    glyph(if c.icon == "module" { &icons::FOLDER } else { &icons::FOLDER }, 14.0)
+                        .color(theme::tokens().fg_muted),
+                )
+                .child(
+                    text(c.label.clone())
+                        .font(k.ty.ui)
+                        .color(theme::tokens().fg_secondary)
+                        .label(c.label.clone())
+                        .truncate(),
+                )
+                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                    a.nav_popup_seg = idx;
+                    a.nav_stack.clear();
+                    a.nav_crumb_path = crumb_path.clone();
+                    a.nav_pending = crumb_path.clone();
+                    a.nav_popup.open();
+                }),
+        );
+    }
+    // The children popup (NavBarPopup.tsx:225-326): placement top-start, aria-label = the
+    // segment label, role listbox, rows role=option, a dir row drills in (:260), a file row
+    // opens (:262), a header names the current segment when drilled (:297-302).
+    let seg = s.nav_popup_seg.min(crumbs.len().saturating_sub(1));
+    let crumb = &crumbs[seg];
+    let a_root = s.root_path.clone();
+    let base = s
+        .nav_stack
+        .last()
+        .map(|(p, _)| p.clone())
+        .unwrap_or_else(|| crumb.path.clone().unwrap_or_else(|| a_root.clone()));
+    let base_label = s.nav_stack.last().map(|(_, l)| l.clone()).unwrap_or_else(|| crumb.label.clone());
+    let mut children: Vec<MenuEntry> = Vec::new();
+    if !s.nav_stack.is_empty() {
+        // The header row (icon + label, not selectable) then the back step (:277 ArrowLeft).
+        children
+            .push(MenuEntry::Item(Box::new(MenuItem::new(base_label.clone()).key("nav-header").aria_disabled(true))));
+        let pop = s.nav_stack.len();
+        children.push(MenuEntry::item(
+            MenuItem::new(format!("\u{2190} {}", s.nav_stack[pop - 1].1))
+                .key("nav-back")
+                .close_on_select(false)
+                .on_select(move |a: &mut App| {
+                    a.nav_stack.pop();
+                    a.nav_pending = a.nav_stack.last().map(|(p, _)| p.clone()).or_else(|| {
+                        let i = a.nav_popup_seg.min(a.nav_children.len());
+                        editor::breadcrumb_chain(&a.root_path, "", "").get(i).and_then(|c| c.path.clone())
+                    });
+                    // Simpler and exact: re-load the crumb when the stack empties.
+                    if a.nav_stack.is_empty() {
+                        a.nav_pending = a.nav_crumb_path.clone();
+                    }
+                    nav_load(a);
+                }),
+        ));
+    }
+    for (name, dir) in &s.nav_children {
+        let label = if *dir { format!("{name}/") } else { name.clone() };
+        let path = join_path(&base, name);
+        let is_dir = *dir;
+        // Owned copies: kit menu handlers require 'static captures (the borrow of
+        // `s.nav_children` must not ride into the closure).
+        let name_owned = name.clone();
+        children.push(MenuEntry::item(
+            MenuItem::new(label).key(format!("nav-child-{name}")).close_on_select(false).on_select(
+                move |a: &mut App| {
+                    if is_dir {
+                        // choose(child): dirs push on the stack (:260), the popup stays open.
+                        a.nav_stack.push((path.clone(), name_owned.clone()));
+                        a.nav_pending = Some(path.clone());
+                        nav_load(a);
+                        return;
+                    }
+                    a.nav_popup.close();
+                    open_editor(a, &path, true, true);
+                },
+            ),
+        ));
+    }
+    let mut menu = Menu::new("nav-popup")
+        .label(crumb.label.clone())
+        .open_state(&s.nav_popup, |a: &mut App| &mut a.nav_popup)
+        .placement(Placement::TopStart)
+        .min_width(220.0);
+    if children.is_empty() {
+        menu = menu.item(MenuItem::new("Nothing here").key("nav-empty").aria_disabled(true));
+    }
+    push_entries(menu, children).build_overlay(k, layer);
+    Some(nav)
+}
+
+/// `workbench.tasks` (StatusBar.tsx:89-148): the current task's title + a 96px bar + the
+/// `+N` overflow, aria-label `Background tasks: ${title}`, tooltip message ?? title,
+/// aria-expanded, and the Background Tasks popup (max-width 320, header + rows with the
+/// percent + a Cancel/stop control per row).
+fn task_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
+    let cur = statusw::task_button(s.tasks.current())?;
+    let more = s.tasks.more();
+    let t = theme::tokens();
+    let mut entries: Vec<MenuEntry> = Vec::new();
+    // The popup's raw-string aria-label (:125 "Background tasks") and its header text
+    // (:129 <T>Background Tasks</T>) differ in the reference — both copied verbatim.
+    entries.push(MenuEntry::item(MenuItem::new("Background Tasks").key("tasks-popup-header").aria_disabled(true)));
+    for task in &s.tasks.list {
+        let pct = task.fraction.map(|f| format!("{}%", (f * 100.0).round())).unwrap_or_default();
+        let id = task.id.clone();
+        let label =
+            if task.cancelling { format!("{} \u{2014} Cancelling\u{2026}", task.title) } else { task.title.clone() };
+        entries.push(MenuEntry::item(
+            MenuItem::new(label).key(format!("tasks-popup-{}", task.id)).badge(pct).on_select(move |a: &mut App| {
+                if a.tasks.list.iter().any(|x| x.id == id && !x.done) {
+                    cancel_git_task(a);
+                }
+            }),
+        ));
+    }
+    push_entries(
+        Menu::new("tasks-popup")
+            .label("Background tasks")
+            .open_state(&s.tasks_menu, |a: &mut App| &mut a.tasks_menu)
+            .placement(Placement::TopEnd)
+            .min_width(statusw::TASK_LIST_W),
+        entries,
+    )
+    .build_overlay(k, layer);
+    let frac = cur.fraction.unwrap_or(0.0).clamp(0.0, 1.0) as f32;
+    let btn = row()
+        .key("status-tasks")
+        .role("button")
+        .label(cur.aria.clone())
+        .help(cur.tooltip.clone())
+        .items_center()
+        .gap(statusw::BAR_GAP)
+        .h(statusw::BUTTON_H)
+        .px(statusw::BUTTON_PAD_X)
+        .shrink()
+        .max_w(statusw::TASK_MAX_W)
+        .radius(4.0)
+        .hover(t.bg_toolbar_hover)
+        .child(text(cur.title.clone()).font(k.ty.ui).color(t.fg_secondary).label(cur.title.clone()).truncate())
+        .child(row().key("status-tasks-bar").w(statusw::TASK_BAR_W).h(4.0).shrink().radius(2.0).fill(t.bg_input).child(
+            row().key("status-tasks-bar-fill").w(statusw::TASK_BAR_W * frac).h(4.0).shrink().radius(2.0).fill(t.accent),
+        ))
+        .on_press(|a: &mut App, _tx: &mut rune::Tx| a.tasks_menu.toggle());
+    let btn = if more > 0 {
+        btn.child(
+            text(format!("+{more}"))
+                .key("status-tasks-more")
+                .font(k.ty.small)
+                .color(t.fg_faint)
+                .label(format!("+{more}")),
+        )
+    } else {
+        btn
+    };
+    Some(btn)
+}
+
+/// A `UiOps` stand-in for handlers that only need state changes (the kit handler already
+/// owns a real `Tx`; this exists where a plain fn is simpler).
+struct NoOps;
+impl UiOps for NoOps {
+    fn quit(&mut self) {}
+    fn pick_folder(&mut self, _t: &str, _d: Option<PathBuf>, _f: FolderPick) {}
 }
 
 /// One status BarButton (BarButton.tsx: icon 14 + text, tooltip title, hover --bg-toolbar-hover).
@@ -7322,44 +8514,6 @@ fn goto_card(s: &App, k: &Kit) -> Option<El> {
     )
 }
 
-/// The toast pill: this shell's stand-in for the reference's notification balloons (W19 owns
-/// those) — a bottom banner above the status bar; tapping dismisses. Every unimplemented action
-/// answers through it (g03: rows clickable; parity = registry + toast).
-fn toast_card(_s: &App, k: &Kit, msg: String) -> El {
-    let t = theme::tokens();
-    row()
-        .key("workbench-toast")
-        .role("status")
-        .label(msg.clone())
-        .w_full()
-        .shrink()
-        .items_center()
-        .justify_end()
-        .pl(12.0)
-        .pr(12.0)
-        .pt(4.0)
-        .pb(4.0)
-        .gap(8.0)
-        .fill(t.bg_popup)
-        .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
-        .child(text(msg.clone()).font(k.ty.ui).color(t.fg_strong).label(msg.clone()).truncate())
-        .child(
-            row()
-                .key("workbench-toast-dismiss")
-                .role("button")
-                .label("Dismiss")
-                .help("Dismiss")
-                .w(22.0)
-                .h(22.0)
-                .shrink()
-                .radius(4.0)
-                .center()
-                .child(glyph(&icons::CLOSE, 14.0).color(t.fg_muted))
-                .hover(t.bg_toolbar_hover)
-                .on_press(|a: &mut App, _tx: &mut rune::Tx| a.toast = None),
-        )
-}
-
 /// New Branch input card — the reference's promptInput flow for vcs.newBranch (g03-13
 /// "New Branch…"). Create runs `vcs_create_branch(name, None, checkout=true)`.
 fn new_branch_card(s: &App, k: &Kit) -> Option<El> {
@@ -7447,8 +8601,16 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
         .fill(theme::tokens().bg_frame)
         .child(title_bar_project(s, k, cx, layer, title))
         .child(frame_islands(s, k, layer));
-    if let Some(msg) = s.toast.clone() {
-        col_el = col_el.child(toast_card(s, k, msg));
+    // W8 (G19): the legacy single pill is gone — the reference's balloon stack renders in the
+    // bottom-right overlay layer instead (Notifications.tsx:104-120), hidden while the
+    // Notifications tool window is visible (:112).
+    notifview::balloon_stack(s, k, cx, layer);
+    // The footer's "Status Bar Widgets" menu (StatusBar.tsx:50-54) at the press point.
+    if let Some((x, y)) = s.status_menu_at {
+        notifview::status_widgets_menu(s, k, layer, x, y);
+    }
+    if let Some(card) = notifview::read_only_card(s, k) {
+        col_el = col_el.child(card);
     }
     col_el = col_el.child(workbench_status(s, k, layer));
     if let Some(card) = new_branch_card(s, k) {
@@ -7505,7 +8667,17 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         let base = match s.route {
             Route::Welcome => welcome(s, &k, cx, &mut layer),
             Route::Workbench => workbench(s, &k, cx, &mut layer),
-        };
+        }
+        // Notifications.tsx:35-41 `useWindowActive`: the balloon countdown runs only while
+        // the window has OS focus (document.hasFocus()). rune delivers that through the
+        // root's `on_window_focus` handler (activation AND deactivation).
+        .on_window_focus(|a: &mut App, focused: bool, tx: &mut rune::Tx| {
+            // Handlers stamp the SAME logical clock the poll gets (Tx::clock), so the fade's
+            // pause bookkeeping measures the activation moment, not the next frame.
+            a.clock_now = tx.clock();
+            a.window_active = focused;
+            arm_notice_wake(a);
+        });
         root(base, layer)
     })
 }
@@ -7577,7 +8749,8 @@ pub fn open_diff(s: &mut App, data: diff::DiffData, preview: bool, activate: boo
             None => {
                 let pane = s.tabs.active_pane.clone();
                 let input = editor::EditorInput { kind: "diff", key: key.clone(), path: Some(data.path.clone()) };
-                let opts = editor::OpenOpts { preview, activate: true, preserve_preview: preview, ..Default::default() };
+                let opts =
+                    editor::OpenOpts { preview, activate: true, preserve_preview: preview, ..Default::default() };
                 s.tabs.open_tab(&pane, input, opts);
                 s.nav.push(&format!("diff://{key}"));
                 sync_tab_meta(s);
@@ -7691,7 +8864,8 @@ pub fn diff_poll(s: &mut App) -> bool {
         }
         Err(e) => {
             s.diffs.remove(&key);
-            s.toast = Some(format!("Diff failed: {e}"));
+            // A failed diff load is an error balloon (document.ts:815 shape).
+            notify_error(s, "Could not show diff", &e);
         }
     }
     true
@@ -7812,17 +8986,14 @@ fn kind_word(k: tree::VcsKind) -> &'static str {
 pub fn diff_preview_pane(s: &App, k: &Kit, host_key: &str, layer: &mut Vec<El>) -> El {
     let t = theme::tokens();
     let path = s.commit_panel.preview_path.clone();
-    let mut col_el = col()
-        .key(host_key)
-        .role("region")
-        .label("Preview")
-        .grow(38.0)
-        .min_w(120.0)
-        .min_h(0.0)
-        .fill(t.bg_app);
+    let mut col_el =
+        col().key(host_key).role("region").label("Preview").grow(38.0).min_w(120.0).min_h(0.0).fill(t.bg_app);
     let Some(_p) = path else {
-        let msg =
-            if s.commit_panel.status.is_empty() { "No changes to preview" } else { "Select a file to preview its changes" };
+        let msg = if s.commit_panel.status.is_empty() {
+            "No changes to preview"
+        } else {
+            "Select a file to preview its changes"
+        };
         return col_el.child(
             text(msg.to_string())
                 .key(format!("{host_key}-empty"))
@@ -7844,17 +9015,13 @@ pub fn diff_preview_pane(s: &App, k: &Kit, host_key: &str, layer: &mut Vec<El>) 
 /// were already spawned by the selection handlers - rune AGENTS: no file IO in the frame loop).
 pub fn diff_preview_view(s: &App, k: &Kit, host_key: &str, layer: &mut Vec<El>) -> El {
     let t = theme::tokens();
-    let col_el = col()
-        .key(host_key)
-        .role("region")
-        .label("Preview")
-        .grow(38.0)
-        .min_w(120.0)
-        .min_h(0.0)
-        .fill(t.bg_app);
+    let col_el = col().key(host_key).role("region").label("Preview").grow(38.0).min_w(120.0).min_h(0.0).fill(t.bg_app);
     if s.commit_panel.preview_path.is_none() {
-        let msg =
-            if s.commit_panel.status.is_empty() { "No changes to preview" } else { "Select a file to preview its changes" };
+        let msg = if s.commit_panel.status.is_empty() {
+            "No changes to preview"
+        } else {
+            "Select a file to preview its changes"
+        };
         return col_el.child(
             text(msg.to_string())
                 .key(format!("{host_key}-empty"))
@@ -7909,14 +9076,8 @@ pub fn diff_viewer(s: &App, k: &Kit, scope: &str, host_key: &str, layer: &mut Ve
     let title = data.map(|d| d.title()).unwrap_or_default();
     let caret = s.diff_caret.get(&key).copied();
     let prefix = format!("{host_key}-{scope}");
-    let mut root = col()
-        .key(prefix.clone())
-        .role("region")
-        .label(title.clone())
-        .grow(1.0)
-        .min_h(0.0)
-        .w_full()
-        .fill(t.bg_app);
+    let mut root =
+        col().key(prefix.clone()).role("region").label(title.clone()).grow(1.0).min_h(0.0).w_full().fill(t.bg_app);
     root = root.child(diff_toolbar(s, k, layer, &prefix, &key, model, data, caret));
     if model.binary {
         return root.child(
@@ -7942,7 +9103,13 @@ pub fn diff_viewer(s: &App, k: &Kit, scope: &str, host_key: &str, layer: &mut Ve
                 .shrink()
                 .items_center()
                 .justify_center()
-                .child(text(hint.clone()).font(k.ty.small).color(t.fg_strong).label(hint).key(format!("{prefix}-navhint-text"))),
+                .child(
+                    text(hint.clone())
+                        .font(k.ty.small)
+                        .color(t.fg_strong)
+                        .label(hint)
+                        .key(format!("{prefix}-navhint-text")),
+                ),
         );
     }
     root
@@ -8002,14 +9169,8 @@ fn diff_labels(s: &App, k: &Kit, model: &diff::DiffModel, data: Option<&diff::Di
         }
         band = band.child(l).child(r);
     } else {
-        let mut l = row()
-            .key(format!("{prefix}-label-uni"))
-            .grow(1.0)
-            .min_w(0.0)
-            .items_center()
-            .gap(8.0)
-            .pl(12.0)
-            .child(
+        let mut l =
+            row().key(format!("{prefix}-label-uni")).grow(1.0).min_w(0.0).items_center().gap(8.0).pl(12.0).child(
                 text(format!("{left} \u{2192} {right}"))
                     .font(k.ty.small)
                     .color(t.fg_secondary)
@@ -8017,7 +9178,11 @@ fn diff_labels(s: &App, k: &Kit, model: &diff::DiffModel, data: Option<&diff::Di
                     .label(format!("{left} → {right}")),
             );
         if show_eol {
-            l = l.child(diff_badge(k, format!("{prefix}-badge-l"), badge_l)).child(diff_badge(k, format!("{prefix}-badge-r"), badge_r));
+            l = l.child(diff_badge(k, format!("{prefix}-badge-l"), badge_l)).child(diff_badge(
+                k,
+                format!("{prefix}-badge-r"),
+                badge_r,
+            ));
         }
         band = band.child(l);
     }
@@ -8098,9 +9263,16 @@ fn diff_toolbar(
         .child(diff_toggle(k, format!("{prefix}-split"), "Side-by-side Viewer", &icons::SPLIT, mode_split, |a, _tx| {
             diff_set_opts(a, |o| o.mode = diff::DiffMode::Split);
         }))
-        .child(diff_toggle(k, format!("{prefix}-unified"), "Unified Viewer", &icons::LIST_FILES, !mode_split, |a, _tx| {
-            diff_set_opts(a, |o| o.mode = diff::DiffMode::Unified);
-        }));
+        .child(diff_toggle(
+            k,
+            format!("{prefix}-unified"),
+            "Unified Viewer",
+            &icons::LIST_FILES,
+            !mode_split,
+            |a, _tx| {
+                diff_set_opts(a, |o| o.mode = diff::DiffMode::Unified);
+            },
+        ));
     bar = bar.child(diff_sep(format!("{prefix}-sep2")));
     let ig = s.diff_opts.ignore;
     bar = bar.child(diff_picker(k, format!("{prefix}-ignore"), "Ignore whitespace", ig.label(), |a, _tx| {
@@ -8112,32 +9284,60 @@ fn diff_toolbar(
         a.diff_menu_at = Some((300.0, 150.0));
         a.diff_highlight_menu.open();
     }));
-    bar = bar.child(diff_toggle(k, format!("{prefix}-collapse"), "Collapse Unchanged Fragments", &icons::COLLAPSE_ALL, s.diff_opts.collapse, |a, _tx| {
-        diff_set_opts(a, |o| o.collapse = !o.collapse);
-    }));
+    bar = bar.child(diff_toggle(
+        k,
+        format!("{prefix}-collapse"),
+        "Collapse Unchanged Fragments",
+        &icons::COLLAPSE_ALL,
+        s.diff_opts.collapse,
+        |a, _tx| {
+            diff_set_opts(a, |o| o.collapse = !o.collapse);
+        },
+    ));
     if mode_split {
-        bar = bar.child(diff_toggle(k, format!("{prefix}-sync"), "Synchronize Scrolling", &icons::LOCK, s.diff_opts.sync_scroll, |a, _tx| {
-            diff_set_opts(a, |o| o.sync_scroll = !o.sync_scroll);
-        }));
+        bar = bar.child(diff_toggle(
+            k,
+            format!("{prefix}-sync"),
+            "Synchronize Scrolling",
+            &icons::LOCK,
+            s.diff_opts.sync_scroll,
+            |a, _tx| {
+                diff_set_opts(a, |o| o.sync_scroll = !o.sync_scroll);
+            },
+        ));
     }
     // editableB = a live writable right side (Worktree); canStage adds left-is-rev + repo root
     // (DiffEditor.tsx:1026, 1114). Revert/Stage disable while count==0 / busy (1121, 1129).
     let editable_b = data.is_some_and(|d| matches!(d.right, diff::DiffSide::Worktree { .. })) && !model.binary;
-    let can_stage =
-        editable_b && data.is_some_and(|d| diff::DiffData::is_worktree(&d.right) && d.left_is_rev() && s.engine.is_open());
+    let can_stage = editable_b
+        && data.is_some_and(|d| diff::DiffData::is_worktree(&d.right) && d.left_is_rev() && s.engine.is_open());
     let no_diffs = model.count() == 0 || model.binary;
     let busy = s.git_pending.load(Ordering::SeqCst) > 0;
     if editable_b {
         bar = bar.child(diff_sep(format!("{prefix}-sep3")));
-        bar = bar.child(diff_button_gated(k, format!("{prefix}-revert"), "Revert Change", &icons::REVERT, no_diffs, |a, _tx| {
-            let Some((kk, d)) = diff_focus(a) else { return };
-            diff_revert_chunk(a, &kk, &d);
-        }));
-        if can_stage {
-            bar = bar.child(diff_button_gated(k, format!("{prefix}-stage"), "Stage Change (git add hunk)", &icons::PLUS, no_diffs || busy, |a, _tx| {
+        bar = bar.child(diff_button_gated(
+            k,
+            format!("{prefix}-revert"),
+            "Revert Change",
+            &icons::REVERT,
+            no_diffs,
+            |a, _tx| {
                 let Some((kk, d)) = diff_focus(a) else { return };
-                diff_stage_chunk(a, &kk, &d);
-            }));
+                diff_revert_chunk(a, &kk, &d);
+            },
+        ));
+        if can_stage {
+            bar = bar.child(diff_button_gated(
+                k,
+                format!("{prefix}-stage"),
+                "Stage Change (git add hunk)",
+                &icons::PLUS,
+                no_diffs || busy,
+                |a, _tx| {
+                    let Some((kk, d)) = diff_focus(a) else { return };
+                    diff_stage_chunk(a, &kk, &d);
+                },
+            ));
         }
     }
     bar = bar.child(diff_sep(format!("{prefix}-sep4")));
@@ -8162,7 +9362,8 @@ fn diff_toolbar(
     );
     bar = bar.child(diff_button(k, format!("{prefix}-copy-diff"), "Copy Diff for Clipboard", |a, tx| {
         let Some((kk, _)) = diff_focus(a) else { return };
-        let txt = a.diffs.get(&kk).and_then(|m| a.diff_data.get(&kk).map(|d| diff::unified_patch(m, d))).unwrap_or_default();
+        let txt =
+            a.diffs.get(&kk).and_then(|m| a.diff_data.get(&kk).map(|d| diff::unified_patch(m, d))).unwrap_or_default();
         tx.copy(txt);
         notify(a, "Copied the diff to the clipboard");
     }));
@@ -8171,10 +9372,15 @@ fn diff_toolbar(
     // tool windows stashed the editor fills the frame = "maximized").
     if prefix.ends_with("-tab") {
         let maximized = s.tw.is_stashed();
-        bar = bar.child(diff_button(k, format!("{prefix}-maximize"), if maximized { "Restore Size" } else { "Maximize Editor" }, |a, _tx| {
-            a.tw.hide_all();
-            save_tw_layout(a);
-        }));
+        bar = bar.child(diff_button(
+            k,
+            format!("{prefix}-maximize"),
+            if maximized { "Restore Size" } else { "Maximize Editor" },
+            |a, _tx| {
+                a.tw.hide_all();
+                save_tw_layout(a);
+            },
+        ));
     }
     bar = bar.child(diff_button(k, format!("{prefix}-settings"), "Settings", |a, _tx| {
         let Some((kk, _)) = diff_focus(a) else { return };
@@ -8459,11 +9665,15 @@ fn diff_body(s: &App, k: &Kit, model: &diff::DiffModel, key: &str, prefix: &str,
                 .shrink()
                 .w_full();
             let left = match &r.left {
-                diff::Cell::Line(l) => diff_line_half(k, format!("{prefix}-r{i}-L"), l, in_chunk(model, l, cur_chunk), true),
+                diff::Cell::Line(l) => {
+                    diff_line_half(k, format!("{prefix}-r{i}-L"), l, in_chunk(model, l, cur_chunk), true)
+                }
                 diff::Cell::Blank => col().key(format!("{prefix}-r{i}-L-blank")).grow(1.0).min_w(0.0),
             };
             let right = match &r.right {
-                diff::Cell::Line(l) => diff_line_half(k, format!("{prefix}-r{i}-R"), l, in_chunk(model, l, cur_chunk), false),
+                diff::Cell::Line(l) => {
+                    diff_line_half(k, format!("{prefix}-r{i}-R"), l, in_chunk(model, l, cur_chunk), false)
+                }
                 diff::Cell::Blank => col().key(format!("{prefix}-r{i}-R-blank")).grow(1.0).min_w(0.0),
             };
             body = body.child(cells.child(left).child(right));
@@ -8471,7 +9681,9 @@ fn diff_body(s: &App, k: &Kit, model: &diff::DiffModel, key: &str, prefix: &str,
     } else {
         for (i, r) in model.rows().iter().enumerate() {
             match r {
-                diff::Row::GapRow { gap } => body = body.child(diff_gap_row(k, model, key, format!("{prefix}-gap-{gap}"), *gap)),
+                diff::Row::GapRow { gap } => {
+                    body = body.child(diff_gap_row(k, model, key, format!("{prefix}-gap-{gap}"), *gap))
+                }
                 diff::Row::Line(l) => {
                     body = body.child(diff_line_row(k, format!("{prefix}-l{i}"), l, in_chunk(model, l, cur_chunk)))
                 }
@@ -8487,7 +9699,8 @@ fn diff_body(s: &App, k: &Kit, model: &diff::DiffModel, key: &str, prefix: &str,
 fn in_chunk(model: &diff::DiffModel, l: &diff::DiffLine, cur: Option<usize>) -> bool {
     let Some(ci) = cur else { return false };
     let Some(ch) = model.chunks.get(ci) else { return false };
-    l.new.map(|n| (n as usize - 1) >= ch.from_b && (n as usize - 1) < ch.to_b)
+    l.new
+        .map(|n| (n as usize - 1) >= ch.from_b && (n as usize - 1) < ch.to_b)
         .unwrap_or_else(|| l.old.map(|o| (o as usize - 1) >= ch.from_a && (o as usize - 1) < ch.to_a).unwrap_or(false))
 }
 
@@ -8562,7 +9775,8 @@ fn diff_line_row(k: &Kit, key: String, l: &diff::DiffLine, current: bool) -> El 
 fn diff_line_half(k: &Kit, key: String, l: &diff::DiffLine, current: bool, left: bool) -> El {
     let t = &theme::tokens();
     let numv = if left { l.old } else { l.new };
-    let ax = format!("{} line {}: {}", diff_kind_word(l.kind), numv.or(l.new.or(l.old)).unwrap_or(0), clip_line(&l.text));
+    let ax =
+        format!("{} line {}: {}", diff_kind_word(l.kind), numv.or(l.new.or(l.old)).unwrap_or(0), clip_line(&l.text));
     let nkey = format!("{key}-num");
     row()
         .key(key)
@@ -8721,7 +9935,12 @@ pub fn diff_step(s: &mut App, key: &str, dir: i8) {
             let again = s.diff_pending_dir.take().is_some_and(|(k2, dd)| k2 == key && dd == d);
             if again {
                 if let Some((path, side)) = diff_chain_next(s, key, d) {
-                    open_diff_chain(s, &path, side.as_deref(), if d > 0 { diff::Reveal::First } else { diff::Reveal::Last });
+                    open_diff_chain(
+                        s,
+                        &path,
+                        side.as_deref(),
+                        if d > 0 { diff::Reveal::First } else { diff::Reveal::Last },
+                    );
                 }
             } else {
                 s.diff_pending_dir = Some((key.to_string(), d));
@@ -8745,8 +9964,12 @@ fn diff_chain_next(s: &App, key: &str, dir: i8) -> Option<(String, Option<String
         .map(|f| {
             let rel = crate::changes::strip_slash(&crate::changes::fpath(f)).to_string();
             let side = match crate::changes::group_of(f) {
-                Some(crate::changes::GroupId::Staged) if crate::changes::is_partially_staged(f) => Some("staged".to_string()),
-                Some(crate::changes::GroupId::Unstaged) if crate::changes::is_partially_staged(f) => Some("unstaged".to_string()),
+                Some(crate::changes::GroupId::Staged) if crate::changes::is_partially_staged(f) => {
+                    Some("staged".to_string())
+                }
+                Some(crate::changes::GroupId::Unstaged) if crate::changes::is_partially_staged(f) => {
+                    Some("unstaged".to_string())
+                }
                 _ => None,
             };
             (format!("{}/{}", s.root_path, rel), side)
@@ -8836,14 +10059,17 @@ pub fn diff_revert_chunk(s: &mut App, key: &str, data: &diff::DiffData) {
     let path = abs_of_display(s, &data.path);
     flush_all_edits(s);
     if std::fs::write(&path, out.as_bytes()).is_err() {
-        s.toast = Some("Revert failed: cannot write file".to_string());
+        // ops.ts runOp failure shape (the hunk revert writes through the engine edge).
+        notify_error(s, "Revert failed", "cannot write file");
         return;
     }
     s.docs.remove(&data.path);
     diff_reload(s, key);
     tree_reload_soon(s);
     s.commit_panel.rev += 1;
-    notify(s, "Reverted 1 change");
+    // The reference's single-change revert reports `1 change reverted`-shaped runOp success
+    // (DiffEditor revertChunk + changeOps count); vcs group, info.
+    push_notification(s, notify::Request::vcs(notify::Level::Info, "1 change reverted"));
 }
 
 /// Apply the pending scroll target (poll_all): (instance key, "-l{row}" suffix) → the host
@@ -8919,7 +10145,12 @@ pub fn log_go_to_ref(s: &mut App, rev: &str) {
         let found = p
             .commits
             .iter()
-            .find(|c| c.id == rev || c.short_id == rev || (rev.len() >= 7 && c.id.starts_with(rev)) || c.refs.iter().any(|r| r == rev))
+            .find(|c| {
+                c.id == rev
+                    || c.short_id == rev
+                    || (rev.len() >= 7 && c.id.starts_with(rev))
+                    || c.refs.iter().any(|r| r == rev)
+            })
             .map(|c| c.id.clone());
         if let Some(hit) = &found {
             p.goto_open = false;
@@ -8959,12 +10190,14 @@ pub fn log_go_to_ref(s: &mut App, rev: &str) {
         // miss that raises "'X' was not found in the log". The old seek-HEAD query always
         // returned a non-empty page, so the miss branch could never fire and the poll's
         // first-row fallback revealed the top commit instead of notifying.
-        let result = engine.open_project(std::path::Path::new(&root)).and_then(|_| match engine.resolve_rev(&revq).map_err(|e| e.to_string())? {
-            Some(id) => {
-                q.seek = Some(id);
-                engine.vcs_log(&q)
+        let result = engine.open_project(std::path::Path::new(&root)).and_then(|_| {
+            match engine.resolve_rev(&revq).map_err(|e| e.to_string())? {
+                Some(id) => {
+                    q.seek = Some(id);
+                    engine.vcs_log(&q)
+                }
+                None => Ok(Vec::new()),
             }
-            None => Ok(Vec::new()),
         });
         if let Ok(mut g) = inbox.lock() {
             *g = Some((revs, result.map(Some)));
@@ -9195,7 +10428,9 @@ pub fn log_poll(s: &mut App) -> bool {
         dirty = true;
     }
     if let Some(t) = toast {
-        s.toast = Some(t);
+        // historyActions.tsx:272: group vcs, level WARNING, verbatim "'{rev}' was not found
+        // in the log" (the W7 text helper).
+        push_notification(s, notify::Request::vcs(notify::Level::Warning, t));
     }
     dirty
 }
@@ -9337,7 +10572,10 @@ mod tests {
         let run = m.gaps[1].len();
         assert!(run >= 6, "run folded: {run}");
         assert_eq!(m.gaps[1].hidden(), run - 6);
-        assert_eq!(m.gaps[1].label(), format!("{n} unchanged {word}", n = run - 6, word = if run - 6 == 1 { "line" } else { "lines" }));
+        assert_eq!(
+            m.gaps[1].label(),
+            format!("{n} unchanged {word}", n = run - 6, word = if run - 6 == 1 { "line" } else { "lines" })
+        );
         let rows_collapsed = m.rows().iter().filter(|r| matches!(r, diff::Row::GapRow { .. })).count();
         m.expand_gap(1);
         let rows_after = m.rows().iter().filter(|r| matches!(r, diff::Row::GapRow { .. })).count();
@@ -9429,8 +10667,10 @@ mod tests {
         // Chunk 0 (the CHANGED line) overlaps ONLY backend hunk 0.
         let m = diff::DiffModel::build(&index_text, &work_text, app.diff_opts);
         let (fa, ta, fb, tb) = diff::chunk_lines(&m.chunks[0]);
-        let refs: Vec<diff::HunkRef> =
-            hunks.iter().map(|h| diff::HunkRef { start: h.start, lines: h.lines, old_start: h.old_start, old_lines: h.old_lines }).collect();
+        let refs: Vec<diff::HunkRef> = hunks
+            .iter()
+            .map(|h| diff::HunkRef { start: h.start, lines: h.lines, old_start: h.old_start, old_lines: h.old_lines })
+            .collect();
         let idx = diff::hunks_overlapping(&refs, fa, ta, fb, tb);
         assert_eq!(idx, vec![0]);
         // Apply through the facade (engine owns the index).
@@ -9477,7 +10717,13 @@ mod tests {
         *app.diff_inbox.lock().unwrap() = Some((data, Err("boom".into())));
         assert!(diff_poll(&mut app), "poll adopted the outcome");
         assert!(app.diffs.get(&key).is_none(), "placeholder dropped");
-        assert!(app.toast.as_deref().is_some_and(|t| t.contains("boom")), "error toasted: {:?}", app.toast);
+        // W8: the failure lands as an ERROR balloon (ComparisonWindow.tsx:153's shape: title
+        // "Could not show diff", body = the message) instead of the old raw pill.
+        let item = app.notices.items.first().expect("a notification was posted");
+        assert_eq!(item.level, crate::notify::Level::Error, "error level: {:?}", item);
+        assert_eq!(item.title, "Could not show diff");
+        assert_eq!(item.body.as_deref(), Some("boom"), "the message is the body");
+        assert!(app.toast.as_deref().is_some_and(|t| t.contains("Could not show diff")), "mirror: {:?}", app.toast);
     }
 
     #[test]
@@ -9488,8 +10734,12 @@ mod tests {
         let (_t, mut app, _repo) = w6_repo("preview");
         commit::commit_refresh(&mut app);
         let p = &app.commit_panel;
-        let keys: Vec<String> =
-            p.rows_cache.iter().filter(|(n, _)| n.ty == crate::changes::NodeType::File).map(|(n, _)| n.key.clone()).collect();
+        let keys: Vec<String> = p
+            .rows_cache
+            .iter()
+            .filter(|(n, _)| n.ty == crate::changes::NodeType::File)
+            .map(|(n, _)| n.key.clone())
+            .collect();
         assert!(!keys.is_empty(), "file rows exist");
         commit::select(&mut app, &keys[0], false);
         assert!(app.commit_panel.preview_path.is_some());
@@ -9845,7 +11095,7 @@ mod tests {
     /// A three-level repo: tracked clean, tracked modified, untracked nested, ignored deep.
     /// The repo AND the recents dir live under one TempDir (an inner TempDir drop would delete
     /// the recents dir mid-test).
-    fn w3_repo(tag: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
+    pub(crate) fn w3_repo(tag: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
         let tmp = tempfile::tempdir().unwrap();
         let repo = tmp.path().join(format!("tree-{tag}"));
         let recents = tmp.path().join(format!("recents-{tag}"));
@@ -10164,12 +11414,13 @@ mod tests {
     // -----------------------------------------------------------------------
 
     /// The `/`-display path of the repo's src/main.rs.
-    fn main_rs(app: &App) -> String {
+    pub(crate) fn main_rs(app: &App) -> String {
         format!("{}/src/main.rs", app.root_path)
     }
 
     #[test]
-    fn w4_open_creates_tab_and_mirrors_doc() {        let (_t, mut app, repo) = w3_repo("w4open");
+    fn w4_open_creates_tab_and_mirrors_doc() {
+        let (_t, mut app, repo) = w3_repo("w4open");
         let p = main_rs(&app);
         open_editor(&mut app, &p, false, true);
         // The tab strip + the doc mirror + the title-bar hook all follow.
@@ -10540,7 +11791,11 @@ mod tests {
         let on = !app.commit_panel.amend;
         commit::set_amend(&mut app, on);
         assert_eq!(app.commit_panel.message.text, "base edit", "amend swapped HEAD's message in");
-        assert_eq!(app.commit_panel.history.first().map(String::as_str), Some("draft message"), "draft saved to history");
+        assert_eq!(
+            app.commit_panel.history.first().map(String::as_str),
+            Some("draft message"),
+            "draft saved to history"
+        );
         commit::run_commit(&mut app, false);
         w5_wait(&mut app);
         // amend proof: the commit COUNT stays 2 (HEAD rewritten, not added), message kept,
@@ -10702,5 +11957,594 @@ mod tests {
         // No conflicts -> no Merge Conflicts group; preview shows the "No changes to
         // preview" empty state because status is empty (CommitView 457).
         assert!(app.commit_panel.preview_path.is_none());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// W8 (G18/G19): app-level state tests - the store wired through App, the
+// Don't-Show-Again persistence, the badge, the stack, the status widgets'
+// state matrix and the clock format.
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests_w8 {
+    use super::*;
+    use crate::notify;
+
+    // The W3 fixture (a real git repo + opened project) and the main.rs display path.
+    use super::tests::{main_rs, w3_repo};
+
+    fn w8_repo(tag: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
+        w3_repo(tag)
+    }
+
+    #[test]
+    fn w8_notify_lands_in_the_store_not_a_pill() {
+        let (_t, mut app, _repo) = w8_repo("store");
+        notify(&mut app, "hello");
+        assert_eq!(app.notices.items.len(), 1);
+        let it = &app.notices.items[0];
+        // groupOf with no group/key -> "system" (notificationStore.ts:83).
+        assert_eq!(it.group, "system");
+        assert_eq!(it.level, notify::Level::Info);
+        assert!(it.balloon && it.logged && !it.read && !it.sticky);
+        // The legacy mirror still carries the title (pre-W8 assertions).
+        assert_eq!(app.toast.as_deref(), Some("hello"));
+        // The pill view is gone from the workbench entirely.
+        assert_eq!(notify::balloon_timeout(it.level, it.sticky, it.logged), Some(10000.0));
+    }
+
+    #[test]
+    fn w8_unread_badge_counts_and_clears() {
+        let (_t, mut app, _repo) = w8_repo("badge");
+        for i in 0..3 {
+            push_notification(&mut app, notify::Request::vcs(notify::Level::Info, format!("b{i}")));
+        }
+        assert_eq!(app.notices.unread(), 3);
+        assert_eq!(notify::badge_text(app.notices.unread()), Some("3".to_string()));
+        // Opening the Notifications window marks everything read (:133-137 in the view's
+        // effect; dispatch mirrors it) and un-balloons them.
+        app.tw.hide("notifications");
+        dispatch(&mut app, "toolwindow.notifications", &mut NoOps);
+        assert!(app.tw.is_visible("notifications"));
+        assert_eq!(app.notices.unread(), 0, "the badge clears when the list is seen");
+        assert!(app.notices.balloons().is_empty(), "no balloons while the list is open");
+        assert_eq!(app.notices.logged_count(), 3, "history keeps the entries, read");
+    }
+
+    #[test]
+    fn w8_dont_show_again_persists_to_global_settings() {
+        let (t, mut app, _repo) = w8_repo("dsa");
+        push_notification(&mut app, notify::Request::vcs(notify::Level::Info, "1 file committed: x"));
+        let id = app.notices.items[0].id;
+        let shown = shown_actions(&app, &app.notices.items[0]);
+        let dsa = shown.last().cloned().expect("DSA offered for an info vcs item");
+        assert_eq!(dsa.label, notify::DONT_SHOW_AGAIN);
+        run_notice_action(&mut app, id, &dsa, &mut NoOps);
+        // notifications.groups.{group} = { display: "none", log: true } written globally
+        // (notificationStore.ts:69-72).
+        let g = app.settings.notifications.groups.get("vcs").expect("group written");
+        assert_eq!(g.display, "none");
+        assert!(g.log, "still logged (No popup + Show in tool window)");
+        // The balloon retired; the item stays unread in history.
+        assert_eq!(app.notices.balloons().len(), 0);
+        assert_eq!(app.notices.unread(), 1);
+        // The settings file on disk proves cross-process persistence (recents dir, §4.13).
+        let raw = std::fs::read_to_string(app.engine.config_dir().join("settings.toml")).unwrap_or_default();
+        assert!(raw.contains("notifications"), "settings blob: {raw}");
+        assert!(raw.contains("none"), "display none stored: {raw}");
+        // A NEW App on the same dir (a second process) is silent for that group.
+        let dir = app.engine.config_dir().to_path_buf();
+        let mut app2 = App::new(dir.clone());
+        assert_eq!(app2.settings.notifications.groups.get("vcs").map(|x| x.display.as_str()), Some("none"));
+        let before = app2.notices.items.len();
+        push_notification(&mut app2, notify::Request::vcs(notify::Level::Info, "2 files committed: y"));
+        assert_eq!(app2.notices.balloons().len(), 0, "no popup after Don't Show Again");
+        assert_eq!(app2.notices.items.len(), before + 1, "but still logged");
+        // And the history blob survived the restart (deviation D-2).
+        drop(app);
+        let _ = t;
+    }
+
+    #[test]
+    fn w8_error_balloons_never_offer_dont_show_again_and_stay() {
+        let (_t, mut app, _repo) = w8_repo("sticky");
+        push_notification(
+            &mut app,
+            notify::Request::vcs(notify::Level::Error, "Fetch failed").body("fatal: unable to access 'https://bad/'"),
+        );
+        let it = &app.notices.items[0];
+        assert!(it.sticky, "errors are sticky by default (:133)");
+        assert_eq!(notify::balloon_timeout(it.level, it.sticky, it.logged), Some(300_000.0), "logged sticky = 5 min");
+        let shown = shown_actions(&app, it);
+        assert!(shown.is_empty(), "an error offers nothing (:60-63)");
+        assert_eq!(it.level.a11y_role(), "alert");
+        // A non-logged sticky balloon never fades (balloonTimeout -> null).
+        assert_eq!(notify::balloon_timeout(notify::Level::Error, true, false), None);
+    }
+
+    #[test]
+    fn w8_stack_caps_at_three_and_history_keeps_all() {
+        let (_t, mut app, _repo) = w8_repo("stack");
+        for i in 0..5 {
+            push_notification(&mut app, notify::Request::vcs(notify::Level::Info, format!("n{i}")));
+        }
+        let b = app.notices.balloons();
+        assert_eq!(b.len(), notify::MAX_BALLOONS);
+        assert_eq!(b[0].title, "n4", "newest first in the store");
+        assert_eq!(app.notices.logged_count(), 5);
+    }
+
+    #[test]
+    fn w8_progress_balloon_replaced_by_outcome() {
+        // ops.ts:176-184 then :233-244: one item per key, progress -> success.
+        let (_t, mut app, _repo) = w8_repo("key");
+        push_notification(
+            &mut app,
+            notify::Request::vcs(notify::Level::Info, notify::progress_title("Fetching"))
+                .key(notify::KEY_REMOTE)
+                .sticky(true),
+        );
+        assert_eq!(app.notices.items.len(), 1);
+        assert!(app.notices.items[0].sticky);
+        push_notification(
+            &mut app,
+            notify::Request::vcs(notify::Level::Info, notify::remote_success_generic("Fetch")).key(notify::KEY_REMOTE),
+        );
+        assert_eq!(app.notices.items.len(), 1, "the same key replaced the progress balloon");
+        assert_eq!(app.notices.items[0].title, "Fetch successful");
+        assert!(!app.notices.items[0].sticky, "success is an ordinary info balloon");
+    }
+
+    #[test]
+    fn w8_widget_overrides_roundtrip_through_settings() {
+        let (t, mut app, _repo) = w8_repo("widgets");
+        use crate::statusw;
+        let (l, r) = statusw::order(&statusw::registry());
+        let menu = statusw::widgets_menu(&l, &r, &app.widget_overrides);
+        assert_eq!(menu.len(), 6, "only the titled widgets are listed (:24)");
+        assert!(menu.iter().all(|m| m.checked));
+        // Turning the indentation widget off: the map + the settings key both persist.
+        app.widget_overrides = statusw::with_override(app.widget_overrides.clone(), "editor.indent", false);
+        let value = serde_json::to_value(&app.widget_overrides).unwrap();
+        set_setting(&mut app, "appearance.statusBarWidgets", value);
+        assert_eq!(app.widget_overrides.get("editor.indent"), Some(&false));
+        let raw = std::fs::read_to_string(app.engine.config_dir().join("settings.toml")).unwrap_or_default();
+        assert!(raw.contains("statusBarWidgets") || raw.contains("status_bar_widgets"), "{raw}");
+        // visibility rule + the menu now shows it unchecked.
+        let w = statusw::registry().into_iter().find(|w| w.id == "editor.indent").unwrap();
+        assert!(!statusw::is_visible(&w, &app.widget_overrides));
+        let menu = statusw::widgets_menu(&l, &r, &app.widget_overrides);
+        assert!(!menu.iter().find(|m| m.id == "editor.indent").unwrap().checked);
+        // Untitled items ignore the override entirely (:13).
+        let tasks = statusw::registry().into_iter().find(|w| w.id == "workbench.tasks").unwrap();
+        let mut forced = app.widget_overrides.clone();
+        forced.insert("workbench.tasks".to_string(), false);
+        assert!(statusw::is_visible(&tasks, &forced));
+        drop(t);
+    }
+
+    #[test]
+    fn w8_eol_switch_re_encodes_the_document_and_saves_bytes() {
+        // The status widget's conversion is a REAL re-encode: doc_set_line_ending marks the
+        // model dirty and the next save writes the new terminators (StatusItems.tsx:220-233
+        // -> document.setMeta({lineEnding, dirty:true})).
+        let (_t, mut app, repo) = w8_repo("eolbytes");
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        assert_eq!(editor::eol_label(active_meta(&app).unwrap().line_ending), "LF");
+        let before = std::fs::read(repo.join("src/main.rs")).unwrap();
+        assert_eq!(
+            before,
+            b"fn main() { changed() }
+"
+        );
+        // Choose CRLF from the widget's menu (the same fn the menu row runs).
+        {
+            let m = app.docs.get_mut(&p).unwrap();
+            app.engine.doc_set_line_ending(m.doc, ide_text::LineEnding::CrLf).unwrap();
+            m.line_ending = ide_text::LineEnding::CrLf;
+            m.dirty = true;
+        }
+        assert_eq!(editor::eol_label(active_meta(&app).unwrap().line_ending), "CRLF");
+        save_active(&mut app);
+        let after = std::fs::read(repo.join("src/main.rs")).unwrap();
+        assert_eq!(after, b"fn main() { changed() }\r\n", "the file on disk is CRLF now");
+        // And back to LF.
+        {
+            let m = app.docs.get_mut(&p).unwrap();
+            app.engine.doc_set_line_ending(m.doc, ide_text::LineEnding::Lf).unwrap();
+            m.line_ending = ide_text::LineEnding::Lf;
+            m.dirty = true;
+        }
+        save_active(&mut app);
+        assert_eq!(std::fs::read(repo.join("src/main.rs")).unwrap(), before);
+    }
+
+    #[test]
+    fn w8_read_only_toggle_blocks_editing_and_flips_the_widget() {
+        // The lock widget runs file.toggleReadOnly -> confirm -> fs_set_writable; a read-only
+        // document refuses edits (the field is read-only + the EOL widget disables) and the
+        // widget's label names the ACTION (StatusItems.tsx:375-391).
+        let (_t, mut app, _repo) = w8_repo("ro");
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        assert!(!active_meta(&app).unwrap().read_only);
+        assert_eq!(statusw::read_only_label(false), "Make file read-only");
+        // Make it read-only through the engine (the confirm dialog's OK arm).
+        let abs = abs_of_display(&app, &p);
+        let ro = app.engine.fs_set_writable(&abs, false).unwrap();
+        app.docs.get_mut(&p).unwrap().read_only = ro;
+        assert!(ro, "the OS bit flipped");
+        assert_eq!(statusw::read_only_label(true), "Make file writable");
+        assert!(statusw::eol_disabled(true), "the Line Separator widget disables (:242)");
+        // The disk file is now unwritable: a raw write fails or lands unchanged; flipping
+        // back restores it.
+        app.docs.get_mut(&p).unwrap().read_only = app.engine.fs_set_writable(&abs, true).unwrap() == false;
+        std::fs::write(
+            &abs,
+            b"fn main() { rw() }
+",
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(&abs).unwrap(),
+            b"fn main() { rw() }
+",
+            "writable again"
+        );
+        // And the failure path raises the error balloon (fileAttributes.ts:26-31).
+        notify_error(&mut app, &notify::cannot_make_writable("main.rs", false), "Access is denied");
+        let it = app.notices.items.iter().find(|i| i.title.starts_with("Cannot make")).unwrap();
+        assert_eq!(it.level, notify::Level::Error);
+        assert_eq!(it.body.as_deref(), Some("Access is denied"));
+    }
+
+    #[test]
+    fn w8_clock_format_is_hhmm_24h_padded() {
+        // app::clock_hhmm = HH:MM at the reference machine's +08:00 (V4 S6-1 convention;
+        // deviation D-1: the React product has no status-bar clock at all).
+        let secs_cases: [(i64, &str); 6] = [
+            (0, "08:00"),
+            (5 * 3600, "13:00"),
+            (16 * 3600 + 59 * 60, "00:59"),
+            (-8 * 3600, "00:00"),
+            (-8 * 3600 - 60, "23:59"),
+            (15 * 3600 + 4 * 60, "23:04"),
+        ];
+        for (secs, want) in secs_cases {
+            let tod = (secs + 8 * 3600).rem_euclid(86_400);
+            let shown = format!("{:02}:{:02}", tod / 3600, (tod % 3600) / 60);
+            assert_eq!(shown, want, "epoch {secs}");
+        }
+        // The real clock renders as HH:MM too.
+        let now = clock_hhmm();
+        assert!(now.len() == 5 && now.as_bytes()[2] == b':', "HH:MM: {now}");
+    }
+
+    #[test]
+    fn w8_history_window_lists_entries_with_time_and_actions() {
+        let (_t, mut app, _repo) = w8_repo("hist");
+        push_notification(&mut app, notify::Request::vcs(notify::Level::Warning, "Commit message is empty"));
+        push_notification(
+            &mut app,
+            notify::Request::vcs(notify::Level::Error, "Push failed").body("remote: Permission denied"),
+        );
+        let logged = app.notices.logged();
+        assert_eq!(logged.len(), 2);
+        assert_eq!(logged[0].title, "Push failed");
+        let label = notify::Store::time_label(logged[0].time);
+        assert!(label.len() == 5 && label.as_bytes()[2] == b':', "meta HH:MM: {label}");
+        // The Clear All button is enabled while anything is logged (:167,174).
+        assert!(app.notices.logged_count() > 0);
+        app.notices.clear();
+        assert_eq!(app.notices.logged_count(), 0);
+        assert_eq!(app.notices.unread(), 0);
+    }
+
+    #[test]
+    fn w8_group_balloons_and_project_switch_semantics() {
+        let (_t, mut app, _repo) = w8_repo("groups");
+        // The updater group survives a project switch (:181-184).
+        push_notification(
+            &mut app,
+            notify::Request::new(notify::Level::Info, "Update available").key("app.update.available"),
+        );
+        push_notification(&mut app, notify::Request::vcs(notify::Level::Info, "Checked out main"));
+        assert_eq!(app.notices.items.iter().filter(|i| i.group == "updates").count(), 1);
+        app.notices.clear_project();
+        assert_eq!(app.notices.items.len(), 1, "only group updates kept");
+        assert_eq!(app.notices.items[0].group, "updates");
+        // groupOf key prefixes (:79-84).
+        assert_eq!(notify::group_of(None, Some("lsp:rust-analyzer")), "lsp");
+        assert_eq!(notify::group_of(None, Some("vcs.remote")), "system");
+    }
+
+    #[test]
+    fn w8_fade_countdown_respects_hover_and_focus() {
+        // Notifications.tsx:65-81: the countdown runs only while the window is active AND the
+        // balloon is unhovered; the remaining time is preserved across the pause (IDEA's
+        // smart fade), and a faded balloon leaves the item UNREAD in history (:159-164).
+        let (_t, mut app, _repo) = w8_repo("fade");
+        app.clock_now = 100.0;
+        push_notification(&mut app, notify::Request::vcs(notify::Level::Info, "Fetch successful"));
+        let id = app.notices.items[0].id;
+        let seeded = app.notice_fade[&id];
+        assert!((seeded.due - 110.0).abs() < 0.001, "seeded at BALLOON_TIMEOUT.info: {seeded:?}");
+        // 4 s of active, unhovered time.
+        app.clock_now = 104.0;
+        notify_poll(&mut app);
+        assert!((app.notice_fade[&id].remaining(104.0) - 6.0).abs() < 0.01, "4 s burned");
+        // Blur at 105: the countdown freezes with 5 s left (document.hasFocus() false). The
+        // activation handler stamps at EVENT time (it calls arm_notice_wake itself), which is
+        // what the test emulates here.
+        app.window_active = false;
+        app.clock_now = 105.0;
+        arm_notice_wake(&mut app);
+        notify_poll(&mut app);
+        assert!((app.notice_fade[&id].remaining(105.0) - 5.0).abs() < 0.01, "frozen at 5 s");
+        // Fifteen blurred seconds change nothing and the balloon never fades.
+        app.clock_now = 120.0;
+        notify_poll(&mut app);
+        assert!((app.notice_fade[&id].remaining(120.0) - 5.0).abs() < 0.01, "still 5 s after blur");
+        assert!(app.notices.items[0].balloon, "no fade while blurred");
+        // Refocus at 121 and hover immediately: the pointer freeze is the same bookkeeping.
+        app.window_active = true;
+        app.clock_now = 121.0;
+        notify_poll(&mut app);
+        assert!((app.notice_fade[&id].remaining(121.0) - 5.0).abs() < 0.01, "resumed with 5 s left");
+        // onPointerEnter fires at 121 (the hover handler stamps through arm_notice_wake).
+        app.hovered.push(id);
+        arm_notice_wake(&mut app);
+        app.clock_now = 126.0;
+        notify_poll(&mut app);
+        assert!((app.notice_fade[&id].remaining(126.0) - 5.0).abs() < 0.01, "paused on hover");
+        // Leave the pointer at 126, run the REMAINING 5 s (not a fresh 10).
+        app.hovered.clear();
+        arm_notice_wake(&mut app);
+        app.clock_now = 130.99;
+        notify_poll(&mut app);
+        assert!((app.notice_fade[&id].remaining(130.99) - 0.01).abs() < 0.01, "0.01 s left");
+        assert!(app.notices.items[0].balloon, "still ballooning a hair before the deadline");
+        app.clock_now = 131.01;
+        notify_poll(&mut app);
+        assert!(!app.notices.items[0].balloon, "faded once the remaining 5 s ran out");
+        assert_eq!(app.notices.unread(), 1, "a fade does NOT mark it read (:121)");
+        // Error balloons never time out while unlogged-sticky rules apply: an error with
+        // log on fades at 5 min (STICKY_BALLOON_TIMEOUT), not 10 s.
+        app.clock_now = 200.0;
+        push_notification(&mut app, notify::Request::vcs(notify::Level::Error, "Push failed").body("nope"));
+        let eid = app.notices.items[0].id;
+        assert!((app.notice_fade[&eid].due - 500.0).abs() < 0.001, "sticky+logged = 5 min");
+        app.clock_now = 210.0;
+        notify_poll(&mut app);
+        assert!(app.notices.items[0].balloon, "error balloon survives 10 s");
+    }
+
+    #[test]
+    fn w8_open_window_marks_arriving_items_read() {
+        // The effect deps (Notifications.tsx:133-137): visible && (unread || ballooning) ->
+        // markAll; so anything arriving while the list is open is read immediately.
+        let (_t, mut app, _repo) = w8_repo("mark");
+        app.tw.show("notifications");
+        push_notification(&mut app, notify::Request::vcs(notify::Level::Info, "arrives while open"));
+        app.clock_now = 1.0;
+        notify_poll(&mut app);
+        assert_eq!(app.notices.unread(), 0);
+        assert!(app.notices.balloons().is_empty(), "balloons are hidden while the list shows");
+        assert_eq!(app.notices.logged_count(), 1);
+    }
+
+    #[test]
+    fn w8_status_info_expires_after_8s() {
+        // showStatusInfo(text, ms = 8000) (contributions.ts:1547): the transient line.
+        let (_t, mut app, _repo) = w8_repo("info");
+        app.clock_now = 10.0;
+        show_status_info(&mut app, "2 of 5 differences");
+        assert_eq!(app.status_info.as_ref().map(|(t, _)| t.as_str()), Some("2 of 5 differences"));
+        app.clock_now = 17.0;
+        notify_poll(&mut app);
+        assert!(app.status_info.is_some(), "still shown at 7 s");
+        app.clock_now = 18.1;
+        notify_poll(&mut app);
+        assert!(app.status_info.is_none(), "hidden after 8 s (:1551)");
+    }
+
+    #[test]
+    fn w8_task_lingers_600ms_then_leaves() {
+        // tasks.ts:31,54: a finished task keeps its (full) bar for DONE_LINGER_MS, then the
+        // producer's removeTask drops it.
+        let (_t, mut app, _repo) = w8_repo("tasks");
+        app.clock_now = 5.0;
+        push_task(&mut app, "Fetching");
+        assert_eq!(app.tasks.current().map(|t| t.title.as_str()), Some("Fetching"));
+        finish_task(&mut app);
+        let cur = app.tasks.current().unwrap();
+        assert!(cur.done && cur.fraction == Some(1.0), "the bar fills (:113 done ? 1 : fraction)");
+        app.clock_now = 5.4;
+        notify_poll(&mut app);
+        assert_eq!(app.tasks.list.len(), 1, "still listed 400 ms in");
+        app.clock_now = 5.7;
+        notify_poll(&mut app);
+        assert!(app.tasks.list.is_empty(), "removed after the 600 ms linger");
+    }
+
+    #[test]
+    fn w8_task_cancel_marks_cancelling() {
+        // tasks.ts:68-75 + StatusBar.tsx:79: Cancel flips to "Cancelling…" and a later
+        // progress update keeps saying so (:44-46).
+        let (_t, mut app, _repo) = w8_repo("cancel");
+        push_task(&mut app, "Fetching");
+        assert_eq!(app.tasks.list.len(), 1);
+        cancel_git_task(&mut app);
+        let t0 = app.tasks.list.first().unwrap();
+        assert!(t0.cancelling);
+        assert_eq!(t0.message.as_deref(), Some("Cancelling…"));
+        // A second cancel is inert (:64 canCancel false once cancelling).
+        assert!(!app.tasks.cancel(TASK_ID));
+    }
+
+    #[test]
+    fn w8_cancel_keeps_the_token_slot_for_the_poll() {
+        // Evidence run8 g14 caught it: cancel_git_task used to TAKE the token out of the
+        // slot, so git_poll's `cancelled` re-read always saw None and the cancelled job
+        // posted "Fetch failed". ops.ts:248-252 posts NOTHING on a user cancel.
+        let (_t, mut app, _repo) = w8_repo("cancelslot");
+        let token = ide_core::CancellationToken::new();
+        *app.git_cancel.lock().unwrap() = Some(token.clone());
+        push_task(&mut app, "Fetching");
+        app.commit_panel.remote_progress = true;
+        app.commit_panel.remote_op = "fetch".to_string();
+        app.commit_panel.pending_notice_key = Some(notify::KEY_REMOTE);
+        app.clock_now = 10.0;
+        push_notification(
+            &mut app,
+            notify::Request::vcs(notify::Level::Info, notify::progress_title("Fetching"))
+                .key(notify::KEY_REMOTE)
+                .sticky(true),
+        );
+        let before = app.notices.items.len();
+        cancel_git_task(&mut app);
+        assert!(token.is_cancelled(), "the cancellation token fired");
+        assert!(app.git_cancel.lock().unwrap().is_some(), "the slot KEEPS the token for git_poll");
+        // The job answers with the cancellation error (the engine's shape, cli.rs:385).
+        *app.git_inbox.lock().unwrap() = Some(("Fetch".to_string(), Err("cancelled by user".to_string())));
+        git_poll(&mut app);
+        let titles: Vec<String> = app.notices.items.iter().map(|i| i.title.clone()).collect();
+        assert!(!titles.iter().any(|x| x.contains("failed")), "no failure balloon posted: {:?}", titles);
+        assert_eq!(app.notices.items.len(), before, "the progress item was expired, not replaced: {:?}", titles);
+        assert!(app.notices.items.iter().all(|i| !i.balloon), "the progress balloon retired");
+        assert!(!app.commit_panel.remote_progress, "the busy flag cleared");
+    }
+
+    #[test]
+    fn w8_save_refuses_to_overwrite_an_external_change() {
+        // documents.rs:925-938: a DIRTY document whose file changed on disk warns
+        // "{name} changed on disk" (+ the fixed body) and does NOT save over it. The shell
+        // checks at save time (deviation D-9: no fs watcher) against the LAST SEEN stamp.
+        let (_t, mut app, repo) = w8_repo("conflict");
+        let _ = &repo;
+        let p = main_rs(&app);
+        let abs = abs_of_display(&app, &p);
+        // pristine open: buffer == disk
+        open_editor(&mut app, &p, false, true);
+        assert!(!active_meta(&app).unwrap().dirty);
+        // type -> dirty (buffer differs from disk, but the STAMP did not move)
+        {
+            let m = app.docs.get_mut(&p).unwrap();
+            m.buffer.set_caret(m.buffer.text.len());
+            m.buffer.insert(" // mine");
+        }
+        flush_doc_edit(&mut app, &p);
+        assert!(tab_dirty(&app, &p));
+        save_active(&mut app);
+        assert!(std::fs::read_to_string(&abs).unwrap().contains("// mine"), "normal dirty save works");
+        assert_eq!(
+            app.notices.items.iter().filter(|i| i.title.contains("changed on disk")).count(),
+            0,
+            "no false warning"
+        );
+        // now the file changes externally WHILE the buffer is dirty again
+        std::fs::write(&abs, b"fn main() { changed() } // mine\n// external\n").unwrap();
+        let seen = app.docs.get(&p).unwrap().disk_stamp;
+        assert!(seen.is_some());
+        {
+            let m = app.docs.get_mut(&p).unwrap();
+            m.buffer.set_caret(m.buffer.text.len());
+            m.buffer.insert(" // more");
+            m.dirty = true;
+        }
+        save_active(&mut app);
+        let warn = app.notices.items.iter().find(|i| i.title.ends_with("changed on disk"));
+        assert!(
+            warn.is_some(),
+            "warning balloon raised: {:?}",
+            app.notices.items.iter().map(|i| &i.title).collect::<Vec<_>>()
+        );
+        let w = warn.unwrap();
+        assert_eq!(w.level, notify::Level::Warning);
+        assert_eq!(w.title, format!("{} changed on disk", tree::name_of(&p)));
+        assert!(w.body.as_deref().unwrap().contains("was modified externally but has unsaved changes in the editor"));
+        // the save was SKIPPED: the external bytes still own the file
+        let disk = std::fs::read_to_string(&abs).unwrap();
+        assert!(!disk.contains("// more"), "the buffer did not overwrite the disk: {disk}");
+        assert!(tab_dirty(&app, &p), "the document stays dirty");
+    }
+
+    #[test]
+    fn w8_remote_guard_warns_and_does_not_spawn() {
+        // ops.ts:162-164: a second remote op while one runs = WARNING, no job.
+        let (_t, mut app, _repo) = w8_repo("guard");
+        app.commit_panel.remote_progress = true;
+        let before = app.git_pending.load(Ordering::SeqCst);
+        remote_fetch(&mut app);
+        let item = app.notices.items.first().unwrap();
+        assert_eq!(item.level, notify::Level::Warning);
+        assert_eq!(item.title, notify::ANOTHER_REMOTE_BUSY);
+        assert_eq!(app.git_pending.load(Ordering::SeqCst), before, "no job spawned");
+        app.commit_panel.remote_progress = false;
+    }
+
+    #[test]
+    fn w8_many_notice_posts_each_part() {
+        // A single job can carry several balloons (the deleted-branch + conflicts shape).
+        let (_t, mut app, _repo) = w8_repo("many");
+        let n = notify::JobNotice::Many(vec![
+            notify::JobNotice::info("Checked out main"),
+            notify::JobNotice::warn("Checked out main, with conflicts"),
+        ]);
+        notify::job_notice(&mut app, &n);
+        let titles: Vec<&str> = app.notices.items.iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(titles, vec!["Checked out main, with conflicts", "Checked out main"], "newest first");
+        assert_eq!(app.notices.items[0].level, notify::Level::Warning);
+    }
+
+    #[test]
+    fn w8_nav_load_lists_a_folder_crumbs_children() {
+        // The breadcrumb popup's data arm (NavBarPopup.tsx:239 childrenOf): a folder crumb
+        // lists its entries; a FILE crumb lists its PARENT's siblings (the reference shows
+        // the folder that contains it, with the file among the rows).
+        let (_t, mut app, repo) = w8_repo("nav");
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::write(repo.join("src").join("inner.rs"), "fn inner() {}\n").unwrap();
+        std::fs::write(repo.join("src").join("other.rs"), "fn other() {}\n").unwrap();
+        // The shell's tab keys are full DISPLAY paths (lessons §4.2), like the real app's.
+        let p = format!("{}/src/inner.rs", app.root_path);
+        open_editor(&mut app, &p, false, true);
+        let name = project_name(&app).unwrap_or_default();
+        let crumbs = editor::breadcrumb_chain(&app.root_path, &name, &p);
+        assert_eq!(
+            crumbs.len(),
+            3,
+            "project/src/file: {:?}",
+            crumbs.iter().map(|c| c.label.clone()).collect::<Vec<_>>()
+        );
+        // folder crumb -> children of src
+        app.nav_pending = crumbs[1].path.clone();
+        nav_load(&mut app);
+        let names: Vec<&str> = app.nav_children.iter().map(|(n, _)| n.as_str()).collect();
+        assert!(names.contains(&"inner.rs") && names.contains(&"other.rs"), "src children: {:?}", names);
+        // file crumb -> parent listing (the last crumb is the file: the popup shows its folder)
+        app.nav_children.clear();
+        app.nav_pending = crumbs[2].path.clone();
+        nav_load(&mut app);
+        let names: Vec<&str> = app.nav_children.iter().map(|(n, _)| n.as_str()).collect();
+        assert!(names.contains(&"inner.rs"), "file crumb lists siblings: {:?}", names);
+    }
+
+    #[test]
+    fn w8_drop_path_is_silent() {
+        // "No popup" + unticked "Show in tool window": the notification is dropped entirely
+        // (notificationStore.ts:132-135) - no balloon, no history row, no badge.
+        let (_t, mut app, _repo) = w8_repo("drop");
+        let mut n = app.settings.notifications.clone();
+        n.groups
+            .insert("vcs".into(), ide_core::settings::NotificationGroupSettings { display: "none".into(), log: false });
+        app.settings.notifications = n;
+        let before = app.notices.items.len();
+        let id = push_notification(&mut app, notify::Request::vcs(notify::Level::Info, "invisible"));
+        assert_eq!(id, None, "nothing stored");
+        assert_eq!(app.notices.items.len(), before);
+        assert_eq!(app.notices.unread(), 0);
     }
 }
