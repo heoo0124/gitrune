@@ -273,3 +273,98 @@ pub static TW_NOTIFICATIONS: Icon = Icon {
     body: r##"<path d="M8.67717 17.5625H11.3229C11.2515 17.7305 11.148 17.8849 11.0165 18.0164C10.7469 18.286 10.3813 18.4375 10 18.4375C9.61878 18.4375 9.25315 18.286 8.98358 18.0164C8.85202 17.8849 8.74859 17.7305 8.67717 17.5625Z" stroke="currentColor" stroke-width="1.12498"/>
 <path d="M4.67081 10.3354C4.72288 10.2313 4.74999 10.1164 4.74999 10V7C4.74999 4.97056 5.52681 3.69096 6.52723 2.90116C7.55609 2.08891 8.8818 1.75 9.99999 1.75C11.1182 1.75 12.4439 2.08891 13.4728 2.90116C14.4732 3.69096 15.25 4.97056 15.25 7V10C15.25 10.1164 15.2771 10.2313 15.3292 10.3354L17.4648 14.6067C17.6126 14.9023 17.3977 15.25 17.0672 15.25H2.93274C2.6023 15.25 2.38739 14.9023 2.53516 14.6067L4.67081 10.3354Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>"##,
 };
+
+// ---------------------------------------------------------------------------
+// W3 (project tree, gap G4): toolbar / menu glyphs, vendored the same way —
+// monochrome bodies drive off the element ink (currentColor).
+
+/// `general/locate.svg` — "Select Opened File" (icons.tsx:266, HeaderActions.tsx:47).
+pub static LOCATE: Icon = Icon {
+    name: "gr-locate",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M8.5 5V2.02054C11.4149 2.26101 13.739 4.5851 13.9795 7.5H11C10.7239 7.5 10.5 7.72386 10.5 8C10.5 8.27614 10.7239 8.5 11 8.5H13.9795C13.739 11.4149 11.4149 13.739 8.5 13.9795V11C8.5 10.7239 8.27614 10.5 8 10.5C7.72386 10.5 7.5 10.7239 7.5 11V13.9795C4.5851 13.739 2.26101 11.4149 2.02054 8.5H5C5.27614 8.5 5.5 8.27614 5.5 8C5.5 7.72386 5.27614 7.5 5 7.5H2.02054C2.26101 4.5851 4.5851 2.26101 7.5 2.02054V5C7.5 5.27614 7.72386 5.5 8 5.5C8.27614 5.5 8.5 5.27614 8.5 5ZM1 8C1 4.13401 4.13401 1 8 1C11.866 1 15 4.13401 15 8C15 11.866 11.866 15 8 15C4.13401 15 1 11.866 1 8Z" fill="currentColor"/>"##,
+};
+
+/// `general/expandAll.svg` — "Expand All" (icons.tsx:265).
+pub static EXPAND_ALL: Icon = Icon {
+    name: "gr-expand-all",
+    view: 16.0,
+    body: r##"<path d="M4.5 5.5L8 2L11.5 5.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 10.5L8 14L11.5 10.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>"##,
+};
+
+/// `general/collapseAll.svg` — "Collapse All" (icons.tsx:264).
+pub static COLLAPSE_ALL: Icon = Icon {
+    name: "gr-collapse-all",
+    view: 16.0,
+    body: r##"<path d="M4.5 2.5L8 6L11.5 2.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 13.5L8 10L11.5 13.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>"##,
+};
+
+/// `general/cut.svg` — Cut (icons.tsx:272).
+pub static CUT: Icon = Icon {
+    name: "gr-cut",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M7 4.5C7 5.42236 6.5005 6.22805 5.75725 6.66134L7.62202 7.45497L13.3045 5.03983C13.5586 4.93182 13.8522 5.05029 13.9602 5.30443C14.0682 5.55857 13.9498 5.85215 13.6956 5.96017L8.89943 7.99862L13.6956 10.0398C13.9498 10.1478 14.0682 10.4414 13.9602 10.6956C13.8522 10.9497 13.5586 11.0682 13.3045 10.9602L7.62176 8.54165L5.75271 9.33603C6.49847 9.76867 7 10.5758 7 11.5C7 12.8807 5.88071 14 4.5 14C3.11929 14 2 12.8807 2 11.5C2 10.4975 2.59009 9.63278 3.44189 9.2343L3.44092 9.232L6.34435 7.998L3.65731 6.85442C2.69121 6.50859 2 5.58501 2 4.5C2 3.11929 3.11929 2 4.5 2C5.88071 2 7 3.11929 7 4.5ZM6 4.5C6 5.32843 5.32843 6 4.5 6C4.33031 6 4.16721 5.97182 4.01511 5.9199L3.8141 5.83435C3.33064 5.58533 3 5.08128 3 4.5C3 3.67157 3.67157 3 4.5 3C5.32843 3 6 3.67157 6 4.5ZM6 11.5C6 12.3284 5.32843 13 4.5 13C3.67157 13 3 12.3284 3 11.5C3 10.6716 3.67157 10 4.5 10C5.32843 10 6 10.6716 6 11.5Z" fill="currentColor"/>"##,
+};
+
+/// `general/paste.svg` — Paste (icons.tsx:271).
+pub static PASTE: Icon = Icon {
+    name: "gr-paste",
+    view: 16.0,
+    body: r##"<path d="M5.5 6C5.22386 6 5 6.22386 5 6.5C5 6.77614 5.22386 7 5.5 7H10.5C10.7761 7 11 6.77614 11 6.5C11 6.22386 10.7761 6 10.5 6H5.5Z" fill="currentColor"/><path d="M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C11 8.77614 10.7761 9 10.5 9H5.5C5.22386 9 5 8.77614 5 8.5Z" fill="currentColor"/><path d="M5.5 10C5.22386 10 5 10.2239 5 10.5C5 10.7761 5.22386 11 5.5 11H10.5C10.7761 11 11 10.7761 11 10.5C11 10.2239 10.7761 10 10.5 10H5.5Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2H10.9146C10.7087 1.4174 10.1531 1 9.5 1H6.5C5.84689 1 5.29127 1.4174 5.08535 2H4C2.89543 2 2 2.89543 2 4V13C2 14.1046 2.89543 15 4 15H12C13.1046 15 14 14.1046 14 13V4C14 2.89543 13.1046 2 12 2ZM4 3H5.08535C5.29127 3.5826 5.84689 4 6.5 4H9.5C10.1531 4 10.7087 3.5826 10.9146 3H12C12.5523 3 13 3.44772 13 4V13C13 13.5523 12.5523 14 12 14H4C3.44772 14 3 13.5523 3 13V4C3 3.44772 3.44772 3 4 3ZM6.5 2C6.22386 2 6 2.22386 6 2.5C6 2.77614 6.22386 3 6.5 3H9.5C9.77614 3 10 2.77614 10 2.5C10 2.22386 9.77614 2 9.5 2H6.5Z" fill="currentColor"/>"##,
+};
+
+/// `general/search.svg` — Find in Files… / speed-search chip (icons.tsx:219).
+pub static SEARCH: Icon = Icon {
+    name: "gr-search",
+    view: 16.0,
+    body: r##"<circle cx="7" cy="7" r="4.5" stroke="currentColor"/><path d="M10.1992 10.2002L13.4992 13.4961" stroke="currentColor" stroke-linecap="round"/>"##,
+};
+
+/// `general/refresh.svg` — "Reload from Disk" (icons.tsx:230).
+pub static REFRESH: Icon = Icon {
+    name: "gr-refresh",
+    view: 16.0,
+    body: r##"<path d="M2.5 9V8C2.5 4.96243 4.96243 2.5 8 2.5C9.10679 2.5 10.1372 2.82692 11 3.38947" stroke="currentColor" stroke-linecap="round"/><path d="M5 12.6105C5.86278 13.1731 6.89321 13.5 8 13.5C11.0376 13.5 13.5 11.0376 13.5 8V7" stroke="currentColor" stroke-linecap="round"/><path d="M0.49997 7.50027L2.5 9.5L4.49998 7.50023" stroke="currentColor" stroke-linecap="round"/><path d="M11.5 8.49982L13.5 6.5L15.5 8.49982" stroke="currentColor" stroke-linecap="round"/>"##,
+};
+
+/// `general/listFiles.svg` — the "list" icon (icons.tsx:283; drag ghost for many items).
+pub static LIST_FILES: Icon = Icon {
+    name: "gr-list-files",
+    view: 16.0,
+    body: r##"<rect x="2.5" y="1.5" width="11" height="13" rx="1.5" stroke="currentColor"/><rect x="5" y="5" width="6" height="1" rx="0.5" fill="currentColor"/><rect x="5" y="7.5" width="6" height="1" rx="0.5" fill="currentColor"/><rect x="5" y="10" width="6" height="1" rx="0.5" fill="currentColor"/>"##,
+};
+
+/// `general/delete.svg` — the "trash" icon (icons.tsx:273; project.delete title icon).
+pub static TRASH: Icon = Icon {
+    name: "gr-trash",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M7 2H9C9.55228 2 10 2.44772 10 3H6C6 2.44772 6.44772 2 7 2ZM5 3C5 1.89543 5.89543 1 7 1H9C10.1046 1 11 1.89543 11 3H13C13.5523 3 14 3.44772 14 4V5V6H13V13C13 14.1046 12.1046 15 11 15H5C3.89543 15 3 14.1046 3 13V6H2V5V4C2 3.44772 2.44772 3 3 3H5ZM11 4H10H6H5H3V5H4H12H13V4H11ZM4 6H12V13C12 13.5523 11.5523 14 11 14H5C4.44772 14 4 13.5523 4 13V6ZM6.5 7C6.22386 7 6 7.22386 6 7.5V11.5C6 11.7761 6.22386 12 6.5 12C6.77614 12 7 11.7761 7 11.5V7.5C7 7.22386 6.77614 7 6.5 7ZM9 7.5C9 7.22386 9.22386 7 9.5 7C9.77614 7 10 7.22386 10 7.5V11.5C10 11.7761 9.77614 12 9.5 12C9.22386 12 9 11.7761 9 11.5V7.5Z" fill="currentColor"/>"##,
+};
+
+/// `vcs/diff.svg` — the "diff" icon (icons.tsx:429; Compare rows).
+pub static DIFF: Icon = Icon {
+    name: "gr-diff",
+    view: 16.0,
+    body: r##"<path fill-rule="evenodd" clip-rule="evenodd" d="M5.85355 8.14645C5.65829 7.95118 5.34171 7.95118 5.14645 8.14645C4.95118 8.34171 4.95118 8.65829 5.14645 8.85355L7.29289 11H0.5C0.223858 11 0 11.2239 0 11.5C0 11.7761 0.223858 12 0.5 12H7.29289L5.14645 14.1464C4.95118 14.3417 4.95118 14.6583 5.14645 14.8536C5.34171 15.0488 5.65829 15.0488 5.85355 14.8536L8.85355 11.8536L9.20711 11.5L8.85355 11.1464L5.85355 8.14645Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M10.1464 1.14645C10.3417 0.951185 10.6583 0.951185 10.8536 1.14645C11.0488 1.34171 11.0488 1.65829 10.8536 1.85355L8.70711 4H15.5C15.7761 4 16 4.22386 16 4.5C16 4.77614 15.7761 5 15.5 5H8.70711L10.8536 7.14645C11.0488 7.34171 11.0488 7.65829 10.8536 7.85355C10.6583 8.04882 10.3417 8.04882 10.1464 7.85355L7.14645 4.85355L6.79289 4.5L7.14645 4.14645L10.1464 1.14645Z" fill="currentColor"/>"##,
+};
+
+/// `image/fitContent.svg` — the "maximize" icon (icons.tsx:244; Options 鈥?Maximize).
+pub static FIT_CONTENT: Icon = Icon {
+    name: "gr-fit-content",
+    view: 16.0,
+    body: r##"<rect x="11" y="7" width="1" height="4" rx="0.5" fill="currentColor"/><rect x="12" y="10" width="1" height="4" rx="0.5" transform="rotate(90 12 10)" fill="currentColor"/><rect x="4" y="5" width="1" height="4" rx="0.5" fill="currentColor"/><rect x="8" y="5" width="1" height="4" rx="0.5" transform="rotate(90 8 5)" fill="currentColor"/><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor"/>"##,
+};
+
+/// `general/openInToolWindow.svg` — the "minimize" icon (icons.tsx:249; Restore Size).
+pub static OPEN_IN_TOOL_WINDOW: Icon = Icon {
+    name: "gr-open-in-tool-window",
+    view: 16.0,
+    body: r##"<path d="M9 7L5.5 10.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 10.5L5.5 10.5L5.5 7.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" stroke="currentColor"/>"##,
+};
+
+/// `toolwindows/terminal.svg` — Open In 鈥?Terminal (icons.tsx:345; hidden row, kept for parity).
+pub static TERMINAL: Icon = Icon {
+    name: "gr-terminal",
+    view: 16.0,
+    body: r##"<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor"/><path d="M7.5 10.5L10.5 10.5" stroke="currentColor" stroke-linecap="round"/><path d="M4.5 9.5L6.5 7.5L4.5 5.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>"##,
+};

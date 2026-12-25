@@ -118,6 +118,102 @@ impl Engine {
         ide_vfs::read_dir(dir, &[]).map_err(err)
     }
 
+    /// Mirrors `fs_create_file` (commands/fs.rs:50 → `ide_host::ops::fs::create_file`, which
+    /// delegates to `ide_vfs::create_file`): creates an empty file exclusively (an existing path
+    /// fails with `AlreadyExists`, never truncating).
+    pub fn fs_create_file(&self, path: &Path) -> EngineResult<()> {
+        ide_vfs::create_file(path).map_err(err)
+    }
+
+    /// Mirrors `fs_create_dir` (fs.rs:62 — that command calls `ide_vfs::create_dir` directly):
+    /// creates the directory plus missing parents; `AlreadyExists` when present.
+    pub fn fs_create_dir(&self, path: &Path) -> EngineResult<()> {
+        ide_vfs::create_dir(path).map_err(err)
+    }
+
+    /// Mirrors `fs_rename` (fs.rs:68 → ops::fs::rename → `ide_vfs::rename`): renames/moves,
+    /// refusing to overwrite an existing target (case-only renames allowed).
+    pub fn fs_rename(&self, from: &Path, to: &Path) -> EngineResult<()> {
+        ide_vfs::rename(from, to).map_err(err)
+    }
+
+    /// Mirrors `fs_delete` (fs.rs:83 → ops::fs::delete → `ide_vfs::delete`): moves to the OS
+    /// trash, deleting permanently when the trash is unavailable (the reference's wording:
+    /// "Items are moved to the Trash.").
+    pub fn fs_delete(&self, path: &Path) -> EngineResult<()> {
+        ide_vfs::delete(path).map_err(err)
+    }
+
+    /// Mirrors `fs_copy` (fs.rs:89 → `ide_vfs::copy`): copies a file, symlink or directory tree,
+    /// refusing to overwrite the destination.
+    pub fn fs_copy(&self, from: &Path, to: &Path) -> EngineResult<()> {
+        ide_vfs::copy(from, to).map_err(err)
+    }
+
+    /// Mirrors `fs_read_text` (fs.rs:97 → ops::fs::read_text): text without opening a document
+    /// (the shell has no editor yet — W4 owns documents, so the unsaved-buffer preference of the
+    /// reference's `read_text` cannot apply here; NOTE).
+    pub fn fs_read_text(&self, path: &Path) -> EngineResult<String> {
+        ide_vfs::load_text(path).map(|loaded| loaded.text).map_err(err)
+    }
+
+    /// Mirrors `fs_entry_kind` (fs.rs:10): what a path is (`File` / `Dir` / `Symlink`).
+    pub fn fs_entry_kind(&self, path: &Path) -> EngineResult<ide_vfs::EntryKind> {
+        let meta = std::fs::symlink_metadata(path).map_err(err)?;
+        Ok(if meta.file_type().is_symlink() {
+            ide_vfs::EntryKind::Symlink
+        } else if meta.is_dir() {
+            ide_vfs::EntryKind::Dir
+        } else {
+            ide_vfs::EntryKind::File
+        })
+    }
+
+    /// Mirrors `vcs_status` (commands/vcs.rs:15 → ops::vcs::vcs_status): every work-tree change
+    /// of the opened repository, the source of the tree's VCS colours.
+    pub fn vcs_status(&self) -> EngineResult<Vec<ide_vcs::FileStatus>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.status().map_err(err)
+    }
+
+    /// Mirrors `vcs_blame` (vcs.rs:70): per-line blame of a file (no current buffer yet — the
+    /// editor is W4 — so `current_text` is None, like opening a clean file).
+    pub fn vcs_blame(&self, path: &Path) -> EngineResult<Vec<ide_vcs::BlameLine>> {
+        let encoding: ide_vcs::TextEncoding = encoding_rs::UTF_8.into();
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.blame(path, None, None, encoding).map_err(err)
+    }
+
+    /// Mirrors `vcs_stage` (vcs.rs:203): `git add` for the given paths — the engine owns the
+    /// index, so the CLI wrapper is the only route (AGENTS.md).
+    pub fn vcs_stage(&self, paths: &[PathBuf]) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.stage(paths).map_err(err)
+    }
+
+    /// Mirrors `vcs_unstage` (vcs.rs:220).
+    pub fn vcs_unstage(&self, paths: &[PathBuf]) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.unstage(paths).map_err(err)
+    }
+
+    /// Mirrors `vcs_discard` (vcs.rs:232) — Git › Rollback….
+    pub fn vcs_discard(&self, paths: &[PathBuf]) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.discard(paths).map_err(err)
+    }
+
+    /// Mirrors `vcs_add_to_ignore` (vcs.rs:209): appends literal ignore rules for `paths` to
+    /// `.gitignore` or `.git/info/exclude`.
+    pub fn vcs_add_to_ignore(
+        &self,
+        paths: &[PathBuf],
+        destination: ide_vcs::IgnoreDestination,
+    ) -> EngineResult<Vec<PathBuf>> {
+        ide_vcs::add_to_ignore(paths, destination).map_err(err)
+    }
+
+    /// Whether the opened project sits in a git repository (`ProjectInfo.isGit`, gating the Git
+    /// submenu — contextMenu.ts:318).
+    pub fn is_git(&self) -> bool {
+        self.repo.is_some()
+    }
+
     /// Mirrors `recent_projects`: newest first, as stored.
     pub fn recent_projects(&self) -> Vec<RecentProject> {
         self.recents.list()

@@ -17,3 +17,11 @@
 - 实现：app.rs +2574；新 actions.rs 1288 行（g16 生成的 269 行菜单规格表 + registry 路由 + 8 测）；model.rs +1120（title 格式/toolbar 持久化/keymap 表/NavHistory/ToolWindowStore）；engine.rs +71（vcs_branches/tags/checkout/create/rename/delete/fetch/update/push，push 等经 vcs_remote(RemoteOp) 对齐参照命令面——偏差在 doc-comment 申报）；theme 真实 light 级联；icons 补齐。无新增 kit feature。
 - 架构师亲验：cargo test --lib **52 passed / 0 failed** 原样；独立取证重跑（%TEMP%\v5w2lead\）：--open→workbench tree 95KB；key cmd:true name:k → commit toolwindow 键（stripe-button-commit/toolwindow-commit/tw-commit-*）；main-menu-button→menu-title-git→43 行 Git 菜单含 Ctrl+K/Ctrl+Shift+K 加速键与 IDEA 顺序（截图并排核对通过）。
 - 隔离：recents 全临时目录；参照 recent.json mtime 仍 2026-12-24 16:53。
+
+## W3 项目树（Project tool window, G4）· 已验收（2026-12-25 08:1x，架构师亲验）
+- 范围：G4 108 项 = **present 85 / stub 18 / absent 5**（逐项表 %TEMP%\v5w3\coverage.md，absent/stub 全按三问登记；deferred 归属：diff/log/历史窗口→W6/W7、Find in Files/Usages→W11、成员行/badge→W15、拖拽 ghost→W4）。
+- 实现：新模块 tree.rs 2116 行（纯模型+17 测：dirs-first/隐藏规则/compact 链/VCS 装饰/图标映射/speed-search/键盘）+ menu.rs 2141 行（Project 窗体：header 视图切换、工具条 5 钮+Options、右键 12 项全量、New popup 带过滤、rename/delete/new-file inline 对话框）+ fileicons.rs（115 个参照图标内置）；engine.rs +96（14 个新门面方法全部同名 src-tauri 命令：fs_create_file/rename/delete/copy、vcs_status/stage/unstage/discard/add_to_ignore…）；lib.rs 模块表更新。
+- 真写盘实证（架构师复核 dump+目录）：rename 磁盘生效、delete 文件消失（README.md 后由后续组重建属预期）、git Add→`A untracked_dir/free.rs`、Rollback 复原、options 持久化 showHidden 往返、VCS 颜色精确 hex（b1d7ff/b3dfb7/ecccad/f5c5c2）+ 文件类型图标体系（V4 漏项#7 正面解决）。
+- 架构师亲验：cargo test --lib **81 passed / 0 failed**（最终树原样）；独立重跑 --open→tree 195KB rc=0；speed-search 焦点键 `project-tree` focusable 补丁在 dump 证实（type-ahead 序列我这边脚本时序未复现，记遗留#2）。
+- 遗留（诚实申报）：① inline 新文件 headless 提交未闭环（popup 重建焦点回跳，真窗口预期正常，W4 顺手修+复跑 08 组）；② gitignore 4 级菜单证据脚本 dwell 时序（功能在，未复跑确认）；③ rune 5 个 API 坑已写进本节注记：tab_index≠focusable、Menu 需 open_state 才展开子菜单（W2 Options 打不开的根因，本轮修复）、菜单 checkbox 角色名、--script 键步骤字段、模态内 autofocus 需 focus_key。
+- 隔离：recents 全临时；参照 recent.json mtime 未动。

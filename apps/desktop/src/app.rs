@@ -35,6 +35,8 @@ use rune_kit::{
 use crate::actions;
 use crate::engine::Engine;
 use crate::icons;
+use crate::menu;
+use crate::tree;
 use crate::model::{
     self, RecentRow, clone_dir_name, group_name_error, join_path, parse_clone_depth, project_color_index,
     project_initials, recent_rows, validate_clone,
@@ -206,6 +208,104 @@ pub struct App {
     pub compact: bool,
     /// The title last pushed to the native window (poll diff, title.ts:24-51's `last`).
     pub title_shown: String,
+
+    // ---- W3: project tree (gap G4) ----------------------------------------
+    /// Loaded directory listings per IPC folder path (`listings`, store.ts:104).
+    pub listings: std::collections::HashMap<String, Vec<tree::Entry>>,
+    /// Expanded node keys (the reference persists them per root - store.ts:126).
+    pub expanded: Vec<String>,
+    /// Selected node keys + the lead (Tree.tsx selection model).
+    pub selected: Vec<String>,
+    pub lead: Option<String>,
+    /// Keyboard lead row index (aria-activedescendant over the visible rows).
+    pub tree_row: usize,
+    /// View options; persisted as `project-tree-options.json` in the recents dir (the
+    /// reference's localStorage blob, store.ts:124; defaults = store.ts:54-63).
+    pub tree_options: tree::TreeOptions,
+    /// The pane switcher mode ("Project" + the other VIEW_MODES, store.ts:74-81).
+    pub tree_mode: &'static str,
+    /// Speed-search query (Tree.tsx:487-515).
+    pub tree_query: String,
+    /// The row context menu (+ the owning row index), the options popup, the title menu.
+    pub tree_menu: MenuState,
+    pub tree_menu_row: usize,
+    pub tree_options_menu: MenuState,
+    pub tree_title_menu: MenuState,
+    /// Each tool window's corner "Options" menu state (W3: the project window contributes its
+    /// Appearance/Behavior rows; the kit Menu needs an open_state binding to stay open).
+    pub tw_options_menu: Vec<(String, MenuState)>,
+    /// Inline editor state (store.ts:86-88 Editing).
+    pub editing: Option<Editing>,
+    /// Delete confirmation dialog (operations.ts:469-523).
+    pub delete_dialog: Option<DeleteDialog>,
+    /// Internal file clipboard (store.ts:90-97): paths + cut flag.
+    pub file_clipboard: Option<(Vec<String>, bool)>,
+    /// `vcs_status` snapshot driving the row colours (features/vcs/model.ts).
+    pub vcs_status: Vec<ide_vcs::FileStatus>,
+    /// The last engine error during tree file ops.
+    pub fs_error: Option<String>,
+    /// W3: the active "document" path (the editor UI is W4, but the title-bar file part and
+    /// the `active_file` hook follow the tree from this slice on - title.ts:12-22 reads
+    /// useEditorRegistry.active.ctx.path).
+    pub active_doc: Option<String>,
+    /// W3: the remembered "Safe delete (with usage search)" checkbox (operations.ts:376-384).
+    pub safe_delete: bool,
+    /// W3: the last move/rename pair (from, to); the undo key reverts it (fileRefactor.ts).
+    pub last_op: Option<(String, String)>,
+    /// W3: the New popup (NewPopup.tsx, g04-99): open flag, query, roving row.
+    pub new_popup: bool,
+    pub new_popup_row: usize,
+    pub new_popup_query: TextEdit,
+    /// W3: Local History dialog: the node path + snapshot rows (history_list_dir).
+    pub local_history: Option<String>,
+    pub local_history_rows: Vec<(String, String, f64)>,
+    /// W3: the Put Label dialog input (localHistoryActions.ts:12).
+    pub put_label: Option<TextEdit>,
+    /// W3: the flattened visible rows (Node + depth) the last poll built; the view never
+    /// touches the engine (rune AGENTS: no file IO in the frame loop).
+    pub tree_rows_cache: Vec<(tree::Node, usize)>,
+    /// W3: pending (expanded, not loaded) folder paths from the last poll.
+    pub tree_pending_cache: Vec<String>,
+    /// W3: row decorations from the last poll (node key -> Deco).
+    pub tree_deco_cache: std::collections::HashMap<String, tree::Deco>,
+    /// W3: the cut-path set mirrored for painting.
+    pub tree_cut_cache: Vec<String>,
+    /// W3: the context-menu node snapshot taken when the menu opened.
+    pub tree_menu_nodes: Vec<tree::Node>,
+    /// W3: bumps on every tree mutation; the poll rebuilds the caches when it moves.
+    pub tree_rev: u64,
+    /// W3: `tree_rev` the caches were last built at.
+    pub tree_built_for: u64,
+    /// W3: a background job changed the disk/index: reload listings on the next poll.
+    pub tree_rev_pending: bool,
+}
+
+/// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
+pub struct Editing {
+    pub kind: EditingKind,
+    /// The folder receiving the new item (New) / the folder of the node (Rename).
+    pub parent: String,
+    pub node_kind: tree::NewKind,
+    /// Rename target path.
+    pub path: String,
+    pub edit: TextEdit,
+    /// Validation error under the input (role=alert, ProjectView.tsx:225-240).
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum EditingKind {
+    New,
+    Rename,
+}
+
+/// The Delete confirm dialog (operations.ts:479-491 confirmChecked: title "Delete", ok
+/// "Delete", the "Safe delete (with usage search)" checkbox at <=20 files, remembered).
+pub struct DeleteDialog {
+    pub paths: Vec<String>,
+    pub names: Vec<String>,
+    pub folders: bool,
+    pub safe_checked: bool,
 }
 
 impl App {
@@ -219,6 +319,7 @@ impl App {
             let a = engine.settings_get_global().appearance.accent;
             if a.is_empty() { theme::hex_of("accent") } else { a }
         };
+        let engine_dir_probe = engine.config_dir().to_path_buf();
         let settings = engine.settings_get_global();
         Self {
             engine,
@@ -258,6 +359,42 @@ impl App {
             compact: settings.appearance.compact_mode,
             title_shown: String::new(),
             settings,
+            // W3: empty until a project opens; `tree_init` fills them (refresh hook).
+            listings: Default::default(),
+            expanded: Vec::new(),
+            selected: Vec::new(),
+            lead: None,
+            tree_row: 0,
+            tree_options: tree::read_options(&engine_dir_probe),
+            tree_mode: "project",
+            tree_query: String::new(),
+            tree_menu: MenuState::new(),
+            tree_menu_row: usize::MAX,
+            tree_options_menu: MenuState::new(),
+            tree_title_menu: MenuState::new(),
+            tw_options_menu: Vec::new(),
+            editing: None,
+            delete_dialog: None,
+            file_clipboard: None,
+            vcs_status: Vec::new(),
+            fs_error: None,
+            active_doc: None,
+            safe_delete: true,
+            last_op: None,
+            new_popup: false,
+            new_popup_row: 0,
+            new_popup_query: TextEdit::default(),
+            local_history: None,
+            local_history_rows: Vec::new(),
+            put_label: None,
+            tree_rows_cache: Vec::new(),
+            tree_pending_cache: Vec::new(),
+            tree_deco_cache: Default::default(),
+            tree_cut_cache: Vec::new(),
+            tree_menu_nodes: Vec::new(),
+            tree_rev: 0,
+            tree_built_for: u64::MAX,
+            tree_rev_pending: false,
             clone_progress_shown: String::new(),
             nav: model::NavHistory::default(),
             tw: model::ToolWindowStore::new_default(),
@@ -293,6 +430,792 @@ pub fn epoch_ms() -> f64 {
 }
 
 // ---------------------------------------------------------------------------
+// W3: the project tree (gap G4) - state lifecycle + file operations.
+// Ported one function at a time from src/features/project-tree/{store,model,operations}.ts.
+// Listing reads go through the engine facade (`fs_read_dir`, commands/fs.rs:42) on open /
+// expand / operation boundaries - never inside the paint path (rune AGENTS discipline); the
+// poll rebuilds the row caches (tree_refresh_caches).
+
+/// The project-view state for one opened root: restore the persisted options and expansion
+/// (`openidea.projectTree.options` / `.expanded:{root}`, store.ts:124-127 - the shell keeps the
+/// same JSON shapes under its own recents dir), clear the selection, snapshot `vcs_status` and
+/// load the root listing (initProjectTree + the first loadDir, store.ts:279-310 / 422-460).
+pub fn tree_init(s: &mut App) {
+    s.listings.clear();
+    s.editing = None;
+    s.delete_dialog = None;
+    s.file_clipboard = None;
+    s.tree_query.clear();
+    s.tree_row = 0;
+    s.selected.clear();
+    s.lead = None;
+    s.last_op = None;
+    s.new_popup = false;
+    s.local_history = None;
+    s.local_history_rows.clear();
+    s.put_label = None;
+    s.tree_menu.close();
+    s.tree_title_menu.close();
+    s.tree_options_menu.close();
+    s.vcs_status = s.engine.vcs_status().unwrap_or_default();
+    s.tree_options = tree::read_options(s.engine.config_dir());
+    let root = s.root_path.clone();
+    if root.is_empty() {
+        s.expanded.clear();
+        tree_bump(s);
+        return;
+    }
+    // initialExpanded (store.ts:318-332): the persisted set, else the root expanded.
+    s.expanded = read_tree_expanded(s, &root).unwrap_or_else(|| vec![root.clone()]);
+    tree_load_visible(s, false);
+    tree_bump(s);
+}
+
+/// The expansion file beside the layout JSON (per-root persistence stand-in for
+/// `openidea.projectTree.expanded:{root}`; MAX_PERSISTED 3000, store.ts:127).
+pub fn tree_expanded_path(s: &App, root: &str) -> Option<std::path::PathBuf> {
+    if s.root_path.is_empty() {
+        return None;
+    }
+    let key: String = root.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    Some(s.engine.config_dir().join(format!("tree-expanded.{key}.json")))
+}
+
+pub fn read_tree_expanded(s: &App, root: &str) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(tree_expanded_path(s, root)?).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+pub fn save_tree_expanded(s: &mut App) {
+    let Some(path) = tree_expanded_path(s, &s.root_path) else { return };
+    let mut keys = s.expanded.clone();
+    keys.truncate(3000);
+    let _ = std::fs::write(&path, serde_json::to_string(&keys).unwrap_or_default());
+    tree_bump(s);
+}
+
+/// The derived tree model for the current listings/options (store.ts:200-267 `selectModel` for
+/// the "project" pane: `buildModel` over the root; no contributed roots exist in this shell).
+pub fn tree_build(s: &App) -> tree::TreeModel {
+    if s.root_path.is_empty() {
+        return tree::TreeModel::default();
+    }
+    let ph = s.editing.as_ref().filter(|e| e.kind == EditingKind::New).map(|e| (e.parent.clone(), e.node_kind));
+    let names = ignored_names(s);
+    tree::build_model(
+        &s.root_path,
+        &model::basename(&s.root_path),
+        &s.listings,
+        &s.tree_options,
+        &names,
+        ph.as_ref().map(|(p, k)| (p.as_str(), *k)),
+    )
+}
+
+/// The flattened visible rows + the folders still needing a listing (`visibleInfo`,
+/// model.ts:552-566).
+pub fn tree_visible(s: &App) -> (Vec<tree::Node>, Vec<String>) {
+    let model = tree_build(s);
+    let (keys, pending) = tree::visible_rows(&model, &s.expanded);
+    let mut out = Vec::with_capacity(keys.len());
+    for k in keys {
+        if let Some(n) = model.by_key.get(&k) {
+            out.push(n.clone());
+        }
+    }
+    (out, pending)
+}
+
+/// Reads expanded-but-unloaded folders; `deep` mirrors Expand All's BFS (store.ts:662-689,
+/// 400-folder cap). Compact chains also look one folder deeper so a merge is visible without a
+/// second paint (store.ts:434-439).
+pub fn tree_load_visible(s: &mut App, deep: bool) {
+    if s.root_path.is_empty() {
+        return;
+    }
+    let (_, pending) = tree_visible(s);
+    let mut queue: Vec<String> = pending;
+    if deep {
+        let mut i = 0;
+        while i < queue.len() && i < 400 {
+            let dir = queue[i].clone();
+            i += 1;
+            for e in s.listings.get(&dir).cloned().unwrap_or_else(|| read_dir(s, &dir)) {
+                if e.dir && !e.ignored && !e.symlink && !queue.contains(&e.path) {
+                    queue.push(e.path.clone());
+                }
+            }
+        }
+    }
+    let compact = s.tree_options.compact;
+    let mut extra: Vec<String> = Vec::new();
+    for dir in queue.clone() {
+        read_dir(s, &dir);
+        if compact {
+            if let Some(listing) = s.listings.get(&dir).cloned() {
+                let visible = tree::visible_entries(&listing, &s.tree_options, &ignored_names(s));
+                if visible.len() == 1 && visible[0].dir && !s.listings.contains_key(&visible[0].path) {
+                    extra.push(visible[0].path.clone());
+                }
+            }
+        }
+    }
+    for dir in extra {
+        read_dir(s, &dir);
+    }
+    if deep {
+        // Expanding everything reveals new pending folders; iterate until stable (bounded).
+        for _ in 0..16 {
+            let (_, pending) = tree_visible(s);
+            if pending.is_empty() {
+                break;
+            }
+            for d in pending {
+                read_dir(s, &d);
+            }
+        }
+    }
+}
+
+/// `loadDir` (store.ts:422-460): one folder through the engine. A failed read drops the folder
+/// and its loaded descendants + expansion (the notFound/invalidInput arm, L444-449).
+pub fn read_dir(s: &mut App, dir: &str) -> Vec<tree::Entry> {
+    match s.engine.fs_read_dir(std::path::Path::new(dir)) {
+        Ok(entries) => {
+            let out: Vec<tree::Entry> = entries.iter().map(tree::Entry::from_file_entry).collect();
+            s.listings.insert(dir.to_string(), out.clone());
+            out
+        }
+        Err(e) => {
+            s.fs_error = Some(e);
+            s.listings.remove(dir);
+            let prefix = format!("{dir}/");
+            let gone: Vec<String> = s.listings.keys().filter(|k| k.starts_with(&prefix)).cloned().collect();
+            for k in gone {
+                s.listings.remove(&k);
+            }
+            s.expanded.retain(|k| !k.starts_with(&prefix));
+            Vec::new()
+        }
+    }
+}
+
+/// `files.ignoredNames` of the effective settings; the built-in list while empty
+/// (ignoredNames.ts:4-5,46 - defaults until settings load).
+pub fn ignored_names(s: &App) -> Vec<String> {
+    let names = &s.settings.files.ignored_names;
+    if names.is_empty() {
+        return tree::DEFAULT_IGNORED_NAMES.iter().map(|n| n.to_string()).collect();
+    }
+    names.clone()
+}
+
+/// The VCS decoration index for the current snapshot (statusDecorations, vcs/model.ts:59-79).
+pub fn tree_decorations(s: &App) -> tree::Decorations {
+    tree::Decorations::from_status(&s.vcs_status)
+}
+
+/// Expand/collapse one node key: `toggleExpanded` (store.ts:391-399) - expanding also opens
+/// every folder of a compacted chain (ProjectView.tsx:506-510 `onExpandedChange`).
+pub fn tree_toggle(s: &mut App, key: &str) {
+    let model = tree_build(s);
+    let mut next = s.expanded.clone();
+    if next.iter().any(|k| k == key) {
+        next.retain(|k| k != key);
+    } else {
+        if !next.iter().any(|k| k == key) {
+            next.push(key.to_string());
+        }
+        if let Some(node) = model.by_key.get(key) {
+            for p in &node.chain {
+                if !next.iter().any(|k| k == p) {
+                    next.push(p.clone());
+                }
+            }
+        }
+    }
+    // Commit the expansion set BEFORE loading: tree_load_visible reads s.expanded to find the
+    // pending folders (the reference's setExpanded -> useEffect(loadDir) order, store.ts:385/443).
+    s.expanded = next;
+    tree_load_visible(s, false);
+    save_tree_expanded(s);
+}
+
+/// "Expand All" (`project.expandAll` -> actions.ts:497-502 + store.ts:662-689): below the
+/// folder lead when one is selected, else from the root; ignored/symlink dirs are skipped and
+/// the whole expansion caps at 400 folders.
+pub fn tree_expand_all(s: &mut App) {
+    if s.root_path.is_empty() {
+        return;
+    }
+    let lead_folder = s.lead.clone().filter(|l| {
+        let model = tree_build(s);
+        model.by_key.get(l).is_some_and(|n| n.dir && !n.root)
+    });
+    let start = lead_folder.unwrap_or_else(|| s.root_path.clone());
+    let mut next = s.expanded.clone();
+    let mut queue = vec![start];
+    let mut count = 0usize;
+    while let Some(dir) = queue.first().cloned() {
+        queue.remove(0);
+        if count >= 400 {
+            break;
+        }
+        count += 1;
+        if !next.iter().any(|k| *k == dir) {
+            next.push(dir.clone());
+        }
+        let entries = s.listings.get(&dir).cloned().unwrap_or_else(|| read_dir(s, &dir));
+        for e in tree::visible_entries(&entries, &s.tree_options, &ignored_names(s)) {
+            if e.dir && !e.ignored && !e.symlink {
+                queue.push(e.path.clone());
+            }
+        }
+    }
+    s.expanded = next;
+    save_tree_expanded(s);
+}
+
+/// "Collapse All" (`project.collapseAll` -> store.ts:691-694): keeps the root expanded in the
+/// project/projectFiles panes, then focuses the tree (actions.ts:510-513).
+pub fn tree_collapse_all(s: &mut App) {
+    s.expanded = match s.tree_mode {
+        "project" | "projectFiles" if !s.root_path.is_empty() => vec![s.root_path.clone()],
+        _ => Vec::new(),
+    };
+    s.tree_row = 0;
+    save_tree_expanded(s);
+}
+
+/// Selects a node key (Tree.tsx `commitSelection`/`selectIndex`, 387-406): a single pick or a
+/// Shift range from the anchor; autoscrollToSource opens the selected file while navigating
+/// (ProjectView.tsx:515-522).
+pub fn tree_select(s: &mut App, key: &str, extend: bool) {
+    let (rows, _) = tree_visible(s);
+    let Some(idx) = rows.iter().position(|n| n.key == key) else { return };
+    let keys: Vec<String> = rows.iter().map(|n| n.key.clone()).collect();
+    if extend && !s.selected.is_empty() {
+        let anchor = s.lead.as_deref().and_then(|l| keys.iter().position(|x| x == l));
+        s.selected = tree::range_keys(&keys, anchor, idx);
+    } else {
+        s.selected = vec![key.to_string()];
+    }
+    s.lead = Some(key.to_string());
+    s.tree_row = idx;
+    tree_bump(s);
+    let node = rows[idx].clone();
+    if s.tree_options.autoscroll_to_source && !node.dir && node.placeholder.is_none() {
+        open_file_in_tree(s, &node.path);
+    }
+}
+
+/// `openFile` (operations.ts:149-160): the reference opens an editor tab; with no editor
+/// feature shipped yet the shell records the active document path - the title-bar file part and
+/// `active_file` (title.ts:12-22) follow the tree from this slice (editor tabs = W4, NOTE).
+pub fn open_file_in_tree(s: &mut App, path: &str) {
+    s.active_doc = Some(path.to_string());
+    s.nav.push(&format!("file://{path}"));
+    notify(s, &format!("Opened {} in the editor (editor UI arrives with W4)", tree::name_of(path)));
+}
+
+/// Enter / double-click: `activate` (Tree.tsx:472-477, ProjectView.tsx:525-529) - folders
+/// toggle, files open.
+pub fn tree_activate(s: &mut App, key: &str) {
+    let model = tree_build(s);
+    let Some(node) = model.by_key.get(key) else { return };
+    if node.dir {
+        tree_toggle(s, key);
+    } else if node.placeholder.is_none() {
+        open_file_in_tree(s, &node.path);
+    }
+}
+
+/// Type-ahead: accumulates the query and jumps to the first fuzzy match forward from the lead
+/// (Tree.tsx:487-496 - findMatch(lead, +1, inclusive)).
+pub fn tree_type(s: &mut App, ch: char) -> bool {
+    s.tree_query.push(ch);
+    let (rows, _) = tree_visible(s);
+    let labels: Vec<String> = rows.iter().map(|n| n.label.clone()).collect();
+    let lead = rows.iter().position(|n| Some(&n.key) == s.lead.as_ref());
+    if let Some(i) = tree::find_match(&labels, lead, 1, &s.tree_query, true, true) {
+        let key = rows[i].key.clone();
+        s.selected = vec![key.clone()];
+        s.lead = Some(key);
+        s.tree_row = i;
+        tree_bump(s);
+    }
+    true
+}
+
+/// Keyboard navigation over the visible rows; the caller maps rune keys to a [`TreeCmd`] and
+/// the effect is applied here (true = the tree consumed the key). Tree.tsx:484-577.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TreeCmd {
+    Up,
+    Down,
+    Left,
+    Right,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Enter,
+    SelectAll,
+    Escape,
+}
+
+pub fn tree_key(s: &mut App, cmd: TreeCmd, extend: bool, viewport_h: f32) -> bool {
+    if matches!(cmd, TreeCmd::Escape) && !s.tree_query.is_empty() {
+        s.tree_query.clear();
+        tree_bump(s);
+        return true;
+    }
+    let (rows, _) = tree_visible(s);
+    let len = rows.len();
+    if len == 0 {
+        return false;
+    }
+    let lead = rows.iter().position(|n| Some(&n.key) == s.lead.as_ref());
+    let keys: Vec<String> = rows.iter().map(|n| n.key.clone()).collect();
+    if !s.tree_query.is_empty() {
+        // In speed search arrows cycle matches, Home/End take first/last match, no wrap
+        // (Tree.tsx:519-521, 545-553); Enter closes the query and activates (L562-566).
+        let labels: Vec<String> = rows.iter().map(|n| n.label.clone()).collect();
+        match cmd {
+            TreeCmd::Down | TreeCmd::PageDown | TreeCmd::Right => {
+                if let Some(i) = tree::find_match(&labels, lead, 1, &s.tree_query, false, true) {
+                    select_row(s, &rows, i);
+                }
+            }
+            TreeCmd::Up | TreeCmd::PageUp | TreeCmd::Left => {
+                if let Some(i) = tree::find_match(&labels, lead, -1, &s.tree_query, false, true) {
+                    select_row(s, &rows, i);
+                }
+            }
+            TreeCmd::Home => {
+                if let Some(i) = tree::find_match(&labels, None, 1, &s.tree_query, true, false) {
+                    select_row(s, &rows, i);
+                }
+            }
+            TreeCmd::End => {
+                if let Some(i) = tree::find_match(&labels, None, -1, &s.tree_query, true, false) {
+                    select_row(s, &rows, i);
+                }
+            }
+            TreeCmd::Enter => {
+                if let Some(i) = tree::find_match(&labels, lead, 1, &s.tree_query, true, true) {
+                    select_row(s, &rows, i);
+                    let key = rows[i].key.clone();
+                    s.tree_query.clear();
+                    tree_activate(s, &key);
+                    return true;
+                }
+                s.tree_query.clear();
+            }
+            TreeCmd::SelectAll => {
+                s.tree_query.clear();
+                return false;
+            }
+            TreeCmd::Escape => {
+                s.tree_query.clear();
+                tree_bump(s);
+                return true;
+            }
+        }
+        return true;
+    }
+    match cmd {
+        TreeCmd::Up | TreeCmd::Down => {
+            let dir = if matches!(cmd, TreeCmd::Down) { 1 } else { -1 };
+            let anchor = s.selected.first().and_then(|k| keys.iter().position(|x| x == k));
+            if let Some(i) = tree::nav_step(lead, len, dir) {
+                if extend {
+                    s.selected = tree::range_keys(&keys, anchor, i);
+                    s.lead = Some(keys[i].clone());
+                    s.tree_row = i;
+                    tree_bump(s);
+                } else {
+                    select_row(s, &rows, i);
+                }
+            }
+            true
+        }
+        TreeCmd::Home | TreeCmd::End => {
+            if let Some(i) = tree::nav_edge(len, matches!(cmd, TreeCmd::Home)) {
+                select_row(s, &rows, i);
+            }
+            true
+        }
+        TreeCmd::PageUp | TreeCmd::PageDown => {
+            let page = tree::page_rows(viewport_h, tree::metrics::ROW_H) as i64;
+            let dir = if matches!(cmd, TreeCmd::PageDown) { 1 } else { -1 };
+            if let Some(i) = tree::nav_page(lead, len, dir, page) {
+                select_row(s, &rows, i);
+            }
+            true
+        }
+        TreeCmd::Left | TreeCmd::Right => {
+            let Some(cur) = lead else { return false };
+            let right = matches!(cmd, TreeCmd::Right);
+            let model = tree_build(s);
+            let is_dir = |k: &str| model.by_key.get(k).is_some_and(|n| n.dir);
+            let parent_key = |k: &str| -> Option<String> {
+                model.children.iter().find(|(_, kids)| kids.iter().any(|n| n.key == k)).map(|(p, _)| p.clone())
+            };
+            match tree::nav_horizontal(&keys, cur, right, &s.expanded, &is_dir, &parent_key) {
+                tree::Nav::Expand(key) | tree::Nav::Collapse(key) => {
+                    tree_toggle(s, &key);
+                    let (rows2, _) = tree_visible(s);
+                    if let Some(i) = rows2.iter().position(|n| n.key == key) {
+                        s.tree_row = i;
+                        tree_bump(s);
+                    }
+                }
+                tree::Nav::Select(i) => select_row(s, &rows, i),
+                tree::Nav::None => {}
+            }
+            true
+        }
+        TreeCmd::Enter => {
+            if let Some(cur) = lead {
+                let key = rows[cur].key.clone();
+                tree_activate(s, &key);
+            }
+            true
+        }
+        TreeCmd::SelectAll => {
+            s.selected = keys;
+            tree_bump(s);
+            true
+        }
+        TreeCmd::Escape => false,
+    }
+}
+
+pub fn select_row(s: &mut App, rows: &[tree::Node], i: usize) {
+    let Some(n) = rows.get(i) else { return };
+    s.selected = vec![n.key.clone()];
+    s.lead = Some(n.key.clone());
+    s.tree_row = i;
+    tree_bump(s);
+}
+
+/// `revealPath` (store.ts:573-594): expand the ancestors of `path` (loading each folder) and
+/// select it - the base of "Select Opened File" and of post-create/delete selection.
+pub fn tree_reveal(s: &mut App, path: &str) {
+    if s.root_path.is_empty() || !tree::is_same_or_inside(path, &s.root_path) {
+        return;
+    }
+    // ancestorsWithin(root, path) (paths.ts:31-39): the root down to the parent of path.
+    let mut dirs: Vec<String> = Vec::new();
+    let mut cur = tree::parent_of(path);
+    while cur.len() > s.root_path.len() {
+        dirs.push(cur.clone());
+        cur = tree::parent_of(&cur);
+    }
+    dirs.reverse();
+    if !s.expanded.iter().any(|k| *k == s.root_path) {
+        s.expanded.push(s.root_path.clone());
+    }
+    for d in &dirs {
+        read_dir(s, d);
+        if !s.expanded.iter().any(|k| k == d) {
+            s.expanded.push(d.clone());
+        }
+    }
+    tree_load_visible(s, false);
+    let (rows, _) = tree_visible(s);
+    // nodeKeyFor: the exact row, else the closest shown ancestor (model.ts:569-575).
+    let model = tree_build(s);
+    if let Some(key) = tree::node_key_for(&model, path) {
+        if let Some(i) = rows.iter().position(|n| n.key == key) {
+            select_row(s, &rows, i);
+        }
+    }
+    save_tree_expanded(s);
+}
+
+/// "Select Opened File" (`navigate.selectInProjectView`, actions.ts:102-108 + the header
+/// button HeaderActions.tsx:46-52): reveals the active document (or the lead file) in the tree.
+pub fn tree_select_opened(s: &mut App) {
+    let target = s.active_doc.clone().or_else(|| {
+        let nodes = tree_selected_nodes(s);
+        nodes.iter().find(|n| !n.dir).map(|n| n.path.clone())
+    });
+    match target {
+        Some(p) => tree_reveal(s, &p),
+        None => notify(s, "Select Opened File: no open file yet (editor arrives with W4)"),
+    }
+}
+
+/// The folder receiving New/Paste: `targetFolder`/`folderOf(lead)` (operations.ts:126-132).
+pub fn tree_target_folder(s: &App) -> Option<String> {
+    if s.root_path.is_empty() {
+        return None;
+    }
+    let (rows, _) = tree_visible(s);
+    let lead = rows.iter().find(|n| Some(&n.key) == s.lead.as_ref()).cloned();
+    Some(match lead {
+        Some(n) if n.dir => n.path,
+        Some(n) => tree::parent_of(&n.path),
+        None => s.root_path.clone(),
+    })
+}
+
+/// The selected nodes in tree order, placeholders excluded (`selectedNodes`, ops 86-95).
+pub fn tree_selected_nodes(s: &App) -> Vec<tree::Node> {
+    let (rows, _) = tree_visible(s);
+    rows.into_iter().filter(|n| s.selected.contains(&n.key) && n.placeholder.is_none()).collect()
+}
+
+/// `beginNew` (operations.ts:169-176): expand + load the parent, then show the inline editor
+/// (the shell renders the input on the placeholder row AND mirrors it in a card for keyboard
+/// focus, g04-38/41).
+pub fn tree_begin_new(s: &mut App, kind: tree::NewKind, parent: Option<String>) {
+    let Some(parent) = parent.or_else(|| tree_target_folder(s)) else { return };
+    if !s.expanded.iter().any(|k| *k == parent) {
+        s.expanded.push(parent.clone());
+    }
+    read_dir(s, &parent);
+    save_tree_expanded(s);
+    s.editing = Some(Editing {
+        kind: EditingKind::New,
+        parent,
+        node_kind: kind,
+        path: String::new(),
+        edit: TextEdit::default(),
+        error: None,
+    });
+    tree_bump(s);
+}
+
+/// `commitEditing` for New (operations.ts:288-312): validates against the folder listing
+/// (`checkEditingName` -> `validateName`, paths.ts:90-117), creates the file/folder for real
+/// (`fs_create_file` fs.rs:50 / `fs_create_dir` fs.rs:62), refreshes the touched folders,
+/// reveals the new path and opens a created file (operations.ts:309-311).
+pub fn tree_commit_new(s: &mut App) -> bool {
+    let Some(e) = s.editing.as_ref().filter(|e| e.kind == EditingKind::New) else { return false };
+    let name = e.edit.text.clone();
+    let siblings: Vec<String> =
+        s.listings.get(&e.parent).map(|l| l.iter().map(|x| x.name.clone()).collect()).unwrap_or_default();
+    let check = tree::validate_name(&name, &siblings, true, None, cfg!(windows), cfg!(windows));
+    if check.error.is_some() {
+        if let Some(ed) = s.editing.as_mut() {
+            ed.error = check.error;
+        }
+        return false;
+    }
+    let (parent, kind) = (e.parent.clone(), e.node_kind);
+    s.editing = None;
+    let path = tree::join_path(&parent, name.trim());
+    let result = match kind {
+        tree::NewKind::File => s.engine.fs_create_file(std::path::Path::new(&path)),
+        tree::NewKind::Dir => s.engine.fs_create_dir(std::path::Path::new(&path)),
+    };
+    if let Err(err) = result {
+        // fail("Cannot create file"/"Cannot create folder"), operations.ts:306.
+        let what = if kind == tree::NewKind::File { "file" } else { "folder" };
+        s.toast = Some(format!("Cannot create {what}: {err}"));
+        return true;
+    }
+    refresh_after_create(s, &parent, &path);
+    s.vcs_status = s.engine.vcs_status().unwrap_or_default();
+    tree_reveal(s, &path);
+    if kind == tree::NewKind::File {
+        open_file_in_tree(s, &path);
+    }
+    true
+}
+
+/// `refreshAfterCreate` (operations.ts:324-329): reload every folder a (possibly nested)
+/// creation touched.
+pub fn refresh_after_create(s: &mut App, parent: &str, path: &str) {
+    let mut dirs = vec![parent.to_string()];
+    let mut p = tree::parent_of(path);
+    while tree::is_inside(&p, parent) {
+        dirs.push(p.clone());
+        p = tree::parent_of(&p);
+    }
+    for d in dirs {
+        read_dir(s, &d);
+    }
+}
+
+/// `beginRename` (operations.ts:189-192): single mutable node only; the shell shows the
+/// rename card (promptInput-style, g04-54's Rename dialog stand-in).
+pub fn tree_begin_rename(s: &mut App) {
+    let nodes = tree_selected_nodes(s);
+    let Some(node) = nodes.first().filter(|n| !n.root) else {
+        notify(s, "Rename: select one item inside the project first");
+        return;
+    };
+    let initial = TextEdit::new(tree::name_of(&node.path));
+    s.editing = Some(Editing {
+        kind: EditingKind::Rename,
+        parent: tree::parent_of(&node.path),
+        node_kind: if node.dir { tree::NewKind::Dir } else { tree::NewKind::File },
+        path: node.path.clone(),
+        edit: initial,
+        error: None,
+    });
+    tree_bump(s);
+}
+
+/// Commits the rename on disk (`fs_rename`, fs.rs:68 - the reference's on-disk refactor, no
+/// reference updates, fileRefactor.ts:1-7), refreshes both folders and selects the new path.
+pub fn tree_commit_rename(s: &mut App) -> bool {
+    let Some(e) = s.editing.as_ref().filter(|e| e.kind == EditingKind::Rename) else { return false };
+    let name = e.edit.text.clone();
+    let siblings: Vec<String> =
+        s.listings.get(&e.parent).map(|l| l.iter().map(|x| x.name.clone()).collect()).unwrap_or_default();
+    let current = tree::name_of(&e.path).to_string();
+    let check = tree::validate_name(&name, &siblings, false, Some(&current), cfg!(windows), cfg!(windows));
+    if check.error.is_some() {
+        if let Some(ed) = s.editing.as_mut() {
+            ed.error = check.error;
+        }
+        return false;
+    }
+    let from = e.path.clone();
+    let to = tree::join_path(&e.parent, name.trim());
+    s.editing = None;
+    if to == from {
+        return true;
+    }
+    if let Err(err) = s.engine.fs_rename(std::path::Path::new(&from), std::path::Path::new(&to)) {
+        s.toast = Some(format!("Cannot rename: {err}"));
+        return true;
+    }
+    s.last_op = Some((from, to.clone()));
+    s.vcs_status = s.engine.vcs_status().unwrap_or_default();
+    read_dir(s, &tree::parent_of(&to));
+    tree_reveal(s, &to);
+    true
+}
+
+/// Delete... / the Del key: `deleteSelection` (operations.ts:469-523) opens the confirm dialog
+/// first (roots filtered like the reference's `mutable`, ops 69; >20 files drop the checkbox,
+/// ops 478).
+pub fn tree_begin_delete(s: &mut App) {
+    let nodes = tree_selected_nodes(s);
+    let paths: Vec<String> = nodes.iter().filter(|n| !n.root).map(|n| n.path.clone()).collect();
+    if paths.is_empty() {
+        return;
+    }
+    let folders = nodes.iter().any(|n| n.dir && paths.contains(&n.path));
+    let names: Vec<String> = paths.iter().map(|p| tree::name_of(p).to_string()).collect();
+    s.delete_dialog = Some(DeleteDialog { paths, names, folders, safe_checked: s.safe_delete });
+    tree_bump(s);
+}
+
+/// Accepts the Delete dialog: `fs_delete` for real (fs.rs:83 -> trash), reloads the parents and
+/// selects the next/previous surviving row (operations.ts:501-522).
+pub fn tree_commit_delete(s: &mut App) -> bool {
+    let Some(d) = s.delete_dialog.take() else { return false };
+    s.safe_delete = d.safe_checked;
+    let (rows, _) = tree_visible(s);
+    let keys: Vec<String> = rows.iter().map(|n| n.key.clone()).collect();
+    let next = tree::selection_after_delete(&keys, &d.paths);
+    let mut parents: Vec<String> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    for p in &d.paths {
+        match s.engine.fs_delete(std::path::Path::new(p)) {
+            Ok(()) => {
+                let par = tree::parent_of(p);
+                if !parents.contains(&par) {
+                    parents.push(par);
+                }
+            }
+            Err(e) => errors.push(format!("{}: {e}", tree::name_of(p))),
+        }
+    }
+    if !errors.is_empty() {
+        s.toast = Some(format!("Some items could not be deleted: {}", errors.join("; ")));
+    }
+    s.vcs_status = s.engine.vcs_status().unwrap_or_default();
+    for d in &parents {
+        read_dir(s, d);
+    }
+    tree_bump(s);
+    if let Some(key) = next {
+        let (rows2, _) = tree_visible(s);
+        if let Some(i) = rows2.iter().position(|n| n.key == key) {
+            select_row(s, &rows2, i);
+        }
+    } else {
+        s.selected.clear();
+        s.lead = None;
+    }
+    true
+}
+
+/// Cut / Copy (`copySelection`, operations.ts:583+). The reference also hands real file URLs to
+/// the OS clipboard (clipboard_set_file_list, commands/clipboard.rs:30) so Explorer can paste;
+/// the shell copies the path text through the kit clipboard and keeps the internal list - OS
+/// file-list offers are not exposed by rune at this rev (declared in coverage).
+pub fn tree_copy_selection(s: &mut App, cut: bool, tx: &mut dyn UiOps) {
+    let nodes = tree_selected_nodes(s);
+    let paths: Vec<String> = nodes.iter().filter(|n| !n.root).map(|n| n.path.clone()).collect();
+    if paths.is_empty() {
+        return;
+    }
+    s.file_clipboard = Some((paths.clone(), cut));
+    tx.copy_text(&paths.join("\n"));
+    tree_bump(s);
+}
+
+/// Paste (`paste` -> the Move/Copy dialog -> fs_rename/fs_copy, operations.ts:626+): moves
+/// (cut) or copies the clipboard entries into the target folder; a conflicting name gets the
+/// reference's "Foo copy" unique name (paths.ts:57-64).
+pub fn tree_paste(s: &mut App) {
+    let Some((paths, cut)) = s.file_clipboard.clone() else {
+        notify(s, "Paste: the file clipboard is empty");
+        return;
+    };
+    let Some(folder) = tree_target_folder(s) else { return };
+    for p in paths {
+        let name = tree::name_of(&p).to_string();
+        let listing = s.listings.get(&folder).cloned().unwrap_or_default();
+        let taken = move |c: &str| listing.iter().any(|e| e.name == c);
+        let final_name = if taken(&name) && !cut { tree::unique_name(&name, &taken, false) } else { name.clone() };
+        let to = tree::join_path(&folder, &final_name);
+        let res = if cut {
+            s.engine.fs_rename(std::path::Path::new(&p), std::path::Path::new(&to))
+        } else {
+            s.engine.fs_copy(std::path::Path::new(&p), std::path::Path::new(&to))
+        };
+        if let Err(e) = res {
+            s.toast = Some(format!("Paste failed: {e}"));
+        }
+    }
+    if cut {
+        s.file_clipboard = None;
+    }
+    read_dir(s, &folder);
+    s.vcs_status = s.engine.vcs_status().unwrap_or_default();
+    tree_bump(s);
+}
+
+/// Copy Path/Reference... (operations.ts:831-845: navigator.clipboard.writeText + the
+/// "Copied {text}" hint): the submenu's three kinds (absolute / file name / from content root).
+pub fn tree_copy_paths(s: &mut App, kind: &str, tx: &mut dyn UiOps) {
+    let nodes = tree_selected_nodes(s);
+    let root = s.root_path.clone();
+    let text: Vec<String> = nodes
+        .iter()
+        .map(|n| match kind {
+            "name" => tree::name_of(&n.path).to_string(),
+            "relative" => tree::relative_to(&root, &n.path),
+            _ => n.path.clone(),
+        })
+        .collect();
+    let joined = text.join("\n");
+    tx.copy_text(&joined);
+    s.toast = Some(format!("Copied {joined}"));
+}
+
+
+// ---------------------------------------------------------------------------
 // W2/W3: background git jobs (engine facade is blocking; never on the UI
 // thread — AGENTS.md, and the reference runs these through Tauri's async commands).
 // ---------------------------------------------------------------------------
@@ -314,10 +1237,11 @@ pub fn window_title(s: &App) -> String {
     model::window_title(project_name(s).as_deref(), active_file(s), full, None)
 }
 
-/// The active editor file (always None until the W4 editor slices land — the title hook stays
-/// exactly where title.ts reads `useEditorRegistry.active.ctx.path`).
-pub fn active_file(_s: &App) -> Option<&str> {
-    None
+/// The active editor file. W4 owns the editor UI, but W3's tree already routes opens here
+/// (`open_file_in_tree` sets `active_doc`), so the title-bar file part follows the tree from
+/// this slice on (title.ts:12-22 reads useEditorRegistry.active.ctx.path - the hook W2 reserved).
+pub fn active_file(s: &App) -> Option<&str> {
+    s.active_doc.as_deref()
 }
 /// `HH:MM` at the reference machine's fixed +08:00 zone (V4 S6-1 convention).
 pub fn clock_hhmm() -> String {
@@ -390,6 +1314,8 @@ fn refresh(s: &mut App) {
         // g03-11/14: the branch widget and popup list from `vcs_branches`.
         s.branches = s.engine.vcs_branches().unwrap_or_default();
         s.branches_error = s.engine.vcs_branches().err();
+        // W3 (G4): (re)initialise the project view for the opened root.
+        tree_init(s);
     }
     s.recents = s.engine.recent_projects();
     s.groups = s.engine.recent_project_groups();
@@ -608,7 +1534,7 @@ pub fn clone_poll(s: &mut App) -> bool {
 /// W2/W3: runs one blocking engine call off the UI thread; the outcome lands in `git_inbox` and
 /// [`git_poll`] adopts it (same pattern as the clone worker; `Engine::new` re-opens the repo in
 /// the worker because `ide_vcs::Repo` holds locks and is not shared).
-fn spawn_git(s: &mut App, label: &str, job: impl Fn(&Engine, &dyn Fn(String)) -> Result<(), String> + Send + 'static) {
+pub fn spawn_git(s: &mut App, label: &str, job: impl Fn(&Engine, &dyn Fn(String)) -> Result<(), String> + Send + 'static) {
     let label = label.to_string();
     let inbox = Arc::clone(&s.git_inbox);
     let progress = Arc::clone(&s.git_progress);
@@ -639,7 +1565,7 @@ fn spawn_git(s: &mut App, label: &str, job: impl Fn(&Engine, &dyn Fn(String)) ->
 
 /// Jobs without a streaming callback (checkout, create branch): adapt to the same shape.
 #[allow(dead_code)] // W5/W7 call it for rename/delete branch rows.
-fn spawn_git_quiet(s: &mut App, label: &str, job: impl Fn(&Engine) -> Result<(), String> + Send + 'static) {
+pub fn spawn_git_quiet(s: &mut App, label: &str, job: impl Fn(&Engine) -> Result<(), String> + Send + 'static) {
     spawn_git(s, label, move |e: &Engine, _on| job(e));
 }
 
@@ -669,14 +1595,61 @@ pub fn git_poll(s: &mut App) -> bool {
     dirty
 }
 
-/// W2/W3 poll entry: git jobs + the clone worker, from `AppSpec::poll`.
+/// W2/W3 poll entry: git jobs, the clone worker, the finished file-op reload and the tree
+/// row caches, from `AppSpec::poll`.
 pub fn poll_all(s: &mut App) -> bool {
-    git_poll(s) || clone_poll(s)
+    let mut dirty = git_poll(s) || clone_poll(s);
+    // A finished engine job moved the disk or the index: reload the loaded listings once here,
+    // off the paint path (rune AGENTS), then refresh the decorations (g04-115 fsChanged arm).
+    if s.tree_rev_pending {
+        s.tree_rev_pending = false;
+        for d in s.listings.keys().cloned().collect::<Vec<_>>() {
+            read_dir(s, &d);
+        }
+        s.vcs_status = s.engine.vcs_status().unwrap_or_default();
+        dirty = true;
+    }
+    if tree_refresh_caches(s) {
+        dirty = true;
+    }
+    dirty
+}
+
+/// Rebuilds the paint caches (visible rows + decorations + cut set) when a mutation bumped
+/// `tree_rev`; the view reads only these caches (no engine IO in the frame loop).
+pub fn tree_refresh_caches(s: &mut App) -> bool {
+    if s.tree_built_for == s.tree_rev {
+        return false;
+    }
+    s.tree_built_for = s.tree_rev;
+    s.tree_rows_cache = menu::tree_visible_nodes(s);
+    s.tree_pending_cache = menu::tree_pending(s);
+    let decos = tree_decorations(s);
+    s.tree_deco_cache.clear();
+    for (n, _) in &s.tree_rows_cache {
+        if let Some(d) = decos.get(&n.path) {
+            s.tree_deco_cache.insert(n.key.clone(), d);
+        }
+    }
+    s.tree_cut_cache =
+        s.file_clipboard.as_ref().filter(|(_, c)| *c).map(|(p, _)| p.clone()).unwrap_or_default();
+    true
+}
+
+/// Bumps the tree generation after any mutation (expansion, selection, listings, clipboard).
+pub fn tree_bump(s: &mut App) {
+    s.tree_rev = s.tree_rev.wrapping_add(1);
+}
+
+/// Queues a full listing reload for the next poll (a background engine job just touched the
+/// disk/index - the reference's fsChanged/IdeEvent arm, store.ts:463-504).
+pub fn tree_reload_soon(s: &mut App) {
+    s.tree_rev_pending = true;
 }
 
 /// The toast/status line for an unimplemented or stub action (the shell's stand-in for the
 /// reference's notification balloon; logged to the console too, per the slice brief).
-fn notify(s: &mut App, msg: &str) {
+pub fn notify(s: &mut App, msg: &str) {
     eprintln!("gitrune: {msg}");
     s.toast = Some(msg.to_string());
 }
@@ -699,7 +1672,7 @@ fn tw_layout_path(s: &App) -> Option<std::path::PathBuf> {
     Some(s.engine.config_dir().join(format!("layout.{key}.json")))
 }
 
-fn save_tw_layout(s: &mut App) {
+pub fn save_tw_layout(s: &mut App) {
     let Some(path) = tw_layout_path(s) else { return };
     let mut store = s.tw.clone();
     store.sizes.insert("left", s.tw_left);
@@ -713,7 +1686,7 @@ fn save_tw_layout(s: &mut App) {
 
 /// Writes one global settings key and refreshes the cached snapshot (settings_set returns the
 /// new effective settings; the view never reads files itself).
-fn set_setting(s: &mut App, key: &str, value: serde_json::Value) {
+pub fn set_setting(s: &mut App, key: &str, value: serde_json::Value) {
     match s.engine.settings_set(key, value) {
         Ok(settings) => s.settings = settings,
         Err(e) => s.status_message = format!("Cannot save setting: {e}"),
@@ -731,6 +1704,12 @@ type FolderPick = Box<dyn FnOnce(&mut App, Option<PathBuf>)>;
 /// against a mock (the real `Tx` only exists inside a handler / runtime frame).
 pub trait UiOps {
     fn quit(&mut self);
+    /// Places text on the system clipboard (Copy Path rows; the reference hands file lists to
+    /// the OS via clipboard_set_file_list, commands/clipboard.rs:30 - the shell copies the path
+    /// text instead, declared in coverage).
+    fn copy_text(&mut self, text: &str) {
+        let _ = text;
+    }
     /// The folder picker standing in for the reference's plugin-dialog open({directory:true}).
     fn pick_folder(&mut self, title: &str, default: Option<PathBuf>, on_pick: FolderPick);
 }
@@ -738,6 +1717,9 @@ pub trait UiOps {
 impl UiOps for rune::Tx {
     fn quit(&mut self) {
         rune::Tx::quit(self);
+    }
+    fn copy_text(&mut self, text: &str) {
+        rune::Tx::copy(self, text.to_string());
     }
     fn pick_folder(
         &mut self,
@@ -789,6 +1771,11 @@ pub fn create_branch(s: &mut App, name: &str) {
 /// Menu rows, the branch popup and the chord handler all come here, matching the reference's
 /// single `executeAction` funnel.
 pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
+    // W3 (G4): the project-view ids run against the tree state first (executeAction reaches
+    // every feature through one funnel, src/platform/actions.ts).
+    if menu::tree_dispatch(s, id, tx) {
+        return;
+    }
     let Some(tw) = model::tool_window(id.strip_prefix("toolwindow.").unwrap_or("")) else {
         match actions::route(id) {
             actions::Outcome::AppQuit => tx.quit(),
@@ -867,6 +1854,21 @@ pub fn close_project(s: &mut App) {
     s.route = Route::Welcome;
     s.root_path.clear();
     s.tree.clear();
+    s.listings.clear();
+    s.expanded.clear();
+    s.selected.clear();
+    s.lead = None;
+    s.editing = None;
+    s.delete_dialog = None;
+    s.file_clipboard = None;
+    s.vcs_status.clear();
+    s.active_doc = None;
+    s.new_popup = false;
+    s.local_history = None;
+    s.tree_query.clear();
+    s.tree_menu.close();
+    s.tree_title_menu.close();
+    s.tree_options_menu.close();
     s.nav = model::NavHistory::default();
     s.branches.clear();
     s.branch_popup.close();
@@ -2753,6 +3755,28 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
                 s.new_branch = None;
                 return true;
             }
+            if s.new_popup {
+                s.new_popup = false;
+                return true;
+            }
+            if s.local_history.is_some() {
+                s.local_history = None;
+                return true;
+            }
+            if s.put_label.is_some() {
+                s.put_label = None;
+                return true;
+            }
+            if s.editing.is_some() {
+                // cancelEditing (operations.ts:251): Escape closes the inline editor/rename.
+                s.editing = None;
+                tree_bump(s);
+                return true;
+            }
+            if s.delete_dialog.is_some() {
+                s.delete_dialog = None;
+                return true;
+            }
             return false;
         }
         _ => {}
@@ -2845,7 +3869,7 @@ fn chord_toolwindow(s: &mut App, id: &'static str, tx: &mut rune::Tx) -> bool {
 
 /// Folds a Vec<MenuEntry> into the kit Menu builder (Menu has no `entries`; item/separator/custom
 /// cover all four kinds — a Label becomes a disabled row).
-fn push_entries(mut menu: Menu, entries: Vec<MenuEntry>) -> Menu {
+pub fn push_entries(mut menu: Menu, entries: Vec<MenuEntry>) -> Menu {
     for e in entries {
         menu = match e {
             MenuEntry::Separator => menu.separator(),
@@ -3620,6 +4644,32 @@ fn gap_handle(s: &App, anchor: &'static str) -> El {
 fn tool_window_section(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El {
     let t = theme::tokens();
     let Some(tw) = model::tool_window(id) else { return col().key(format!("tw-{id}-missing")) };
+    // W3 (G4): the Project window replaces the generic header with the "Project" switcher,
+    // the tree toolbar and the lazy file tree (ToolWindows HeaderRow + ProjectView.tsx).
+    if tw.id == "project" {
+        return col()
+            .key("toolwindow-project")
+            .role("region")
+            .label(tw.title)
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .shrink()
+            .radius(model::toolwindows::ISLAND_RADIUS)
+            .fill(t.bg_island)
+            .child(menu::project_header(s, k, layer))
+            .child(
+                col()
+                    .key("tw-project-body")
+                    .role("region")
+                    // g04-110: the pane's aria/root label text ("Project files" region header).
+                    .label("Project files")
+                    .grow(1.0)
+                    .min_h(0.0)
+                    .w_full()
+                    .child(menu::tree_body(s, k, layer)),
+            );
+    }
     let header = row()
         .key(format!("tw-{id}-header"))
         .label(tw.title)
@@ -3640,7 +4690,7 @@ fn tool_window_section(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El {
                 .label(tw.title.to_string()),
         )
         .child(row().key(format!("tw-{id}-spacer")).grow(1.0).w_full())
-        .child(tw_corner_actions(s, k, layer, tw))
+        .child(tw_corner_actions(s, k, layer, tw.id))
         // g02-60 double-click toggles maximize (rune has on_double_press).
         .on_double_press(move |a: &mut App, _tx: &mut rune::Tx| {
             a.tw.toggle_maximized(tw.anchor);
@@ -3663,12 +4713,29 @@ fn tool_window_section(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El {
 /// Header corner actions (g02-58): ⋮ Options + − Hide. The reference fades them in on hover;
 /// the tree needs stable nodes, so they render always (NOTE: opacity gesture unported).
 /// ⋮ menu = Move To / Maximize|Restore Size / sep / Hide (g02-59, ⇧Esc shortcut text).
-fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, tw: &'static model::ToolWindowSpec) -> El {
+pub fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El {
     let t = theme::tokens();
-    let id = tw.id;
+    let Some(tw) = model::tool_window(id) else { return row().key(format!("tw-{id}-corner-empty")) };
     let maximized = s.tw.maximized.as_ref().is_some_and(|(a, w)| *a == tw.anchor.key() && w == id);
+    // The pane's own rows first, then a separator (ToolWindows.tsx:641-643): the project
+    // window contributes Appearance / sort / Behavior (g04-14..23, useProjectHeaderMenu).
+    let own_entries: Vec<MenuEntry> = if id == "project" {
+        let mut v = menu::project_options_entries(s);
+        v.push(MenuEntry::Separator);
+        v
+    } else {
+        Vec::new()
+    };
+    let opts_menu_id = id.to_string();
+    let opts_state: MenuState = s
+        .tw_options_menu
+        .iter()
+        .find(|(i, _)| *i == id)
+        .map(|(_, m)| m.clone())
+        .unwrap_or_default();
     let options_menu = Menu::new(format!("tw-{id}-options-menu"))
-        .label("Options")
+        // aria-label "Project options" / "Commit options" (tx`${titleOf(tw)} options`, L683).
+        .label(format!("{} options", tw.title))
         .trigger(
             row()
                 .key(format!("tw-{id}-options"))
@@ -3683,15 +4750,53 @@ fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, tw: &'static model::
                 .child(glyph(&icons::MORE_VERTICAL, 16.0).color(t.fg_muted))
                 .hover(t.bg_toolbar_hover)
                 .has_popup(HasPopup::Menu)
-                .expanded(false),
+                .expanded(opts_state.is_open()),
         )
+        .open_state(&opts_state, move |a: &mut App| {
+            if let Some(pos) = a.tw_options_menu.iter().position(|(i, _)| *i == opts_menu_id) {
+                &mut a.tw_options_menu[pos].1
+            } else {
+                a.tw_options_menu.push((opts_menu_id.clone(), MenuState::default()));
+                &mut a.tw_options_menu.last_mut().unwrap().1
+            }
+        })
         .placement(Placement::BottomEnd)
-        .min_width(240.0)
-        .item(
-            MenuItem::new("Move To")
-                .key(format!("tw-{id}-opt-move"))
-                .on_select(move |a: &mut App| notify(a, "Move To: placements arrive with W14 (NOTE)")),
-        )
+        .min_width(240.0);
+    // g04-24 Move To submenu: the six IDEA anchors, the current slot checked+disabled, then
+    // "Restore Default Layout" (moveToMenu, ToolWindows.tsx:94-121).
+    let current_slot = model::slot_key(id).unwrap_or_else(|| tw.anchor.key().to_string());
+    let mut move_items: Vec<MenuEntry> = Vec::new();
+    for (slot, label) in MOVE_TARGETS {
+        // Owned copies: kit handlers need 'static captures and `id` is a borrow here.
+        let at: &'static str = *slot;
+        let slot_key: &'static str = *slot;
+        let id_owned = id.to_string();
+        let is_current = slot_key == current_slot.as_str();
+        move_items.push(MenuEntry::item(
+            MenuItem::new(label.to_string())
+                .key(format!("tw-{id_owned}-opt-move-{slot_key}"))
+                .checked(is_current)
+                .aria_disabled(is_current)
+                .on_select(move |a: &mut App| {
+                    move_tool_window(a, &id_owned, at);
+                    save_tw_layout(a);
+                }),
+        ));
+    }
+    move_items.push(MenuEntry::Separator);
+    move_items.push(MenuEntry::item(
+        MenuItem::new("Restore Default Layout")
+            .key(format!("tw-{id}-opt-move-reset"))
+            .on_select(|a: &mut App| {
+                a.tw = model::ToolWindowStore::new_default();
+                a.tw_left = model::toolwindows::DEFAULT_LEFT;
+                a.tw_right = model::toolwindows::DEFAULT_RIGHT;
+                a.tw_bottom = model::toolwindows::DEFAULT_BOTTOM;
+                save_tw_layout(a);
+            }),
+    ));
+    let options_menu = push_entries(options_menu, own_entries)
+        .item(MenuItem::new("Move To").key(format!("tw-{id}-opt-move")).submenu_entries(move_items))
         .item(
             MenuItem::new(if maximized { "Restore Size" } else { "Maximize" })
                 .key(format!("tw-{id}-opt-maximize"))
@@ -3703,7 +4808,7 @@ fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, tw: &'static model::
         .separator()
         .item(MenuItem::new("Hide").key(format!("tw-{id}-opt-hide")).shortcut("Shift+Escape").on_select(
             move |a: &mut App| {
-                a.tw.hide(id);
+                a.tw.hide(tw.id);
                 save_tw_layout(a);
             },
         ));
@@ -3720,7 +4825,7 @@ fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, tw: &'static model::
         .child(glyph(&icons::MINUS, 16.0).color(t.fg_muted))
         .hover(t.bg_toolbar_hover)
         .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
-            a.tw.hide(id);
+            a.tw.hide(tw.id);
             save_tw_layout(a);
         });
     row()
@@ -3730,6 +4835,32 @@ fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, tw: &'static model::
         .shrink()
         .child(options_menu.build(k, layer))
         .child(hide)
+}
+
+/// IDEA's Move To anchors (New UI: no top), ToolWindows.tsx:94-102 (slot, label).
+const MOVE_TARGETS: &[(&str, &str)] = &[
+    ("left", "Left Top"),
+    ("left-split", "Left Bottom"),
+    ("bottom", "Bottom Left"),
+    ("bottom-split", "Bottom Right"),
+    ("right-split", "Right Bottom"),
+    ("right", "Right Top"),
+];
+
+/// `moveToolWindow(tw.id, slot)` (ToolWindows store.move): re-homes the window's visible slot;
+/// an occupied target swaps the two windows (store.ts semantics behind g04-24).
+pub fn move_tool_window(s: &mut App, id: &str, slot: &str) {
+    let old = model::slot_key(id).unwrap_or_default();
+    if old == slot {
+        return;
+    }
+    let occupant = s.tw.visible.get(slot).cloned();
+    s.tw.visible.remove(&old);
+    s.tw.visible.insert(slot.to_string(), id.to_string());
+    if let Some(other) = occupant {
+        // The displaced window takes the vacated slot (swap).
+        s.tw.visible.insert(old, other);
+    }
 }
 
 /// Bodies: project = the depth-1 tree from W1 (now inside its tool window); commit/git/
@@ -4004,6 +5135,22 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
     }
     col_el = col_el.child(workbench_status(s, k));
     if let Some(card) = new_branch_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    // W3 dialogs over the workbench (promptInput/confirm stand-ins per g04-38/41/60/68/70).
+    if let Some(card) = menu::delete_confirm_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = menu::rename_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = menu::put_label_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = menu::local_history_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = menu::new_popup_card(s, k) {
         col_el = col_el.child(card);
     }
     // Customize Main Toolbar context menu on the bar (g02-21 right-click, g03-28 context menu).
@@ -4346,5 +5493,317 @@ mod tests {
         // runAnything.show: the reference's own unregistered id -> stub toast naming it.
         dispatch(&mut app, "runAnything.show", &mut mock);
         assert!(app.toast.as_deref().unwrap().contains("g03-18"));
+    }
+
+    // -----------------------------------------------------------------------
+    // W3 (G4): the project tree over a REAL 3-level repo (autocrlf=false, lessons
+    // S4.4): lazy listings, vcs colours, the inline new-file flow with real disk
+    // effects, rename, delete, options persistence roundtrip, keyboard nav, context
+    // rule table.
+    // -----------------------------------------------------------------------
+
+    /// A three-level repo: tracked clean, tracked modified, untracked nested, ignored deep.
+    /// The repo AND the recents dir live under one TempDir (an inner TempDir drop would delete
+    /// the recents dir mid-test).
+    fn w3_repo(tag: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join(format!("tree-{tag}"));
+        let recents = tmp.path().join(format!("recents-{tag}"));
+        std::fs::create_dir_all(&recents).unwrap();
+        std::fs::create_dir_all(repo.join("src/nested/deep")).unwrap();
+        std::fs::create_dir_all(repo.join("target/out")).unwrap();
+        std::fs::write(repo.join(".gitignore"), "target/\n").unwrap();
+        std::fs::write(repo.join("src/main.rs"), "fn main() {}\n").unwrap();
+        std::fs::write(repo.join("src/nested/keep.rs"), "pub struct K;\n").unwrap();
+        std::fs::write(repo.join("src/nested/deep/old.rs"), "// old\n").unwrap();
+        std::fs::write(repo.join("untracked.txt"), "fresh\n").unwrap();
+        std::fs::write(repo.join("target/out/junk.bin"), b"junk").unwrap();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(["-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["add", ".gitignore", "src/main.rs", "src/nested/keep.rs", "src/nested/deep/old.rs"]);
+        git(&["commit", "-q", "-m", "base"]);
+        // Modified: rewrite a tracked file; untracked.txt stays out of the index.
+        std::fs::write(repo.join("src/main.rs"), "fn main() { changed() }\n").unwrap();
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        assert_eq!(app.route, Route::Workbench);
+        (tmp, app, repo)
+    }
+
+    #[test]
+    fn w3_lazy_listings_and_vcs_colours() {
+        let (_t, mut app, _repo) = w3_repo("colors");
+        let root = app.root_path.clone();
+        // The root listing loaded on open; children stay lazy (store.ts semantics).
+        assert!(app.listings.contains_key(&root));
+        assert!(!app.listings.contains_key(&format!("{root}/src/nested")));
+        let rows = tree::visible_rows(&tree_build(&app), &app.expanded).0;
+        let labels: Vec<&str> = rows.iter().map(|k| k.as_str()).collect();
+        assert!(labels.contains(&format!("{root}/src").as_str()), "rows {labels:?}");
+        // Folders first: src precedes untracked.txt (fs_read_dir natural order).
+        let src_i = labels.iter().position(|l| *l == format!("{root}/src")).unwrap();
+        let ut_i = labels.iter().position(|l| *l == format!("{root}/untracked.txt")).unwrap();
+        assert!(src_i < ut_i, "dirs first");
+        // .git is hidden by the ignoredNames rule (model.isVisible, g04-17).
+        assert!(!labels.iter().any(|l| l.ends_with("/.git")));
+        // Expand src (loads nested) and check the decoration mapping from vcs_status (g04-32).
+        tree_toggle(&mut app, &format!("{root}/src"));
+        assert!(app.listings.contains_key(&format!("{root}/src")));
+        let decos = tree_decorations(&app);
+        assert_eq!(decos.get(&format!("{root}/src/main.rs")).map(|d| d.kind), Some(tree::VcsKind::Modified));
+        assert_eq!(decos.get(&format!("{root}/untracked.txt")).map(|d| d.kind), Some(tree::VcsKind::Untracked));
+        // Folders inherit the most significant descendant colour (propagate arm).
+        assert_eq!(decos.get(&format!("{root}/src")).map(|d| d.kind), Some(tree::VcsKind::Modified));
+        // showExcluded=false hides the gitignored dir from the visible rows (g04-18/33).
+        app.tree_options.show_excluded = false;
+        let names = ignored_names(&app);
+        let listing = app.listings.get(&root).unwrap().clone();
+        let visible = tree::visible_entries(&listing, &app.tree_options, &names);
+        assert!(!visible.iter().any(|e| e.name == "target"), "ignored hidden when showExcluded=false");
+        // Ignored folder fades when shown (deco.faded for the Ignored kind).
+        app.tree_options.show_excluded = true;
+        let d = tree_decorations(&app);
+        let t = d.get(&format!("{root}/target"));
+        assert!(t.is_none_or(|x| x.kind != tree::VcsKind::Modified));
+    }
+
+    #[test]
+    fn w3_new_file_creates_on_disk_and_reveals() {
+        let (_t, mut app, repo) = w3_repo("newfile");
+        let root = app.root_path.clone();
+        // Select src, then New > File + commit (fs_create_file, real): src/brand_new.rs appears.
+        tree_select(&mut app, &format!("{root}/src"), false);
+        tree_begin_new(&mut app, tree::NewKind::File, None);
+        assert!(app.editing.as_ref().is_some_and(|e| e.kind == EditingKind::New));
+        app.editing.as_mut().unwrap().edit = TextEdit::new("brand_new.rs");
+        assert!(tree_commit_new(&mut app));
+        assert!(repo.join("src").join("brand_new.rs").exists(), "file created on disk");
+        assert!(app.listings.get(&format!("{root}/src")).unwrap().iter().any(|e| e.name == "brand_new.rs"));
+        assert!(app.selected.iter().any(|k| k.ends_with("brand_new.rs")), "revealed in tree");
+        // The active-doc hook followed the created file (W4 placeholder).
+        assert!(app.active_doc.as_deref().is_some_and(|p| p.ends_with("brand_new.rs")));
+        // Directory arm creates a folder (fs_create_dir).
+        tree_select(&mut app, &root, false);
+        tree_begin_new(&mut app, tree::NewKind::Dir, Some(root.clone()));
+        app.editing.as_mut().unwrap().edit = TextEdit::new("assets");
+        assert!(tree_commit_new(&mut app));
+        assert!(repo.join("assets").is_dir());
+        // A colliding name keeps the editor open with the reference message (validateName).
+        tree_begin_new(&mut app, tree::NewKind::File, Some(root.clone()));
+        app.editing.as_mut().unwrap().edit = TextEdit::new("assets");
+        assert!(!tree_commit_new(&mut app));
+        assert_eq!(
+            app.editing.as_ref().and_then(|e| e.error.clone()).as_deref(),
+            Some("'assets' already exists")
+        );
+        app.editing = None;
+    }
+
+    #[test]
+    fn w3_rename_dialog_renames_on_disk() {
+        let (_t, mut app, repo) = w3_repo("rename");
+        let root = app.root_path.clone();
+        tree_select(&mut app, &format!("{root}/untracked.txt"), false);
+        tree_begin_rename(&mut app);
+        assert!(app.editing.as_ref().is_some_and(|e| e.kind == EditingKind::Rename));
+        app.editing.as_mut().unwrap().edit = TextEdit::new("renamed.txt");
+        assert!(tree_commit_rename(&mut app));
+        assert!(repo.join("renamed.txt").exists() && !repo.join("untracked.txt").exists());
+        // The undo pair records (from, to); Ctrl+Z semantics rename back (fileRefactor.ts).
+        let (from, to) = app.last_op.clone().expect("last op");
+        assert!(from.ends_with("untracked.txt") && to.ends_with("renamed.txt"));
+        app.engine.fs_rename(std::path::Path::new(&to), std::path::Path::new(&from)).unwrap();
+        assert!(repo.join("untracked.txt").exists());
+        // Invalid rename (empty) reports the reference message and stays open.
+        tree_select(&mut app, &format!("{root}/untracked.txt"), false);
+        tree_begin_rename(&mut app);
+        app.editing.as_mut().unwrap().edit = TextEdit::new("");
+        assert!(!tree_commit_rename(&mut app));
+        assert_eq!(app.editing.as_ref().and_then(|e| e.error.clone()).as_deref(), Some("Name cannot be empty"));
+    }
+
+    #[test]
+    fn w3_delete_confirm_removes_from_disk() {
+        let (_t, mut app, repo) = w3_repo("delete");
+        let root = app.root_path.clone();
+        tree_select(&mut app, &format!("{root}/untracked.txt"), false);
+        tree_begin_delete(&mut app);
+        let d = app.delete_dialog.as_ref().unwrap();
+        // The dialog texts follow deleteQuestion + the Trash line (g04-60/63).
+        assert_eq!(tree::delete_question(&d.names, d.folders), "Delete 'untracked.txt'?");
+        // Cancel keeps the file; accept deletes it (fs_delete -> trash semantics).
+        app.delete_dialog = None;
+        assert!(repo.join("untracked.txt").exists());
+        tree_begin_delete(&mut app);
+        assert!(tree_commit_delete(&mut app));
+        assert!(!repo.join("untracked.txt").exists(), "deleted on disk");
+        // The listing no longer reports it.
+        assert!(!app.listings.get(&root).unwrap().iter().any(|e| e.name == "untracked.txt"));
+    }
+
+    #[test]
+    fn w3_cut_copy_paste_state_machine() {
+        let (_t, mut app, repo) = w3_repo("clip");
+        let root = app.root_path.clone();
+        struct NoCopy {
+            copied: Vec<String>,
+        }
+        impl UiOps for NoCopy {
+            fn quit(&mut self) {}
+            fn copy_text(&mut self, text: &str) {
+                self.copied.push(text.to_string());
+            }
+            fn pick_folder(&mut self, _t: &str, _d: Option<PathBuf>, _f: FolderPick) {}
+        }
+        let mut ops = NoCopy { copied: Vec::new() };
+        tree_select(&mut app, &format!("{root}/untracked.txt"), false);
+        tree_copy_selection(&mut app, true, &mut ops);
+        assert_eq!(app.file_clipboard.as_ref().map(|(p, c)| (p.len(), *c)), Some((1, true)));
+        assert_eq!(ops.copied.len(), 1, "paths reached the clipboard text");
+        // Paste target = folderOf(lead) = the root (operations.ts targetFolder).
+        assert_eq!(tree_target_folder(&app).as_deref(), Some(root.as_str()));
+        // Copy (not cut) then paste creates a unique sibling name ("untracked copy.txt",
+        // paths.ts:57-64) via fs_copy.
+        tree_copy_selection(&mut app, false, &mut ops);
+        tree_paste(&mut app);
+        assert!(repo.join("untracked copy.txt").exists(), "copy-paste landed on disk");
+        // Paste with an empty clipboard toasts instead of failing.
+        app.file_clipboard = None;
+        tree_paste(&mut app);
+        assert!(app.toast.as_deref().is_some_and(|t| t.contains("clipboard is empty")));
+    }
+
+    #[test]
+    fn w3_options_persist_roundtrip() {
+        let (_t, mut app, _repo) = w3_repo("opts");
+        // A toggle writes the sidecar blob (setViewOption -> localStorage in the reference).
+        app.tree_options.show_hidden = true;
+        app.tree_options.sort_by = tree::SortBy::Type;
+        if let Err(e) = tree::write_options(app.engine.config_dir(), &app.tree_options) {
+            eprintln!("W3 write_options ERR {e} dir={}", app.engine.config_dir().display());
+        }
+        eprintln!("W3 blob {:?}", std::fs::read_to_string(app.engine.config_dir().join(tree::OPTIONS_FILE)));
+        let dir = app.engine.config_dir().to_path_buf();
+        let back = tree::read_options(&dir);
+        assert!(back.show_hidden);
+        assert_eq!(back.sort_by, tree::SortBy::Type);
+        assert!(back.show_excluded, "defaults survive for untouched keys");
+        // A fresh App on the same dir reads it back (App::new initialisation).
+        let reloaded = App::new(dir);
+        assert_eq!(reloaded.tree_options, back);
+    }
+
+    #[test]
+    fn w3_expansion_persists_per_root() {
+        let (_t, mut app, _repo) = w3_repo("expansion");
+        let root = app.root_path.clone();
+        tree_toggle(&mut app, &format!("{root}/src"));
+        let file = tree_expanded_path(&app, &root).unwrap();
+        let stored: Vec<String> = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert!(stored.contains(&format!("{root}/src")), "persisted {stored:?}");
+        // A fresh App on the same recents dir restores the expansion (initialExpanded arm).
+        let dir = app.engine.config_dir().to_path_buf();
+        let mut fresh = App::new(dir);
+        fresh.engine.open_project(std::path::Path::new(&root)).unwrap();
+        fresh.root_path = root.clone();
+        tree_init(&mut fresh);
+        assert!(fresh.expanded.iter().any(|k| k.ends_with("/src")), "restored {:?}", fresh.expanded);
+    }
+
+    #[test]
+    fn w3_keyboard_nav_expand_collapse() {
+        let (_t, mut app, _repo) = w3_repo("keys");
+        let root = app.root_path.clone();
+        tree_collapse_all(&mut app);
+        assert_eq!(app.expanded, vec![root.clone()], "root stays expanded (store.ts:691-694)");
+        // Down from no lead selects row 0 (Tree.tsx:522); Down again steps.
+        assert!(tree_key(&mut app, TreeCmd::Down, false, 600.0));
+        assert_eq!(app.tree_row, 0);
+        assert!(tree_key(&mut app, TreeCmd::Down, false, 600.0));
+        assert_eq!(app.tree_row, 1);
+        // Shift+Down extends the range (Tree.tsx:399-406).
+        assert!(tree_key(&mut app, TreeCmd::Down, true, 600.0));
+        assert!(app.selected.len() >= 2, "range selection {:?}", app.selected);
+        // Home jumps to the root.
+        assert!(tree_key(&mut app, TreeCmd::Home, false, 600.0));
+        assert_eq!(app.tree_row, 0);
+        // Right on a collapsed folder row expands it.
+        let (rows, _) = tree_visible(&app);
+        let dir_key = rows.iter().find(|n| n.dir && !n.root).map(|n| n.key.clone()).unwrap();
+        tree_select(&mut app, &dir_key, false);
+        assert!(tree_key(&mut app, TreeCmd::Right, false, 600.0));
+        assert!(app.expanded.iter().any(|k| k == &dir_key), "expanded {:?}", app.expanded);
+        // Left collapses it again (Tree.tsx:536-539).
+        assert!(tree_key(&mut app, TreeCmd::Left, false, 600.0));
+        assert!(!app.expanded.iter().any(|k| k == &dir_key));
+        // Type-ahead: typing 'u' matches "untracked.txt" / ".gitignore"? the first forward hit.
+        app.tree_query.clear();
+        assert!(tree_type(&mut app, 'u'));
+        assert_eq!(app.tree_query, "u");
+        app.tree_query.clear();
+        // Expand All loads the whole tree; Collapse All returns to the root only.
+        tree_expand_all(&mut app);
+        assert!(app.listings.contains_key(&format!("{root}/src/nested")));
+        tree_collapse_all(&mut app);
+        let (rows2, _) = tree_visible(&app);
+        // Rows follow the MODEL (visibility filters applied), not the raw listing count.
+        let root_visible = tree::visible_entries(&app.listings[&root].clone(), &app.tree_options, &ignored_names(&app)).len();
+        assert_eq!(rows2.len(), 1 + root_visible);
+        // Ctrl+A selects all visible rows.
+        assert!(tree_key(&mut app, TreeCmd::SelectAll, false, 600.0));
+        assert_eq!(app.selected.len(), rows2.len());
+    }
+
+    #[test]
+    fn w3_context_rule_table_scenarios() {
+        // The menu rule table mirrors contextMenu.ts; scenarios per contextMenu.test.ts.
+        let root = "C:/p";
+        let mk = |path: &str, dir: bool, is_root: bool| tree::Node {
+            key: path.into(),
+            path: path.into(),
+            chain: vec![path.into()],
+            label: tree::name_of(path).into(),
+            dir,
+            root: is_root,
+            ignored: false,
+            excluded: false,
+            symlink: false,
+            placeholder: None,
+            detail: None,
+        };
+        // Project root: no Rename/Move/Copy rows, no Mark Directory as, no refactor submenu.
+        let f = menu::CtxFlags::from_nodes(&[mk(root, true, true)], root, true, false);
+        let ids = menu::context_ids(&f);
+        assert!(!ids.contains(&"project.rename"));
+        assert!(!ids.contains(&"refactor"));
+        assert!(!ids.contains(&"markAs"));
+        assert!(ids.contains(&"project.delete"), "Delete… always present (disabled)");
+        // Single file: full git group + compare-with + local history submenu.
+        let f = menu::CtxFlags::from_nodes(&[mk("C:/p/a.rs", false, false)], root, true, true);
+        let ids = menu::context_ids(&f);
+        for want in ["vcs.commit", "vcs.addToVcs", "vcs.ignoreShared", "vcs.annotate", "vcs.rollback", "history", "diff.compareWith"] {
+            assert!(ids.contains(&want), "missing {want}");
+        }
+        assert!(!ids.contains(&"markAs"), "files never mark");
+        // Two dirs: Compare Directories replaces Compare With; no single-node arms.
+        let f = menu::CtxFlags::from_nodes(&[mk("C:/p/x", true, false), mk("C:/p/y", true, false)], root, true, false);
+        let ids = menu::context_ids(&f);
+        assert!(ids.contains(&"diff.compareDirectories"));
+        assert!(!ids.contains(&"diff.compareWith"));
+        assert!(!ids.contains(&"project.rename"));
+        // Non-git project: no Git submenu.
+        let f = menu::CtxFlags::from_nodes(&[mk("C:/p/a.rs", false, false)], root, false, false);
+        let ids = menu::context_ids(&f);
+        assert!(!ids.contains(&"git"));
+        assert!(!ids.contains(&"vcs.commit"));
     }
 }

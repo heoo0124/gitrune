@@ -81,6 +81,27 @@ pub struct Tokens {
     pub warning: Color,
     /// `--info` (#548af7)
     pub info: Color,
+    /// `--fg-subtle` — folder glyphs / detail text / empty state (Tree.module.css,
+    /// ProjectView.module.css .detail/.folderIcon/.empty).
+    pub fg_subtle: Color,
+    /// `--bg-tree-selected` (#2a4371 dark / #d0dffe light) — focused selection row.
+    pub bg_tree_selected: Color,
+    /// `--bg-tree-selected-inactive` (#33353b / #e9eaee).
+    pub bg_tree_selected_inactive: Color,
+    /// `--accent-soft` — the drop-target background (ProjectView.module.css .dropTarget).
+    pub accent_soft: Color,
+    /// `--bg-control` — the badge chip background (ProjectView.module.css .badge; no provider
+    /// renders one in this build, vendored for parity).
+    pub bg_control: Color,
+    /// VCS label colours, the exact tokens.css pair per mode (tokens.css:79-84/498-503):
+    /// `--vcs-modified` / `--vcs-added` / `--vcs-deleted` / `--vcs-untracked` / `--vcs-ignored`
+    /// / `--vcs-conflict` (features/vcs/model.ts:27-35 maps the kinds onto these).
+    pub vcs_modified: Color,
+    pub vcs_added: Color,
+    pub vcs_deleted: Color,
+    pub vcs_untracked: Color,
+    pub vcs_ignored: Color,
+    pub vcs_conflict: Color,
 }
 
 /// `#rgb` / `#rrggbb` / `#rrggbbaa` → Color.
@@ -265,6 +286,19 @@ pub fn tokens() -> Tokens {
         success: lookup("success"),
         warning: lookup("warning"),
         info: lookup("info"),
+        fg_subtle: lookup("fg-subtle"),
+        bg_tree_selected: lookup("bg-tree-selected"),
+        bg_tree_selected_inactive: lookup("bg-tree-selected-inactive"),
+        // `--accent-soft: color-mix(in srgb, var(--accent) 16%, transparent)` (tokens.css:315) —
+        // over an opaque surface the mix equals the accent at 16% alpha.
+        accent_soft: lookup("accent").alpha(0.16),
+        bg_control: lookup("bg-control"),
+        vcs_modified: lookup("vcs-modified"),
+        vcs_added: lookup("vcs-added"),
+        vcs_deleted: lookup("vcs-deleted"),
+        vcs_untracked: lookup("vcs-untracked"),
+        vcs_ignored: lookup("vcs-ignored"),
+        vcs_conflict: lookup("vcs-conflict"),
     })
 }
 
