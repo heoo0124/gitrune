@@ -1051,6 +1051,131 @@ pub fn created_worktree(path: &str) -> String {
     format!("Created worktree at {path}")
 }
 
+// ---------------------------------------------------------------------------
+// W10 (G13) worktree confirmations (gitMenuDialogs.tsx:661-686)
+
+/// Confirmation #1 message: `Remove the worktree at ${path}? Its folder is deleted.`
+/// (:665, the tx template placeholder is `{path}`).
+pub fn remove_worktree_message(path: &str) -> String {
+    format!("Remove the worktree at {path}? Its folder is deleted.")
+}
+
+/// Confirmation #2 (force) message: `${git error}\n\nRemove it anyway, discarding its
+/// changes?` (:675). The error arrives verbatim from git (errorMessage = Error.message,
+/// ops.ts:54-56), e.g. `fatal: 'E:/x/wt' contains modified or untracked files`.
+pub fn force_remove_worktree_message(error: &str) -> String {
+    format!("{error}\n\nRemove it anyway, discarding its changes?")
+}
+
+/// The ide-host remove guard's message, identical to the toolbar tooltip
+/// (crates/ide-host/src/ops/vcs.rs:57; gitMenuDialogs.tsx:700).
+pub const CANNOT_REMOVE_CONTAINING_PROJECT: &str = "Cannot remove a worktree containing the open project.";
+
+// ---------------------------------------------------------------------------
+// W10 (G14) conflicts: dialog texts (conflictsUi.tsx, operations.tsx, MergeToolbar.tsx)
+
+/// The `vcs.resolveConflicts` gate: no conflicted files ⇒ info balloon, dialog does not
+/// open (conflictsUi.tsx:34-40).
+pub const NO_MERGE_CONFLICTS: &str = "No merge conflicts";
+
+/// Whole-file accept runOp titles (conflictsUi.tsx:50): lower-case y/t in the source.
+pub fn accept_yours_for(base: &str) -> String {
+    format!("Accept yours for {base}")
+}
+
+pub fn accept_theirs_for(base: &str) -> String {
+    format!("Accept theirs for {base}")
+}
+
+/// The accept success balloon (conflictsUi.tsx:62): `${baseName} resolved`.
+pub fn file_resolved(base: &str) -> String {
+    format!("{base} resolved")
+}
+
+/// The merge editor's writeResolved runOp title + success (MergeEditor.tsx:262-279):
+/// `Resolve ${base}` / `${base}: conflicts resolved`.
+pub fn resolve_file(base: &str) -> String {
+    format!("Resolve {base}")
+}
+
+pub fn resolved_staged(base: &str) -> String {
+    format!("{base}: conflicts resolved")
+}
+
+/// Dialog body header (conflictsUi.tsx:131-136): plurals are separate texts, never an
+/// ICU block. Zero ⇒ `All conflicts resolved` (also the cleared-conflicts balloon title).
+pub fn conflict_files_header(n: usize) -> String {
+    match n {
+        0 => ALL_CONFLICTS_RESOLVED.to_string(),
+        1 => "1 file with conflicts".to_string(),
+        _ => format!("{n} files with conflicts"),
+    }
+}
+
+/// Banner suffix (operations.tsx:221,227): ` · N conflict(s)` — U+00B7 with spaces,
+/// concatenated OUTSIDE the tx call; ` · commit to conclude` for a conflict-free merge.
+pub fn banner_conflict_suffix(n: usize) -> String {
+    if n == 1 { format!(" \u{00b7} {n} conflict") } else { format!(" \u{00b7} {n} conflicts") }
+}
+
+pub const COMMIT_TO_CONCLUDE_SUFFIX: &str = " \u{00b7} commit to conclude";
+
+/// The editor conflict banner (conflictBanner.ts:23,25): contribution id `vcs.conflict`,
+/// level warning, one link.
+pub const FILE_HAS_CONFLICTS: &str = "File has unresolved merge conflicts";
+pub const RESOLVE_CONFLICTS_ELL: &str = "Resolve conflicts\u{2026}";
+
+/// The in-editor caret resolver's miss (conflictsUi.tsx:180).
+pub const CARET_NOT_IN_CONFLICT: &str = "The caret is not inside a conflict";
+
+/// Apply with unresolved changes (MergeEditor.tsx:281-299): `${n} change is unresolved
+/// and keeps the base text. …` / plural; okLabel "Mark Resolved".
+pub fn unresolved_apply_message(n: usize) -> String {
+    if n == 1 {
+        "1 change is unresolved and keeps the base text. Save and mark the file as resolved anyway?".to_string()
+    } else {
+        format!("{n} changes are unresolved and keep the base text. Save and mark the file as resolved anyway?")
+    }
+}
+
+/// Accept-Yours/Theirs overwrite confirm (MergeEditor.tsx:307-321) — same message for
+/// both sides; only shown when the result has undo history.
+pub const RESULT_CHANGED_DISCARD: &str = "The result was changed. Discard the changes and take this version as it is?";
+pub const DISCARD_CHANGES: &str = "Discard Changes";
+
+/// Cancel confirm (MergeEditor.tsx:323-335): title "Cancel Merge", okLabel "Exit".
+pub const CANCEL_MERGE_MESSAGE: &str = "Exit without applying the changes made in the result?";
+
+/// Resolved placeholder (MergeEditor.tsx:559-576): `${base} has been resolved and staged.`
+pub fn resolved_and_staged(base: &str) -> String {
+    format!("{base} has been resolved and staged.")
+}
+
+/// Merge toolbar status text (MergeToolbar.tsx:13-18): `All changes processed` when the
+/// model is empty of pending changes, else `N change(s) left` + `, N conflict(s)`.
+pub fn merge_status_text(pending: usize, conflicts: usize) -> String {
+    if pending == 0 {
+        return "All changes processed".to_string();
+    }
+    let left = if pending == 1 { format!("{pending} change left") } else { format!("{pending} changes left") };
+    if conflicts == 0 {
+        return left;
+    }
+    let cs = if conflicts == 1 { format!("{conflicts} conflict") } else { format!("{conflicts} conflicts") };
+    format!("{left}, {cs}")
+}
+
+/// Merge-editor confirm titles/labels (MergeEditor.tsx:281-335, verbatim).
+pub const UNRESOLVED_CHANGES_TITLE: &str = "Unresolved Changes";
+pub const MARK_RESOLVED: &str = "Mark Resolved";
+pub const ACCEPT_YOURS_TITLE: &str = "Accept Yours";
+pub const ACCEPT_THEIRS_TITLE: &str = "Accept Theirs";
+pub const CANCEL_MERGE_TITLE: &str = "Cancel Merge";
+pub const EXIT: &str = "Exit";
+
+/// The banner's no-operation title (operations.tsx:226 else-branch).
+pub const UNRESOLVED_MERGE_CONFLICTS: &str = "Unresolved merge conflicts";
+
 /// Status-item error titles (StatusItems.tsx:229, 280; fileAttributes.ts:28).
 pub const CANNOT_CHANGE_LINE_SEPARATORS: &str = "Cannot change line separators";
 pub fn cannot_reload_or_convert(reload: bool) -> &'static str {
@@ -1747,5 +1872,58 @@ mod tests {
         let a = Action { label: DONT_SHOW_AGAIN.into(), run: ActionRun::DontShowAgain { group: "vcs".into() } };
         let j = serde_json::to_string(&a).unwrap();
         assert_eq!(serde_json::from_str::<Action>(&j).unwrap(), a);
+    }
+
+    /// W10 (G13): the two remove confirmations + the guard text, verbatim.
+    #[test]
+    fn w10_worktree_confirm_templates() {
+        assert_eq!(remove_worktree_message("E:/r/wt-x"), "Remove the worktree at E:/r/wt-x? Its folder is deleted.");
+        assert_eq!(
+            force_remove_worktree_message("fatal: 'E:/r/wt-x' contains modified or untracked files"),
+            "fatal: 'E:/r/wt-x' contains modified or untracked files\n\nRemove it anyway, discarding its changes?"
+        );
+        assert_eq!(CANNOT_REMOVE_CONTAINING_PROJECT, "Cannot remove a worktree containing the open project.");
+        assert_eq!(created_worktree("E:/r/wt-x"), "Created worktree at E:/r/wt-x");
+    }
+
+    /// W10 (G14): the conflict banner suffix is the U+00B7 form built OUTSIDE the tx call;
+    /// plurals are separate texts; the merge editor's confirm/placeholder texts verbatim.
+    #[test]
+    fn w10_conflict_templates() {
+        assert_eq!(NO_MERGE_CONFLICTS, "No merge conflicts");
+        assert_eq!(accept_yours_for("a.txt"), "Accept yours for a.txt");
+        assert_eq!(accept_theirs_for("a.txt"), "Accept theirs for a.txt");
+        assert_eq!(file_resolved("a.txt"), "a.txt resolved");
+        assert_eq!(resolve_file("a.txt"), "Resolve a.txt");
+        assert_eq!(resolved_staged("a.txt"), "a.txt: conflicts resolved");
+        assert_eq!(conflict_files_header(0), "All conflicts resolved");
+        assert_eq!(conflict_files_header(1), "1 file with conflicts");
+        assert_eq!(conflict_files_header(3), "3 files with conflicts");
+        assert_eq!(banner_conflict_suffix(1), " \u{00b7} 1 conflict");
+        assert_eq!(banner_conflict_suffix(4), " \u{00b7} 4 conflicts");
+        assert_eq!(COMMIT_TO_CONCLUDE_SUFFIX, " \u{00b7} commit to conclude");
+        assert_eq!(merge_status_text(0, 0), "All changes processed");
+        assert_eq!(merge_status_text(1, 0), "1 change left");
+        assert_eq!(merge_status_text(3, 0), "3 changes left");
+        assert_eq!(merge_status_text(1, 1), "1 change left, 1 conflict");
+        assert_eq!(merge_status_text(2, 3), "2 changes left, 3 conflicts");
+        assert_eq!(
+            unresolved_apply_message(1),
+            "1 change is unresolved and keeps the base text. Save and mark the file as resolved anyway?"
+        );
+        assert_eq!(
+            unresolved_apply_message(2),
+            "2 changes are unresolved and keep the base text. Save and mark the file as resolved anyway?"
+        );
+        assert_eq!(
+            RESULT_CHANGED_DISCARD,
+            "The result was changed. Discard the changes and take this version as it is?"
+        );
+        assert_eq!(CANCEL_MERGE_MESSAGE, "Exit without applying the changes made in the result?");
+        assert_eq!(resolved_and_staged("a.txt"), "a.txt has been resolved and staged.");
+        assert_eq!(FILE_HAS_CONFLICTS, "File has unresolved merge conflicts");
+        assert_eq!(RESOLVE_CONFLICTS_ELL, "Resolve conflicts\u{2026}");
+        assert_eq!(CARET_NOT_IN_CONFLICT, "The caret is not inside a conflict");
+        assert_eq!(DISCARD_CHANGES, "Discard Changes");
     }
 }

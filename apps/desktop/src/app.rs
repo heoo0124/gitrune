@@ -36,6 +36,7 @@ use rune_kit::{
 
 use crate::actions;
 use crate::commit;
+use crate::conflict;
 use crate::diff;
 use crate::editor;
 use crate::engine::Engine;
@@ -54,6 +55,7 @@ use crate::stash;
 use crate::statusw;
 use crate::theme;
 use crate::tree;
+use crate::worktree;
 
 /// Re-exported so `main.rs` can call `app::recents_dir_from_env()` (same entry point as V4).
 pub use crate::engine::recents_dir_from_env;
@@ -477,6 +479,14 @@ pub struct App {
     pub stash_unstash_inbox: stash::UnstashInbox,
     /// A stash list load is outstanding (the panel reloads once on its falling edge).
     pub stash_pending: bool,
+    // ---- W10: Worktrees (G13) + conflict resolution (G14) ------------------
+    /// The Worktrees panel / dialogs state (gitMenuDialogs.tsx:599-838).
+    pub worktree_panel: worktree::Panel,
+    /// The G14 state: conflicts dialog host, merge confirms, edge tracking (operations.tsx
+    /// + conflictsUi.tsx + index.ts listeners).
+    pub conflict_panel: conflict::Panel,
+    /// Live merge editor tabs by `merge:<path>` key (MergeEditor.tsx component state).
+    pub conflict_editors: std::collections::HashMap<String, conflict::Editor>,
     /// W9 evidence hook: action ids queued by `--evidence-action` (drained by the poll
     /// once a project is open; harness-only, see `evidence_action_arg`).
     pub pending_actions: Vec<String>,
@@ -717,6 +727,9 @@ impl App {
             stash_panel: stash::Panel::new(),
             stash_unstash_inbox: Arc::new(Mutex::new(None)),
             stash_pending: false,
+            worktree_panel: worktree::Panel::new(),
+            conflict_panel: conflict::Panel::new(),
+            conflict_editors: Default::default(),
             pending_actions: Vec::new(),
         }
     }
@@ -2158,6 +2171,12 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.console_follow = true;
             // The stash list is the new project's (store.ts:138 clears on root switch).
             s.stash_panel = stash::Panel::new();
+            // The worktrees are the new project's too (panel mount reload re-queries; the
+            // open dialog belongs to the closed project).
+            s.worktree_panel = worktree::Panel::new();
+            // G14: the conflict dialogs/merge tabs belong to the closed project.
+            s.conflict_panel = conflict::Panel::new();
+            s.conflict_editors.clear();
         }
         Err(e) => s.status_message = e,
     }
@@ -2857,6 +2876,30 @@ pub fn poll_all(s: &mut App) -> bool {
     if stash::unstash_poll(s) {
         dirty = true;
     }
+    // W10 (g13): worktree add/remove jobs answer through their inboxes (the reference
+    // awaits inside the dialog/panel; success ⇒ reload, failure ⇒ inline line).
+    if worktree::worktree_poll(s) {
+        dirty = true;
+    }
+    // W10 (g14): merge loads / whole-file accepts / writeResolved adopt; the deferred
+    // continueWhenResolved runs here (never inside the status refresh, re-entry).
+    if conflict::conflict_poll(s) {
+        dirty = true;
+    }
+    if conflict::control_poll(s) {
+        dirty = true;
+    }
+    if conflict::auto_continue_drain(s) {
+        dirty = true;
+    }
+    // g13 [ipc]: the panel loads on mount — the shell's equivalent is "visible with no
+    // data yet" (the reference's useEffect on [repos]).
+    if (s.tw.is_visible("git") && s.commit_panel.git_tab == "worktrees") || s.worktree_panel.dialog {
+        if !s.worktree_panel.loaded && s.git_pending.load(Ordering::SeqCst) == 0 {
+            worktree::load_worktrees(s);
+            dirty = true;
+        }
+    }
     if s.stash_pending && s.git_pending.load(Ordering::SeqCst) == 0 {
         s.stash_pending = false;
         stash::load_stashes(s);
@@ -2974,6 +3017,13 @@ pub fn push_notification(s: &mut App, req: notify::Request<'_>) -> Option<u64> {
 /// notificationStore.ts:83) — the reference's `showStatusInfo`-free plain notify shape.
 pub fn notify(s: &mut App, msg: &str) {
     push_notification(s, notify::Request::new(notify::Level::Info, msg));
+}
+
+/// `notifications().expire(key)` (notificationStore.ts): removes the OPEN balloon under
+/// the key; the history entry stays (index.ts:193, ops.ts:431).
+pub fn expire_notice(s: &mut App, key: &str) {
+    s.notices.expire(key);
+    notify_persist(s);
 }
 
 /// A vcs-group info balloon (the reference passes `group: "vcs"` at every Git call site).
@@ -3470,6 +3520,16 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
     // W9 (G11/G12): the stash family + console clear resolve against the stash panel
     // (the reference registers them as actions with no keybindings — g11 [action] 33/34).
     if stash::is_stash_action(id) && stash::stash_dispatch(s, id, tx) {
+        return;
+    }
+    // W10 (G13): the worktrees family (vcs.worktrees / vcs.newWorktree; actions.tsx:267-282
+    // registers them with no keybindings).
+    if worktree::is_worktree_action(id) && worktree::worktree_dispatch(s, id, tx) {
+        return;
+    }
+    // W10 (G14): the conflict family — vcs.resolveConflicts, the named operation controls
+    // (vcs.merge.abort / vcs.rebase.* / …) and the whole merge.* host (mergeActions.ts).
+    if conflict::is_conflict_action(id) && conflict::conflict_dispatch(s, id, tx) {
         return;
     }
     // W3 (G4): the project-view ids run against the tree state first (executeAction reaches
@@ -5230,6 +5290,12 @@ fn title_bar_project(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>, ti
         }
         if left_ids.iter().any(|id| id == model::VCS_WIDGET) {
             bar = bar.child(branch_widget(s, k, layer));
+        }
+        // W10 (g14 [widget]): the Merge/Rebase widget (IntelliJ's GitMergeRebaseWidget,
+        // title item registered ONLY while an operation is stopped or conflicts exist —
+        // index.ts:55-78; align left priority 11 ⇒ right after the branch widget).
+        if let Some(w) = conflict::widget_el(s, k) {
+            bar = bar.child(w);
         }
         bar = bar.child(nav_button(s, "title-bar-back", "Back", &icons::ARROW_LEFT, "navigate.back", s.nav.can_back()));
         bar = bar.child(nav_button(
@@ -7086,6 +7152,12 @@ fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         // file-name chain — `a.txt (HEAD ↔ Your version)`.
         let plain = if tab.input.kind == "diff" {
             s.diff_data.get(&key).map(|d| d.title()).unwrap_or_else(|| name.clone())
+        } else if tab.input.kind == "merge" {
+            // index.ts:296 title `Merge: ${baseName(path)}` (W10).
+            let base = conflict::path_from_key(&key)
+                .map(|p| crate::changes::base_name(p).to_string())
+                .unwrap_or_else(|| name.clone());
+            format!("Merge: {base}")
         } else {
             editor::tab_plain_text(&name, dupe.as_deref())
         };
@@ -7296,6 +7368,12 @@ fn editor_host(s: &App, k: &Kit) -> El {
     let name = model::basename(&path);
     let mut host =
         col().key("editor-host").role("region").label(format!("Editor {name}")).grow(1.0).min_h(0.0).w_full();
+    // W10 (g14 [banner]): the conflict-banner contribution ABOVE the document banner
+    // (conflictBanner.ts:13-28: shown when effectiveKind(file)==="conflicted", action
+    // "Resolve conflicts..." -> openMergeEditor).
+    if let Some(cb) = conflict::editor_banner_el(s, k, &path) {
+        host = host.child(cb);
+    }
     if let Some(banner) = meta.banner() {
         host = host.child(
             row()
@@ -8773,6 +8851,12 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
     if let Some(card) = stash::drop_confirm_card(s, k) {
         col_el = col_el.child(card);
     }
+    // W10 (G13): the Worktrees / New Worktree dialogs + the two remove confirms (the same
+    // scrim layer as the balloons; cards carry their own absolute full-window scrim).
+    worktree::overlay(s, k, layer);
+    // W10 (G14): the Conflicts dialog + the merge editor's three confirms, on top of the
+    // worktree layer (the reference stacks dialogs in open order).
+    conflict::overlay(s, k, layer);
     // W8 (G19): the legacy single pill is gone — the reference's balloon stack renders in the
     // bottom-right overlay layer instead (Notifications.tsx:104-120), hidden while the
     // Notifications tool window is visible (:112).
@@ -10260,8 +10344,15 @@ pub fn diff_apply_scroll(s: &mut App, tx: &mut rune::Tx) {
 
 /// The editor-host arm: a diff tab renders the viewer (kind check FIRST; file tabs keep W4).
 pub fn editor_host_diff(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
-    if s.tabs.active_tab().is_some_and(|t| t.input.kind == "diff") {
-        return Some(diff_viewer(s, k, "tab", "editor-host", layer));
+    if let Some(t) = s.tabs.active_tab() {
+        // W10 (G14): the merge editor kind owns the host (registerEditorKind merge,
+        // index.ts:292-297).
+        if t.input.kind == "merge" {
+            return conflict::merge_view(s, k, &t.input.key, layer);
+        }
+        if t.input.kind == "diff" {
+            return Some(diff_viewer(s, k, "tab", "editor-host", layer));
+        }
     }
     None
 }

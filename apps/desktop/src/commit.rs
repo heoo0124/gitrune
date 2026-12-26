@@ -94,6 +94,9 @@ pub struct Panel {
     pub status: Vec<FileStatus>,
     /// `branch.operation` ("merge" enables an empty commit, CommitView.tsx:884/911).
     pub branch_operation: Option<String>,
+    /// W10 (g14): `branch.head` — the operation banner/dialog title `Merging <head>`
+    /// (operations.tsx:225 head = useVcs branch.head).
+    pub branch_head: Option<String>,
     /// Loaded change lists (`useChangelists.state`).
     pub lists: ChangelistState,
     /// User inclusion overrides (`useCommit.checks`).
@@ -188,6 +191,7 @@ impl Panel {
         Panel {
             status: Vec::new(),
             branch_operation: None,
+            branch_head: None,
             lists: ch::initial_changelists(),
             checks: HashMap::new(),
             group_by_dir: false,
@@ -302,6 +306,7 @@ pub fn commit_refresh(s: &mut App) {
         let p = &mut s.commit_panel;
         p.status.clear();
         p.branch_operation = None;
+        p.branch_head = None;
         p.roots_cache.clear();
         p.rows_cache.clear();
         p.rev += 1;
@@ -309,7 +314,7 @@ pub fn commit_refresh(s: &mut App) {
     }
     let status = s.engine.vcs_status().unwrap_or_default();
     s.vcs_status = status.clone();
-    let operation = s.engine.vcs_branch_info().ok().and_then(|b| b.operation);
+    let operation = s.engine.vcs_branch_info().ok().map(|b| (b.operation, b.head));
     let lists = s.engine.vcs_changelists_load();
     let root = s.root_path.clone();
     let rels: HashSet<String> = ch::changed_rels(&status, &root).into_iter().collect();
@@ -322,17 +327,21 @@ pub fn commit_refresh(s: &mut App) {
     };
     let p = &mut s.commit_panel;
     p.status = status;
-    p.branch_operation = operation;
+    p.branch_operation = operation.clone().and_then(|(o, _)| o);
+    p.branch_head = operation.and_then(|(_, h)| h);
     p.lists = lists;
     // Forget overrides for files that are no longer changed (CommitView.tsx:592-598).
     let live: HashSet<String> = p.status.iter().map(ch::fpath).collect();
     p.checks.retain(|k, _| live.contains(k));
     p.preview_path = p.preview_path.take().filter(|path| live.contains(path));
     p.rev += 1;
-    // Rebuild the row caches with the snapshot (the reference's derived render happens on
-    // every state change; here `rev` alone would leave `node_by_key` reading stale nodes —
-    // the shell's view gate in poll_all only rebuilds when a window is visible).
+    // Rebuild the row caches with the snapshot (the reference's derived render happens
+    // on every state change; here `rev` alone would leave `node_by_key` reading stale
+    // nodes - the shell's view gate in poll_all only rebuilds when a window is visible).
     refresh_caches(s);
+    // W10 (g14 [notification]): applyStatus's conflict edge (store.ts:240-247): the
+    // appeared/cleared balloons, the dialog auto-close and the auto-continue arm.
+    crate::conflict::status_edge(s);
 }
 
 // ---------------------------------------------------------------------------
@@ -1279,7 +1288,9 @@ pub fn commit_dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) -> bool {
             true
         }
         "vcs.resolveConflicts" => {
-            notify(s, "Resolve Conflicts… arrives with W7 (vcs_conflict_versions)");
+            // W10 (G14): the real handler (conflictsUi.tsx:34-40) - open the
+            // Conflicts dialog, or notify "No merge conflicts" when nothing is.
+            crate::conflict::show_conflicts_dialog(s);
             true
         }
         _ => false,
@@ -3164,6 +3175,8 @@ pub fn commit_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .min_h(0.0)
         .min_w(0.0)
         .child(toolbar(s, Mode::Commit))
+        // W10 (g14 [banner]): OperationBanner above the changes (CommitView.tsx:664).
+        .children(crate::conflict::banner_el(s, k, "commit").into_iter())
         .child(tree_body(s, k, layer, Mode::Commit))
         .child(message_field(s, k, layer))
         .child(commit_buttons(s, k, layer));
@@ -3201,6 +3214,8 @@ pub fn local_changes_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .min_w(0.0)
         .min_h(0.0)
         .child(toolbar(s, Mode::Local))
+        // The same banner on the Git window's Local Changes tab (one component).
+        .children(crate::conflict::banner_el(s, k, "local").into_iter())
         .child(tree_body(s, k, layer, Mode::Local));
     let mut split = row().key("local-changes-split").grow(1.0).min_h(0.0).w_full();
     split = split.child(tree_col);
@@ -3327,6 +3342,11 @@ pub fn git_tabs(s: &App, k: &Kit) -> El {
             if id == "stashes" {
                 crate::stash::load_stashes(a);
             }
+            // W10 (g13 [ipc]): the panel's mount effect reloads the worktrees
+            // (gitMenuDialogs.tsx:624-626 useEffect on [repos]).
+            if id == "worktrees" {
+                crate::worktree::load_worktrees(a);
+            }
         }));
     }
     bar
@@ -3341,7 +3361,7 @@ pub fn git_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         "log" => crate::logview::log_body(s, k, layer),
         // W9 (G12/G11): the real Console + Stash bodies.
         "console" => crate::stash::console_body(s, k, layer),
-        "worktrees" => placeholder_pane(s, k, "git-worktrees", "Worktrees arrive with W13"),
+        "worktrees" => crate::worktree::panel_body(s, k, "wt"),
         "shelf" => placeholder_pane(s, k, "git-shelf", "Shelf arrives with W13"),
         _ => crate::stash::stash_body(s, k, layer),
     };

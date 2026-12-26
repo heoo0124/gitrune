@@ -772,6 +772,55 @@ impl Engine {
         Ok(self.vcs_log(&query).ok().and_then(|v| v.into_iter().next().map(|c| c.id)))
     }
 
+    // ---- W10 (G13/G14): worktrees + conflict resolution (src-tauri vcs.rs:453,628-659) ----
+
+    /// Mirrors `vcs_worktrees` (vcs.rs:628-634): `git worktree list --porcelain` parsed by
+    /// ide-vcs (manage.rs:157-208/270): the main worktree first, `main` set on it;
+    /// `branch` = short name (refs/heads/ stripped), `head` = checked-out commit
+    /// (`None` for a bare repository), `locked`/`prunable` from the porcelain flags.
+    /// The reference's `repo: Option<PathBuf>` maps to the single opened repository (NOTE).
+    pub fn vcs_worktrees(&self) -> EngineResult<Vec<ide_vcs::Worktree>> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.worktrees().map_err(err)
+    }
+
+    /// Mirrors `vcs_add_worktree` (vcs.rs:638-647): `git worktree add [-b <new_branch>] --
+    /// <path> <commitish>` (manage.rs:278-289). Blocking — the shell runs it off the UI thread.
+    pub fn vcs_add_worktree(&self, path: &Path, commitish: &str, new_branch: Option<&str>) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let path = crate::worktree::worktree_target_path(repo.root(), path);
+        repo.add_worktree(&path, commitish, new_branch).map_err(err)
+    }
+
+    /// Mirrors `vcs_remove_worktree` (vcs.rs:651-659): `git worktree remove [--force] --
+    /// <path>`. ide-host's guard (ops/vcs.rs:56-58) refuses worktrees containing the open
+    /// project with the tooltip's own message — mirrored shell-side in
+    /// [`crate::worktree::remove_guard`]. Blocking.
+    pub fn vcs_remove_worktree(&self, path: &Path, force: bool) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        let path = crate::worktree::worktree_target_path(repo.root(), path);
+        repo.remove_worktree(&path, force).map_err(err)
+    }
+
+    /// Mirrors `vcs_conflict_versions` (vcs.rs:453-459 → `ide_vcs::Repo::merge_versions`,
+    /// lib.rs:1473): the conflicted file's versions with the USER's side as `ours` (git's
+    /// stage 2, swapped to stage 3 during a rebase) plus `sides` (who is on each side) and
+    /// `merged` (three-way merge with diff3 blocks) — the merge editor's whole input.
+    pub fn vcs_conflict_versions(&self, path: &Path) -> EngineResult<ide_vcs::MergeVersions> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.merge_versions(path, encoding_rs::UTF_8).map_err(err)
+    }
+
+    /// Mirrors `writeFileText(path, text, {save:true, exact:true})` (ops.ts:244-256) for the
+    /// no-editor arm (`applyFileEdits`, :258-270): `docOpen → docEdit → docSave → docClose`.
+    /// Running through the document registry keeps the shell's dirty/EOL pipeline exact and
+    /// leaves an already-open file tab consistent (its reload adopts the new text).
+    pub fn write_file_text(&mut self, path: &Path, text: &str) -> EngineResult<()> {
+        let info = self.doc_open(path)?;
+        let r = self.doc_edit_text(info.id, text).and_then(|_| self.doc_save(info.id));
+        let _ = self.doc_close(info.id);
+        r.map(|_| ())
+    }
+
     /// Mirrors `vcs_diff_revisions` (vcs.rs:676): files that differ between two revisions.
     pub fn vcs_diff_revisions(&self, from: &str, to: &str) -> EngineResult<Vec<ide_vcs::ChangedFile>> {
         self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.diff_revisions(from, to).map_err(err)

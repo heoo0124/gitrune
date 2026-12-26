@@ -21,6 +21,7 @@ pub mod actions;
 pub mod app;
 pub mod changes;
 pub mod commit;
+pub mod conflict;
 pub mod diff;
 pub mod editor;
 pub mod engine;
@@ -37,6 +38,7 @@ pub mod stash;
 pub mod statusw;
 pub mod theme;
 pub mod tree;
+pub mod worktree;
 
 /// Test-only focus-retry predicate (main.rs's poll closure owns the real one; this
 /// mirrors it so `w7_deferred_focus_gate` can pin the behavior).
