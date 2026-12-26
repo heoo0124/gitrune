@@ -1853,6 +1853,13 @@ pub fn tree_dispatch(s: &mut App, id: &str, tx: &mut dyn crate::app::UiOps) -> b
             tx.focus_key("tree-inline-input");
             true
         }
+        // W12: project.newInThisDirectory (actions.ts:248): the same New popup, opened at the
+        // selection (the reference passes the directory context; the shell creates inline).
+        "project.newInThisDirectory" => {
+            s.tree_menu.close();
+            s.new_popup = true;
+            true
+        }
         "project.cut" => {
             s.tree_menu.close();
             tree_copy_selection(s, true, tx);
@@ -1957,11 +1964,21 @@ pub fn tree_dispatch(s: &mut App, id: &str, tx: &mut dyn crate::app::UiOps) -> b
             true
         }
         "vcs.showHistory" => {
-            // Git › Show History (vcs.showHistory, vcs_log path-scoped): the log tab is W9.
+            // W12: Git › Current File › Show History (actions.ts:465 family): opens the Git
+            // window on its Log tab with the file as the Paths filter (logStore.paths rule).
             s.tree_menu.close();
-            match nodes.first() {
-                Some(n) => notify(s, &format!("Show History for {} opens the Git log with W9 (vcs_log)", n.path)),
-                None => notify(s, "Show History: select a file first"),
+            match nodes.iter().find(|n| !n.root) {
+                Some(n) => {
+                    s.tw.show("git");
+                    crate::app::save_tw_layout(s);
+                    s.commit_panel.git_tab = "log";
+                    let rel = tree::relative_to(&s.root_path, &n.path);
+                    s.log_panel.filters.paths = vec![rel.clone()];
+                    s.log_panel.rev += 1;
+                    crate::app::tree_bump(s);
+                    let _ = format!("Show History for {rel}");
+                }
+                None => crate::app::notify(s, "Show History: select a file first"),
             }
             true
         }
@@ -1972,7 +1989,7 @@ pub fn tree_dispatch(s: &mut App, id: &str, tx: &mut dyn crate::app::UiOps) -> b
         }
         "vcs.compareWithBranch" => {
             s.tree_menu.close();
-            notify(s, "Compare with Branch or Revision\u{2026} opens the compare window with W10 (vcs_compare_scope)");
+            crate::app::notify(s, "Action \u{201c}vcs.compareWithBranch\u{201d} is not wired yet \u{2014} W14 owns the compare dialog (vcs_diff_revisions exists)");
             true
         }
         "diff.compareDirectories" | "diff.compareFiles" | "diff.compareWith" => {

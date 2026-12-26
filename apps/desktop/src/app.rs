@@ -227,6 +227,18 @@ pub struct App {
     /// The title last pushed to the native window (poll diff, title.ts:24-51's `last`).
     pub title_shown: String,
 
+    // ---- W12: menu reconciliation state --------------------------------------
+    /// Merge… / Rebase… picker card: Some((target id, is_rebase)) (MergeDialog is the W14
+    /// full form; the card lists branches + tags and runs the same engine lanes as logview).
+    pub merge_picker: Option<(String, bool)>,
+    /// Query filtering the picker rows (the reference dialog has a branch filter field).
+    pub merge_query: TextEdit,
+    /// About GitRune card open (app.about; the gear row's engine, now menu-driven).
+    pub about_open: bool,
+    /// Editor bookmarks (navigate.toggleBookmark list; reference keeps gutter marks —
+    /// the shell keeps a flat place list, declared D-48).
+    pub bookmarks: Vec<String>,
+
     // ---- W3: project tree (gap G4) ----------------------------------------
     /// Loaded directory listings per IPC folder path (`listings`, store.ts:104).
     pub listings: std::collections::HashMap<String, Vec<tree::Entry>>,
@@ -581,6 +593,10 @@ impl App {
             }),
             compact: settings.appearance.compact_mode,
             title_shown: String::new(),
+            merge_picker: None,
+            merge_query: TextEdit::default(),
+            about_open: false,
+            bookmarks: Vec::new(),
             settings,
             // W3: empty until a project opens; `tree_init` fills them (refresh hook).
             listings: Default::default(),
@@ -1242,6 +1258,14 @@ pub fn dispatch_editor(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             s.tabs.unsplit_all(&pane);
             close_released_docs(s);
         }
+        "editor.nextSplitter" | "editor.prevSplitter" => {
+            // W12: pane cycling through the store (actions.ts:1074/1082, when editorSplit).
+            cycle_pane(s, id == "editor.nextSplitter");
+        }
+        "editor.copyPath" | "editor.copyReference" | "editor.copyPathReference" => {
+            // W12: the clipboard family (actions.ts:1133/533/1146).
+            copy_path_ref(s, id, tx);
+        }
         "find.inFile" => {
             open_find(s, false);
             // The bar owns focus on open (FindBar.tsx:382-385 selects the Find field; the kit
@@ -1263,7 +1287,14 @@ pub fn dispatch_editor(s: &mut App, id: &str, tx: &mut dyn UiOps) {
         // Registered in g16 but not implemented on the tab model (usages, in-path, detach…):
         // keep the reference's answer for an unbound action: report, never silence (g03 parity).
         _ if id.starts_with("editor.") || id.starts_with("find.") => {
-            notify(s, &format!("Action \u{201c}{id}\u{201d} is not yet implemented"));
+            // W12: ids the registry marks as declared gaps report the owner slice instead of
+            // the generic line (the ledger's Blocked class, actions::route).
+            match actions::route(id) {
+                actions::Outcome::Blocked(msg) => {
+                    notify(s, &format!("Action \u{201c}{id}\u{201d} is not wired yet \u{2014} {msg}"))
+                }
+                _ => notify(s, &format!("Action \u{201c}{id}\u{201d} is not yet implemented")),
+            }
         }
         _ => dispatch(s, id, tx),
     }
@@ -3445,6 +3476,15 @@ pub trait UiOps {
     }
     /// The folder picker standing in for the reference's plugin-dialog open({directory:true}).
     fn pick_folder(&mut self, title: &str, default: Option<PathBuf>, on_pick: FolderPick);
+    /// W12: the single-FILE picker standing in for the reference's open({filters}) dialogs.
+    fn pick_file(&mut self, title: &str, default: Option<PathBuf>, on_pick: FolderPick) {
+        let _ = (title, default, on_pick);
+    }
+    /// W12: reveals a path in the OS file manager (help.showLog → the app log directory;
+    /// the reference's shell_open with reveal semantics).
+    fn reveal_path(&mut self, path: &Path) {
+        let _ = path;
+    }
     /// W4 (W3 leftover ①): claim keyboard focus for the keyed element once it is on screen. The
     /// inline new-file field needs an EXPLICIT focus: `.autofocus()` only fires on first mount,
     /// and closing the New popup in the same turn re-focuses its trigger (rune:
@@ -3478,6 +3518,21 @@ impl UiOps for rune::Tx {
             rune::FileDialogOptions { title: title.to_string(), directory: default, ..Default::default() },
             move |a: &mut App, result, _tx| on_pick(a, result.ok().flatten()),
         );
+    }
+    fn pick_file(
+        &mut self,
+        title: &str,
+        default: Option<PathBuf>,
+        on_pick: Box<dyn FnOnce(&mut App, Option<PathBuf>)>,
+    ) {
+        self.open_file(
+            rune::FileDialogOptions { title: title.to_string(), directory: default, ..Default::default() },
+            move |a: &mut App, result, _tx| on_pick(a, result.ok().flatten()),
+        );
+    }
+    fn reveal_path(&mut self, path: &Path) {
+        // Off-thread OS launcher (rune-shell open_path); headless validates and returns Ok.
+        let _ = rune::reveal_path(path);
     }
 }
 
@@ -3527,6 +3582,216 @@ pub fn create_branch(s: &mut App, name: &str) {
         e.vcs_create_branch(&n, None, true)?;
         Ok(notify::JobNotice::info(notify::created_branch(&n, true)))
     });
+}
+
+// ---------------------------------------------------------------------------
+// W12 (G16): the menu reconciliation lanes. Each mirrors the reference action's run body
+// against the engine facade; the merge/rebase lanes are the logview branch-menu arms lifted
+// to app level so the Git-menu rows reach the same code (Git menu = the only surface IDEA
+// offers them on before a log selection exists).
+// ---------------------------------------------------------------------------
+
+/// Re-reads the branch list into the popup/picker model (store.ts refreshBranches).
+pub fn refresh_branches(s: &mut App) {
+    s.branches = s.engine.vcs_branches().unwrap_or_default();
+}
+
+/// `vcs.merge` (branchOps merge lane, logview.rs:2041-2063 lifted): runOp `Merge {n} into {cur}`,
+/// `vcs_merge`, and a conflicted stop hands over to the conflicts flow (JobNotice::None =
+/// openConflictsInstead, branchOps.ts:225-230).
+pub fn merge_branch(s: &mut App, name: &str) {
+    let name = name.to_string();
+    let current = s.engine.branch_label();
+    let cur = if current.is_empty() { "HEAD".to_string() } else { current };
+    spawn_git_notice(s, &format!("Merge {name} into {cur}"), move |e, _on| match e.vcs_merge(&name) {
+        Ok(()) => Ok(notify::JobNotice::info(notify::merged_into(&name, &cur))),
+        Err(err) => {
+            let conflicted = e
+                .vcs_status()
+                .map(|st| st.iter().any(|f| f.unstaged == Some(ide_vcs::ChangeKind::Conflicted)))
+                .unwrap_or(false);
+            if conflicted {
+                return Ok(notify::JobNotice::None);
+            }
+            Err(err)
+        }
+    });
+    s.merge_picker = None;
+    s.commit_panel.rev += 1;
+}
+
+/// `vcs.rebase` (branchOps rebase lane, logview.rs:2065-2083 lifted): runOp
+/// `Rebase {cur} onto {n}`, `vcs_rebase`, conflicted stop ditto.
+pub fn rebase_onto(s: &mut App, name: &str) {
+    let name = name.to_string();
+    let current = s.engine.branch_label();
+    let cur = if current.is_empty() { "HEAD".to_string() } else { current };
+    spawn_git_notice(s, &format!("Rebase {cur} onto {name}"), move |e, _on| match e.vcs_rebase(&name) {
+        Ok(()) => Ok(notify::JobNotice::info(notify::rebased_onto(&cur, &name))),
+        Err(err) => {
+            let conflicted = e
+                .vcs_status()
+                .map(|st| st.iter().any(|f| f.unstaged == Some(ide_vcs::ChangeKind::Conflicted)))
+                .unwrap_or(false);
+            if conflicted {
+                return Ok(notify::JobNotice::None);
+            }
+            Err(err)
+        }
+    });
+    s.merge_picker = None;
+    s.commit_panel.rev += 1;
+}
+
+/// `vcs.newTag` (historyActions.ts:237): the Create Tag dialog against HEAD — the same card the
+/// Git log uses (`log_panel.tag_open`), with the commit pinned to HEAD (the menu row has no
+/// log selection). Requires the Git window so the card's owner renders (vcs.showLog pattern).
+pub fn open_tag_dialog(s: &mut App) {
+    let head = s.engine.vcs_branch_info().ok().and_then(|b| b.head_commit);
+    let Some(head) = head else {
+        notify(s, "Create Tag: the repository has no commits yet");
+        return;
+    };
+    if !s.tw.is_visible("git") {
+        s.tw.show("git");
+        save_tw_layout(s);
+        s.commit_panel.git_tab = "log";
+        s.log_panel.rev += 1;
+    }
+    s.log_panel.tag_commit = Some(head);
+    s.log_panel.tag_edit = TextEdit::default();
+    s.log_panel.tag_open = true;
+}
+
+/// `file.reloadFromDisk` / `file.reloadAllFromDisk` (editor/core/actions.ts:835/854 +
+/// documents.rs doc_sync): engine sync, then re-mirror every open document's text/EOL and
+/// re-read the loaded tree listings (project.reloadFromDisk's loop, menu.rs:1902-1910).
+/// `file.reloadFromDisk` / `file.reloadAllFromDisk` (controller.ts:833-865 reloadFromDisk —
+/// "re-reads the open, UNMODIFIED documents": a dirty one is refused with the reference's
+/// warning balloon; the clean ones re-read via backend.setEncoding(doc, encoding, reload=true)
+/// = engine.doc_set_encoding): plus the tree/VCS refresh the Synchronize row pairs with
+/// (actions.ts:854 reloadAll = meta-clean docs + tree + status).
+pub fn reload_from_disk(s: &mut App, all: bool) {
+    let paths: Vec<String> = if all {
+        s.docs.keys().cloned().collect()
+    } else {
+        active_path(s).map(|p| vec![p.to_string()]).unwrap_or_default()
+    };
+    let mut reloaded = 0usize;
+    for p in paths {
+        let Some(meta) = s.docs.get(&p) else { continue };
+        if meta.dirty {
+            // controller.ts:842-847 verbatim: `${name} has unsaved changes` + the body line.
+            push_notification(
+                s,
+                notify::Request::new(notify::Level::Warning, format!("{} has unsaved changes", tree::name_of(&p)))
+                    .body("Save or roll back the changes before reloading it from disk.".to_string()),
+            );
+            continue;
+        }
+        let (doc, enc) = (meta.doc, meta.encoding.clone());
+        match s.engine.doc_set_encoding(doc, &enc, true) {
+            Ok(new_enc) => match s.engine.doc_snapshot(doc) {
+                Ok(info) => {
+                    let text = editor::normalize_to_lf(&info.text);
+                    let buffer = editor::apply_line_ending(&text, info.line_ending);
+                    if let Some(m) = s.docs.get_mut(&p) {
+                        m.text = text;
+                        m.buffer.text = buffer;
+                        m.buffer.set_caret(0);
+                        m.caret_anchor = 0;
+                        m.caret_focus = 0;
+                        m.version = info.version;
+                        m.encoding = new_enc;
+                        m.line_ending = info.line_ending;
+                        m.dirty = false;
+                        let abs = std::path::PathBuf::from(&m.abs);
+                        m.disk_stamp = disk_stamp_of(&abs);
+                    }
+                    reloaded += 1;
+                }
+                Err(e) => s.fs_error = Some(format!("doc_snapshot: {e}")),
+            },
+            // The engine's own guard (documents.rs:832-834) reads like the reference's; the
+            // shell pre-checks dirty, so this arm is the race fallback.
+            Err(e) => notify_error(s, "Cannot reload from disk", &e),
+        }
+    }
+    let dirs: Vec<String> = s.listings.keys().cloned().collect();
+    for d in &dirs {
+        read_dir(s, d);
+    }
+    s.vcs_status = s.engine.vcs_status().unwrap_or_default();
+    let msg = if reloaded > 0 {
+        format!("Reloaded {reloaded} document(s) from disk")
+    } else if all {
+        "Reload All from Disk".to_string()
+    } else {
+        "Reload from disk".to_string()
+    };
+    show_status_info(s, &msg);
+}
+
+/// The Copy Path family (editor/core/actions.ts:1133/533/1146 + project-tree copyPath):
+/// absolute path of the active document; `copyReference` appends `:{line}` (the reference
+/// builds `path:line` for code contexts; line 1 without a caret row).
+pub fn copy_path_ref(s: &mut App, id: &str, tx: &mut dyn UiOps) {
+    let Some(path) = active_path(s).map(str::to_string) else {
+        show_status_info(s, "Copy Path: no active editor");
+        return;
+    };
+    let line = active_meta(s)
+        .map(|m| editor::line_index_of(&m.text, m.caret_focus) + 1)
+        .unwrap_or(1);
+    let text = if id == "editor.copyReference" { format!("{path}:{line}") } else { path };
+    tx.copy_text(&text);
+    show_status_info(s, &format!("Copied {text}"));
+}
+
+/// `editor.nextSplitter` / `editor.prevSplitter` (actions.ts:1074/1082): cycle the active
+/// editor pane. Panes are keyed by insertion order in `tabs.panes` (BTreeMap = stable order).
+pub fn cycle_pane(s: &mut App, forward: bool) {
+    let keys: Vec<String> = s.tabs.pane_ids();
+    if keys.len() < 2 {
+        show_status_info(s, "Go to Next Splitter: no split");
+        return;
+    }
+    let cur = keys.iter().position(|k| *k == s.tabs.active_pane).unwrap_or(0);
+    let next = if forward { (cur + 1) % keys.len() } else { (cur + keys.len() - 1) % keys.len() };
+    s.tabs.active_pane = keys[next].clone();
+    s.active_doc = active_path(s).map(str::to_string);
+    sync_tab_meta(s);
+}
+
+/// `navigate.lastEditLocation` (editor ctrl.lastEditLocation): the nearest earlier `file://`
+/// place on the nav stack (the shell keeps no per-line edit bookmarks — D-46 declared).
+pub fn last_edit_location(s: &mut App, tx: &mut dyn UiOps) {
+    let target = s.nav.entries.iter().rposition(|p| p.starts_with("file://")).map(|i| s.nav.entries[i].clone());
+    match target {
+        Some(place) => navigate_place(s, &place, tx),
+        None => show_status_info(s, "Last Edit Location: no edit history yet"),
+    }
+}
+
+/// `toolwindow.resizeLeft/Right/Up/Down` (actions.ts:241-244 + store.ts resize): stretch the
+/// anchor by a fixed step, clamped to the store's size bounds. Left widens the left side,
+/// Right widens the right side, Up/Down grow/shrink the bottom (IDEA's vertical stretch).
+pub fn resize_toolwindow(s: &mut App, dir: &'static str) {
+    let (anchor, delta) = match dir {
+        "left" => ("left", 40.0),
+        "right" => ("right", 40.0),
+        "top" => ("bottom", 40.0),
+        _ => ("bottom", -40.0),
+    };
+    let cur = s.tw.sizes.get(anchor).copied().unwrap_or_else(|| match anchor {
+        "left" => model::toolwindows::DEFAULT_LEFT,
+        "right" => model::toolwindows::DEFAULT_RIGHT,
+        _ => model::toolwindows::DEFAULT_BOTTOM,
+    });
+    let next = (cur + delta).clamp(model::toolwindows::SIZE_MIN, model::toolwindows::SIZE_MAX);
+    s.tw.sizes.insert(anchor, next);
+    save_tw_layout(s);
+    show_status_info(s, &format!("Stretched to {} px", next as i32));
 }
 
 /// Dispatches an action id through the registry table (`actions::route`) and performs it.
@@ -3679,6 +3944,158 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
                 // follows 40 → 32px, g02-0).
                 s.compact = !s.compact;
                 set_setting(s, "appearance.compactMode", serde_json::json!(s.compact));
+            }
+            // ---- W12 (G16): ids wired from toast-parity to real dispatch ----
+            actions::Outcome::VcsMerge => {
+                refresh_branches(s);
+                s.merge_picker = Some((String::new(), false));
+                s.merge_query = TextEdit::default();
+            }
+            actions::Outcome::VcsRebase => {
+                refresh_branches(s);
+                s.merge_picker = Some((String::new(), true));
+                s.merge_query = TextEdit::default();
+            }
+            actions::Outcome::VcsNewTag => open_tag_dialog(s),
+            actions::Outcome::VcsBranches => {
+                refresh_branches(s);
+                s.branch_popup.open();
+            }
+            actions::Outcome::WelcomeProjects => {
+                s.route = Route::Welcome;
+                s.page = WelcomePage::Projects;
+            }
+            actions::Outcome::ReloadFromDisk => reload_from_disk(s, id == "file.reloadAllFromDisk"),
+            actions::Outcome::OpenFile => {
+                // windows.ts:389: pick one file, open it in the editor (LightEdit absent, D-55).
+                let root = (!s.root_path.is_empty()).then(|| PathBuf::from(s.root_path.clone()));
+                tx.pick_file(
+                    "Open File",
+                    root,
+                    Box::new(|a: &mut App, picked| {
+                        if let Some(p) = picked {
+                            let disp = display_path(&p);
+                            open_editor(a, &disp, false, true);
+                        }
+                    }),
+                );
+            }
+            actions::Outcome::ToggleReadOnly => toggle_read_only(s),
+            actions::Outcome::VcsAnnotate => {
+                // Git > Current File > Annotate (actions.tsx:454): the blame lane the tree menu
+                // already uses; with no tree selection the active document stands in.
+                let target = {
+                    let nodes = tree_selected_nodes(s);
+                    nodes.iter().find(|n| !n.dir && !n.root).map(|n| n.path.clone()).or_else(|| active_path(s).map(str::to_string))
+                };
+                match target {
+                    Some(p) => menu::blame_path(s, p),
+                    None => notify(s, "Annotate: select a file first"),
+                }
+            }
+            actions::Outcome::CopyPathRef => copy_path_ref(s, id, tx),
+            actions::Outcome::SplitterFocus => cycle_pane(s, id == "editor.nextSplitter"),
+            actions::Outcome::LastEditLocation => last_edit_location(s, tx),
+            actions::Outcome::ShowLog => {
+                let dir = s.engine.app_log_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                tx.reveal_path(&dir);
+                show_status_info(s, &format!("Revealed the log folder: {}", display_path(&dir)));
+            }
+            actions::Outcome::AppAbout => s.about_open = true,
+            actions::Outcome::StopTasks => {
+                if s.tasks.list.is_empty() {
+                    show_status_info(s, "No background tasks running");
+                } else {
+                    s.tasks_menu.open();
+                }
+            }
+            actions::Outcome::LayoutRestore => {
+                // layout.restoreDefault (actions.ts:95): back to the default visible set + sizes.
+                s.tw = model::ToolWindowStore::new_default();
+                save_tw_layout(s);
+                show_status_info(s, "Restored the default layout");
+            }
+            actions::Outcome::ToolWindowJumpLast => {
+                // toolwindow.jumpToLast (actions.ts:183): re-activate the last focused window
+                // (tri-state via the store; F12 in the keymap).
+                match s.tw.last_active.clone() {
+                    Some(id) => {
+                        s.tw.activate(&id);
+                        save_tw_layout(s);
+                    }
+                    None => show_status_info(s, "Jump to Last Tool Window: none was focused"),
+                }
+            }
+            actions::Outcome::ToolWindowHideActive => {
+                // toolwindow.hideActive (actions.ts:192) / closeContent (D-50: tab-level close
+                // inside a tool window is W15; hiding the active window is the honest subset).
+                match s.tw.last_active.clone().or_else(|| {
+                    ["left", "bottom", "right"].iter().find_map(|slot| s.tw.visible_id(slot).map(str::to_string))
+                }) {
+                    Some(id) => {
+                        s.tw.hide(&id);
+                        save_tw_layout(s);
+                    }
+                    None => show_status_info(s, "Hide Active Tool Window: none is open"),
+                }
+            }
+            actions::Outcome::ToolWindowMaximize => {
+                // toolwindow.maximize (actions.ts:237, when toolWindowFocus): toggle the anchor
+                // of the active window.
+                let anchor = s
+                    .tw
+                    .last_active
+                    .as_deref()
+                    .and_then(model::tool_window)
+                    .or_else(|| {
+                        ["left", "bottom", "right"]
+                            .iter()
+                            .find_map(|slot| s.tw.visible_id(slot))
+                            .and_then(model::tool_window)
+                    })
+                    .map(|t| t.anchor);
+                match anchor {
+                    Some(a) => {
+                        s.tw.toggle_maximized(a);
+                        save_tw_layout(s);
+                    }
+                    None => show_status_info(s, "Maximize Tool Window: none is open"),
+                }
+            }
+            actions::Outcome::ToolWindowFocusEditor => {
+                // toolwindow.focusEditor (actions.ts:211, Escape): clear the active tool window
+                // and hand focus to the editor surface.
+                tx.focus_key("code-editor");
+            }
+            actions::Outcome::ToggleBookmark => {
+                // navigate.toggleBookmark (F11): the flat place list (reference keeps gutter
+                // marks; shell keeps nav places — D-48).
+                let place = active_path(s).map(|p| format!("file://{p}"));
+                match place {
+                    Some(place) => {
+                        if let Some(i) = s.bookmarks.iter().position(|b| *b == place) {
+                            s.bookmarks.remove(i);
+                            show_status_info(s, &format!("Bookmark removed ({})", s.bookmarks.len()));
+                        } else {
+                            s.bookmarks.push(place.clone());
+                            show_status_info(s, &format!("Bookmark added ({})", s.bookmarks.len()));
+                        }
+                    }
+                    None => show_status_info(s, "Toggle Bookmark: no active file"),
+                }
+            }
+            actions::Outcome::ShowBookmarks => {
+                // navigate.showBookmarks (Shift+F11): the popup list is W15; the honest subset
+                // jumps to the newest mark (D-48 continues).
+                match s.bookmarks.last().cloned() {
+                    Some(place) => navigate_place(s, &place, tx),
+                    None => show_status_info(s, "Show Bookmarks: no bookmarks yet"),
+                }
+            }
+            actions::Outcome::ToolWindowResize(dir) => resize_toolwindow(s, dir),
+            actions::Outcome::Blocked(msg) => {
+                notify(s, &format!("Action \u{201c}{id}\u{201d} is not wired yet \u{2014} {msg}"));
             }
             actions::Outcome::NotImplemented => {
                 notify(s, &format!("Action \u{201c}{id}\u{201d} is not yet implemented"))
@@ -5666,6 +6083,14 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
                 s.new_branch = None;
                 return true;
             }
+            if s.merge_picker.is_some() {
+                s.merge_picker = None;
+                return true;
+            }
+            if s.about_open {
+                s.about_open = false;
+                return true;
+            }
             if s.new_popup {
                 s.new_popup = false;
                 return true;
@@ -5958,11 +6383,68 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
         dispatch_editor(s, if m.shift { "find.previous" } else { "find.next" }, tx);
         return true;
     }
-    if m.alt && !m.shift && !m.ctrl {
+    // ---- W12 chords (G17): every arm dispatches through the single executeAction funnel so
+    // the menu row and the chord share one outcome (the reference dispatcher's one-funnel
+    // behaviour, src/platform/actions.ts). rune reports Ctrl/Cmd+<char> as Key::Command(c)
+    // (ev.is_command) and shifted chars as Text with the case applied — both forms accepted,
+    // the same idiom the W5/W7 arms above use. Strokes the reference shares between ids honour
+    // its later-entry-wins rule (comments cite the intellij-windows.ts lines). The two
+    // double-modifier gestures (Shift Shift = searchEverywhere, Ctrl Ctrl = runAnything) are
+    // NOT expressible as a rune key-down event (no tap/release channel) — declared D-47: the
+    // rows keep their hint, the gesture does not dispatch on this shell.
+    let ctrl = m.cmd || m.ctrl;
+    let key_is = |c: char| {
+        ev.is_command(c)
+            || matches!(&ev.key, Key::Text(t) if t.len() == 1 && t.chars().next().map(|x| x.to_ascii_lowercase()) == Some(c))
+    };
+    if m.alt && !m.shift && !ctrl {
         match &ev.key {
             Key::Text(t) if t == "1" => return chord_toolwindow(s, "project", tx),
             Key::Text(t) if t == "9" => return chord_toolwindow(s, "git", tx),
             Key::Text(t) if t == "0" => return chord_toolwindow(s, "commit", tx),
+            // Alt+2..8: the toolwindow rows this build contributes no window for (g17 DEAD in
+            // the reference too — bookmarks/find/run/debug/problems/structure/services);
+            // dispatch reaches the honest toast, keeping chord == menu-row behaviour.
+            Key::Text(t) if t == "2" => return chord_named(s, "toolwindow.bookmarks", tx),
+            Key::Text(t) if t == "3" => return chord_named(s, "toolwindow.find", tx),
+            Key::Text(t) if t == "4" => return chord_named(s, "toolwindow.run", tx),
+            Key::Text(t) if t == "5" => return chord_named(s, "toolwindow.debug", tx),
+            Key::Text(t) if t == "6" => return chord_named(s, "toolwindow.problems", tx),
+            Key::Text(t) if t == "7" => return chord_named(s, "toolwindow.structure", tx),
+            Key::Text(t) if t == "8" => return chord_named(s, "toolwindow.services", tx),
+            Key::Text(t) if t == "`" => {
+                dispatch(s, "vcs.operations", tx); // Alt+` (ts:290; W14 popup — Blocked toast)
+                return true;
+            }
+            Key::Function(1) => {
+                dispatch(s, "navigate.selectIn", tx); // Alt+F1 (ts:54, W14 — Blocked toast)
+                return true;
+            }
+            Key::Function(7) => {
+                // Alt+F7: project.findUsages WINS (ts:215 later than find.usages ts:73).
+                dispatch(s, "project.findUsages", tx);
+                return true;
+            }
+            Key::Function(12) => {
+                dispatch(s, "toolwindow.terminal", tx); // Alt+F12 (ts:234, dead-row parity)
+                return true;
+            }
+            Key::Up => {
+                dispatch(s, "navigate.previousMethod", tx); // Alt+Up (ts:61)
+                return true;
+            }
+            Key::Down => {
+                dispatch(s, "navigate.nextMethod", tx); // Alt+Down (ts:60)
+                return true;
+            }
+            Key::Delete => {
+                dispatch(s, "refactor.safeDelete", tx); // Alt+Delete (ts:174)
+                return true;
+            }
+            Key::Tab => {
+                dispatch(s, "editor.nextSplitter", tx); // Alt+Tab (ts:191)
+                return true;
+            }
             _ => {}
         }
         if matches!(ev.key, Key::Home) {
@@ -5972,8 +6454,518 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
             return true;
         }
     }
+    if ctrl && m.alt && m.shift {
+        if key_is('s') {
+            dispatch(s, "file.projectStructure", tx); // Ctrl+Alt+Shift+S (ts:181, W13 Blocked)
+            return true;
+        }
+        if key_is('v') {
+            dispatch(s, "code.pasteAsPlainText", tx); // Ctrl+Alt+Shift+V (ts:339)
+            return true;
+        }
+        if key_is('n') {
+            dispatch(s, "navigate.gotoSymbol", tx); // Ctrl+Alt+Shift+N (ts:12)
+            return true;
+        }
+        if key_is('j') {
+            dispatch(s, "code.selectAllOccurrences", tx); // Ctrl+Alt+Shift+J (ts:116)
+            return true;
+        }
+        if key_is('e') {
+            dispatch(s, "navigate.searchText", tx); // Ctrl+Alt+Shift+E (ts:14)
+            return true;
+        }
+        if key_is('l') {
+            dispatch(s, "code.reformatDialog", tx); // Ctrl+Alt+Shift+L (ts:91)
+            return true;
+        }
+        if key_is('t') {
+            dispatch(s, "refactor.thisMenu", tx); // Ctrl+Alt+Shift+T (ts:162)
+            return true;
+        }
+        if key_is('c') {
+            // Ctrl+Alt+Shift+C: the Log's copyRevision arm above wins INSIDE the Log (ts:316);
+            // outside it the later editor.copyReference row owns the stroke (ts:338).
+            dispatch(s, "editor.copyReference", tx);
+            return true;
+        }
+        if key_is('g') {
+            dispatch(s, "db.ddlToClipboard", tx); // Ctrl+Alt+Shift+G (ts:390, dead-row parity)
+            return true;
+        }
+        if key_is('b') {
+            dispatch(s, "db.ddlToConsole", tx); // Ctrl+Alt+Shift+B (ts:391, dead-row parity)
+            return true;
+        }
+        if key_is('i') {
+            dispatch(s, "agents.newTask", tx); // Ctrl+Alt+Shift+I (ts:361, dead-row parity)
+            return true;
+        }
+        if matches!(&ev.key, Key::Insert) {
+            dispatch(s, "file.newScratchFile", tx); // Ctrl+Alt+Shift+Insert (ts:183)
+            return true;
+        }
+        match &ev.key {
+            Key::Left => {
+                dispatch(s, "code.moveElementLeft", tx); // Ctrl+Alt+Shift+Left (ts:103)
+                return true;
+            }
+            Key::Right => {
+                dispatch(s, "code.moveElementRight", tx); // Ctrl+Alt+Shift+Right (ts:104)
+                return true;
+            }
+            Key::Up => {
+                dispatch(s, "vcs.prevChange", tx); // Ctrl+Alt+Shift+Up (ts:301)
+                return true;
+            }
+            Key::Down => {
+                dispatch(s, "vcs.nextChange", tx); // Ctrl+Alt+Shift+Down (ts:300)
+                return true;
+            }
+            Key::Function(8) => {
+                dispatch(s, "debug.toggleTemporaryBreakpoint", tx); // (ts:281, dead-row parity)
+                return true;
+            }
+            _ => {}
+        }
+    }
+    if ctrl && m.alt && !m.shift {
+        if key_is('l') {
+            // Ctrl+Alt+L: project.reformatCode WINS on the tree (ts:216 later than code.reformat
+            // ts:90, keyWhen projectViewFocus); otherwise the dead code.reformat row.
+            let tree_focus = tx.focused().is_some_and(|f| f.contains("project-tree"));
+            dispatch(s, if tree_focus { "project.reformatCode" } else { "code.reformat" }, tx);
+            return true;
+        }
+        if key_is('o') {
+            // project.optimizeImports wins on the tree (ts:217 later than code.optimize ts:92).
+            let tree_focus = tx.focused().is_some_and(|f| f.contains("project-tree"));
+            dispatch(s, if tree_focus { "project.optimizeImports" } else { "code.optimizeImports" }, tx);
+            return true;
+        }
+        if key_is('y') {
+            // file.reloadFromDisk (ts:198; project.reloadFromDisk wins on the tree focus).
+            let tree_focus = tx.focused().is_some_and(|f| f.contains("project-tree"));
+            dispatch(s, if tree_focus { "project.reloadFromDisk" } else { "file.reloadFromDisk" }, tx);
+            return true;
+        }
+        if key_is('a') {
+            dispatch(s, "vcs.addToVcs", tx); // Ctrl+Alt+A (ts:298)
+            return true;
+        }
+        if matches!(&ev.key, Key::Text(t) if t == "]") {
+            dispatch(s, "window.next", tx); // Ctrl+Alt+] (ts:196; W15 multi-window Blocked)
+            return true;
+        }
+        if matches!(&ev.key, Key::Text(t) if t == "[") {
+            dispatch(s, "window.previous", tx); // Ctrl+Alt+[ (ts:197)
+            return true;
+        }
+        if key_is('r') {
+            dispatch(s, "diff.applyLeftSide", tx); // Ctrl+Alt+R (ts:328; diff gate in dispatch)
+            return true;
+        }
+        if key_is('e') {
+            dispatch(s, "debug.browseConsoleHistory", tx); // Ctrl+Alt+E (ts:287, dead row)
+            return true;
+        }
+        if key_is('b') {
+            dispatch(s, "navigate.implementation", tx); // Ctrl+Alt+B (ts:24)
+            return true;
+        }
+        if key_is('t') {
+            dispatch(s, "code.surroundWith", tx); // Ctrl+Alt+T (ts:106)
+            return true;
+        }
+        if key_is('j') {
+            dispatch(s, "code.surroundWithLiveTemplate", tx); // Ctrl+Alt+J (ts:108)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(12)) {
+            dispatch(s, "navigate.showFilePath", tx); // Ctrl+Alt+F12 (ts:55)
+            return true;
+        }
+        if matches!(ev.key, Key::PageDown) {
+            dispatch(s, "window.nextTab", tx); // Ctrl+Alt+PageDown (ts:194; W15 Blocked toast)
+            return true;
+        }
+        if matches!(ev.key, Key::PageUp) {
+            dispatch(s, "window.previousTab", tx); // Ctrl+Alt+PageUp (ts:195)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(5)) {
+            dispatch(s, "debug.attachToProcess", tx); // Ctrl+Alt+F5 (ts:282, dead row)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(8)) {
+            dispatch(s, "debug.quickEvaluate", tx); // Ctrl+Alt+F8 (ts:286, dead row)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(6)) {
+            dispatch(s, "coverage.manageReports", tx); // Ctrl+Alt+F6 (ts:261, dead row)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(9)) {
+            dispatch(s, "debug.forceRunToCursor", tx); // Ctrl+Alt+F9 (ts:276, dead row)
+            return true;
+        }
+        match &ev.key {
+            Key::Down => {
+                // Ctrl+Alt+Down: navigate.nextOccurrence WINS (ts:62 later than the
+                // nextHighlightedUsage ts:145 pair — both dead here; the occurrence id is the
+                // registered one, toolwindows/actions.ts:218).
+                dispatch(s, "navigate.nextOccurrence", tx);
+                return true;
+            }
+            Key::Up => {
+                dispatch(s, "navigate.prevOccurrence", tx); // Ctrl+Alt+Up (ts:63)
+                return true;
+            }
+            _ => {}
+        }
+    }
+    if ctrl && m.shift && !m.alt {
+        if key_is('a') {
+            dispatch(s, "navigate.findAction", tx); // Ctrl+Shift+A (ts:13, W15 Blocked)
+            return true;
+        }
+        if key_is('f') {
+            dispatch(s, "find.inPath", tx); // Ctrl+Shift+F (ts:71, W15 Blocked)
+            return true;
+        }
+        if key_is('r') {
+            dispatch(s, "find.replaceInPath", tx); // Ctrl+Shift+R (ts:72, W15 Blocked)
+            return true;
+        }
+        if key_is('i') {
+            dispatch(s, "code.quickDefinition", tx); // Ctrl+Shift+I (ts:87)
+            return true;
+        }
+        if key_is('v') {
+            dispatch(s, "code.pasteFromHistory", tx); // Ctrl+Shift+V (ts:154, W14 Blocked)
+            return true;
+        }
+        if key_is('t') {
+            dispatch(s, "navigate.gotoTest", tx); // Ctrl+Shift+T (ts:58, dead-row parity)
+            return true;
+        }
+        if key_is('e') {
+            dispatch(s, "navigate.recentLocations", tx); // Ctrl+Shift+E (ts:19)
+            return true;
+        }
+        if key_is('n') {
+            dispatch(s, "navigate.gotoFile", tx); // Ctrl+Shift+N (ts:11)
+            return true;
+        }
+        if key_is('b') {
+            dispatch(s, "navigate.typeDeclaration", tx); // Ctrl+Shift+B (ts:25)
+            return true;
+        }
+        if key_is('w') {
+            dispatch(s, "code.shrinkSelection", tx); // Ctrl+Shift+W (ts:96)
+            return true;
+        }
+        if key_is('c') {
+            // Ctrl+Shift+C: project.copyAbsolutePath WINS (ts:213 later than
+            // editor.copyPathReference ts:201; the tree row runs, others toast).
+            dispatch(s, "project.copyAbsolutePath", tx);
+            return true;
+        }
+        if key_is('u') {
+            dispatch(s, "code.toggleCase", tx); // Ctrl+Shift+U (ts:153)
+            return true;
+        }
+        if key_is('j') {
+            dispatch(s, "code.joinLines", tx); // Ctrl+Shift+J (ts:152)
+            return true;
+        }
+        if key_is('p') {
+            dispatch(s, "code.expressionTypeInfo", tx); // Ctrl+Shift+P (ts:340)
+            return true;
+        }
+        if key_is('q') {
+            dispatch(s, "db.openConsole", tx); // Ctrl+Shift+Q (ts:365, dead-row parity)
+            return true;
+        }
+        if matches!(&ev.key, Key::Text(t) if t == "'") {
+            dispatch(s, "toolwindow.maximize", tx); // Ctrl+Shift+' (ts:236)
+            return true;
+        }
+        if key_is('d') {
+            // Ctrl+Shift+D: the W6 diff arm above owns it while a viewer is focused; outside
+            // one diff.showSettings no-ops (the reference's when: diffEditorFocus).
+            dispatch(s, "diff.showSettings", tx);
+            return true;
+        }
+        if matches!(ev.key, Key::Function(2)) {
+            dispatch(s, "workbench.stopBackgroundProcesses", tx); // Ctrl+Shift+F2 (ts:257)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(9)) {
+            dispatch(s, "build.buildModule", tx); // Ctrl+Shift+F9 (ts:245, dead-row parity)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(10)) {
+            dispatch(s, "run.runContext", tx); // Ctrl+Shift+F10 (ts:252, dead-row parity)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(4)) {
+            dispatch(s, "toolwindow.closeContent", tx); // Ctrl+Shift+F4 (ts:185)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(12)) {
+            s.tw.hide_all(); // Ctrl+Shift+F12 = toolwindow.hideAll (ts:235)
+            save_tw_layout(s);
+            return true;
+        }
+        if matches!(ev.key, Key::Function(8)) {
+            dispatch(s, "debug.viewBreakpoints", tx); // Ctrl+Shift+F8 (ts:270, dead row)
+            return true;
+        }
+        match &ev.key {
+            Key::Backspace => {
+                dispatch(s, "navigate.lastEditLocation", tx); // Ctrl+Shift+Backspace (ts:56)
+                return true;
+            }
+            Key::Tab => {
+                dispatch(s, "navigate.switcherBack", tx); // Ctrl+Shift+Tab (ts:17)
+                return true;
+            }
+            Key::Up => {
+                dispatch(s, "code.moveStatementUp", tx); // Ctrl+Shift+Up (ts:101)
+                return true;
+            }
+            Key::Down => {
+                dispatch(s, "code.moveStatementDown", tx); // Ctrl+Shift+Down (ts:102)
+                return true;
+            }
+            Key::Enter => {
+                dispatch(s, "code.completeStatement", tx); // Ctrl+Shift+Enter (ts:105)
+                return true;
+            }
+            Key::Delete => {
+                dispatch(s, "code.unwrap", tx); // Ctrl+Shift+Delete (ts:157)
+                return true;
+            }
+            _ => {}
+        }
+    }
+    if ctrl && !m.alt && !m.shift {
+        if matches!(&ev.key, Key::Text(t) if t == "`") {
+            dispatch(s, "view.quickSwitchScheme", tx); // Ctrl+` (ts:313, W14 Blocked)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(11)) {
+            dispatch(s, "navigate.toggleBookmarkWithMnemonic", tx); // Ctrl+F11 (ts:33)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(10)) {
+            dispatch(s, "run.updateApplication", tx); // Ctrl+F10 (ts:259, dead-row parity)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(2)) {
+            dispatch(s, "run.stop", tx); // Ctrl+F2 (ts:256, dead-row parity)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(8)) {
+            dispatch(s, "debug.toggleBreakpoint", tx); // Ctrl+F8 (ts:269, dead-row parity)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(9)) {
+            dispatch(s, "build.buildProject", tx); // Ctrl+F9 (ts:244, dead-row parity)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(6)) {
+            dispatch(s, "refactor.changeSignature", tx); // Ctrl+F6 (ts:164)
+            return true;
+        }
+        if matches!(ev.key, Key::Function(5)) {
+            // Ctrl+F5: github.refresh WINS (ts:371 later than run.rerun ts:260 / db.refresh).
+            dispatch(s, "github.refresh", tx);
+            return true;
+        }
+        if matches!(ev.key, Key::Function(1)) {
+            dispatch(s, "code.showErrorDescription", tx); // Ctrl+F1 (ts:143)
+            return true;
+        }
+        if matches!(ev.key, Key::Tab) {
+            dispatch(s, "navigate.switcher", tx); // Ctrl+Tab (ts:16)
+            return true;
+        }
+        if key_is('e') {
+            dispatch(s, "navigate.recentFiles", tx); // Ctrl+E (ts:18)
+            return true;
+        }
+        if key_is('b') {
+            dispatch(s, "navigate.declaration", tx); // Ctrl+B (ts:23)
+            return true;
+        }
+        if key_is('u') {
+            dispatch(s, "navigate.superMethod", tx); // Ctrl+U (ts:59)
+            return true;
+        }
+        if key_is('p') {
+            dispatch(s, "code.parameterInfo", tx); // Ctrl+P (ts:85)
+            return true;
+        }
+        if key_is('q') {
+            dispatch(s, "code.quickDocumentation", tx); // Ctrl+Q (ts:86)
+            return true;
+        }
+        if key_is('i') {
+            dispatch(s, "code.implementMethods", tx); // Ctrl+I (ts:341)
+            return true;
+        }
+        if key_is('o') {
+            dispatch(s, "code.overrideMethods", tx); // Ctrl+O (ts:342)
+            return true;
+        }
+        if key_is('j') {
+            dispatch(s, "code.insertLiveTemplate", tx); // Ctrl+J (ts:107)
+            return true;
+        }
+        if key_is('w') {
+            dispatch(s, "code.extendSelection", tx); // Ctrl+W (ts:95; the brief's "no editor:
+            return true; // skip" — the dispatch reports the gap honestly instead)
+        }
+        if matches!(&ev.key, Key::Right) {
+            dispatch(s, "editor.inlineCompletion.acceptWord", tx); // Ctrl+Right (ts:81)
+            return true;
+        }
+    }
+    if !ctrl && !m.alt {
+        match &ev.key {
+            Key::Function(12) => {
+                // F12 = toolwindow.jumpToLast (ts:238); Shift+F12 = layout.restoreDefault (237).
+                dispatch(s, if m.shift { "layout.restoreDefault" } else { "toolwindow.jumpToLast" }, tx);
+                return true;
+            }
+            Key::Function(11) => {
+                // F11 = navigate.toggleBookmark (ts:31); Shift+F11 = showBookmarks (ts:32).
+                dispatch(s, if m.shift { "navigate.showBookmarks" } else { "navigate.toggleBookmark" }, tx);
+                return true;
+            }
+            Key::Function(2) => {
+                // F2: vcs.changelist.edit WINS (ts:315 later than navigate.nextError ts:27);
+                // Shift+F2 = navigate.prevError (ts:28, dead-row parity).
+                dispatch(s, if m.shift { "navigate.prevError" } else { "vcs.changelist.edit" }, tx);
+                return true;
+            }
+            Key::Function(6) => {
+                // F6 = project.move (ts:207 wins refactor.move ts:173); Shift+F6 = project.rename
+                // (ts:206 wins refactor.rename ts:163).
+                dispatch(s, if m.shift { "project.rename" } else { "project.move" }, tx);
+                return true;
+            }
+            Key::Function(5) => {
+                dispatch(s, "project.copyElement", tx); // F5 (ts:209)
+                return true;
+            }
+            Key::Function(4) => {
+                // F4: project.open WINS (ts:214) unless a row list owns the focus (log/commit/
+                // stash keep their own F4 handlers).
+                if !m.shift
+                    && !tx.focused().is_some_and(|f| {
+                        f.contains("log-row") || f.contains("commit-row") || f.contains("stash-row")
+                    })
+                {
+                    dispatch(s, "project.open", tx);
+                    return true;
+                }
+                return false;
+            }
+            Key::Function(8) => {
+                dispatch(s, if m.shift { "debug.stepOut" } else { "debug.stepOver" }, tx); // F8 / Shift+F8 (ts:272/274)
+                return true;
+            }
+            Key::Function(9) => {
+                dispatch(s, if m.shift { "run.debug" } else { "debug.resume" }, tx); // F9 / Shift+F9 (ts:271/251)
+                return true;
+            }
+            Key::Function(10) if m.shift => {
+                dispatch(s, "run.run", tx); // Shift+F10 (ts:250, dead-row parity)
+                return true;
+            }
+            Key::Insert => {
+                // Insert = editor.toggleInsertState (ts:151); Shift+Insert = project.paste
+                // (ts:212, the reference's second binding).
+                dispatch(s, if m.shift { "project.paste" } else { "editor.toggleInsertState" }, tx);
+                return true;
+            }
+            _ => {}
+        }
+    }
+    if m.alt && m.shift && !ctrl {
+        if key_is('c') {
+            dispatch(s, "localHistory.recentChanges", tx); // Alt+Shift+C (ts:310, W14 Blocked)
+            return true;
+        }
+        if key_is('j') {
+            dispatch(s, "code.unselectOccurrence", tx); // Alt+Shift+J (ts:117)
+            return true;
+        }
+        if key_is('g') {
+            dispatch(s, "code.addCaretsToLineEnds", tx); // Alt+Shift+G (ts:118)
+            return true;
+        }
+        if key_is('i') {
+            dispatch(s, "analyze.inspectFile", tx); // Alt+Shift+I (ts:142)
+            return true;
+        }
+        match &ev.key {
+            Key::Up => {
+                dispatch(s, "code.moveLineUp", tx); // Alt+Shift+Up (ts:99)
+                return true;
+            }
+            Key::Down => {
+                dispatch(s, "code.moveLineDown", tx); // Alt+Shift+Down (ts:100)
+                return true;
+            }
+            Key::Left => {
+                dispatch(s, "diff.prevFile", tx); // Alt+Shift+Left (ts:331; the W6 diff arm
+                return true; // above owns the stroke when a viewer is focused)
+            }
+            Key::Right => {
+                dispatch(s, "diff.nextFile", tx); // Alt+Shift+Right (ts:330)
+                return true;
+            }
+            Key::Insert => {
+                dispatch(s, "editor.toggleColumnSelection", tx); // Alt+Shift+Insert (ts:159)
+                return true;
+            }
+            Key::Tab => {
+                dispatch(s, "editor.prevSplitter", tx); // Alt+Shift+Tab (ts:192)
+                return true;
+            }
+            Key::Enter => {
+                dispatch(s, "code.applyQuickFix", tx); // Alt+Shift+Enter (ts:89)
+                return true;
+            }
+            Key::Function(7) => {
+                dispatch(s, "debug.forceStepInto", tx); // Alt+Shift+F7 (ts:278, dead row)
+                return true;
+            }
+            Key::Function(8) => {
+                dispatch(s, "debug.forceStepOver", tx); // Alt+Shift+F8 (ts:277, dead row)
+                return true;
+            }
+            _ => {}
+        }
+    }
+    if m.shift && !ctrl && !m.alt && matches!(ev.key, Key::Escape) {
+        dispatch(s, "toolwindow.hideActive", tx); // Shift+Escape (ts:239)
+        return true;
+    }
     false
 }
+
+/// Chord arm for a toolwindow.<id> (the store activates/deactivates; dead ids reach the ledger's
+/// honest toast through the same dispatch funnel as their menu rows).
+fn chord_named(s: &mut App, id: &str, tx: &mut rune::Tx) -> bool {
+    dispatch(s, id, tx);
+    true
+}
+
 
 /// Key-release hook: a lone-Alt release (armed, released with Alt and nothing between;
 /// cancelled by pointer-down elsewhere — rune gives pointer events their own path, NOTE the
@@ -8884,6 +9876,163 @@ fn new_branch_card(s: &App, k: &Kit) -> Option<El> {
     )
 }
 
+/// W12: the Merge… / Rebase… picker card (vcs.merge / vcs.rebase, actions.tsx:244/252).
+/// The reference opens MergeDialog (branch list + filter + the merge/rebase mode row); this
+/// shell ships the minimal in-card list (D-52): filter field + branch rows, picking runs the
+/// same engine lane as the log branch menu (merge_branch / rebase_onto verbatim closures).
+fn merge_picker_card(s: &App, k: &Kit) -> Option<El> {
+    let (_, is_rebase) = s.merge_picker.clone()?;
+    let t = theme::tokens();
+    let q = s.merge_query.text.trim().to_lowercase();
+    let mut rows: Vec<(String, bool)> = s
+        .branches
+        .iter()
+        .filter(|b| !b.current)
+        .map(|b| (b.name.clone(), b.remote))
+        .filter(|(n, _)| q.is_empty() || n.to_lowercase().contains(&q))
+        .collect();
+    // Local first then Remote, engine order inside (the popup's grouping rule, branch_rows).
+    rows.sort_by_key(|(_, remote)| *remote);
+    let title = if is_rebase { "Rebase Current onto Selected" } else { "Merge Selected into Current" };
+    let mut list: Vec<El> = Vec::new();
+    for (name, remote) in rows.into_iter().take(12) {
+        let label = if remote { format!("remotes/{name}") } else { name.clone() };
+        let is_reb = is_rebase;
+        list.push(
+            row()
+                .key(format!("merge-branch-{name}"))
+                .role("button")
+                .label(label.clone())
+                .h(24.0)
+                .w_full()
+                .px(8.0)
+                .gap(6.0)
+                .items_center()
+                .radius(4.0)
+                .hover(t.bg_toolbar_hover)
+                .child(glyph(&icons::BRANCH, 14.0).color(t.fg_muted))
+                .child(text(label).font(k.ty.ui).color(t.fg_strong).truncate())
+                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                    if is_reb {
+                        rebase_onto(a, &name);
+                    } else {
+                        merge_branch(a, &name);
+                    }
+                }),
+        );
+    }
+    let body = col().key("merge-branch-list").gap(2.0).w_full();
+    let body = list.into_iter().fold(body, |b, el| b.child(el));
+    Some(
+        col()
+            .key("merge-branch-dialog")
+            .role("dialog")
+            .label(title)
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .items_center()
+            .justify_center()
+            .fill(k.c.scrim)
+            .child(
+                col()
+                    .key("merge-branch-card")
+                    .w(420.0)
+                    .shrink()
+                    .gap(10.0)
+                    .padding(16.0)
+                    .radius(theme::radius_popup())
+                    .fill(t.bg_popup)
+                    .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
+                    .child(text(title).font(k.ty.ui_medium).color(t.fg_strong).label(title.to_string()))
+                    .child(
+                        TextInput::new(&s.merge_query)
+                            .label("Filter branches")
+                            .placeholder("Filter branches")
+                            .plain()
+                            .width(None)
+                            .on_edit(|a: &mut App| &mut a.merge_query)
+                            .build(k)
+                            .key("merge-branch-filter")
+                            .h(28.0)
+                            .w_full(),
+                    )
+                    .child(body)
+                    .child(
+                        row()
+                            .gap(8.0)
+                            .justify_end()
+                            .child(
+                                Button::new("Cancel")
+                                    .variant(ButtonVariant::Ghost)
+                                    .on_press(|a: &mut App, _tx: &mut rune::Tx| a.merge_picker = None)
+                                    .build(k)
+                                    .key("merge-branch-cancel"),
+                            ),
+                    ),
+            ),
+    )
+}
+
+/// W12: the About card (app.about, appActions.ts:82): name + version + the one-line tagline.
+/// The reference's About panel (plugins/build metadata) is the W15 full form (D-53).
+fn about_card(s: &App, k: &Kit) -> Option<El> {
+    let _ = s;
+    let t = theme::tokens();
+    let version = crate::version().to_string();
+    Some(
+        col()
+            .key("about-dialog")
+            .role("dialog")
+            .label("About GitRune")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .items_center()
+            .justify_center()
+            .fill(k.c.scrim)
+            .on_press(|a: &mut App, _tx: &mut rune::Tx| a.about_open = false)
+            .child(
+                col()
+                    .key("about-card")
+                    .w(380.0)
+                    .shrink()
+                    .gap(8.0)
+                    .padding(20.0)
+                    .radius(theme::radius_popup())
+                    .fill(t.bg_popup)
+                    .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
+                    .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
+                    .child(text("GitRune").key("about-title").font(k.ty.ui_medium).color(t.fg_strong).label("GitRune"))
+                    .child(
+                        text(format!("Version {version}"))
+                            .key("about-version")
+                            .font(k.ty.ui)
+                            .color(t.fg_secondary)
+                            .label(format!("Version {version}")),
+                    )
+                    .child(
+                        text("A Git client with pull requests and an IntelliJ-style workbench")
+                            .key("about-tagline")
+                            .font(k.ty.small)
+                            .color(t.fg_muted),
+                    )
+                    .child(
+                        row()
+                            .justify_end()
+                            .w_full()
+                            .child(
+                                Button::new("OK")
+                                    .variant(ButtonVariant::Submit)
+                                    .on_press(|a: &mut App, _tx: &mut rune::Tx| a.about_open = false)
+                                    .build(k)
+                                    .key("about-ok"),
+                            ),
+                    ),
+            ),
+    )
+}
+
 /// The project window (W2/W3 replaces the W1 scaffold; g02-32 order TitleBar → frame → StatusBar;
 /// WindowGroupTabs/banners are later slices — single-window shell, NOTE).
 fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
@@ -8940,6 +10089,15 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
     col_el = col_el.child(workbench_status(s, k, layer));
     if let Some(card) = new_branch_card(s, k) {
         col_el = col_el.child(card);
+    }
+    // W12: the Git-menu Merge/Rebase picker + the About card.
+    if let Some(card) = merge_picker_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if s.about_open {
+        if let Some(card) = about_card(s, k) {
+            col_el = col_el.child(card);
+        }
     }
     // W3 dialogs over the workbench (promptInput/confirm stand-ins per g04-38/41/60/68/70).
     if let Some(card) = menu::delete_confirm_card(s, k) {
@@ -12878,5 +14036,399 @@ mod tests_w8 {
         assert_eq!(id, None, "nothing stored");
         assert_eq!(app.notices.items.len(), before);
         assert_eq!(app.notices.unread(), 0);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// W12 (G16/G17): dispatch smoke tests for the newly-wired menu actions.
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod tests_w12 {
+    use super::*;
+
+    /// A git repo with a committed base + a second branch (autocrlf=false IN the repo, §4.4).
+    fn w12_repo(tag: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let recents = tmp.path().join(format!("recents-{tag}"));
+        std::fs::create_dir_all(&recents).unwrap();
+        let repo = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(["-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["config", "core.autocrlf", "false"]);
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "base"]);
+        git(&["branch", "topic"]);
+        let mut app = App::new(recents);
+        open_project(&mut app, &repo);
+        (tmp, app, repo)
+    }
+
+    /// Same drain as the W5 helper (private there): pending==0 proves the inbox is adoptable.
+    fn w12_wait(s: &mut App) {
+        let mut idle = false;
+        for _ in 0..750 {
+            if s.git_pending.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+                idle = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(idle, "engine jobs still outstanding after 15s");
+        while git_poll(s) || commit::commit_poll(s) {}
+    }
+
+    fn git12(repo: &Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com"])
+            .args(args)
+            .output()
+            .expect("git spawns");
+        assert!(out.status.success(), "git {args:?}");
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    struct Cap {
+        copied: Vec<String>,
+        revealed: Vec<String>,
+    }
+    impl UiOps for Cap {
+        fn quit(&mut self) {}
+        fn copy_text(&mut self, text: &str) {
+            self.copied.push(text.to_string());
+        }
+        fn reveal_path(&mut self, path: &Path) {
+            self.revealed.push(display_path(path));
+        }
+        fn pick_folder(&mut self, _t: &str, _d: Option<PathBuf>, _f: FolderPick) {}
+    }
+
+    #[test]
+    fn w12_vcs_branches_opens_the_popup_and_refreshes() {
+        let (_t, mut app, _repo) = w12_repo("branches");
+        app.branches.clear();
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "vcs.branches", &mut cap);
+        assert!(app.branch_popup.is_open());
+        assert!(app.branches.iter().any(|b| b.name == "topic"), "the list re-read from git");
+    }
+
+    #[test]
+    fn w12_merge_menu_lane_merges_for_real() {
+        let (_t, mut app, repo) = w12_repo("merge");
+        // Diverge: commit on topic so the merge is meaningful.
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(["-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success());
+        };
+        git(&["checkout", "-q", "topic"]);
+        std::fs::write(repo.join("b.txt"), "topic work\n").unwrap();
+        git(&["add", "b.txt"]);
+        git(&["commit", "-q", "-m", "topic commit"]);
+        git(&["checkout", "-q", "main"]);
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "vcs.merge", &mut cap);
+        assert!(app.merge_picker.is_some(), "the picker card opened");
+        merge_branch(&mut app, "topic");
+        assert!(app.merge_picker.is_none(), "picking consumes the card");
+        w12_wait(&mut app);
+        // git proof: HEAD gained a commit whose message is topic's, and b.txt is here.
+        assert_eq!(git12(&repo, &["log", "-1", "--format=%s"]), "topic commit");
+        assert!(std::fs::File::open(repo.join("b.txt")).is_ok(), "merged file on disk");
+    }
+
+    #[test]
+    fn w12_new_tag_menu_creates_a_real_tag() {
+        let (_t, mut app, repo) = w12_repo("newtag");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "vcs.newTag", &mut cap);
+        assert!(app.log_panel.tag_open, "the tag card opened");
+        assert!(app.log_panel.tag_commit.is_some(), "HEAD pinned as the target");
+        assert!(app.tw.is_visible("git"), "the Git window is shown so the card renders");
+        // The card's Create lane (same fn the button calls).
+        app.log_panel.tag_edit = TextEdit::new("v1.2");
+        logview::create_tag(&mut app);
+        w12_wait(&mut app);
+        assert_eq!(git12(&repo, &["tag", "--list"]), "v1.2");
+    }
+
+    #[test]
+    fn w12_welcome_projects_navigates_and_about_sets_the_flag() {
+        let (_t, mut app, _repo) = w12_repo("welcome");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "app.about", &mut cap);
+        assert!(app.about_open);
+        dispatch(&mut app, "welcome.recentProjects", &mut cap);
+        assert_eq!(app.route, Route::Welcome);
+    }
+
+    #[test]
+    fn w12_reload_from_disk_follows_the_reference_guard() {
+        let (_t, mut app, repo) = w12_repo("reload");
+        let p = format!("{}/a.txt", app.root_path.replace('\\', "/"));
+        open_editor(&mut app, &p, false, true);
+        // Dirty the buffer (keystrokes into the field model) and move the disk under it.
+        {
+            let m = app.docs.get_mut(&p).unwrap();
+            m.buffer.text = "one\nEDITED\n".into();
+        }
+        flush_active_edit(&mut app);
+        assert!(app.docs.get(&p).unwrap().dirty, "dirty after the edit");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "file.reloadFromDisk", &mut cap);
+        // controller.ts:842-847: a DIRTY document is refused with the verbatim warning pair;
+        // the buffer keeps the unsaved edit (no silent data loss).
+        assert_eq!(app.docs.get(&p).unwrap().text, "one\nEDITED\n", "dirty buffer survives");
+        let warned = app.notices.items.iter().any(|n| {
+            n.title == "a.txt has unsaved changes"
+                && n.body.as_deref() == Some("Save or roll back the changes before reloading it from disk.")
+        });
+        assert!(warned, "the reference warning balloon fired");
+        // Save first (the disk still matches the buffer), THEN move the file externally so the
+        // clean-path reload re-reads it without tripping the changed-on-disk save guard.
+        save_active(&mut app);
+        std::fs::write(&repo.join("a.txt"), "one\nON DISK2\n").unwrap();
+        dispatch(&mut app, "file.reloadFromDisk", &mut cap);
+        let m = app.docs.get(&p).unwrap();
+        assert_eq!(m.text, "one\nON DISK2\n", "the disk version came back");
+        assert!(!m.dirty, "clean after the reload");
+    }
+
+    #[test]
+    fn w12_copy_path_family_uses_the_clipboard() {
+        let (_t, mut app, _repo) = w12_repo("copy");
+        let p = format!("{}/a.txt", app.root_path.replace('\\', "/"));
+        open_editor(&mut app, &p, false, true);
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "editor.copyPath", &mut cap);
+        assert_eq!(cap.copied.len(), 1);
+        assert!(cap.copied[0].ends_with("a.txt"), "{}", cap.copied[0]);
+        dispatch(&mut app, "editor.copyReference", &mut cap);
+        assert!(cap.copied[1].ends_with("a.txt:1"), "reference form carries the line");
+    }
+
+    #[test]
+    fn w12_show_log_reveals_the_log_dir() {
+        let (_t, mut app, _repo) = w12_repo("showlog");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "help.showLog", &mut cap);
+        assert_eq!(cap.revealed.len(), 1);
+        assert!(cap.revealed[0].replace('\\', "/").ends_with("logs"), "{}", cap.revealed[0]);
+    }
+
+    #[test]
+    fn w12_layout_restore_resets_the_visible_set() {
+        let (_t, mut app, _repo) = w12_repo("layout");
+        app.tw.show("git");
+        app.tw.show("notifications");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "layout.restoreDefault", &mut cap);
+        assert!(!app.tw.is_visible("git"), "bottom window gone");
+        assert!(!app.tw.is_visible("notifications"), "right window gone");
+        assert!(app.tw.is_visible("project"), "the default left=project came back");
+    }
+
+    #[test]
+    fn w12_resize_stretch_moves_the_anchor_size() {
+        let (_t, mut app, _repo) = w12_repo("resize");
+        let before = app.tw.sizes.get("left").copied().unwrap();
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "toolwindow.resizeLeft", &mut cap);
+        assert_eq!(app.tw.sizes.get("left").copied().unwrap(), before + 40.0);
+        dispatch(&mut app, "toolwindow.resizeRight", &mut cap);
+        assert!(app.tw.sizes.contains_key("right"));
+    }
+
+    #[test]
+    fn w12_bookmark_toggle_mutates_the_list() {
+        let (_t, mut app, _repo) = w12_repo("marks");
+        let p = format!("{}/a.txt", app.root_path.replace('\\', "/"));
+        open_editor(&mut app, &p, false, true);
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "navigate.toggleBookmark", &mut cap);
+        assert_eq!(app.bookmarks.len(), 1);
+        dispatch(&mut app, "navigate.toggleBookmark", &mut cap);
+        assert!(app.bookmarks.is_empty(), "toggle removes again");
+        // Show with none falls back to the honest status line (D-48 jump-to-newest subset).
+        app.status_info = None;
+        dispatch(&mut app, "navigate.showBookmarks", &mut cap);
+        assert!(app.status_info.as_ref().is_some_and(|(t, _)| t.contains("no bookmarks")), "{:?}", app.status_info);
+    }
+
+    #[test]
+    fn w12_blocked_rows_toast_the_owner_slice() {
+        let (_t, mut app, _repo) = w12_repo("blocked");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "layout.save", &mut cap);
+        let toast = app.toast.clone().unwrap_or_else(|| app.status_message.clone());
+        assert!(toast.contains("W14"), "blocked toast names the owner: {toast}");
+        dispatch(&mut app, "window.mergeAllWindows", &mut cap);
+        let toast = app.toast.clone().unwrap_or_else(|| app.status_message.clone());
+        assert!(toast.contains("W15"), "{toast}");
+    }
+
+    #[test]
+    fn w12_toolwindow_chrome_ops_do_real_state_work() {
+        let (_t, mut app, _repo) = w12_repo("chrome");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        // maximize toggles the left anchor's entry.
+        dispatch(&mut app, "toolwindow.maximize", &mut cap);
+        assert!(app.tw.maximized.is_some());
+        dispatch(&mut app, "toolwindow.maximize", &mut cap);
+        assert!(app.tw.maximized.is_none(), "toggle again");
+        // hideActive hides the active/first visible window.
+        dispatch(&mut app, "toolwindow.hideActive", &mut cap);
+        assert!(!app.tw.is_visible("project"), "project hidden by hideActive");
+        // jumpToLast re-activates the last focused window.
+        app.tw.last_active = Some("project".into());
+        dispatch(&mut app, "toolwindow.jumpToLast", &mut cap);
+        assert!(app.tw.is_visible("project"), "jumpToLast brought it back");
+    }
+
+    #[test]
+    fn w12_stop_tasks_popup_or_reports_empty() {
+        let (_t, mut app, _repo) = w12_repo("tasks");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "workbench.stopBackgroundProcesses", &mut cap);
+        assert!(!app.tasks_menu.is_open(), "no tasks: the row reports instead");
+        assert!(
+            app.status_info.as_ref().is_some_and(|(t, _)| t == "No background tasks running"),
+            "{:?}",
+            app.status_info
+        );
+    }
+
+    #[test]
+    fn w12_chord_table_targets_reach_the_ledger() {
+        // Hardcoded (id, chord) pairs sourced from the g17 rows W12 wires: every chord's
+        // dispatch target must exist in the ledger AND carry the same chord text, so a table
+        // edit that renames/drops a row fails here (the strip evidence drills the live path).
+        let pairs: &[(&str, &str)] = &[
+            ("vcs.commit", "Ctrl+K"),
+            ("vcs.push", "Ctrl+Shift+K"),
+            ("vcs.update", "Ctrl+T"),
+            ("vcs.commitAndPush", "Ctrl+Alt+K"),
+            ("vcs.toggleAmend", "Alt+M"),
+            ("vcs.showMessageHistory", "Ctrl+M"),
+            ("vcs.rollback", "Ctrl+Alt+Z"),
+            ("vcs.addToVcs", "Ctrl+Alt+A"),
+            ("vcs.showDiff", "Ctrl+D"),
+            ("vcs.newBranch", "Ctrl+Alt+N"),
+            ("vcs.operations", "Alt+`"),
+            ("vcs.changelist.move", "Alt+Shift+M"),
+            ("vcs.changelist.edit", "F2"),
+            ("vcs.log.copyRevision", "Ctrl+Alt+Shift+C"),
+            ("file.save", "Ctrl+S"),
+            ("file.settings", "Ctrl+Alt+S"),
+            ("file.projectStructure", "Ctrl+Alt+Shift+S"),
+            ("file.newScratchFile", "Ctrl+Alt+Shift+Insert"),
+            ("file.reloadFromDisk", "Ctrl+Alt+Y"),
+            ("editor.closeTab", "Ctrl+F4"),
+            ("editor.nextTab", "Alt+Right"),
+            ("editor.nextSplitter", "Alt+Tab"),
+            ("editor.prevSplitter", "Alt+Shift+Tab"),
+            ("editor.copyReference", "Ctrl+Alt+Shift+C"),
+            ("editor.toggleColumnSelection", "Alt+Shift+Insert"),
+            ("window.next", "Ctrl+Alt+]"),
+            ("window.previous", "Ctrl+Alt+["),
+            ("window.nextTab", "Ctrl+Alt+PageDown"),
+            ("window.previousTab", "Ctrl+Alt+PageUp"),
+            ("toolwindow.project", "Alt+1"),
+            ("toolwindow.git", "Alt+9"),
+            ("toolwindow.commit", "Alt+0"),
+            ("toolwindow.structure", "Alt+7"),
+            ("toolwindow.terminal", "Alt+F12"),
+            ("toolwindow.hideAll", "Ctrl+Shift+F12"),
+            ("toolwindow.maximize", "Ctrl+Shift+'"),
+            ("toolwindow.jumpToLast", "F12"),
+            ("toolwindow.hideActive", "Shift+Escape"),
+            ("layout.restoreDefault", "Shift+F12"),
+            ("navigate.back", "Ctrl+Alt+Left"),
+            ("navigate.forward", "Ctrl+Alt+Right"),
+            ("navigate.gotoLine", "Ctrl+G"),
+            ("navigate.lastEditLocation", "Ctrl+Shift+Backspace"),
+            ("navigate.showFilePath", "Ctrl+Alt+F12"),
+            ("navigate.selectIn", "Alt+F1"),
+            ("navigate.toggleBookmark", "F11"),
+            ("navigate.showBookmarks", "Shift+F11"),
+            ("navigate.findAction", "Ctrl+Shift+A"),
+            ("navigate.gotoTest", "Ctrl+Shift+T"),
+            ("navigate.recentFiles", "Ctrl+E"),
+            ("navigate.recentLocations", "Ctrl+Shift+E"),
+            ("find.inFile", "Ctrl+F"),
+            ("find.replaceInFile", "Ctrl+R"),
+            ("find.inPath", "Ctrl+Shift+F"),
+            ("find.replaceInPath", "Ctrl+Shift+R"),
+            ("code.pasteFromHistory", "Ctrl+Shift+V"),
+            ("code.pasteAsPlainText", "Ctrl+Alt+Shift+V"),
+            ("code.quickDefinition", "Ctrl+Shift+I"),
+            ("code.shrinkSelection", "Ctrl+Shift+W"),
+            ("code.extendSelection", "Ctrl+W"),
+            ("code.reformat", "Ctrl+Alt+L"),
+            ("code.optimizeImports", "Ctrl+Alt+O"),
+            ("code.joinLines", "Ctrl+Shift+J"),
+            ("code.toggleCase", "Ctrl+Shift+U"),
+            ("code.moveLineUp", "Alt+Shift+Up"),
+            ("localHistory.recentChanges", "Alt+Shift+C"),
+            ("view.quickSwitchScheme", "Ctrl+`"),
+            ("github.createPullRequest", "Alt+Insert"),
+            ("project.newFile", "Alt+Insert"),
+            ("project.rename", "Shift+F6"),
+            ("project.move", "F6"),
+            ("project.copyAbsolutePath", "Ctrl+Shift+C"),
+            ("runAnything.show", "Ctrl Ctrl"),
+            ("navigate.searchEverywhere", "Shift Shift"),
+        ];
+        for (id, chord) in pairs {
+            assert_eq!(crate::model::keymap_shortcut(id), Some(*chord), "chord text {id}");
+            // The id must be a known ledger row (spec or keymap family).
+            let known = crate::menutable::KEYMAP_G17.iter().any(|(k, c)| k == id && c == chord);
+            assert!(known, "{id}={chord} is not a g17 row");
+        }
+        // Dispatch smoke for a representative wired sample (state assertions only where cheap).
+        let (_t, mut app, _repo) = w12_repo("chords");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "toolwindow.jumpToLast", &mut cap); // empty last_active -> reports
+        assert!(
+            app.status_info.as_ref().is_some_and(|(t, _)| t.contains("Jump to Last")) || app.toast.is_some(),
+            "{:?}",
+            app.status_info
+        );
+    }
+
+    #[test]
+    fn w12_merge_picker_rows_filter_by_query() {
+        let (_t, mut app, _repo) = w12_repo("filter");
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "vcs.rebase", &mut cap);
+        let (_t, is_rebase) = app.merge_picker.clone().unwrap();
+        assert!(is_rebase, "the rebase mode rides the same card");
+        app.merge_query = TextEdit::new("TOP");
+        let rows: Vec<(String, bool)> = app
+            .branches
+            .iter()
+            .filter(|b| !b.current)
+            .map(|b| (b.name.clone(), b.remote))
+            .filter(|(n, _)| n.to_lowercase().contains(&app.merge_query.text.to_lowercase()))
+            .collect();
+        assert_eq!(rows, vec![("topic".to_string(), false)]);
     }
 }

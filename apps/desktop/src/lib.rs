@@ -32,6 +32,7 @@ pub mod log;
 pub mod loggraph;
 pub mod logview;
 pub mod menu;
+pub mod menutable;
 pub mod model;
 pub mod notifview;
 pub mod notify;

@@ -819,6 +819,56 @@ pub enum Outcome {
     /// View › Appearance › Compact Mode (g02-0): flips the 40→32px chrome (setting key
     /// appearance.compactMode).
     ToggleCompact,
+    // ---- W12 (G16/G17): ids wired from toast-parity to real dispatch ----
+    /// `vcs.merge` / `vcs.rebase`: the branch picker card (logview reuses the same engine ops).
+    VcsMerge,
+    VcsRebase,
+    /// `vcs.newTag`: the W7 tag dialog against HEAD (vcs_create_tag runs for real).
+    VcsNewTag,
+    /// `vcs.branches`: opens the branch popup (the checkout surface).
+    VcsBranches,
+    /// `welcome.recentProjects`: File › Open Recent › Manage Projects… → the Welcome page.
+    WelcomeProjects,
+    /// `file.reloadFromDisk` / `file.reloadAllFromDisk`: Documents sync + tree/listing reload.
+    ReloadFromDisk,
+    /// `file.openFile`: the single-file picker, the picked file opens in the editor
+    /// (windows.ts:389 openFiles(pickFiles(...)) — LightEdit is the reference's other half, D-55).
+    OpenFile,
+    /// `file.toggleReadOnly`: flips the writable attribute of the active document (statusw card).
+    ToggleReadOnly,
+    /// `editor.copyPath` / `editor.copyReference` / `editor.copyPathReference`: clipboard copy
+    /// of the active document path (or `path:line` for the reference form).
+    CopyPathRef,
+    /// `editor.nextSplitter` / `editor.prevSplitter`: cycle the active editor pane.
+    SplitterFocus,
+    /// `navigate.lastEditLocation`: jump to the newest recorded edit place.
+    LastEditLocation,
+    /// `help.showLog`: reveal the app log directory (the gear row's engine, now an action).
+    ShowLog,
+    /// `app.about`: the About panel (version line; the gear row's engine).
+    AppAbout,
+    /// `workbench.stopBackgroundProcesses`: the tasks popup / cancel lane.
+    StopTasks,
+    /// `layout.restoreDefault`: reset the tool-window layout to the default (g02-63).
+    LayoutRestore,
+    /// `toolwindow.jumpToLast` / `toolwindow.hideActive` / `toolwindow.maximize` /
+    /// `toolwindow.focusEditor`: the active-window chrome ops on the W2 store.
+    ToolWindowJumpLast,
+    ToolWindowHideActive,
+    ToolWindowMaximize,
+    ToolWindowFocusEditor,
+    /// `navigate.toggleBookmark` / `navigate.showBookmarks`: the shell's flat bookmark list
+    /// (reference keeps gutter marks — D-48).
+    ToggleBookmark,
+    ShowBookmarks,
+    /// `vcs.annotate`: the blame card for the tree selection / active document (menu.rs
+    /// blame_path lane).
+    VcsAnnotate,
+    /// `toolwindow.resize{Left,Right,Up,Down}`: stretch the anchor (store size step).
+    ToolWindowResize(&'static str),
+    /// A declared gap with a named owner slice (menutable::classify -> Blocked): the row is
+    /// present + enabled like the reference, the toast states who owns the screen.
+    Blocked(&'static str),
     /// Registered-but-unimplemented ids and everything the reference leaves unregistered.
     NotImplemented,
 }
@@ -862,12 +912,80 @@ pub fn route(id: &str) -> Outcome {
         "toolwindow.commit" => Outcome::ToggleToolWindow("commit"),
         "toolwindow.git" => Outcome::ToggleToolWindow("git"),
         "toolwindow.notifications" | "view.notifications" => Outcome::ToggleToolWindow("notifications"),
+        // ---- W12 (G16): ids whose backing exists since W3–W11 — wired instead of toasting ----
+        "vcs.merge" => Outcome::VcsMerge,
+        "vcs.rebase" => Outcome::VcsRebase,
+        "vcs.newTag" => Outcome::VcsNewTag,
+        "vcs.branches" => Outcome::VcsBranches,
+        "welcome.recentProjects" => Outcome::WelcomeProjects,
+        "file.reloadFromDisk" | "file.reloadAllFromDisk" => Outcome::ReloadFromDisk,
+        "file.openFile" => Outcome::OpenFile,
+        "file.toggleReadOnly" => Outcome::ToggleReadOnly,
+        "editor.copyPath" | "editor.copyReference" | "editor.copyPathReference" => Outcome::CopyPathRef,
+        "editor.nextSplitter" | "editor.prevSplitter" => Outcome::SplitterFocus,
+        "navigate.lastEditLocation" => Outcome::LastEditLocation,
+        "help.showLog" => Outcome::ShowLog,
+        "app.about" => Outcome::AppAbout,
+        "workbench.stopBackgroundProcesses" => Outcome::StopTasks,
+        "layout.restoreDefault" => Outcome::LayoutRestore,
+        "toolwindow.resizeLeft" => Outcome::ToolWindowResize("left"),
+        "toolwindow.resizeRight" => Outcome::ToolWindowResize("right"),
+        "toolwindow.resizeUp" => Outcome::ToolWindowResize("top"),
+        "toolwindow.resizeDown" => Outcome::ToolWindowResize("bottom"),
+        "toolwindow.jumpToLast" => Outcome::ToolWindowJumpLast,
+        "toolwindow.hideActive" | "toolwindow.closeContent" => Outcome::ToolWindowHideActive,
+        "toolwindow.maximize" => Outcome::ToolWindowMaximize,
+        "toolwindow.focusEditor" => Outcome::ToolWindowFocusEditor,
+        "navigate.toggleBookmark" => Outcome::ToggleBookmark,
+        "navigate.showBookmarks" => Outcome::ShowBookmarks,
+        // W12: the Edit-menu clipboard family. The reference registers these ids (appActions.ts:
+        // 99-104, hidden actions) and runs them through document.execCommand on the focused web
+        // field; a rune-native shell has no execCommand lane yet — declared Blocked (W15), the
+        // rows render present + enabled exactly like the reference.
+        "edit.undo" | "edit.redo" | "edit.cut" | "edit.copy" | "edit.paste" | "edit.selectAll" => {
+            Outcome::Blocked("W15 clipboard/undo bridge (the reference runs document.execCommand)")
+        }
+        // vcs.annotate (actions.tsx:454): the shell's blame lane exists (menu.rs blame_path used
+        // by the tree menu); the menu row runs the same lane for the selection / active file.
+        "vcs.annotate" => Outcome::VcsAnnotate,
+        // ---- W12 (G16): declared gaps — the reference REGISTERS these ids (its row is live),
+        // this shell has no subsystem yet; the row stays present + enabled and the toast names
+        // the owner slice (menutable::Class::Blocked is the ledger source; ids that already have
+        // a Settings/Stub/WindowNew arm above keep that behaviour and are NOT repeated here).
+        "file.projectStructure" | "file.newProjectsSettings" => Outcome::Blocked("W13 owns the Settings screens"),
+        "file.exportSettings" | "file.importSettings" | "file.invalidateCaches" | "file.togglePowerSave"
+        | "file.openInNewWindow" | "help.keymapReference" => Outcome::Blocked("W15 owns this screen"),
+        "file.newProject" => Outcome::Blocked("W13 new-project flow"),
+        "vcs.operations" | "view.quickSwitchScheme" | "localHistory.recentChanges" | "vcs.showHistoryForSelection" => {
+            Outcome::Blocked("W14 owns this surface")
+        }
+        "find.inPath" | "find.replaceInPath" => Outcome::NotImplemented,
+        "navigate.selectIn" => Outcome::Blocked("W14 Select In targets"),
+        "view.zoomIn" | "view.zoomOut" | "view.resetZoom" => Outcome::Blocked("W14 IDE zoom"),
+        "editor.increaseFontSize" | "editor.decreaseFontSize" | "editor.resetFontSize" => {
+            Outcome::Blocked("W14 editor font zoom")
+        }
+        "code.pasteFromHistory" => Outcome::Blocked("W14 paste-history popup"),
+        "vcs.shelve" | "vcs.showShelf" | "vcs.createPatch" | "vcs.applyPatch" | "vcs.applyPatchFromClipboard" |
+        "vcs.manageRemotes" => Outcome::Blocked("W14 shelf/patch/remotes screens"),
+        "vcs.clone" => Outcome::Blocked("W13 clone screen (the Welcome page has its own card)"),
+        "layout.save" | "layout.rename" | "layout.delete" => Outcome::Blocked("W14 layout manager screens"),
+        "window.mergeAllWindows" | "window.detachTab" | "window.next" | "window.previous" | "window.nextTab" |
+        "window.previousTab" => Outcome::Blocked("W15 multi-window host"),
+        "workspace.create" | "workspace.open" | "workspace.manage" => Outcome::Blocked("W15 workspace screens"),
+        "app.installCli" | "app.uninstallCli" => Outcome::Blocked("W15 CLI installer (PATH is a host op)"),
+        "file.renameProject" => Outcome::Blocked("W15 rename-project flow (fs_rename of the root)"),
+        "editor.moveToOppositeGroup" | "editor.openInOppositeGroup" | "editor.changeSplitOrientation" => {
+            Outcome::Blocked("W14 editor split groups")
+        }
+        "diff.compareWithClipboard" => Outcome::Blocked("W14 clipboard comparison"),
+        "vcs.resetHead" => Outcome::Blocked("W14 reset dialog (engine vcs_reset exists)"),
         // Ids the reference lists but never registers in this branch (g03-18/20/24/25, g16): the
         // honest visible answer is a stub line naming the reference behaviour.
         "runAnything.show" => Outcome::Stub("Run Anything is not registered by the reference either (g03-18)"),
         "plugins.settings" => Outcome::Stub("Plugins settings is not registered by the reference (g03-20)"),
-        "navigate.searchEverywhere" => Outcome::Stub("Search Everywhere arrives with the W4 editor slices"),
-        "navigate.findAction" => Outcome::Stub("Find Action arrives with the W4 editor slices"),
+        "navigate.searchEverywhere" => Outcome::Stub("Search Everywhere arrives with W15 (no subsystem registered)"),
+        "navigate.findAction" => Outcome::Stub("Find Action palette arrives with W15 (no subsystem registered)"),
         "editor.toggleZen" => Outcome::Stub("Distraction Free Mode arrives with W14"),
         "window.toggleFullScreen" => Outcome::Stub("Full screen is a host-window op outside this slice"),
         "toolbar.customize" => Outcome::Stub("The Customize Main Toolbar dialog arrives with W15"),
@@ -940,6 +1058,9 @@ const MENU_LABELS: &[(&str, &str)] = &[
     ("app.about", "About GitRune"),
     ("app.installCli", "Install 'gitrune' Command"),
     ("app.uninstallCli", "Uninstall 'gitrune' Command"),
+    // g16 label_drift: the locale catalog owns the Quit label (ICU select; windows arm =
+    // "Exit" — the File-menu default already matches, but the key exists in en.json).
+    ("app.quit", "{os, select, macos {Quit GitRune} other {Exit}}"),
     ("file.newProject", "New Project…"),
     ("file.new", "New…"),
     ("file.newScratchFile", "New Scratch File…"),

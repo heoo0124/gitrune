@@ -2547,6 +2547,26 @@ fn goto_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
 }
 
 /// The Tag dialog (vcs_create_tag on the selected commit).
+/// The Create button's lane, lifted so the menu dispatch (`vcs.newTag` via Git > New Tag…) and
+/// the card share one code path (operations.tsx:426-427: runOp `Create tag {name}`; success
+/// `Created tag {name} on {short}`).
+pub fn create_tag(a: &mut App) {
+    let name = a.log_panel.tag_edit.text.trim().to_string();
+    let commit = a.log_panel.tag_commit.clone();
+    a.log_panel.tag_open = false;
+    if name.is_empty() {
+        return;
+    }
+    if let Some(commit) = commit {
+        let on_short = commit.chars().take(8).collect::<String>();
+        app::spawn_git_notice(a, &format!("Create tag {name}"), move |e, _on| {
+            e.vcs_create_tag(&name, &commit, None)?;
+            Ok(notify::JobNotice::info(notify::created_tag(&name, Some(&on_short))))
+        });
+        a.log_panel.rev += 1;
+    }
+}
+
 fn tag_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
     let t = theme::tokens();
     let card = col()
@@ -2606,23 +2626,7 @@ fn tag_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                         .child(
                             Button::new("Create")
                                 .variant(ButtonVariant::Submit)
-                                .on_press(|a: &mut App, _tx: &mut rune::Tx| {
-                                    let name = a.log_panel.tag_edit.text.trim().to_string();
-                                    let commit = a.log_panel.tag_commit.clone();
-                                    a.log_panel.tag_open = false;
-                                    if !name.is_empty() {
-                                        if let Some(commit) = commit {
-                                            // operations.tsx:426-427: runOp `Create tag {name}`; success
-                                            // `Created tag {name} on {short}`.
-                                            let on_short = commit.chars().take(8).collect::<String>();
-                                            app::spawn_git_notice(a, &format!("Create tag {name}"), move |e, _on| {
-                                                e.vcs_create_tag(&name, &commit, None)?;
-                                                Ok(notify::JobNotice::info(notify::created_tag(&name, Some(&on_short))))
-                                            });
-                                            a.log_panel.rev += 1;
-                                        }
-                                    }
-                                })
+                                .on_press(|a: &mut App, _tx: &mut rune::Tx| create_tag(a))
                                 .build(k)
                                 .key("log-tag-create"),
                         ),
