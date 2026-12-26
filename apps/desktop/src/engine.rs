@@ -617,6 +617,47 @@ impl Engine {
         self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.stashes().map_err(err)
     }
 
+    // ---- W9 (G11): the stash write commands (src-tauri/src/commands/vcs.rs:399-433) ----
+    // ide-host wraps these in `with_repo_recorded` local-history records ("Git stash" /
+    // "Git unstash", ops/vcs/commands.rs:703,722); this shell has no local-history store —
+    // NOTE in coverage; the Git CONSOLE lines come from the ops.ts runner at the shell's
+    // spawn choke point (stash.rs `run_op`).
+
+    /// Mirrors `vcs_stash_push` (vcs.rs:399-408): `git stash push -q [--include-untracked]
+    /// [--keep-index] [-m <msg>]` (write.rs:1009-1021). Empty message ⇒ None so git
+    /// generates the `WIP on <branch>` subject.
+    pub fn vcs_stash_push(&self, message: &str, include_untracked: bool, keep_index: bool) -> EngineResult<()> {
+        self.repo
+            .as_ref()
+            .ok_or_else(|| "no project open".to_string())?
+            .stash_push(if message.is_empty() { None } else { Some(message) }, include_untracked, keep_index)
+            .map_err(err)
+    }
+
+    /// Mirrors `vcs_stash_apply` (vcs.rs:412-422): branch=Some routes `git stash branch`
+    /// (create + checkout at the stash base, apply with index, drop — write.rs:1033-1042);
+    /// None routes `git stash pop|apply -q [--index] stash@{i}` (write.rs:1023-1031).
+    pub fn vcs_stash_apply(
+        &self,
+        index: u32,
+        pop: bool,
+        reinstate_index: bool,
+        branch: Option<&str>,
+    ) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        match branch {
+            Some(name) => repo.stash_branch(index, name),
+            None => repo.stash_apply(index, pop, reinstate_index),
+        }
+        .map_err(err)
+    }
+
+    /// Mirrors `vcs_stash_drop` (vcs.rs:426-433): `git stash drop -q stash@{i}` without
+    /// applying (write.rs:1045-1047).
+    pub fn vcs_stash_drop(&self, index: u32) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.stash_drop(index).map_err(err)
+    }
+
     /// Mirrors `vcs_log` (vcs.rs:82): one page of the log for a full `LogQuery` (the reference's
     /// `vcsLog(root, query)` — logStore.ts:890-929 assembles the same field set). Blocking: the
     /// shell runs it on a background job thread. `vcs_head_message` below is the narrow

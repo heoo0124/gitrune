@@ -33,6 +33,7 @@ pub mod menu;
 pub mod model;
 pub mod notifview;
 pub mod notify;
+pub mod stash;
 pub mod statusw;
 pub mod theme;
 pub mod tree;

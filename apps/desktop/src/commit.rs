@@ -732,9 +732,18 @@ pub fn run_commit(s: &mut App, push: bool) {
     // draft would store the trailing newline in HEAD and skew the amend swap proof.
     let label_msg = s.commit_panel.message.text.trim().to_string();
     let title = ch::commit_success_title(included, options.amend, &label_msg);
+    // W9 (g12 [field]): runOp's cmd line for the commit runner is the raw TITLE
+    // ("Commit" / "Amend commit" — ops.ts:76 with changeOps.tsx:75's title argument),
+    // logged at spawn; the streamed/out lines are absent for this non-streaming call.
+    crate::stash::log_console(
+        &s.console_log,
+        crate::stash::Kind::Cmd,
+        if options.amend { "Amend commit" } else { "Commit" },
+    );
     let dir = s.engine.config_dir().to_path_buf();
     let root = s.root_path.clone();
     let inbox = Arc::clone(&s.commit_inbox);
+    let console = Arc::clone(&s.console_log);
     s.git_pending.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let pending = Arc::clone(&s.git_pending);
     std::thread::spawn(move || {
@@ -743,6 +752,10 @@ pub fn run_commit(s: &mut App, push: bool) {
             .open_project(PathBuf::from(&root).as_path())
             .and_then(|()| engine.vcs_commit(&label_msg, &options))
             .map(|_id| ());
+        // ops.ts:88: a failed commit logs its err line with the outcome.
+        if let Err(e) = &result {
+            crate::stash::log_console(&console, crate::stash::Kind::Err, e);
+        }
         // The success title travels with the outcome (the balloon format, ops.ts:80-84).
         if let Ok(mut g) = inbox.lock() {
             *g = Some((title, result));
@@ -890,6 +903,8 @@ pub fn commit_poll(s: &mut App) -> bool {
             s.commit_panel.kept_message = (!empties).then_some(kept);
             save_state(s);
             // runOp success: group vcs, level INFO, the exact template (changeOps.tsx:84-104).
+            // W9 (g12 [model]): ops.ts:82 also logs the SAME text as an info console line.
+            crate::stash::log_console(&s.console_log, crate::stash::Kind::Info, &title);
             crate::app::push_notification(s, crate::notify::Request::vcs(crate::notify::Level::Info, title.clone()));
             let push = std::mem::take(&mut s.commit_panel.push_after_commit);
             commit_refresh(s);
@@ -3152,6 +3167,23 @@ pub fn commit_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .child(tree_body(s, k, layer, Mode::Commit))
         .child(message_field(s, k, layer))
         .child(commit_buttons(s, k, layer));
+    // W9 (g11 [tab] row 38): the Commit window's content tabs — "stashes" swaps the tree
+    // column for the StashesPanel (CommitView.tsx:135-171 uncombined layout).
+    if s.commit_panel.tab == "stashes" {
+        let mut split = row().key("commit-split").grow(1.0).min_h(0.0).w_full();
+        split = split.child(
+            col().key("commit-stashes").grow(1.0).min_w(0.0).min_h(0.0).child(crate::stash::stash_body(s, k, layer)),
+        );
+        return split;
+    }
+    if s.commit_panel.tab == "shelf" {
+        return col().key("commit-split").grow(1.0).min_h(0.0).w_full().child(placeholder_pane(
+            s,
+            k,
+            "commit-shelf",
+            "Shelf arrives with W13",
+        ));
+    }
     let mut split = row().key("commit-split").grow(1.0).min_h(0.0).w_full();
     split = split.child(left);
     if s.commit_panel.commit_diff_preview {
@@ -3188,79 +3220,114 @@ fn preview_pane(s: &App, k: &Kit, key: &str, layer: &mut Vec<El>) -> El {
 }
 
 /// The Commit window's content tabs (CommitTabs 136-154): "Commit" (id "changes") plus the
-/// shelf/stash tabs (bodies arrive with W8 — rows render with labels, NOTE).
+/// shelf/stash tabs. W9: the Stash tab carries the live count badge (styles.count,
+/// CommitView.module.css:7-10 — `stashCount || undefined`, so 0 renders nothing; the Shelf
+/// tab only shows when shelfCount>0 or it is selected — gitTabs.ts:37, the shell has no
+/// shelf engine yet so an unselected empty Shelf tab is skipped like the reference).
 pub fn commit_tabs(s: &App, k: &Kit) -> El {
     let t = theme::tokens();
+    let stash_count = s.stash_panel.stashes.len();
     let mut bar =
         row().key("commit-tabs").role("tablist").label("Commit").h(30.0).shrink().gap(2.0).pl(8.0).items_center();
-    for (id, label) in [("changes", "Commit"), ("shelf", "Shelf"), ("stashes", "Stash")] {
+    let defs: [(&str, &str, Option<usize>); 3] =
+        [("changes", "Commit", None), ("shelf", "Shelf", None), ("stashes", "Stash", Some(stash_count))];
+    for (id, label, count) in defs {
+        if id == "shelf" && s.commit_panel.tab != "shelf" {
+            // Shelf tab hidden unless shelfCount>0 or it is the selected tab (gitTabs.ts:37).
+            continue;
+        }
         let active = s.commit_panel.tab == id;
-        bar = bar.child(
-            row()
-                .key(format!("commit-tab-{id}"))
-                .role("tab")
-                .label(label.to_string())
-                .a11y_selected(active)
-                .h(24.0)
-                .shrink()
-                .radius(4.0)
-                .pl(8.0)
-                .pr(8.0)
-                .center()
-                .child(
-                    text(label.to_string())
-                        .font(k.ty.small)
-                        .color(if active { t.fg_strong } else { t.fg_muted })
-                        .label(label.to_string()),
-                )
-                .hover(t.bg_toolbar_hover)
-                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
-                    a.commit_panel.tab = id;
-                    a.commit_panel.rev += 1;
-                }),
-        );
+        let mut tab = row()
+            .key(format!("commit-tab-{id}"))
+            .role("tab")
+            .label(label.to_string())
+            .a11y_selected(active)
+            .h(24.0)
+            .shrink()
+            .radius(4.0)
+            .pl(8.0)
+            .pr(8.0)
+            .gap(4.0)
+            .items_center()
+            .child(
+                text(label.to_string())
+                    .font(k.ty.small)
+                    .color(if active { t.fg_strong } else { t.fg_muted })
+                    .label(label.to_string()),
+            );
+        // [decoration] count badge: --fg-subtle, --fs-tiny, AFTER the label; omitted at 0.
+        if let Some(c) = count.filter(|x| *x > 0) {
+            let cs = c.to_string();
+            tab = tab.child(
+                text(cs.clone()).key(format!("commit-tab-{id}-count")).font(k.ty.small).color(t.fg_subtle).label(cs),
+            );
+        }
+        bar = bar.child(tab.hover(t.bg_toolbar_hover).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+            a.commit_panel.tab = id;
+            a.commit_panel.rev += 1;
+            if id == "stashes" {
+                crate::stash::load_stashes(a);
+            }
+        }));
     }
     bar
 }
 
 /// The Git window's content tab bar (gitTabs.ts:53-63 modal list): Local Changes | Shelf |
-/// Stash | Log | Console | Worktrees. The log/console/worktrees BODIES are W9/W13 (NOTE).
+/// Stash(count) | Log | Console | Worktrees. W9: the Stash + Console BODIES are real
+/// (`stash::stash_body` / `stash::console_body`); the count badge renders per g11
+/// [decoration] (`stashCount || undefined`). The shell has no per-log-tab closable rows yet
+/// (the reference appends them at runtime, gitTabs.ts:57-59 — NOTE W14).
 pub fn git_tabs(s: &App, k: &Kit) -> El {
     let t = theme::tokens();
+    let stash_count = s.stash_panel.stashes.len();
     let mut bar = row().key("git-tabs").role("tablist").label("Git").h(30.0).shrink().gap(2.0).pl(8.0).items_center();
-    for (id, label) in [
-        ("changes", "Local Changes"),
-        ("shelf", "Shelf"),
-        ("stashes", "Stash"),
-        ("log", "Log"),
-        ("console", "Console"),
-        ("worktrees", "Worktrees"),
-    ] {
+    let defs: [(&str, &str, Option<usize>); 6] = [
+        ("changes", "Local Changes", None),
+        ("shelf", "Shelf", None),
+        ("stashes", "Stash", Some(stash_count)),
+        ("log", "Log", None),
+        ("console", "Console", None),
+        ("worktrees", "Worktrees", None),
+    ];
+    for (id, label, count) in defs {
+        if id == "shelf" && s.commit_panel.git_tab != "shelf" {
+            continue; // gitTabs.ts:37 (no shelf engine yet; hidden unless selected).
+        }
         let active = s.commit_panel.git_tab == id;
-        bar = bar.child(
-            row()
-                .key(format!("git-tab-{id}"))
-                .role("tab")
-                .label(label.to_string())
-                .a11y_selected(active)
-                .h(24.0)
-                .shrink()
-                .radius(4.0)
-                .pl(8.0)
-                .pr(8.0)
-                .center()
-                .child(
-                    text(label.to_string())
-                        .font(k.ty.small)
-                        .color(if active { t.fg_strong } else { t.fg_muted })
-                        .label(label.to_string()),
-                )
-                .hover(t.bg_toolbar_hover)
-                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
-                    a.commit_panel.git_tab = id;
-                    a.commit_panel.rev += 1;
-                }),
-        );
+        let mut tab = row()
+            .key(format!("git-tab-{id}"))
+            .role("tab")
+            .label(label.to_string())
+            .a11y_selected(active)
+            .h(24.0)
+            .shrink()
+            .radius(4.0)
+            .pl(8.0)
+            .pr(8.0)
+            .gap(4.0)
+            .items_center()
+            .child(
+                text(label.to_string())
+                    .font(k.ty.small)
+                    .color(if active { t.fg_strong } else { t.fg_muted })
+                    .label(label.to_string()),
+            );
+        if let Some(c) = count.filter(|x| *x > 0) {
+            let cs = c.to_string();
+            tab = tab.child(
+                text(cs.clone()).key(format!("git-tab-{id}-count")).font(k.ty.small).color(t.fg_subtle).label(cs),
+            );
+        }
+        bar = bar.child(tab.hover(t.bg_toolbar_hover).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+            a.commit_panel.git_tab = id;
+            a.commit_panel.rev += 1;
+            // [state] entering the Stash tab refreshes the list (store.ts
+            // loadStashes / refreshNow, g11 row 46).
+            if id == "stashes" {
+                crate::stash::load_stashes(a);
+            }
+        }));
     }
     bar
 }
@@ -3272,10 +3339,11 @@ pub fn git_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let content = match tab {
         "changes" => local_changes_body(s, k, layer),
         "log" => crate::logview::log_body(s, k, layer),
-        "console" => placeholder_pane(s, k, "git-console", "Console arrives with W13"),
+        // W9 (G12/G11): the real Console + Stash bodies.
+        "console" => crate::stash::console_body(s, k, layer),
         "worktrees" => placeholder_pane(s, k, "git-worktrees", "Worktrees arrive with W13"),
-        "shelf" => placeholder_pane(s, k, "git-shelf", "Shelf arrives with W8"),
-        _ => placeholder_pane(s, k, "git-stashes", "Stash arrives with W8"),
+        "shelf" => placeholder_pane(s, k, "git-shelf", "Shelf arrives with W13"),
+        _ => crate::stash::stash_body(s, k, layer),
     };
     col().key("git-body").grow(1.0).min_h(0.0).w_full().child(git_tabs(s, k)).child(content)
 }

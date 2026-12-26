@@ -35,6 +35,11 @@ fn main() {
     if app::git_cancel_arg(rune::extra_args()) {
         app::cancel_git_task(&mut state);
     }
+    // W9 evidence hook: dispatch ONE action after the project opened (fetch/update/push +
+    // the stash family run through the same dispatch(s, id, tx) funnel the menus use).
+    if let Some(id) = app::evidence_action_arg(rune::extra_args()) {
+        state.pending_actions.push(id);
+    }
     // g01-1: default 1440×900, minimum 800×500, and on Windows the window is frameless with
     // the app drawing the 40px title bar (`decorations:false`, tauri.windows.conf.json:7-13).
     // `Titlebar::new(40.0).controls(false)` = Rune's custom Windows frame (resize edges, Aero
@@ -54,7 +59,16 @@ fn main() {
             // W8: the balloon countdown runs on the LOGICAL clock (rune AGENTS: timers are
             // events fed back through poll; `Tx::wake_at` arms on the same clock).
             s.clock_now = t;
-            let dirty = app::poll_all(s);
+            let mut dirty = app::poll_all(s);
+            // W9 evidence hook: drain `--evidence-action` ids through the SAME dispatch
+            // funnel the menu rows and chords run (main.rs owns the Tx here).
+            if !s.pending_actions.is_empty() && s.route == app::Route::Workbench {
+                let ids: Vec<String> = std::mem::take(&mut s.pending_actions);
+                for id in ids {
+                    app::dispatch(s, &id, tx);
+                    dirty = true;
+                }
+            }
             if let Some(due) = s.notice_next_due {
                 tx.wake_at(due);
             }
@@ -99,6 +113,23 @@ fn main() {
                     tx.focus_when_shown("commit-message", false);
                     s.commit_panel.focus_pending -= 1;
                     return true;
+                }
+            }
+            // W9: deferred STASH-DIALOG message focus (stashChanges opens with
+            // data-autofocus on the Message input, changeOps.tsx:365 — the kit field's
+            // focusable node needs the explicit retry, W5 lesson).
+            if s.stash_panel.focus_pending > 0 {
+                let owned = tx
+                    .focused()
+                    .is_some_and(|f| f == "stash-message" || f.ends_with("/stash-message") || f.ends_with("/input"));
+                if owned && s.stash_panel.stash_dialog.is_some() {
+                    s.stash_panel.focus_pending = 0;
+                } else if s.stash_panel.stash_dialog.is_some() {
+                    tx.focus_when_shown("stash-message", false);
+                    s.stash_panel.focus_pending -= 1;
+                    return true;
+                } else {
+                    s.stash_panel.focus_pending = 0;
                 }
             }
             // Native title only while a project is open (the welcome frame shows its own).

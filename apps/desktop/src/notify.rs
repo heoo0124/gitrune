@@ -728,6 +728,21 @@ pub fn remote_success_generic(done: &str) -> String {
     format!("{done} successful")
 }
 
+/// W9 (g12 [dynamic-label]): the console COMMAND line a remote op logs (ops.ts:185):
+/// ``git ${op.op}${detail ? ` (${detail})` : ""}`` — the RAW operation key (fetch/push/…),
+/// not the translated title.
+pub fn remote_command(op: &str, detail: Option<&str>) -> String {
+    match detail {
+        Some(d) if !d.is_empty() => format!("git {op} ({d})"),
+        _ => format!("git {op}"),
+    }
+}
+
+/// W9 (g12 [behavior]): a cancelled remote's info line (ops.ts:250): `${doneTitle} cancelled`.
+pub fn remote_cancelled(done: &str) -> String {
+    format!("{done} cancelled")
+}
+
 /// "All files are up-to-date" (ops.ts:321).
 pub const ALL_UP_TO_DATE: &str = "All files are up-to-date";
 

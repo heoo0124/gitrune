@@ -800,6 +800,13 @@ pub enum Outcome {
     VcsCheckout,
     /// `vcs.commit` — opens the Commit tool window (the commit form itself is W8).
     ShowCommitToolWindow,
+    /// W9 (G11): the stash dialogs' action ids (`vcs.stash` / `vcs.unstash` — the
+    /// reference registers both, unbound, actions.tsx:535-548).
+    VcsStash,
+    /// W9 (G11/G12): the stash toolbar/menu ops + the console's Clear All — panel-owned
+    /// ids consumed by the stash dispatch (the reference runs them through components
+    /// rather than registered actions; registered here so the ids are first-class).
+    VcsStashOp,
     /// W6: a diff action id (DiffNavigator surface, compare.tsx:153-218). Consumed against the
     /// focused viewer; the unfocused fallback is a no-op (reference `when: "diffEditorFocus"`).
     DiffNav,
@@ -840,9 +847,17 @@ pub fn route(id: &str) -> Outcome {
         // before this table is consulted; routing them here keeps `route` total (the panel
         // consumes them first, so these arms are the no-selection fallback = the reference's
         // "action disabled when the window is closed" behaviour).
-        "vcs.commitAndPush" | "vcs.toggleAmend" | "vcs.showMessageHistory" | "vcs.stage" | "vcs.unstage"
-        | "vcs.changelist.new" | "vcs.changelist.edit" | "vcs.changelist.delete" | "vcs.changelist.setActive"
-        | "vcs.changelist.move" | "vcs.changelist.commit" => Outcome::ShowCommitToolWindow,
+        "vcs.commitAndPush"
+        | "vcs.toggleAmend"
+        | "vcs.showMessageHistory"
+        | "vcs.stage"
+        | "vcs.unstage"
+        | "vcs.changelist.new"
+        | "vcs.changelist.edit"
+        | "vcs.changelist.delete"
+        | "vcs.changelist.setActive"
+        | "vcs.changelist.move"
+        | "vcs.changelist.commit" => Outcome::ShowCommitToolWindow,
         "toolwindow.project" => Outcome::ToggleToolWindow("project"),
         "toolwindow.commit" => Outcome::ToggleToolWindow("commit"),
         "toolwindow.git" => Outcome::ToggleToolWindow("git"),
@@ -861,8 +876,23 @@ pub fn route(id: &str) -> Outcome {
         // these FIRST while a diff instance is focused (the reference's `when: "diffEditorFocus"`);
         // this arm is the unfocused fallback = `focusedDiffNavigator()?` no-ops in the reference.
         // Registered (19:2x lead directive) so the ids are first-class, never ghost rows.
-        "diff.nextDifference" | "diff.prevDifference" | "diff.nextFile" | "diff.prevFile" | "diff.showSettings"
-        | "diff.jumpToSource" | "diff.applyLeftSide" | "diff.applyRightSide" => Outcome::DiffNav,
+        "diff.nextDifference"
+        | "diff.prevDifference"
+        | "diff.nextFile"
+        | "diff.prevFile"
+        | "diff.showSettings"
+        | "diff.jumpToSource"
+        | "diff.applyLeftSide"
+        | "diff.applyRightSide" => Outcome::DiffNav,
+        // W9 (G11/G12): the stash-family ids (the reference registers vcs.stash /
+        // vcs.unstash with NO keybinding — g11 [action] rows 33/34; the toolbar/menu rows
+        // and git-console Clear All run through the same dispatch). The stash panel and
+        // the console store consume them in app::dispatch before this table (like the
+        // W5/W7 screen-owned ids); this arm keeps the table total.
+        "vcs.stash" | "vcs.unstash" => Outcome::VcsStash,
+        "vcs.stash.apply" | "vcs.stash.pop" | "vcs.stash.drop" | "vcs.stash.refresh" | "git.console.clear" => {
+            Outcome::VcsStashOp
+        }
         _ => Outcome::NotImplemented,
     }
 }
@@ -886,6 +916,10 @@ pub const IMPLEMENTED: &[&str] = &[
     "toolwindow.project",
     "toolwindow.commit",
     "toolwindow.git",
+    // W9 (G11): the stash dialog actions are REAL now (Stash Changes… / Unstash Changes…
+    // open the W9 dialogs; the reference registers both ids, unbound — actions.tsx:535-548).
+    "vcs.stash",
+    "vcs.unstash",
     // The reference's notifications row is `view.notifications` (shellActions.ts:109); there is no
     // `toolwindow.notifications` keymap entry at all (g03-34: unbound).
     "view.notifications",

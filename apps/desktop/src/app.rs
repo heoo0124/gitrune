@@ -50,6 +50,7 @@ use crate::model::{
 };
 use crate::notifview;
 use crate::notify;
+use crate::stash;
 use crate::statusw;
 use crate::theme;
 use crate::tree;
@@ -461,6 +462,24 @@ pub struct App {
     /// set (harness-only, see `notice_fade_override`; the spec's 10 s / 5 min stay the
     /// default when unset — the fade MODEL (pause/resume/sticky/levels) is the live one).
     pub notice_fade_ms: Option<f64>,
+
+    // ---- W9: Git Console tab (G12) + Stash tab (G11) ----------------------
+    /// The console buffer (`useVcsConsole`, ops.ts:28-34): shared with the engine job
+    /// threads so a worker's streamed git lines land as they arrive (the reference's
+    /// Channel messages arrive on the UI thread between renders — same buffer).
+    pub console_log: stash::ConsoleShared,
+    /// Auto-follow (`stick.current`, GitLog.tsx:3002): true = the viewport tracks the
+    /// newest line; scrolling up detaches, back-to-bottom re-attaches.
+    pub console_follow: bool,
+    /// The Stash tab / panel state (store.ts `stashes`/`stashesLoaded` + the dialogs).
+    pub stash_panel: stash::Panel,
+    /// The Unstash dialog's own list load (changeOps.tsx:418-426) result slot.
+    pub stash_unstash_inbox: stash::UnstashInbox,
+    /// A stash list load is outstanding (the panel reloads once on its falling edge).
+    pub stash_pending: bool,
+    /// W9 evidence hook: action ids queued by `--evidence-action` (drained by the poll
+    /// once a project is open; harness-only, see `evidence_action_arg`).
+    pub pending_actions: Vec<String>,
 }
 
 /// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
@@ -691,6 +710,14 @@ impl App {
             enc_sub: None,
             notice_fade_ms: None,
             external_write: None,
+            // W9: the console buffer + the Stash panel (memory-only like the reference's
+            // zustand stores — no persistence: stash entries live in git itself).
+            console_log: stash::ConsoleShared::default(),
+            console_follow: true,
+            stash_panel: stash::Panel::new(),
+            stash_unstash_inbox: Arc::new(Mutex::new(None)),
+            stash_pending: false,
+            pending_actions: Vec::new(),
         }
     }
 }
@@ -2123,6 +2150,14 @@ pub fn open_project(s: &mut App, path: &Path) {
             s.commit_panel.author = keep.author;
             s.commit_panel.git_tab = keep.git_tab;
             s.commit_panel.tab = keep.tab;
+            // W9 (g12 [model]): the console buffer is per-project — logStore.ts:531 clears
+            // it when the window switches projects (ops.ts store is memory-only).
+            if let Ok(mut g) = s.console_log.lock() {
+                g.clear();
+            }
+            s.console_follow = true;
+            // The stash list is the new project's (store.ts:138 clears on root switch).
+            s.stash_panel = stash::Panel::new();
         }
         Err(e) => s.status_message = e,
     }
@@ -2375,14 +2410,22 @@ pub fn clone_poll(s: &mut App) -> bool {
 /// W2/W3: runs one blocking engine call off the UI thread; the outcome lands in `git_inbox` and
 /// [`git_poll`] adopts it (same pattern as the clone worker; `Engine::new` re-opens the repo in
 /// the worker because `ide_vcs::Repo` holds locks and is not shared).
+///
+/// W9 (g12 [model]): this is the shell's `runOp`/`runGitOperation` choke point — the label is
+/// logged as the console `cmd` line BEFORE the run and every streamed git line lands as an
+/// `out` line (ops.ts:76, 188-193, 414-417); a failure's `err` line logs with the outcome on
+/// the worker (ops.ts:88) and the success `info` line lands when the balloon is adopted
+/// (git_poll below, ops.ts:82 — one poll later, same order, NOTE).
 pub fn spawn_git(
     s: &mut App,
     label: &str,
     job: impl Fn(&Engine, &dyn Fn(String)) -> Result<(), String> + Send + 'static,
 ) {
     let label = label.to_string();
+    stash::log_console(&s.console_log, stash::Kind::Cmd, &label);
     let inbox = Arc::clone(&s.git_inbox);
     let progress = Arc::clone(&s.git_progress);
+    let console = Arc::clone(&s.console_log);
     let dir = s.engine.config_dir().to_path_buf();
     let root = s.root_path.clone();
     // Outstanding-job counter: tests/poll check IDLE through this (the inbox only fills
@@ -2396,10 +2439,13 @@ pub fn spawn_git(
         *g = format!("{label}…");
     }
     std::thread::spawn(move || {
+        let console2 = std::sync::Arc::clone(&console);
         let result: Result<(), String> = (|| {
             let mut engine = Engine::new(dir);
             engine.open_project(std::path::Path::new(&root))?;
             job(&engine, &move |line: String| {
+                // runRemote's stream arm (ops.ts:189): a progress line is an OUT line.
+                stash::log_console(&console2, stash::Kind::Out, &line);
                 let text = line.replace('\r', "\n");
                 if let Some(last) = text.lines().next_back().map(str::trim)
                     && !last.is_empty()
@@ -2409,6 +2455,10 @@ pub fn spawn_git(
                 }
             })
         })();
+        // ops.ts:88: the failed run's err line (same thread → ordered after its out lines).
+        if let Err(e) = &result {
+            stash::log_console(&console, stash::Kind::Err, e);
+        }
         if let Ok(mut g) = inbox.lock() {
             *g = Some((label, result));
         }
@@ -2432,9 +2482,12 @@ pub fn spawn_git_notice(
     job: impl Fn(&Engine, &dyn Fn(String)) -> Result<notify::JobNotice, String> + Send + 'static,
 ) {
     let label = label.to_string();
+    // W9 (g12 [model]): the runOp cmd line (ops.ts:76); streamed lines are OUT (:415).
+    stash::log_console(&s.console_log, stash::Kind::Cmd, &label);
     let inbox = Arc::clone(&s.notice_inbox);
     let dir = s.engine.config_dir().to_path_buf();
     let root = s.root_path.clone();
+    let console = Arc::clone(&s.console_log);
     s.git_pending.fetch_add(1, Ordering::SeqCst);
     s.commit_remote_busy = true;
     let pending = Arc::clone(&s.git_pending);
@@ -2442,11 +2495,54 @@ pub fn spawn_git_notice(
         *g = format!("{label}\u{2026}");
     }
     std::thread::spawn(move || {
+        let console2 = Arc::clone(&console);
         let result: Result<notify::JobNotice, String> = (|| {
             let mut engine = Engine::new(dir);
             engine.open_project(std::path::Path::new(&root))?;
-            job(&engine, &|_line: String| {})
+            job(&engine, &|line: String| {
+                stash::log_console(&console2, stash::Kind::Out, &line);
+            })
         })();
+        // ops.ts:88/432: the failure's err line; the success info line rides with the
+        // adopted notice in notice_poll (ops.ts:82/425, one poll later — NOTE).
+        if let Err(e) = &result {
+            stash::log_console(&console, stash::Kind::Err, e);
+        }
+        if let Ok(mut g) = inbox.lock() {
+            *g = Some((label, result));
+        }
+        pending.fetch_sub(1, Ordering::SeqCst);
+    });
+}
+
+/// W9: THE runOp runner for the stash family (ops.ts:74-103 verbatim shape): logs
+/// `cmd` + streams `out` + logs `err`, and its SUCCESS line is the adopted notice's own
+/// title logged as `info` at notice_poll. Same thread plumbing as spawn_git_notice.
+pub fn spawn_git_op(s: &mut App, title: &str, job: impl Fn(&Engine) -> Result<String, String> + Send + 'static) {
+    // The success text is known up front (the templates are pure), so the info line can
+    // stream in ORDER with the out/err lines instead of one poll later.
+    let label = title.to_string();
+    stash::log_console(&s.console_log, stash::Kind::Cmd, &label);
+    let console = Arc::clone(&s.console_log);
+    let dir = s.engine.config_dir().to_path_buf();
+    let root = s.root_path.clone();
+    let inbox = Arc::clone(&s.notice_inbox);
+    s.git_pending.fetch_add(1, Ordering::SeqCst);
+    s.commit_remote_busy = true;
+    let pending = Arc::clone(&s.git_pending);
+    std::thread::spawn(move || {
+        let result: Result<notify::JobNotice, String> = (|| {
+            let mut engine = Engine::new(dir);
+            engine.open_project(std::path::Path::new(&root))?;
+            let success = job(&engine)?;
+            // ops.ts:82: the success text logs as an info line the moment the run ends
+            // (before the balloon is adopted on the next poll — same order, real time).
+            stash::log_console(&console, stash::Kind::Info, &success);
+            Ok(notify::JobNotice::info(success))
+        })();
+        if let Err(e) = &result {
+            stash::log_console(&console, stash::Kind::Err, e);
+        }
         if let Ok(mut g) = inbox.lock() {
             *g = Some((label, result));
         }
@@ -2462,10 +2558,10 @@ pub fn notice_poll(s: &mut App) -> bool {
     if let Ok(mut g) = s.git_cancel.lock() {
         *g = None;
     }
-    let notice = match result {
-        Ok(n) => n,
+    let notice = match &result {
+        Ok(n) => n.clone(),
         // The runner's failure shape (ops.ts:91-97): "{title} failed" + the message body.
-        Err(e) => notify::JobNotice::error(notify::op_failed(&label), e),
+        Err(e) => notify::JobNotice::error(notify::op_failed(&label), e.clone()),
     };
     notify::job_notice(s, &notice);
     if s.engine.is_open() {
@@ -2499,6 +2595,9 @@ pub fn spawn_remote(
     s.commit_panel.pending_notice_key = Some(notify::KEY_REMOTE);
     // ops.ts:211-220: the update range's start (where the branch met what it updates from)
     // and the push's ahead-count are both captured BEFORE the operation runs.
+    // W9 (g12 [dynamic-label]): runRemote logs the COMMAND, not the title (ops.ts:185):
+    // `git fetch` / `git push (main → origin/main)`.
+    stash::log_console(&s.console_log, stash::Kind::Cmd, &notify::remote_command(&op, detail.as_deref()));
     let info = s.engine.vcs_branch_info().ok();
     let is_update = matches!(op.as_str(), "pull" | "pullFrom" | "resetToUpstream");
     s.commit_panel.remote_head_before =
@@ -2528,6 +2627,7 @@ pub fn spawn_remote(
     let progress_slot = Arc::clone(&s.git_progress);
     let dir = s.engine.config_dir().to_path_buf();
     let root = s.root_path.clone();
+    let console = Arc::clone(&s.console_log);
     s.git_pending.fetch_add(1, Ordering::SeqCst);
     s.commit_remote_busy = true;
     let pending = Arc::clone(&s.git_pending);
@@ -2535,10 +2635,13 @@ pub fn spawn_remote(
         *g = format!("{progress}\u{2026}");
     }
     std::thread::spawn(move || {
+        let console2 = Arc::clone(&console);
         let result: Result<(), String> = (|| {
             let mut engine = Engine::new(dir);
             engine.open_project(std::path::Path::new(&root))?;
             job(&engine, &token, &move |line: String| {
+                // ops.ts:188-189: every progress line is an OUT line in the console.
+                stash::log_console(&console2, stash::Kind::Out, &line);
                 let text = line.replace('\r', "\n");
                 if let Some(last) = text.lines().next_back().map(str::trim)
                     && !last.is_empty()
@@ -2549,6 +2652,16 @@ pub fn spawn_remote(
             })
         })();
         let result = result.map_err(|e| if token.is_cancelled() { format!("{e}\n(cancelled)") } else { e });
+        // ops.ts:250: a cancelled remote logs `{doneTitle} cancelled` as INFO; a failure
+        // logs the message as ERR (both on the worker, ordered after the out lines).
+        if let Err(e) = &result {
+            if token.is_cancelled() {
+                let done = notify::remote_titles(&op).1;
+                stash::log_console(&console, stash::Kind::Info, &notify::remote_cancelled(&done));
+            } else {
+                stash::log_console(&console, stash::Kind::Err, e);
+            }
+        }
         if let Ok(mut g) = inbox.lock() {
             *g = Some((op, result));
         }
@@ -2593,6 +2706,13 @@ pub fn git_poll(s: &mut App) -> bool {
     // W5: a finished job may carry an EXACT reference balloon text (runOp `success`,
     // ops.ts:80-84); Some("") means "no balloon" (Stage/Unstage log rows have none, g07).
     let notice = s.commit_panel.pending_notice.take();
+    // W9 (g12 [model]): ops.ts:82 — a runOp success ALSO logs its success text as an
+    // info line; the empty-string suppression case logs nothing.
+    if let Some(text) = notice.as_deref()
+        && !text.is_empty()
+    {
+        stash::log_console(&s.console_log, stash::Kind::Info, text);
+    }
     // W8: the remote/operation progress balloon carries its own key; the outcome must
     // REPLACE it (one notification per key, notificationStore.ts:151-154).
     let job_key = s.commit_panel.pending_notice_key.take();
@@ -2732,6 +2852,25 @@ pub fn poll_all(s: &mut App) -> bool {
             dirty = true;
         }
     }
+    // W9 (g11 [state]): a finished stash job reloads the list (loadStashes after every
+    // runOp — changeOps.tsx:323/404/505); the Unstash dialog adopts its own mount load.
+    if stash::unstash_poll(s) {
+        dirty = true;
+    }
+    if s.stash_pending && s.git_pending.load(Ordering::SeqCst) == 0 {
+        s.stash_pending = false;
+        stash::load_stashes(s);
+        dirty = true;
+    } else if (s.tw.is_visible("git") && s.commit_panel.git_tab == "stashes")
+        || (s.tw.is_visible("commit") && s.commit_panel.tab == "stashes")
+    {
+        if !s.stash_panel.loaded && s.git_pending.load(Ordering::SeqCst) == 0 {
+            stash::load_stashes(s);
+            dirty = true;
+        }
+    }
+    // W9: the Stash dialog's field focus retry rides main.rs's poll closure (Tx lives
+    // there — same lane as commit_panel.focus_pending); nothing to do on this arm.
     // G8-44: remoteBusy = an outstanding engine job (recomputed from the authoritative counter
     // so a finished thread clears it; the spawn arm sets it true immediately).
     let busy = s.git_pending.load(Ordering::SeqCst) > 0 || s.commit_panel.busy;
@@ -3020,6 +3159,15 @@ pub fn external_write_arg(args: &[String]) -> Option<(f64, String, String)> {
 
 pub fn git_cancel_arg(args: &[String]) -> bool {
     args.iter().any(|a| a == "--git-cancel")
+}
+
+/// W9 evidence hook: `--evidence-action <id>` runs ONE action through the real dispatch
+/// funnel (menu rows, chords and stripe buttons all end here — the hook skips only the
+/// chord lookup, whose table W2's menu dump proves). Harness-only; the reference has no
+/// equivalent (its e2e suite drives the same registry through Playwright).
+pub fn evidence_action_arg(args: &[String]) -> Option<String> {
+    let i = args.iter().position(|a| a == "--evidence-action")?;
+    args.get(i + 1).filter(|v| !v.is_empty()).cloned()
 }
 
 /// Fires the pending `--external-write-at` hook (harness-only emulation of the fs watcher,
@@ -3319,6 +3467,11 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
     if logview::is_log_action(id) && logview::log_dispatch(s, id, tx) {
         return;
     }
+    // W9 (G11/G12): the stash family + console clear resolve against the stash panel
+    // (the reference registers them as actions with no keybindings — g11 [action] 33/34).
+    if stash::is_stash_action(id) && stash::stash_dispatch(s, id, tx) {
+        return;
+    }
     // W3 (G4): the project-view ids run against the tree state first (executeAction reaches
     // every feature through one funnel, src/platform/actions.ts).
     if menu::tree_dispatch(s, id, tx) {
@@ -3391,6 +3544,14 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             actions::Outcome::VcsNewBranch => s.new_branch = Some(TextEdit::default()),
             actions::Outcome::VcsCheckoutRevision => notify(s, "Checkout Tag or Revision… arrives with the W9 log"),
             actions::Outcome::VcsCheckout => {}
+            // W9 (G11/G12): the stash ids are consumed by the stash dispatch above while a
+            // project is open; this arm mirrors the reference's `when: "vcsAvailable"` gate
+            // (actions.tsx:538) — with no repo the actions simply do not run.
+            actions::Outcome::VcsStash | actions::Outcome::VcsStashOp => {
+                if s.engine.is_git() {
+                    stash::stash_dispatch(s, id, tx);
+                }
+            }
             actions::Outcome::ShowCommitToolWindow => {
                 // vcs.commit opens the Commit tool window (non-modal commit, the reference default).
                 s.tw.show("commit");
@@ -8601,6 +8762,17 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
         .fill(theme::tokens().bg_frame)
         .child(title_bar_project(s, k, cx, layer, title))
         .child(frame_islands(s, k, layer));
+    // W9 dialogs over the workbench (Stash Changes… / Unstash Changes… / Drop Stash
+    // confirm — changeOps.tsx:332/416/492; the same card pattern as the W5 set).
+    if let Some(card) = stash::stash_dialog_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = stash::unstash_dialog_card(s, k) {
+        col_el = col_el.child(card);
+    }
+    if let Some(card) = stash::drop_confirm_card(s, k) {
+        col_el = col_el.child(card);
+    }
     // W8 (G19): the legacy single pill is gone — the reference's balloon stack renders in the
     // bottom-right overlay layer instead (Notifications.tsx:104-120), hidden while the
     // Notifications tool window is visible (:112).
