@@ -84,3 +84,11 @@
 ## 9. 用户最高指令（2026-12-24 18:46，覆盖一切默认）
 - **V5 的 Rune 壳必须"最大还原" Tauri 版的壳与界面操作**：布局、面板结构、工具条按钮、原生菜单、快捷键、文案、配色全部以 Tauri 版为准。**规格来源不止截图/AX——`main` 分支上就有参照产品的完整前端源码**：`src/workbench/`（布局与贡献点）、`src/ui/`（设计原语）、`src/features/vcs/` + `src/features/github/`（Git/GitHub UI）、`src/styles/tokens.css`（配色与度量唯一权威）、`src/platform/locales/text/{en,zh}.json`（文案表，逐条对齐）、`src/platform/keymaps/`（默认键位）。写任何一屏 UI 前先读对应源码，把字段集/动作 id/快捷键原样搬进 rune 实现；差距清单的"参照见"列直接引源码 + 实机双证。
 - 这条同时收紧 §1-7：以后所有"近似/占位"必须注明 Tauri 源码位置与差距，能被源码验证的不许靠记忆。
+## 10. 远程访问与本机网络（2026-12-26 实测记录）
+
+- 本机出网强依赖 127.0.0.1:7890 本地代理（系统 ProxyEnable=1；裸连 controlplane.tailscale.com / mcp-gw.dingtalk.com 均不通）。代理客户端没跑 → dws 事件订阅连挂 10 次自停 = IM 入站挂（00:53 事故，22:19 恢复实证）；群消息"没回"先查 7890。
+- 代理开启会劫持 dws/tailscale 的系统代理流量：已在 注册表 ProxyOverride + 用户 NO_PROXY 加 tailnet bypass（100.64.0.0/10、fd7a:115c:a1e0::/48、*.ts.net；原值已记录）。
+- Windows netcheck 两次（12-25 23:36 / 12-26 23:08）一致：UDP ✓、MappingVariesByDestIP=false（易 NAT）、PortMapping 空（UPnP 未得）、IPv6 无、最近 DERP lax/sfo ≈176ms。
+- TailRemote 2.4.0（装于 C:\Program Files\TailRemote，2.5.0 可 `tailremote update`）：host Ready；Mac peer 中继从 syd(506ms) 漂到 hkg(464ms)（重连后改善）；direct connection not established（tailscale ping 六发全 relay）。P2P 待 Mac 侧：代理别用 TUN（劫持 WG UDP）/家里光猫 UDP 41641→Mac 转 Full Cone；短期方案 = Data Saver + hkg 或换 EasyTier(TCP 中继)/同内网 Direct 模式。peer-relay-servers=[]，1.106.6 无接入口。
+- 16:04–16:16 曾发生 72 项 MSI 卸载（VS BuildTools+SDK 被清）导致 W6 全停，19:04 重装恢复（link.exe 回 C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\，SDK 10.0.22621）——来源未查明（疑清理软件/升级动作），再发生先查这个清单。
+- 另：github push 需设备码授权（Fine-grained PAT 是最省事路线，用户暂缓）；GitHub.UI 挂起进程要一并清。
