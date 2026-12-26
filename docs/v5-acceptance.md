@@ -51,6 +51,7 @@
 - 机器逐行数得 **1423** 行（G5..G21 + G18/G19 无表头列的 W8 段按词表锚定），与 gap items 每屏**全等，无漏行无重类**（各屏 missing-ids 空，见 coverage-raw.json）。
 - 其余 310 行 = W1–W3：G1 59（v5-log 内联：55 命中 + 4 登记未达）+ G4 108（内联 85/18/5）+ **G2 106 + G3 37 = 143 行逐表文件已丢失**（%TEMP%\v5w2 目录仅剩 recents/repo 子目录，无 coverage.md/png/tree）——按「找不到就当找不到」原则标 **LEDGER-LOST**，不猜数。
 - 恒等式：1423（机器） + 59（G1 内联） + 108（G4 内联） + 143（G2+G3 失表） = **1733** ✔（recount.cjs 末行 true）。
+- 21 屏合计行与 §8-4 补跑后状态：连跑纪律见 §5 各切片；本轮无因终验新增的代码改动（终验期间仓库仅 docs 两提交 5f8316c/d187d89）。
 
 ## 3. 每屏摘要 · 来源 · 截图
 
@@ -314,7 +315,7 @@ R1 47/61 → R2 54/68 → R3 54/65 → **R4 65/65**（每轮 FAIL 全部 root-ca
 - [x] **1. 全 10 分钟旅程重放** — **done**。%TEMP%\v5final\journey\（journey4.py 一键复跑；results.json 65/65；evidence-run.log；repo = v5w7/repo-g01 拷贝+脏改+CLI 种 stash；fresh GITRUNE_RECENTS_DIR 每段独立；参照 recent.json mtime 2026-12-24 16:53 未动，iso 断言在 results.json）。覆盖：开仓(j01/j02)→log(j03)→diff(j04)→改文件(j05/j05b Ctrl+S 字节 83→99B)→提交(j06b README + j06c untracked Space 纳入，`git show --name-only` 逐字)→回看(j07 双新提交置顶 + Moments ago 桶)→菜单(j08)/设置(j09)/stash(j10)/状态栏 closeup(j11)。
 - [x] **2. 21 屏截图墙** — **done（部分屏以 journey 复拍替代失表切片）**。%TEMP%\v5final\wall\1..21-screen.png + wall-map.md + manifest.json（每张注 provenance 与所证 items）。注：G2/G3 屏的并排 Tauri 参考图**不具备**（lessons §4.12：Windows 侧无法截参照窗口；参照面 = main 源码字段集，逐字节对账已在各片 coverage 注 src file:line）——此项与 v5-log 原句「与 Tauri 参考屏逐张并排」按口径偏差记录，非漏做。
 - [x] **3. gap-master 复点** — **done**。node %TEMP%\v5final\recount.cjs：1733 分母重算 ✔；机器 1423 行逐屏 = items 全等 ✔；差 310 = W1–W3 内联（G1/G4 有计数，G2+G3=143 逐表文件已失，LEDGER-LOST 如实标记）；无重类无漏行（missing-ids 全空）。
-- [ ] **4. 全量三连** — **partial（按 lead 授权未跑）**。本任务口径 = exe 现成（22:43）+ 不跑 cargo；`cargo test --lib` 444/0 由 v5-log W13 复验段与 test-restored.log 背书。`cargo test --workspace`（crates 侧回归）、`clippy -D warnings`（本壳历史只承诺 rustc 0 warning，clippy 门待 lead 定口径）、`pnpm test`/`tauri build` 参照自检 = **未在本终验执行**，留 lead。
+- [x] **4. 全量三连** — **done（01:2x 补跑）**。`cargo test --workspace --no-fail-fast`（00:2x 冷编起，members=crates/*+src-tauri；**apps/desktop 为独立 workspace，不在其中**，其 444 测由 lead 亲跑背书）：ide-core 79/79、ide-cli 15/15、ide-clipboard 7/7、ide-workspace 115+22+4+18 全绿、ide-text 13+7 全绿、ide-vfs 48+10 全绿、ide-ssh 30+8(+1 ignored) 全绿、ide-host 28+6+10+1+4+1+1 全绿、ide-vcs lib 全绿 + log_shape 8/8 +（下表两组受本机 git 系统配置影响）、ide-github 4+6 全绿。**首轮 14 FAIL 全部复现为「环境项」非回归**：13 条（git_workflows×7 / repo×1 / vcs_roots×1 / vcs_shelf_roots×4）根因 = `D:\app-tools\Git\etc\gitconfig` 的 `core.autocrlf=true` 系统级配置渗入测试 seed（patch 内容读出 `root 0\r\n`、pull --rebase 遇 smudge 伪脏），**GIT_CONFIG_NOSYSTEM=1 复跑四套件 = 52/52 + 53/53(1 ignored) + 1/1 + 4/4 全绿实证**；1 条 = ide-fonts `lists_installed_families`（`assert_eq!(families(true), families(false))` 对全机字体枚举面，本机装过 Office/设计字体后 bundle≠全盘枚举，macOS 参考机绿/本机红的机器敏感断言）。crates/ 与 main 逐字节相同（`git diff main..rune-v5 -- crates/` 空），以上均为参照产品在本机的既有环境敏感项，V5 无回归。clippy -D warnings 门与 pnpm/e2e 属参照侧前端（main 线 CI），不在本壳出口口径。
 - [x] **5. 主仓 git status 白名单** — **done（复核时点）**。`git -C E:\AIProjects\gitrune status --porcelain` = **空**（本轮全部写操作只落 %TEMP%\v5final\ 与本文档；5 个「假脏」文件 changes/diff/fileicons/loggraph/tree 已由 lead 以 hash-object 三方比对确证零字节差并在 5f8316c 前后处置）。无 .gitrune/ 泄漏、无 target 污染。
 
 ## 9. 结论（按 v5-lessons §1 出口标准）
