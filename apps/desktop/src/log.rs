@@ -119,6 +119,10 @@ pub struct LogOptions {
     pub show_branches: bool,
     pub group_by_directory: bool,
     pub show_details: bool,
+    /// LogSettingsPage.tsx:14 showLineStats ("Show lines added and deleted").
+    pub show_line_stats: bool,
+    /// LogSettingsPage.tsx:21 showGitHubChecks ("GitHub Commit Checks" column).
+    pub github_checks: bool,
 }
 
 impl Default for LogOptions {
@@ -142,6 +146,8 @@ impl Default for LogOptions {
             show_branches: true,
             group_by_directory: true,
             show_details: true,
+            show_line_stats: false,
+            github_checks: false,
         }
     }
 }
@@ -167,6 +173,8 @@ impl LogOptions {
             "showBranches": self.show_branches,
             "groupByDirectory": self.group_by_directory,
             "showDetails": self.show_details,
+            "showLineStats": self.show_line_stats,
+            "githubChecks": self.github_checks,
         })
     }
 
@@ -210,6 +218,8 @@ impl LogOptions {
         b("showBranches", &mut o.show_branches);
         b("groupByDirectory", &mut o.group_by_directory);
         b("showDetails", &mut o.show_details);
+        b("showLineStats", &mut o.show_line_stats);
+        b("githubChecks", &mut o.github_checks);
         o
     }
 }
@@ -441,7 +451,13 @@ pub fn relayout(p: &mut Panel) {
 
 /// Any filter set besides none (logStore.ts:125-136).
 pub fn has_filters(f: &LogFilters) -> bool {
-    !f.branches.is_empty() || !f.authors.is_empty() || !f.text.is_empty() || f.path.is_some() || !f.paths.is_empty() || f.range.is_some() || f.date.is_some()
+    !f.branches.is_empty()
+        || !f.authors.is_empty()
+        || !f.text.is_empty()
+        || f.path.is_some()
+        || !f.paths.is_empty()
+        || f.range.is_some()
+        || f.date.is_some()
 }
 
 /// `resolveAuthors` (logStore.ts:139-142): ME → the user value, blanks/dupes dropped.
@@ -516,7 +532,9 @@ pub fn graph_commits(commits: &[ide_vcs::Commit]) -> Vec<GraphCommit> {
             let boundary: HashSet<&str> = c.graph_boundary_parents.iter().map(String::as_str).collect();
             let edge_types = parents
                 .iter()
-                .map(|p| if boundary.contains(p.as_str()) { loggraph::EdgeKind::Shallow } else { loggraph::EdgeKind::Normal })
+                .map(|p| {
+                    if boundary.contains(p.as_str()) { loggraph::EdgeKind::Shallow } else { loggraph::EdgeKind::Normal }
+                })
                 .collect();
             GraphCommit {
                 id: c.id.clone(),
@@ -535,7 +553,8 @@ pub fn graph_commits(commits: &[ide_vcs::Commit]) -> Vec<GraphCommit> {
 /// loggraph pipeline (long-edge elision + compaction + straightening).
 pub fn layout_graph(commits: &[ide_vcs::Commit], opts: &LogOptions, keep: &HashSet<String>) -> Vec<GraphRow> {
     let source = graph_commits(commits);
-    let graph: Vec<GraphCommit> = if opts.collapse_linear { loggraph::collapse_linear(&source, keep, None).1 } else { source };
+    let graph: Vec<GraphCommit> =
+        if opts.collapse_linear { loggraph::collapse_linear(&source, keep, None).1 } else { source };
     let (laid, _state) = loggraph::compute_graph(&graph, loggraph::empty_graph_state());
     let laid = if opts.long_edges { laid } else { loggraph::hide_long_edges(&laid, 30) };
     loggraph::straighten_lane_changes(&loggraph::compact_lanes(&laid))
@@ -593,14 +612,11 @@ pub enum RefKind {
 /// (`origin & main`); without tag names the tags collapse into one icon-only badge.
 pub fn ref_labels(refs: &[String], compact: bool, tag_names: bool, remote_names: &HashSet<String>) -> Vec<RefLabel> {
     let is_remote = |r: &str| {
-        if !remote_names.is_empty() {
-            remote_names.contains(r)
-        } else {
-            r.contains('/')
-        }
+        if !remote_names.is_empty() { remote_names.contains(r) } else { r.contains('/') }
     };
     let tags: Vec<&str> = refs.iter().filter_map(|r| r.strip_prefix("tag: ")).collect();
-    let branches: Vec<&str> = refs.iter().filter(|r| *r != "HEAD" && !r.starts_with("tag: ")).map(String::as_str).collect();
+    let branches: Vec<&str> =
+        refs.iter().filter(|r| *r != "HEAD" && !r.starts_with("tag: ")).map(String::as_str).collect();
     let mut out: Vec<RefLabel> = Vec::new();
     if refs.iter().any(|r| r == "HEAD") && (!compact || branches.is_empty()) {
         out.push(RefLabel { kind: RefKind::Head, text: "HEAD".into(), title: "HEAD".into() });
@@ -609,7 +625,11 @@ pub fn ref_labels(refs: &[String], compact: bool, tag_names: bool, remote_names:
     let remotes: Vec<&str> = branches.iter().filter(|b| is_remote(b)).copied().collect();
     let mut absorbed: HashSet<String> = HashSet::new();
     for l in locals {
-        let tracking: Vec<String> = if compact { remotes.iter().filter(|r| r.ends_with(&format!("/{l}"))).map(|r| r.to_string()).collect() } else { Vec::new() };
+        let tracking: Vec<String> = if compact {
+            remotes.iter().filter(|r| r.ends_with(&format!("/{l}"))).map(|r| r.to_string()).collect()
+        } else {
+            Vec::new()
+        };
         for t in &tracking {
             absorbed.insert(t.clone());
         }
@@ -638,7 +658,15 @@ pub fn ref_labels(refs: &[String], compact: bool, tag_names: bool, remote_names:
 /// `pick` selection model (GitLog.tsx:1447-1454 + logStore.ts:1047-1080): click =
 /// select only; Shift = contiguous range over the VISIBLE rows keeping the anchor
 /// first; Ctrl/Cmd toggles.
-pub fn pick(ids: &[String], sel: &mut Vec<String>, anchor: &mut Option<String>, lead: &mut Option<String>, id: &str, shift: bool, ctrl: bool) {
+pub fn pick(
+    ids: &[String],
+    sel: &mut Vec<String>,
+    anchor: &mut Option<String>,
+    lead: &mut Option<String>,
+    id: &str,
+    shift: bool,
+    ctrl: bool,
+) {
     if shift {
         let a = anchor.clone().and_then(|a| ids.iter().position(|x| x == &a));
         let i = ids.iter().position(|x| x == id);
@@ -673,7 +701,16 @@ pub fn pick(ids: &[String], sel: &mut Vec<String>, anchor: &mut Option<String>, 
 
 /// Keyboard ±n (GitLog.tsx:1528-1548): rows move by 1 or Page (20); Shift extends the
 /// selection from the anchor (the anchor stays the range's first element).
-pub fn key_move(ids: &[String], cursor: &mut usize, sel: &mut Vec<String>, anchor: &mut Option<String>, lead: &mut Option<String>, delta: i64, extend: bool, page: bool) {
+pub fn key_move(
+    ids: &[String],
+    cursor: &mut usize,
+    sel: &mut Vec<String>,
+    anchor: &mut Option<String>,
+    lead: &mut Option<String>,
+    delta: i64,
+    extend: bool,
+    page: bool,
+) {
     if ids.is_empty() {
         return;
     }
@@ -727,7 +764,9 @@ pub fn file_count(n: usize) -> String {
 /// Committed-by line gate (GitLog.tsx:2790-2799).
 pub fn shows_committer(c: &ide_vcs::Commit) -> bool {
     !c.committer.is_empty()
-        && (c.committer != c.author || c.committer_email != c.email || (c.commit_time_ms - c.time_ms).abs() > f64::EPSILON)
+        && (c.committer != c.author
+            || c.committer_email != c.email
+            || (c.commit_time_ms - c.time_ms).abs() > f64::EPSILON)
 }
 
 /// A Branches-pane row (branches.ts:316-400 model, single repo): HEAD node → Local →
@@ -786,7 +825,17 @@ pub fn branch_tree(branches: &[ide_vcs::Branch], tags: &[String], head: Option<&
         for i in 1..parts.len() {
             let fkey = format!("f:{}", parts[..i].join("/"));
             if !out.iter().any(|n| n.key == fkey) {
-                out.push(BranchNode { key: fkey, label: parts[i - 1].into(), depth: i - 1, kind: BranchNodeKind::Folder, current: false, ahead: 0, behind: 0, upstream: None, path: None });
+                out.push(BranchNode {
+                    key: fkey,
+                    label: parts[i - 1].into(),
+                    depth: i - 1,
+                    kind: BranchNodeKind::Folder,
+                    current: false,
+                    ahead: 0,
+                    behind: 0,
+                    upstream: None,
+                    path: None,
+                });
             }
         }
         out.push(BranchNode {
@@ -802,7 +851,8 @@ pub fn branch_tree(branches: &[ide_vcs::Branch], tags: &[String], head: Option<&
         });
     }
     out.push(group("g:remote", "Remote"));
-    let mut remotes: Vec<&str> = branches.iter().filter(|b| b.remote).filter_map(|b| b.name.split('/').next()).collect();
+    let mut remotes: Vec<&str> =
+        branches.iter().filter(|b| b.remote).filter_map(|b| b.name.split('/').next()).collect();
     remotes.sort_unstable();
     remotes.dedup();
     for r in remotes {
@@ -810,8 +860,20 @@ pub fn branch_tree(branches: &[ide_vcs::Branch], tags: &[String], head: Option<&
         if searching && !r.to_lowercase().contains(&q) && !any {
             continue;
         }
-        out.push(BranchNode { key: format!("r:{r}"), label: r.into(), depth: 0, kind: BranchNodeKind::Remote, current: false, ahead: 0, behind: 0, upstream: None, path: Some(r.into()) });
-        for b in branches.iter().filter(|b| b.remote && b.name.starts_with(&format!("{r}/")) && (keep(&b.name) || r.to_lowercase().contains(&q))) {
+        out.push(BranchNode {
+            key: format!("r:{r}"),
+            label: r.into(),
+            depth: 0,
+            kind: BranchNodeKind::Remote,
+            current: false,
+            ahead: 0,
+            behind: 0,
+            upstream: None,
+            path: Some(r.into()),
+        });
+        for b in branches.iter().filter(|b| {
+            b.remote && b.name.starts_with(&format!("{r}/")) && (keep(&b.name) || r.to_lowercase().contains(&q))
+        }) {
             out.push(BranchNode {
                 key: format!("b:{}", b.name),
                 label: b.name[r.len() + 1..].into(),
@@ -827,13 +889,33 @@ pub fn branch_tree(branches: &[ide_vcs::Branch], tags: &[String], head: Option<&
     }
     out.push(group("g:tags", "Tags"));
     for t in tags.iter().filter(|t| keep(t)) {
-        out.push(BranchNode { key: format!("t:{t}"), label: t.clone(), depth: 0, kind: BranchNodeKind::Tag, current: false, ahead: 0, behind: 0, upstream: None, path: Some(t.clone()) });
+        out.push(BranchNode {
+            key: format!("t:{t}"),
+            label: t.clone(),
+            depth: 0,
+            kind: BranchNodeKind::Tag,
+            current: false,
+            ahead: 0,
+            behind: 0,
+            upstream: None,
+            path: Some(t.clone()),
+        });
     }
     out
 }
 
 fn group(key: &str, label: &str) -> BranchNode {
-    BranchNode { key: key.into(), label: label.into(), depth: 0, kind: BranchNodeKind::Group, current: false, ahead: 0, behind: 0, upstream: None, path: None }
+    BranchNode {
+        key: key.into(),
+        label: label.into(),
+        depth: 0,
+        kind: BranchNodeKind::Group,
+        current: false,
+        ahead: 0,
+        behind: 0,
+        upstream: None,
+        path: None,
+    }
 }
 
 /// The Paths dialog's candidates (PathFilterDialog.tsx reads the repo tree; the shell
@@ -939,7 +1021,14 @@ pub fn file_rows(files: &[ide_vcs::ChangedFile], stats: &[ide_vcs::FileLineStats
         }
         node.files.push(i);
     }
-    fn walk(node: &Node, files: &[ide_vcs::ChangedFile], stats: &[ide_vcs::FileLineStats], depth: usize, prefix: &str, rows: &mut Vec<FileRow>) {
+    fn walk(
+        node: &Node,
+        files: &[ide_vcs::ChangedFile],
+        stats: &[ide_vcs::FileLineStats],
+        depth: usize,
+        prefix: &str,
+        rows: &mut Vec<FileRow>,
+    ) {
         for (name, kid) in &node.kids {
             // Merge the single-child directory chain into one label.
             let mut label = name.clone();
@@ -949,7 +1038,16 @@ pub fn file_rows(files: &[ide_vcs::ChangedFile], stats: &[ide_vcs::FileLineStats
                 label = format!("{label}/{only_name}");
                 cur = only;
             }
-            rows.push(FileRow { key: format!("{prefix}{label}/"), label: label.clone(), depth, dir: true, kind: None, old_path: None, added: 0, removed: 0 });
+            rows.push(FileRow {
+                key: format!("{prefix}{label}/"),
+                label: label.clone(),
+                depth,
+                dir: true,
+                kind: None,
+                old_path: None,
+                added: 0,
+                removed: 0,
+            });
             walk(cur, files, stats, depth + 1, &format!("{prefix}{label}/"), rows);
         }
         let mut fs = node.files.clone();
@@ -1001,7 +1099,13 @@ pub fn paint_row_shape(row: &GraphRow, head: bool, highlight: Option<&str>, pale
         if let Some(dir) = s.arrow {
             let (px, py) = if dir < 0 { (x0, y0) } else { (x1, y1) };
             let dy = if dir < 0 { 4.0 } else { -4.0 };
-            sh = sh.stroke_with([[px - 3.0, py + dy], [px, py], [px + 3.0, py + dy]], false, w, rune::LineCap::Square, color);
+            sh = sh.stroke_with(
+                [[px - 3.0, py + dy], [px, py], [px + 3.0, py + dy]],
+                false,
+                w,
+                rune::LineCap::Square,
+                color,
+            );
         }
         sh
     };
@@ -1149,10 +1253,7 @@ pub fn bookmarks_file(dir: &std::path::Path) -> PathBuf {
 }
 
 pub fn load_bookmarks(dir: &std::path::Path) -> HashMap<String, String> {
-    std::fs::read_to_string(bookmarks_file(dir))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+    std::fs::read_to_string(bookmarks_file(dir)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
 pub fn save_bookmarks(dir: &std::path::Path, map: &HashMap<String, String>) {
@@ -1308,7 +1409,10 @@ mod tests {
         // Today 07:24 (V4 miss #1's exact shape; evidence commits pin UTC dates).
         let day_start = 1_700_000_000_000.0_f64;
         let day_start = (day_start / DAY_MS).floor() * DAY_MS;
-        assert_eq!(format_timestamp(day_start + (7.0 * 60.0 + 24.0) * 60_000.0, day_start + 20.0 * 3_600_000.0), "Today 07:24");
+        assert_eq!(
+            format_timestamp(day_start + (7.0 * 60.0 + 24.0) * 60_000.0, day_start + 20.0 * 3_600_000.0),
+            "Today 07:24"
+        );
         assert_eq!(format_timestamp(day_start - DAY_MS + 60_000.0, day_start + 60_000.0), "Yesterday 00:01");
         let old = format_timestamp(day_start - 20.0 * DAY_MS, day_start);
         assert_eq!(old.len(), 10, "dd.MM.yyyy: {old}");
@@ -1327,7 +1431,11 @@ mod tests {
         // logStore.ts:157-159 verbatim forms.
         let day = |s: &str| {
             let p: Vec<i64> = s.split('-').map(|x| x.parse().unwrap()).collect();
-            let days = (p[0] - 1970) * 365 + (p[0] - 1969) / 4 + [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][(p[1] - 1) as usize] + p[2] - 1;
+            let days = (p[0] - 1970) * 365
+                + (p[0] - 1969) / 4
+                + [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][(p[1] - 1) as usize]
+                + p[2]
+                - 1;
             days as f64 * DAY_MS
         };
         assert_eq!(date_range_label(Some(day("2024-01-01")), Some(day("2024-01-11"))), "2024-01-01 – 2024-01-10");
@@ -1496,9 +1604,36 @@ mod tests {
     #[test]
     fn w7_branch_tree_groups_nesting_and_filter() {
         let branches = vec![
-            ide_vcs::Branch { name: "main".into(), remote: false, current: true, upstream: Some("origin/main".into()), ahead: 2, behind: 0, last_commit_ms: 0.0, commit: String::new() },
-            ide_vcs::Branch { name: "feat/x".into(), remote: false, current: false, upstream: None, ahead: 0, behind: 1, last_commit_ms: 0.0, commit: String::new() },
-            ide_vcs::Branch { name: "origin/main".into(), remote: true, current: false, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+            ide_vcs::Branch {
+                name: "main".into(),
+                remote: false,
+                current: true,
+                upstream: Some("origin/main".into()),
+                ahead: 2,
+                behind: 0,
+                last_commit_ms: 0.0,
+                commit: String::new(),
+            },
+            ide_vcs::Branch {
+                name: "feat/x".into(),
+                remote: false,
+                current: false,
+                upstream: None,
+                ahead: 0,
+                behind: 1,
+                last_commit_ms: 0.0,
+                commit: String::new(),
+            },
+            ide_vcs::Branch {
+                name: "origin/main".into(),
+                remote: true,
+                current: false,
+                upstream: None,
+                ahead: 0,
+                behind: 0,
+                last_commit_ms: 0.0,
+                commit: String::new(),
+            },
         ];
         let tags = vec!["v1.0".to_string()];
         let all = branch_tree(&branches, &tags, Some("main"), "");
@@ -1592,11 +1727,16 @@ mod tests {
     #[test]
     fn w7_file_rows_group_dirs_first_flat_sorts() {
         let files = vec![
-            ide_vcs::ChangedFile { path: "src/app/model.rs".into(), kind: ide_vcs::ChangeKind::Modified, old_path: None },
+            ide_vcs::ChangedFile {
+                path: "src/app/model.rs".into(),
+                kind: ide_vcs::ChangeKind::Modified,
+                old_path: None,
+            },
             ide_vcs::ChangedFile { path: "README.md".into(), kind: ide_vcs::ChangeKind::Added, old_path: None },
             ide_vcs::ChangedFile { path: "src/app/ui.rs".into(), kind: ide_vcs::ChangeKind::Deleted, old_path: None },
         ];
-        let stats = vec![ide_vcs::FileLineStats { path: "src/app/model.rs".into(), old_path: None, added: 3, removed: 1 }];
+        let stats =
+            vec![ide_vcs::FileLineStats { path: "src/app/model.rs".into(), old_path: None, added: 3, removed: 1 }];
         let rows = file_rows(&files, &stats, true);
         assert!(rows[0].dir, "directories first");
         assert_eq!(rows[0].label, "src/app", "single-child chain merged into one label");

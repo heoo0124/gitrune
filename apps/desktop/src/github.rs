@@ -889,6 +889,20 @@ pub fn search_from_value(v: &serde_json::Value) -> Option<Search> {
 }
 
 /// The Pull Requests tool window's state.
+/// GithubSettingsPage.tsx:9-19: the single review-diff option, applied at once.
+/// The reference persists it in localStorage openidea.github.reviewDiff.v1; the shell
+/// keeps the same top-level shape in <config>/github.json (D-25 family).
+#[derive(Clone, Copy, Debug)]
+pub struct ReviewDiff {
+    pub auto_mark_viewed: bool,
+}
+
+impl Default for ReviewDiff {
+    fn default() -> Self {
+        Self { auto_mark_viewed: false }
+    }
+}
+
 pub struct Panel {
     // --- the availability gate (data/repository.ts:53-78) ---
     pub availability: Option<ide_github::GhAvailability>,
@@ -959,6 +973,9 @@ pub struct Panel {
     // --- the checkout-number dialog (ui/dialogs.tsx:92-132) ---
     pub checkout_dialog: Option<TextEdit>,
 
+    // --- W13 (g20 vcs.github): openidea.github.reviewDiff.v1 autoMarkViewed ---
+    pub review: ReviewDiff,
+
     // --- the busy banner ---
     pub busy: Option<Busy>,
     pub progress_lines: Arc<Mutex<Vec<String>>>,
@@ -992,6 +1009,7 @@ impl Panel {
             project_key: String::new(),
             persist: Persist::default(),
             loaded_persist: false,
+            review: ReviewDiff::default(),
             tab: Tab::List,
             open_prs: Vec::new(),
             search: default_search(),
@@ -1072,6 +1090,18 @@ fn read_persist(file: &std::path::Path) -> serde_json::Map<String, serde_json::V
 
 /// Loads the project's record (the window's first mount).
 pub fn load_persist(s: &mut App) {
+    // W13: the reviewDiff flag is app-global (localStorage in the reference): read it
+    // once from the same file regardless of the per-project record below.
+    {
+        let file = s.engine.config_dir().join("github.json");
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+                if let Some(on) = v.get("reviewDiff").and_then(|d| d.get("autoMarkViewed")).and_then(|x| x.as_bool()) {
+                    s.github_panel.review.auto_mark_viewed = on;
+                }
+            }
+        }
+    }
     let key = s.root_path.clone();
     let p = &mut s.github_panel;
     p.project_key = key.clone();
@@ -1108,12 +1138,27 @@ pub fn save_persist(s: &App) {
             "history": p.persist.history.iter().map(search_to_value).collect::<Vec<_>>(),
         }),
     );
-    let body = serde_json::json!({ "projects": projects });
+    let body = serde_json::json!({
+        "projects": projects,
+        "reviewDiff": { "autoMarkViewed": p.review.auto_mark_viewed },
+    });
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     // The reference swallows localStorage failures (data/searchHistory.ts:28-31); so do we.
     let _ = std::fs::write(&file, serde_json::to_string_pretty(&body).unwrap_or_default());
+}
+
+/// The GitHub settings page's checkbox: flips autoMarkViewed and persists immediately
+/// (GithubSettingsPage.tsx setReviewDiffSettings — no staging, no Apply).
+pub fn toggle_mark_viewed(s: &mut App) {
+    set_review_mark_viewed(s, !s.github_panel.review.auto_mark_viewed);
+}
+
+/// setReviewDiffSettings({autoMarkViewed}) + the github.json write (D-25/D-64).
+pub fn set_review_mark_viewed(s: &mut App, on: bool) {
+    s.github_panel.review.auto_mark_viewed = on;
+    save_persist(s);
 }
 
 // ---------------------------------------------------------------------------

@@ -22,11 +22,12 @@ pub mod app;
 pub mod changes;
 pub mod commit;
 pub mod conflict;
+pub mod dialogs;
 pub mod diff;
 pub mod editor;
 pub mod engine;
-pub mod github;
 pub mod fileicons;
+pub mod github;
 pub mod icons;
 pub mod log;
 pub mod loggraph;
@@ -36,6 +37,7 @@ pub mod menutable;
 pub mod model;
 pub mod notifview;
 pub mod notify;
+pub mod settings;
 pub mod stash;
 pub mod statusw;
 pub mod theme;
@@ -46,7 +48,12 @@ pub mod worktree;
 /// mirrors it so `w7_deferred_focus_gate` can pin the behavior).
 #[doc(hidden)]
 pub fn focus_retry_wanted(s: &app::App) -> bool {
-    s.editing.is_some() || s.log_panel.goto_open || s.log_panel.tag_open || s.log_panel.rename_branch.is_some()
+    s.editing.is_some()
+        || s.log_panel.goto_open
+        || s.log_panel.tag_open
+        || s.log_panel.rename_branch.is_some()
+        || s.settings_dialog.open
+        || s.dialogs.focus_pending()
 }
 
 /// Version reported by `--version` and the About panel: `GITRUNE_VERSION` injected at build

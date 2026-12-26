@@ -37,6 +37,7 @@ use rune_kit::{
 use crate::actions;
 use crate::commit;
 use crate::conflict;
+use crate::dialogs;
 use crate::diff;
 use crate::editor;
 use crate::engine::Engine;
@@ -52,6 +53,7 @@ use crate::model::{
 };
 use crate::notifview;
 use crate::notify;
+use crate::settings;
 use crate::stash;
 use crate::statusw;
 use crate::theme;
@@ -220,6 +222,10 @@ pub struct App {
     pub menu_at: Option<(f32, f32)>,
     /// New Branch prompt (input dialog stand-in): name being typed.
     pub new_branch: Option<TextEdit>,
+    /// W13 (G21 row 13): the Create New Branch dialog's checkbox states
+    /// (PromptDialog opens fresh each time: checkout=true, overwrite=false).
+    pub branch_checkout: bool,
+    pub branch_overwrite: bool,
     /// The toolbar layout persisted at appearance.mainToolbar (None = default).
     pub toolbar: Option<model::ToolbarLayout>,
     /// Title bar is Compact (32px) — setting hook per appearance.compactMode (g02-0).
@@ -235,6 +241,12 @@ pub struct App {
     pub merge_query: TextEdit,
     /// About GitRune card open (app.about; the gear row's engine, now menu-driven).
     pub about_open: bool,
+    /// W13 (G20): the Settings dialog state (settings.rs).
+    pub settings_dialog: settings::Dialog,
+    /// W13 (G21): the modal dialogs the shell was missing (dialogs.rs).
+    pub dialogs: dialogs::Store,
+    /// W13: deferred focus retry slot (settings search / dialog fields).
+    pub dialog_focus: Option<(String, u8)>,
     /// Editor bookmarks (navigate.toggleBookmark list; reference keeps gutter marks —
     /// the shell keeps a flat place list, declared D-48).
     pub bookmarks: Vec<String>,
@@ -596,6 +608,9 @@ impl App {
             merge_picker: None,
             merge_query: TextEdit::default(),
             about_open: false,
+            settings_dialog: settings::Dialog::default(),
+            dialogs: dialogs::Store::default(),
+            dialog_focus: None,
             bookmarks: Vec::new(),
             settings,
             // W3: empty until a project opens; `tree_init` fills them (refresh hook).
@@ -660,6 +675,8 @@ impl App {
             toast: None,
             menu_at: None,
             new_branch: None,
+            branch_checkout: true,
+            branch_overwrite: false,
             tabs: editor::TabsState::initial(),
             docs: Default::default(),
             find: editor::FindSession::default(),
@@ -2742,7 +2759,39 @@ pub fn remote_fetch(s: &mut App) {
     spawn_remote(s, "fetch", None, |e, c, on| e.vcs_fetch_cancellable(c, on));
 }
 pub fn remote_update(s: &mut App) {
-    spawn_remote(s, "pull", None, |e, c, on| e.vcs_update_cancellable(false, c, on));
+    remote_update_mode(s, false);
+}
+
+/// The Update Project / Pull… lane with the dialog's rebase choice (vcs_remote
+/// RemoteOp::Pull { rebase }, remoteUi.tsx:48).
+pub fn remote_update_mode(s: &mut App, rebase: bool) {
+    spawn_remote(s, "pull", None, move |e, c, on| e.vcs_update_cancellable(rebase, c, on));
+}
+
+/// W13: the launch gate (g20 [toggle] general.reopenLastProject): toggle on AND at least one
+/// recent that exists on disk. Unit-tested; the headless launch proves it in evidence g11.
+pub fn reopen_gate(s: &App) -> bool {
+    s.settings.general.reopen_last_project && s.recents.iter().any(|r| r.path.exists())
+}
+
+/// W13: the launch reopen rule (general.reopenLastProject + the newest recent; the
+/// reference's window auto-opens it; --open still wins, main.rs).
+pub fn maybe_reopen_last(s: &mut App) -> bool {
+    if s.route != Route::Welcome || !reopen_gate(s) {
+        return false;
+    }
+    if !reopen_gate(s) {
+        return false;
+    }
+    let Some(first) = s.recents.first().cloned() else { return false };
+    let path = first.path.to_path_buf();
+    open_project(s, &path);
+    true
+}
+
+/// W13: request the deferred focus retry for a dialog field (main.rs's poll drains it).
+pub fn request_focus(s: &mut App, key: &str) {
+    s.dialog_focus = Some((key.to_string(), 8));
 }
 pub fn remote_push(s: &mut App) {
     spawn_remote(s, "push", None, |e, c, on| e.vcs_push_cancellable(c, on));
@@ -2833,6 +2882,16 @@ pub fn git_poll(s: &mut App) -> bool {
             } else {
                 notify::op_failed(&label)
             };
+            // W13 (G21 row 28): a rejected push also raises the Push Rejected dialog
+            // (remoteUi.tsx:827-859) with the Merge / Rebase follow-up arms.
+            if s.commit_panel.remote_progress && s.commit_panel.remote_op == "push" && notify::push_rejected_message(&e)
+            {
+                let head = s.engine.vcs_branch_info().ok().and_then(|b| b.head).unwrap_or_else(|| "HEAD".into());
+                s.dialogs.push_rejected = Some(format!(
+                    "Push of the current branch \"{head}\" was rejected.\n\nRemote changes need to be merged before pushing."
+                ));
+                s.dialogs.pushrej_remember = false;
+            }
             let mut r = notify::Request::vcs(notify::Level::Error, title).body(e);
             if let Some(k) = job_key {
                 r = r.key(k);
@@ -3270,9 +3329,18 @@ pub fn git_cancel_arg(args: &[String]) -> bool {
 /// funnel (menu rows, chords and stripe buttons all end here — the hook skips only the
 /// chord lookup, whose table W2's menu dump proves). Harness-only; the reference has no
 /// equivalent (its e2e suite drives the same registry through Playwright).
-pub fn evidence_action_arg(args: &[String]) -> Option<String> {
-    let i = args.iter().position(|a| a == "--evidence-action")?;
-    args.get(i + 1).filter(|v| !v.is_empty()).cloned()
+pub fn evidence_action_args(args: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i + 1 < args.len() {
+        if args[i] == "--evidence-action" && !args[i + 1].is_empty() {
+            out.push(args[i + 1].clone());
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    out
 }
 
 /// W11 evidence hook: `--evidence-url <file>` — every "open in browser" appends the URL it asked
@@ -3571,17 +3639,38 @@ pub fn checkout_branch(s: &mut App, branch: &str) {
 }
 
 /// The New Branch prompt: the popup's row opens an input card; Create runs
-/// `vcs_create_branch(name, None, true)` (the reference's dialog checks out by default).
+/// `vcs_create_branch(name, start, checkout)` (branchOps.ts:173-185: the dialog checks out by
+/// default, honors a pinned start point, and Overwrite recreates an existing ref first).
 pub fn create_branch(s: &mut App, name: &str) {
+    create_branch_opts(s, name, s.log_panel.new_branch_start.clone(), true, false);
+    s.log_panel.new_branch_start = None;
+}
+
+pub fn create_branch_opts(s: &mut App, name: &str, start: Option<String>, checkout: bool, overwrite: bool) {
     let n = name.trim().to_string();
+    // The pre-check must see the live list regardless of which surface opened the card
+    // (logview menu rows bypass the dispatch arm above).
+    refresh_branches(s);
     if n.is_empty() {
+        // branchOps.ts:40 (promptInput blocks empty; the card's Create stays disabled in the
+        // reference — the shell keeps the silent no-op + status note parity per W7).
+        show_status_info(s, "Branch name must not be empty");
         return;
     }
-    // branchOps.ts:190-192.
-    spawn_git_notice(s, &format!("Create branch {n}"), move |e, _on| {
-        e.vcs_create_branch(&n, None, true)?;
-        Ok(notify::JobNotice::info(notify::created_branch(&n, true)))
+    if s.branches.iter().any(|b| !b.remote && b.name == n) && !overwrite {
+        show_status_info(s, &format!("Branch '{n}' already exists"));
+        return;
+    }
+    let title = format!("Create branch {n}");
+    spawn_git_notice(s, &title, move |e, _on| {
+        if overwrite && e.vcs_branch_exists(&n) {
+            // Overwrite existing branch: delete the old ref, then create at the start point.
+            e.vcs_delete_branch(&n, true)?;
+        }
+        e.vcs_create_branch(&n, start.as_deref(), checkout)?;
+        Ok(notify::JobNotice::info(notify::created_branch(&n, checkout)))
     });
+    refresh_branches(s);
 }
 
 // ---------------------------------------------------------------------------
@@ -3740,9 +3829,7 @@ pub fn copy_path_ref(s: &mut App, id: &str, tx: &mut dyn UiOps) {
         show_status_info(s, "Copy Path: no active editor");
         return;
     };
-    let line = active_meta(s)
-        .map(|m| editor::line_index_of(&m.text, m.caret_focus) + 1)
-        .unwrap_or(1);
+    let line = active_meta(s).map(|m| editor::line_index_of(&m.text, m.caret_focus) + 1).unwrap_or(1);
     let text = if id == "editor.copyReference" { format!("{path}:{line}") } else { path };
     tx.copy_text(&text);
     show_status_info(s, &format!("Copied {text}"));
@@ -3845,6 +3932,12 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             return;
         }
     }
+    // W13 (G21): the dialog fills own these ids (Update gated by showUpdateOptions,
+    // Pull/Merge/Rebase/Manage Remotes/Reset HEAD/Checkout Revision/New Project/new-projects
+    // settings). Handled BEFORE the tree so the git-menu rows reach the full dialogs.
+    if dialogs::is_dialog_action(id) && dialogs::dispatch(s, id) {
+        return;
+    }
     // W3 (G4): the project-view ids run against the tree state first (executeAction reaches
     // every feature through one funnel, src/platform/actions.ts).
     if menu::tree_dispatch(s, id, tx) {
@@ -3896,7 +3989,16 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
         match actions::route(id) {
             actions::Outcome::AppQuit => tx.quit(),
             actions::Outcome::ToggleTheme => toggle_theme(s),
-            actions::Outcome::Settings => notify(s, "Settings open in a separate window (W15)"),
+            // W13: the real Settings card (the reference opens a child window; D-58).
+            actions::Outcome::Settings => {
+                let page = match id {
+                    "settings.appearance" => Some("appearance"),
+                    "settings.keymap" => Some("keymap"),
+                    _ => None,
+                };
+                settings::open(s, page, false);
+                request_focus(s, "settings-search");
+            }
             actions::Outcome::OpenProject => open_project_dialog(s, tx),
             actions::Outcome::CloseProject => close_project(s),
             actions::Outcome::NavBack => {
@@ -3912,10 +4014,29 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             }
             actions::Outcome::WindowNew => notify(s, "New Window: rune multi-window is not wired yet (NOTE)"),
             actions::Outcome::VcsFetch => remote_fetch(s),
-            actions::Outcome::VcsUpdate => remote_update(s),
+            actions::Outcome::VcsUpdate => {
+                // W13 (G21 row 25): the dialog gate; with "Don't show again" stored the
+                // direct pull lane runs (remoteUi.tsx:79-83 showUpdateOptions check).
+                if s.settings.vcs.confirmation.show_update_options {
+                    dialogs::open_update(s);
+                    request_focus(s, "update-merge");
+                } else {
+                    remote_update(s);
+                }
+            }
             actions::Outcome::VcsPush => remote_push(s),
-            actions::Outcome::VcsNewBranch => s.new_branch = Some(TextEdit::default()),
-            actions::Outcome::VcsCheckoutRevision => notify(s, "Checkout Tag or Revision… arrives with the W9 log"),
+            actions::Outcome::VcsNewBranch => {
+                // W13 (G21 row 14): the duplicate pre-check reads s.branches, so open the
+                // prompt against a live list (the reference's popup loads branches anyway).
+                refresh_branches(s);
+                s.new_branch = Some(TextEdit::default());
+                request_focus(s, "new-branch-name");
+            }
+            // W13 (G21): the Checkout Tag or Revision prompt (branchOps.ts:199-209).
+            actions::Outcome::VcsCheckoutRevision => {
+                dialogs::open_checkout_rev(s);
+                request_focus(s, "checkout-rev-input");
+            }
             actions::Outcome::VcsCheckout => {}
             // W9 (G11/G12): the stash ids are consumed by the stash dispatch above while a
             // project is open; this arm mirrors the reference's `when: "vcsAvailable"` gate
@@ -3946,15 +4067,36 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
                 set_setting(s, "appearance.compactMode", serde_json::json!(s.compact));
             }
             // ---- W12 (G16): ids wired from toast-parity to real dispatch ----
+            // W13: the G21 dialog fills reach dialogs.rs through the same funnel.
+            actions::Outcome::VcsClone => {
+                // W13: the workbench row routes to the Welcome clone card (the reference's
+                // action opens the same Clone Repository dialog; g01-38 built it there).
+                s.route = Route::Welcome;
+                s.clone.open = true;
+            }
+            actions::Outcome::VcsPull => {
+                dialogs::open_pull(s);
+            }
+            actions::Outcome::VcsManageRemotes => {
+                dialogs::open_remotes(s);
+            }
+            actions::Outcome::VcsResetHead => {
+                dialogs::open_reset_head(s);
+            }
+            actions::Outcome::SettingsNewProjects => {
+                settings::open(s, None, true);
+                request_focus(s, "settings-search");
+            }
+            actions::Outcome::NewProject => {
+                dialogs::open_new_project(s);
+                request_focus(s, "np-name");
+            }
             actions::Outcome::VcsMerge => {
-                refresh_branches(s);
-                s.merge_picker = Some((String::new(), false));
-                s.merge_query = TextEdit::default();
+                // W13: the full Merge dialog replaces W12's minimal picker card (D-52).
+                dialogs::open_merge(s);
             }
             actions::Outcome::VcsRebase => {
-                refresh_branches(s);
-                s.merge_picker = Some((String::new(), true));
-                s.merge_query = TextEdit::default();
+                dialogs::open_rebase(s);
             }
             actions::Outcome::VcsNewTag => open_tag_dialog(s),
             actions::Outcome::VcsBranches => {
@@ -3986,7 +4128,11 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
                 // already uses; with no tree selection the active document stands in.
                 let target = {
                     let nodes = tree_selected_nodes(s);
-                    nodes.iter().find(|n| !n.dir && !n.root).map(|n| n.path.clone()).or_else(|| active_path(s).map(str::to_string))
+                    nodes
+                        .iter()
+                        .find(|n| !n.dir && !n.root)
+                        .map(|n| n.path.clone())
+                        .or_else(|| active_path(s).map(str::to_string))
                 };
                 match target {
                     Some(p) => menu::blame_path(s, p),
@@ -4043,18 +4189,17 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             actions::Outcome::ToolWindowMaximize => {
                 // toolwindow.maximize (actions.ts:237, when toolWindowFocus): toggle the anchor
                 // of the active window.
-                let anchor = s
-                    .tw
-                    .last_active
-                    .as_deref()
-                    .and_then(model::tool_window)
-                    .or_else(|| {
-                        ["left", "bottom", "right"]
-                            .iter()
-                            .find_map(|slot| s.tw.visible_id(slot))
-                            .and_then(model::tool_window)
-                    })
-                    .map(|t| t.anchor);
+                let anchor =
+                    s.tw.last_active
+                        .as_deref()
+                        .and_then(model::tool_window)
+                        .or_else(|| {
+                            ["left", "bottom", "right"]
+                                .iter()
+                                .find_map(|slot| s.tw.visible_id(slot))
+                                .and_then(model::tool_window)
+                        })
+                        .map(|t| t.anchor);
                 match anchor {
                     Some(a) => {
                         s.tw.toggle_maximized(a);
@@ -5262,7 +5407,10 @@ fn customize_page(s: &App, k: &Kit) -> El {
         ))
         .child(text("All settings…").key("customize-all-settings").role("button").font(k.ty.ui).color(t.link).on_press(
             |a: &mut App, _tx: &mut rune::Tx| {
-                a.status_message = "Settings open in the workbench window (later W slice)".into()
+                // W13: the reference routes through window_open_settings; the shell opens the
+                // same card over the welcome frame.
+                settings::open(a, None, false);
+                request_focus(a, "settings-search");
             },
         ))
 }
@@ -6061,6 +6209,15 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
         Key::Escape => {
             // Escape closes the strip / popups (MainMenu.tsx:188, g03-2). Menus themselves close
             // via the kit's own Escape handling; the strip state syncs here.
+            // W13: the Settings dialog owns Escape first (search clears, then Cancel —
+            // SettingsDialog.tsx:289-294); then the G21 cards (topmost closes).
+            if s.settings_dialog.open {
+                settings::escape(s);
+                return true;
+            }
+            if s.dialogs.escape() {
+                return true;
+            }
             // W4 order (FindBar.tsx:456-459: the bar owns Escape while it is open):
             if s.goto_line.is_some() {
                 s.goto_line = None;
@@ -6865,9 +7022,9 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
                 // F4: project.open WINS (ts:214) unless a row list owns the focus (log/commit/
                 // stash keep their own F4 handlers).
                 if !m.shift
-                    && !tx.focused().is_some_and(|f| {
-                        f.contains("log-row") || f.contains("commit-row") || f.contains("stash-row")
-                    })
+                    && !tx
+                        .focused()
+                        .is_some_and(|f| f.contains("log-row") || f.contains("commit-row") || f.contains("stash-row"))
                 {
                     dispatch(s, "project.open", tx);
                     return true;
@@ -6965,7 +7122,6 @@ fn chord_named(s: &mut App, id: &str, tx: &mut rune::Tx) -> bool {
     dispatch(s, id, tx);
     true
 }
-
 
 /// Key-release hook: a lone-Alt release (armed, released with Alt and nothing between;
 /// cancelled by pointer-down elsewhere — rune gives pointer events their own path, NOTE the
@@ -9814,14 +9970,25 @@ fn goto_card(s: &App, k: &Kit) -> Option<El> {
 
 /// New Branch input card — the reference's promptInput flow for vcs.newBranch (g03-13
 /// "New Branch…"). Create runs `vcs_create_branch(name, None, checkout=true)`.
+/// The Create New Branch dialog (branchOps.ts:173-185 via PromptDialog, dialogs.tsx:88-131):
+/// title switches to "Create New Branch from <start>" when the log menu pins a start point;
+/// label 'New branch name:'; the 'Checkout branch' (checked) + 'Overwrite existing branch'
+/// checkboxes; Create/Cancel. W13 (G21 rows 13-14) upgrades W7's minimal input card to the
+/// full shape.
 fn new_branch_card(s: &App, k: &Kit) -> Option<El> {
-    let _ = s.new_branch.as_ref()?;
+    let edit = s.new_branch.as_ref()?;
     let t = theme::tokens();
+    let title = match s.log_panel.new_branch_start.as_deref() {
+        Some(f) => format!("Create New Branch from {f}"),
+        None => "Create New Branch".to_string(),
+    };
+    let checkout = s.branch_checkout;
+    let overwrite = s.branch_overwrite;
     Some(
         col()
             .key("new-branch-dialog")
             .role("dialog")
-            .label("New Branch")
+            .label(title.clone())
             .absolute(0.0, 0.0)
             .w_full()
             .h_full()
@@ -9838,21 +10005,33 @@ fn new_branch_card(s: &App, k: &Kit) -> Option<El> {
                     .radius(theme::radius_popup())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
-                    .child(text("New Branch").font(k.ty.ui_medium).color(t.fg_strong))
+                    .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
+                    .child(text(title.clone()).font(k.ty.ui_medium).color(t.fg_strong).label(title.clone()))
                     .child(
-                        TextInput::new(s.new_branch.as_ref()?)
-                            .label("Branch name")
-                            .placeholder("Branch name")
+                        TextInput::new(edit)
+                            .label("New branch name:")
+                            .placeholder("New branch name:")
                             .plain()
                             .width(None)
                             .on_edit(|a: &mut App| a.new_branch.as_mut().expect("branch edit"))
                             .build(k)
                             .key("new-branch-name"),
                     )
+                    .child(branch_check_row(k, "new-branch-checkout", "Checkout branch", checkout, |a: &mut App| {
+                        a.branch_checkout = !a.branch_checkout
+                    }))
+                    .child(branch_check_row(
+                        k,
+                        "new-branch-overwrite",
+                        "Overwrite existing branch",
+                        overwrite,
+                        |a: &mut App| a.branch_overwrite = !a.branch_overwrite,
+                    ))
                     .child(
                         row()
                             .gap(8.0)
                             .justify_end()
+                            .w_full()
                             .child(
                                 Button::new("Cancel")
                                     .variant(ButtonVariant::Ghost)
@@ -9865,8 +10044,14 @@ fn new_branch_card(s: &App, k: &Kit) -> Option<El> {
                                     .variant(ButtonVariant::Submit)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                                         let name = a.new_branch.as_ref().map(|e| e.text.clone()).unwrap_or_default();
+                                        let (co, ow) = (a.branch_checkout, a.branch_overwrite);
+                                        let start = a.log_panel.new_branch_start.clone();
                                         a.new_branch = None;
-                                        create_branch(a, &name);
+                                        a.log_panel.new_branch_start = None;
+                                        // PromptDialog state resets per open.
+                                        a.branch_checkout = true;
+                                        a.branch_overwrite = false;
+                                        create_branch_opts(a, &name, start, co, ow);
                                     })
                                     .build(k)
                                     .key("new-branch-create"),
@@ -9874,6 +10059,32 @@ fn new_branch_card(s: &App, k: &Kit) -> Option<El> {
                     ),
             ),
     )
+}
+
+/// A checkbox row for the branch prompt (the dialogs.rs helper is module-private; same visual
+/// language: 14px box + label, role=checkbox + aria checked).
+fn branch_check_row(k: &Kit, key: &str, label: &str, on: bool, run: impl Fn(&mut App) + 'static) -> El {
+    let t = theme::tokens();
+    row()
+        .key(key.to_string())
+        .role("checkbox")
+        .label(label.to_string())
+        .checked(on)
+        .gap(6.0)
+        .items_center()
+        .h(20.0)
+        .w_full()
+        .child(
+            row()
+                .w(14.0)
+                .h(14.0)
+                .shrink()
+                .radius(3.0)
+                .border_sides([1.0, 1.0, 1.0, 1.0], if on { t.accent } else { t.border_strong })
+                .fill(if on { t.accent } else { t.bg_input }),
+        )
+        .child(text(label.to_string()).font(k.ty.ui).color(t.fg_strong).label(label.to_string()))
+        .on_press(move |a: &mut App, _tx: &mut rune::Tx| run(a))
 }
 
 /// W12: the Merge… / Rebase… picker card (vcs.merge / vcs.rebase, actions.tsx:244/252).
@@ -9959,16 +10170,13 @@ fn merge_picker_card(s: &App, k: &Kit) -> Option<El> {
                     )
                     .child(body)
                     .child(
-                        row()
-                            .gap(8.0)
-                            .justify_end()
-                            .child(
-                                Button::new("Cancel")
-                                    .variant(ButtonVariant::Ghost)
-                                    .on_press(|a: &mut App, _tx: &mut rune::Tx| a.merge_picker = None)
-                                    .build(k)
-                                    .key("merge-branch-cancel"),
-                            ),
+                        row().gap(8.0).justify_end().child(
+                            Button::new("Cancel")
+                                .variant(ButtonVariant::Ghost)
+                                .on_press(|a: &mut App, _tx: &mut rune::Tx| a.merge_picker = None)
+                                .build(k)
+                                .key("merge-branch-cancel"),
+                        ),
                     ),
             ),
     )
@@ -10018,16 +10226,13 @@ fn about_card(s: &App, k: &Kit) -> Option<El> {
                             .color(t.fg_muted),
                     )
                     .child(
-                        row()
-                            .justify_end()
-                            .w_full()
-                            .child(
-                                Button::new("OK")
-                                    .variant(ButtonVariant::Submit)
-                                    .on_press(|a: &mut App, _tx: &mut rune::Tx| a.about_open = false)
-                                    .build(k)
-                                    .key("about-ok"),
-                            ),
+                        row().justify_end().w_full().child(
+                            Button::new("OK")
+                                .variant(ButtonVariant::Submit)
+                                .on_press(|a: &mut App, _tx: &mut rune::Tx| a.about_open = false)
+                                .build(k)
+                                .key("about-ok"),
+                        ),
                     ),
             ),
     )
@@ -10161,6 +10366,13 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             a.window_active = focused;
             arm_notice_wake(a);
         });
+        // W13 (G20/G21): the Settings card + dialog cards render over BOTH routes (the
+        // reference's settings child window exists independently of the workbench, D-58;
+        // New Project opens from Welcome too). Layer order = paint order: dialogs topmost.
+        if let Some(card) = settings::card(s, &k) {
+            layer.push(card);
+        }
+        dialogs::overlay(s, &k, &mut layer);
         root(base, layer)
     })
 }
@@ -12551,9 +12763,10 @@ mod tests {
         // An unregistered id toasts "not yet implemented" (the reference no-ops; visible parity).
         dispatch(&mut app, "code.reformat", &mut mock);
         assert!(app.toast.as_deref().unwrap().contains("not yet implemented"));
-        // Settings… is the W15 stub toast; window.new notes the multi-window gap.
+        // W13: Settings… opens the real card (no toast); window.new notes the multi-window gap.
         dispatch(&mut app, "file.settings", &mut mock);
-        assert!(app.toast.as_deref().unwrap().contains("W15"));
+        assert!(app.settings_dialog.open, "the Settings card opened");
+        settings::cancel(&mut app);
         dispatch(&mut app, "window.new", &mut mock);
         assert!(app.toast.as_deref().unwrap().contains("New Window"));
         // app.quit reaches the window ops.
@@ -14146,9 +14359,15 @@ mod tests_w12 {
         git(&["checkout", "-q", "main"]);
         let mut cap = Cap { copied: vec![], revealed: vec![] };
         dispatch(&mut app, "vcs.merge", &mut cap);
-        assert!(app.merge_picker.is_some(), "the picker card opened");
-        merge_branch(&mut app, "topic");
-        assert!(app.merge_picker.is_none(), "picking consumes the card");
+        // W13: vcs.merge now opens the FULL Merge dialog (D-52 superseded).
+        assert!(app.dialogs.merge.is_some(), "the merge dialog opened");
+        {
+            let form = app.dialogs.merge.as_mut().expect("open");
+            assert!(form.options.contains(&"topic".to_string()), "topic offered: {:?}", form.options);
+            form.branch = Some("topic".to_string());
+        }
+        dialogs::run_merge(&mut app);
+        assert!(app.dialogs.merge.is_none(), "OK consumes the dialog");
         w12_wait(&mut app);
         // git proof: HEAD gained a commit whose message is topic's, and b.txt is here.
         assert_eq!(git12(&repo, &["log", "-1", "--format=%s"]), "topic commit");
@@ -14419,9 +14638,10 @@ mod tests_w12 {
         let (_t, mut app, _repo) = w12_repo("filter");
         let mut cap = Cap { copied: vec![], revealed: vec![] };
         dispatch(&mut app, "vcs.rebase", &mut cap);
-        let (_t, is_rebase) = app.merge_picker.clone().unwrap();
-        assert!(is_rebase, "the rebase mode rides the same card");
-        app.merge_query = TextEdit::new("TOP");
+        // W13: Rebase… opens its own dialog; the branch Select options are local-non-current
+        // first then remote (the picker's old filter field is the dialog's keymap-less list).
+        let form = app.dialogs.rebase.clone().expect("rebase dialog opened");
+        assert!(!form.options.is_empty(), "branch options from vcs_branches");
         let rows: Vec<(String, bool)> = app
             .branches
             .iter()

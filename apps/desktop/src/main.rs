@@ -17,6 +17,22 @@ fn main() {
     // Warm the Windows GPU backend (wgpu/DX12 here; lessons §4.11) before the first frame.
     rune::prewarm_gpu();
     let mut state = app::App::new(app::recents_dir_from_env());
+    // W13 (G20): boot the stored theme (appearanceRuntime.ts applyTheme parity). Only
+    // the real launch path touches the global palette here — App::new stays inert so the
+    // parallel unit tests (which share theme::DARK) keep their own discipline.
+    {
+        let dark = match state.settings.appearance.theme.as_str() {
+            "dark" | "dark-hc" | "one-dark" | "solarized-dark" => Some(true),
+            "light" | "one-light" | "solarized-light" => Some(false),
+            _ => None,
+        };
+        if let Some(dark) = dark {
+            if dark != gitrune_desktop::theme::is_dark() {
+                gitrune_desktop::theme::set_mode(dark);
+                state.theme = gitrune_desktop::theme::gitrune_theme();
+            }
+        }
+    }
     // `rune::extra_args()` parses the process arguments on first read (leaving rune's own
     // `--snap`/`--tree`/`--size`/`--script` flags out), so `--open <path>` is available here.
     if let Some(path) = app::open_arg(rune::extra_args()) {
@@ -35,10 +51,16 @@ fn main() {
     if app::git_cancel_arg(rune::extra_args()) {
         app::cancel_git_task(&mut state);
     }
-    // W9 evidence hook: dispatch ONE action after the project opened (fetch/update/push +
-    // the stash family run through the same dispatch(s, id, tx) funnel the menus use).
-    if let Some(id) = app::evidence_action_arg(rune::extra_args()) {
+    // W9 evidence hook: dispatch actions after the project opened (W13: repeatable
+    // --evidence-action so a run can open a dialog and drive its OK).
+    for id in app::evidence_action_args(rune::extra_args()) {
         state.pending_actions.push(id);
+    }
+    // W13 (g20 [toggle] general.reopenLastProject): launch re-opens the newest recent when
+    // the toggle is on and no --open was given (the reference's autoOpenLastProject parity;
+    // --open still wins — open_project ran above when the arg was present).
+    if app::open_arg(rune::extra_args()).is_none() && state.route == app::Route::Welcome {
+        app::maybe_reopen_last(&mut state);
     }
     // W11 evidence hook: --evidence-url <file> makes every "open in browser" append its URL there
     // (rune's Tx::open_url has no observable result; the reference's window.open is equally
@@ -73,7 +95,7 @@ fn main() {
             }
             // W9 evidence hook: drain `--evidence-action` ids through the SAME dispatch
             // funnel the menu rows and chords run (main.rs owns the Tx here).
-            if !s.pending_actions.is_empty() && s.route == app::Route::Workbench {
+            if !s.pending_actions.is_empty() {
                 let ids: Vec<String> = std::mem::take(&mut s.pending_actions);
                 for id in ids {
                     app::dispatch(s, &id, tx);
@@ -110,6 +132,18 @@ fn main() {
                     if s.editing.is_some() {
                         app::tree_bump(s);
                     }
+                    return true;
+                }
+            }
+            // W13: deferred SETTINGS / dialog-field focus (kit lesson: a freshly mounted
+            // card field needs an explicit retry — every poll re-issues until it holds).
+            if let Some((scope, left)) = s.dialog_focus.take() {
+                let owned = tx
+                    .focused()
+                    .is_some_and(|f| f == scope || f.ends_with(&format!("/{scope}")) || f.ends_with("/input"));
+                if !owned && left > 0 && (s.settings_dialog.open || s.dialogs.focus_pending()) {
+                    tx.focus_when_shown(scope.clone(), false);
+                    s.dialog_focus = Some((scope, left - 1));
                     return true;
                 }
             }

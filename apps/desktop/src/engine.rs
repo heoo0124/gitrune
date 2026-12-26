@@ -375,6 +375,12 @@ impl Engine {
         repo.create_branch(name, start, checkout).map_err(err)
     }
 
+    /// True when a LOCAL branch `name` exists (the branch list is cached; the overwrite arm
+    /// re-checks right before the recreate so a stale list can't silently delete).
+    pub fn vcs_branch_exists(&self, name: &str) -> bool {
+        self.vcs_branches().map(|list| list.iter().any(|b| !b.remote && b.name == name)).unwrap_or(false)
+    }
+
     /// Mirrors `vcs_rename_branch`.
     pub fn vcs_rename_branch(&self, from: &str, to: &str) -> EngineResult<()> {
         let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
@@ -572,9 +578,68 @@ impl Engine {
         store.set(ide_workspace::SettingsScope::Global, key, value).map_err(err)
     }
 
+    /// W13: mirrors `settings_set("project", key, value)` (commands/app.rs:165) — writes
+    /// `<project>/.gitrune/settings.toml` (crates/ide-core project_dir), the same layered store
+    /// the reference's Settings dialog uses for the "This project" scope. Errors when no project
+    /// is open, like the store's `file(scope)` returning None (settings.rs:229).
+    pub fn settings_set_project(
+        &self,
+        key: &str,
+        value: serde_json::Value,
+    ) -> EngineResult<ide_core::settings::Settings> {
+        let root = self.repo.as_ref().map(|r| r.root()).ok_or_else(|| "no project open".to_string())?;
+        let store = ide_workspace::SettingsStore::load(&self.config_dir, Some(root));
+        store.set(ide_workspace::SettingsScope::Project, key, value).map_err(err)
+    }
+
     /// The effective global settings (Customize page initial values).
     pub fn settings_get_global(&self) -> ide_core::settings::Settings {
         ide_workspace::SettingsStore::load(&self.config_dir, self.repo.as_ref().map(|r| r.root())).effective()
+    }
+
+    /// W13: mirrors `settings_get_global` (commands/app.rs:156) EXACTLY — "defaults + the global
+    /// layer with no project values", the base the Settings dialog's Global scope measures its
+    /// staged edits against (model/staging.ts:166-175). The existing `settings_get_global`
+    /// (named after the command but reading the merged stack) stays untouched for W1-W12 callers
+    /// (NOTE / declared in coverage).
+    pub fn settings_global_base(&self) -> ide_core::settings::Settings {
+        ide_workspace::SettingsStore::load(&self.config_dir, None).effective()
+    }
+
+    /// W13: mirrors `settings_get` (commands/app.rs:147) — the effective settings for the
+    /// window's project (global settings without one): the dialog's project-scope base.
+    pub fn settings_effective(&self) -> ide_core::settings::Settings {
+        self.settings_get_global()
+    }
+
+    /// W13: mirrors `vcs_init` (vcs.rs:509): `git init` in `dir` — File › New Project…'s
+    /// "Create Git repository" checkbox (`ide_vcs::init`, lib.rs:711).
+    pub fn vcs_init(&self, dir: &Path) -> EngineResult<()> {
+        ide_vcs::init(dir).map_err(err)
+    }
+
+    /// W13: mirrors `vcs_detected_git` (vcs.rs:524 → ops): the auto-detected git executable the
+    /// Settings › Git field shows as its placeholder (`ide_vcs::detected_git_executable`).
+    pub fn vcs_detected_git(&self) -> Option<String> {
+        ide_vcs::detected_git_executable().map(|p| p.display().to_string())
+    }
+
+    /// W13: mirrors `vcs_git_version` (vcs.rs:517): `git --version` of `path` (empty = the
+    /// configured / detected executable). The reference's `GitExecutableInfo{version,path}` maps
+    /// to `(version, resolved path)` here (NOTE — same fields, tuple shape).
+    pub fn vcs_git_version(&self, path: &str) -> EngineResult<(String, String)> {
+        let p = std::path::Path::new(path);
+        let (version, exe) = match ide_vcs::git_version((!path.is_empty()).then_some(p)) {
+            Ok(v) => (v, p.to_path_buf()),
+            Err(e) => return Err(err(e)),
+        };
+        Ok((version, exe.display().to_string()))
+    }
+
+    /// W13: applies `vcs.git.executable` to the engine (`ide_vcs::set_git_executable`, the
+    /// reference's project-settings → git-binary wiring); empty resets to auto-detect.
+    pub fn apply_git_executable(&self, path: &str) {
+        ide_vcs::set_git_executable(if path.trim().is_empty() { None } else { Some(std::path::Path::new(path)) });
     }
 
     /// Mirrors `vcs_clone`: runs git clone for `url` into `dest` (depth = shallow). Blocking —
@@ -730,6 +795,59 @@ impl Engine {
     /// changes are stashed and restored around it). Blocking.
     pub fn vcs_merge(&self, branch: &str) -> EngineResult<()> {
         self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.merge(branch).map_err(err)
+    }
+
+    /// W13: mirrors `vcs_merge_with` (vcs.rs:586-594 → `ide_vcs::Repo::merge_with`, manage.rs:212):
+    /// the Merge dialog's full option set (`MergeOptions{noFf,ffOnly,squash,noCommit,message}`);
+    /// the arg builder `merge_args` (manage.rs:105) is the engine's, so flag exclusivity and
+    /// `-m`/`--no-edit` land exactly like the reference.
+    pub fn vcs_merge_with(&self, branches: &[String], options: &ide_vcs::MergeOptions) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.merge_with(branches, options).map_err(err)
+    }
+
+    /// W13: mirrors `vcs_rebase_with` (vcs.rs:599-607 → `Repo::rebase_with`, manage.rs:220):
+    /// `RebaseOptions{onto,rebaseMerges,keepEmpty}` through the engine's `rebase_args`.
+    pub fn vcs_rebase_with(&self, upstream: &str, options: &ide_vcs::RebaseOptions) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.rebase_with(upstream, options).map_err(err)
+    }
+
+    /// W13: mirrors `vcs_remote` with `RemoteOp::PullFrom { remote, branches, rebase, options }`
+    /// (vcs.rs:191,611): the Pull… dialog's lane (`Repo::pull_from`, manage.rs:228) — streamed,
+    /// cancellable.
+    pub fn vcs_pull_from(
+        &self,
+        remote: &str,
+        branches: &[String],
+        rebase: bool,
+        options: &ide_vcs::MergeOptions,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        self.repo
+            .as_ref()
+            .ok_or_else(|| "no project open".to_string())?
+            .pull_from(remote, branches, rebase, options, cancel, on_output)
+            .map_err(err)
+    }
+
+    /// W13: mirrors `vcs_edit_remote` (vcs.rs:617-624 → `Repo::edit_remote`, manage.rs:246):
+    /// the Manage Remotes dialog's Add / Remove / Edit (rename + set-url) edits.
+    pub fn vcs_edit_remote(&self, edit: &ide_vcs::RemoteEdit) -> EngineResult<()> {
+        self.repo.as_ref().ok_or_else(|| "no project open".to_string())?.edit_remote(edit).map_err(err)
+    }
+
+    /// W13: mirrors `vcs_remote` with `RemoteOp::ResetToUpstream` (remoteUi.tsx:59-77):
+    /// `git reset --hard <upstream>` through `Repo::reset_to_upstream` (lib.rs:1288).
+    pub fn vcs_reset_to_upstream(
+        &self,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        self.repo
+            .as_ref()
+            .ok_or_else(|| "no project open".to_string())?
+            .reset_to_upstream(cancel, on_output)
+            .map_err(err)
     }
 
     /// Mirrors `vcs_rebase` (vcs.rs:388): rebase the current branch onto `onto`. Blocking.
@@ -977,10 +1095,7 @@ impl Engine {
     }
 
     /// Mirrors `gh_pr_list` (github.rs:58).
-    pub fn gh_pr_list(
-        &self,
-        query: &ide_github::PrListQuery,
-    ) -> EngineResult<Vec<ide_github::PullRequestSummary>> {
+    pub fn gh_pr_list(&self, query: &ide_github::PrListQuery) -> EngineResult<Vec<ide_github::PullRequestSummary>> {
         let root = self.gh_root()?;
         ide_github::list(&root, query).map_err(err)
     }
@@ -1022,12 +1137,7 @@ impl Engine {
     }
 
     /// Mirrors `gh_pr_review` (github.rs:143).
-    pub fn gh_pr_review(
-        &self,
-        number: u32,
-        event: ide_github::ReviewEvent,
-        body: &str,
-    ) -> EngineResult<()> {
+    pub fn gh_pr_review(&self, number: u32, event: ide_github::ReviewEvent, body: &str) -> EngineResult<()> {
         let root = self.gh_root()?;
         ide_github::submit_review(&root, number, event, body).map_err(err)
     }

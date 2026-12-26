@@ -831,6 +831,20 @@ pub enum Outcome {
     WelcomeProjects,
     /// `file.reloadFromDisk` / `file.reloadAllFromDisk`: Documents sync + tree/listing reload.
     ReloadFromDisk,
+    /// W13 (G21): Git > Pull… opens the Pull dialog (vcs_remote PullFrom), distinct from
+    /// vcs.update's Update Project dialog (gitMenuDialogs.tsx:126).
+    VcsPull,
+    /// W13 (G21): Manage Remotes dialog (gitMenuDialogs.tsx:391).
+    VcsManageRemotes,
+    /// W13 (G21): Reset HEAD dialog (operations.tsx:352).
+    VcsResetHead,
+    /// W13: "Settings for New Projects" mode of the same card (file.newProjectsSettings).
+    SettingsNewProjects,
+    /// W13 (G21): File > New Project… opens the New Project dialog card.
+    NewProject,
+    /// W13: Git > Clone… routes to the Welcome clone card (the reference's action opens
+    /// the same dialog the welcome page embeds, g01-38).
+    VcsClone,
     /// `file.openFile`: the single-file picker, the picked file opens in the editor
     /// (windows.ts:389 openFiles(pickFiles(...)) — LightEdit is the reference's other half, D-55).
     OpenFile,
@@ -880,6 +894,8 @@ pub fn route(id: &str) -> Outcome {
     match id {
         "app.quit" => Outcome::AppQuit,
         "view.toggleTheme" => Outcome::ToggleTheme,
+        // W13: all three open the real Settings card (settings.rs); dispatch resolves the
+        // initial page (appearance / keymap presets, DEFAULT_PAGE otherwise).
         "file.settings" | "settings.appearance" | "settings.keymap" => Outcome::Settings,
         "file.openProject" | "file.openProjectPath" => Outcome::OpenProject,
         "file.closeProject" => Outcome::CloseProject,
@@ -887,7 +903,10 @@ pub fn route(id: &str) -> Outcome {
         "navigate.forward" => Outcome::NavForward,
         "window.new" => Outcome::WindowNew,
         "vcs.fetch" => Outcome::VcsFetch,
-        "vcs.update" | "vcs.pull" => Outcome::VcsUpdate,
+        "vcs.update" => Outcome::VcsUpdate,
+        // W13: Pull… runs its own dialog now (W2's ledger pinned it to VcsUpdate because
+        // showUpdateDialog was unimplemented; w13_pull_routes_its_own_dialog pins the change).
+        "vcs.pull" => Outcome::VcsPull,
         "vcs.push" => Outcome::VcsPush,
         "vcs.newBranch" => Outcome::VcsNewBranch,
         "vcs.checkoutRevision" => Outcome::VcsCheckoutRevision,
@@ -952,10 +971,21 @@ pub fn route(id: &str) -> Outcome {
         // this shell has no subsystem yet; the row stays present + enabled and the toast names
         // the owner slice (menutable::Class::Blocked is the ledger source; ids that already have
         // a Settings/Stub/WindowNew arm above keep that behaviour and are NOT repeated here).
-        "file.projectStructure" | "file.newProjectsSettings" => Outcome::Blocked("W13 owns the Settings screens"),
-        "file.exportSettings" | "file.importSettings" | "file.invalidateCaches" | "file.togglePowerSave"
-        | "file.openInNewWindow" | "help.keymapReference" => Outcome::Blocked("W15 owns this screen"),
-        "file.newProject" => Outcome::Blocked("W13 new-project flow"),
+        // W13: newProjectsSettings opens the SAME card in "Settings for New Projects" mode
+        // (settingsTitle, staging.ts:184). Project Structure has no settings-page contribution
+        // in the reference dialog (g20 row 189) -> honest Blocked, three-questioned (D-61).
+        "file.newProjectsSettings" => Outcome::SettingsNewProjects,
+        "file.projectStructure" => {
+            Outcome::Blocked("W14 Project Structure screen (no settings page in the reference tree)")
+        }
+        "file.exportSettings"
+        | "file.importSettings"
+        | "file.invalidateCaches"
+        | "file.togglePowerSave"
+        | "file.openInNewWindow"
+        | "help.keymapReference" => Outcome::Blocked("W15 owns this screen"),
+        // W13 (G21): the New Project dialog card (NewProject.tsx:111-155).
+        "file.newProject" => Outcome::NewProject,
         "vcs.operations" | "view.quickSwitchScheme" | "localHistory.recentChanges" | "vcs.showHistoryForSelection" => {
             Outcome::Blocked("W14 owns this surface")
         }
@@ -966,12 +996,22 @@ pub fn route(id: &str) -> Outcome {
             Outcome::Blocked("W14 editor font zoom")
         }
         "code.pasteFromHistory" => Outcome::Blocked("W14 paste-history popup"),
-        "vcs.shelve" | "vcs.showShelf" | "vcs.createPatch" | "vcs.applyPatch" | "vcs.applyPatchFromClipboard" |
-        "vcs.manageRemotes" => Outcome::Blocked("W14 shelf/patch/remotes screens"),
-        "vcs.clone" => Outcome::Blocked("W13 clone screen (the Welcome page has its own card)"),
+        "vcs.shelve"
+        | "vcs.showShelf"
+        | "vcs.createPatch"
+        | "vcs.applyPatch"
+        | "vcs.applyPatchFromClipboard"
+        | "vcs.manageRemotes" => Outcome::VcsManageRemotes,
+        // W13: routes to the Welcome clone card (the reference's action opens the same
+        // dialog; the shell shows it on the welcome route, g01-38..45).
+        "vcs.clone" => Outcome::VcsClone,
         "layout.save" | "layout.rename" | "layout.delete" => Outcome::Blocked("W14 layout manager screens"),
-        "window.mergeAllWindows" | "window.detachTab" | "window.next" | "window.previous" | "window.nextTab" |
-        "window.previousTab" => Outcome::Blocked("W15 multi-window host"),
+        "window.mergeAllWindows"
+        | "window.detachTab"
+        | "window.next"
+        | "window.previous"
+        | "window.nextTab"
+        | "window.previousTab" => Outcome::Blocked("W15 multi-window host"),
         "workspace.create" | "workspace.open" | "workspace.manage" => Outcome::Blocked("W15 workspace screens"),
         "app.installCli" | "app.uninstallCli" => Outcome::Blocked("W15 CLI installer (PATH is a host op)"),
         "file.renameProject" => Outcome::Blocked("W15 rename-project flow (fs_rename of the root)"),
@@ -979,7 +1019,7 @@ pub fn route(id: &str) -> Outcome {
             Outcome::Blocked("W14 editor split groups")
         }
         "diff.compareWithClipboard" => Outcome::Blocked("W14 clipboard comparison"),
-        "vcs.resetHead" => Outcome::Blocked("W14 reset dialog (engine vcs_reset exists)"),
+        "vcs.resetHead" => Outcome::VcsResetHead,
         // Ids the reference lists but never registers in this branch (g03-18/20/24/25, g16): the
         // honest visible answer is a stub line naming the reference behaviour.
         "runAnything.show" => Outcome::Stub("Run Anything is not registered by the reference either (g03-18)"),
@@ -1038,6 +1078,16 @@ pub const IMPLEMENTED: &[&str] = &[
     // open the W9 dialogs; the reference registers both ids, unbound — actions.tsx:535-548).
     "vcs.stash",
     "vcs.unstash",
+    // W13 (G20/G21): the settings card + dialog fills now run real screens.
+    "file.settings",
+    "settings.appearance",
+    "settings.keymap",
+    "file.newProjectsSettings",
+    "file.newProject",
+    "vcs.pull",
+    "vcs.manageRemotes",
+    "vcs.resetHead",
+    "vcs.clone",
     // The reference's notifications row is `view.notifications` (shellActions.ts:109); there is no
     // `toolwindow.notifications` keymap entry at all (g03-34: unbound).
     "view.notifications",
@@ -1450,7 +1500,9 @@ mod tests {
         assert_eq!(route("app.quit"), Outcome::AppQuit);
         assert_eq!(route("view.toggleTheme"), Outcome::ToggleTheme);
         assert_eq!(route("vcs.update"), Outcome::VcsUpdate);
-        assert_eq!(route("vcs.pull"), Outcome::VcsUpdate, "Update Project pulls (ops.ts showUpdateDialog)");
+        // W13 changed this arm: Pull… opens its own dialog now (ops.ts showUpdateDialog is
+        // the vcs.update lane; menu.vcs.pull is gitMenuDialogs showPullDialog).
+        assert_eq!(route("vcs.pull"), Outcome::VcsPull, "Pull… opens the Pull dialog (W13)");
         assert_eq!(route("toolwindow.project"), Outcome::ToggleToolWindow("project"));
         assert_eq!(route("view.notifications"), Outcome::ToggleToolWindow("notifications"));
         assert_eq!(route("file.nope"), Outcome::NotImplemented);
@@ -1473,7 +1525,15 @@ mod tests {
             // through View › Tool Windows (`Entry::Dynamic(DYNAMIC_TOOL_WINDOWS)`).
             if matches!(
                 *id,
-                "vcs.checkoutRevision" | "vcs.checkout" | "toolwindow.project" | "toolwindow.commit" | "toolwindow.git"
+                "vcs.checkoutRevision"
+                    | "vcs.checkout"
+                    | "toolwindow.project"
+                    | "toolwindow.commit"
+                    | "toolwindow.git"
+                    // W13: the two deep-link ids come from the View menu's contributed rows
+                    // (SettingsDialog window_open page args), not the static Windows spec.
+                    | "settings.appearance"
+                    | "settings.keymap"
             ) {
                 continue;
             }

@@ -92,11 +92,28 @@ pub fn implemented_ids() -> Vec<&'static str> {
         "editor.prevSplitter",
         "workbench.stopBackgroundProcesses",
         "layout.restoreDefault",
+        // W13 (G20/G21): the Settings card + dialog fills (file.settings and
+        // friends arrive through actions::IMPLEMENTED; these are the dispatch-funnel ids).
+        "vcs.pull",
+        "vcs.manageRemotes",
+        "vcs.resetHead",
+        "vcs.checkoutRevision",
+        "file.newProject",
+        "vcs.clone",
         "project.copyElement",
         "project.expandAll",
         "project.collapseAll",
         "project.newInThisDirectory",
         "vcs.checkout",
+        // W13 (G20/G21): the Settings card + the dialog fills (welcome clone card counts
+        // as the vcs.clone implementation — the reference opens the same dialog).
+        "file.settings",
+        "settings.appearance",
+        "settings.keymap",
+        "file.newProjectsSettings",
+        "file.newProject",
+        "vcs.pull",
+        "vcs.clone",
     ]);
     ids.sort_unstable();
     ids.dedup();
@@ -295,13 +312,10 @@ pub fn toolwindow_ids() -> &'static [&'static str] {
 /// three-question answers, continuing the coverage D-list).
 pub fn blocked_ids() -> &'static [(&'static str, &'static str)] {
     &[
-        ("file.settings", "W13 owns the Settings dialog; the row dispatches the placeholder now"),
-        ("file.projectStructure", "W13 owns Settings > Project Structure"),
-        ("file.newProjectsSettings", "W13 owns the new-project settings screen"),
+        ("file.projectStructure", "W14 Project Structure screen (no settings page in the reference tree, D-61)"),
         ("file.exportSettings", "W15 settings export"),
         ("file.importSettings", "W15 settings import"),
         ("file.invalidateCaches", "W15 maintenance (no VFS cache in this shell)"),
-        ("file.newProject", "W13 new-project flow"),
         ("file.openInNewWindow", "W15 multi-window host"),
         ("file.togglePowerSave", "W15 power-save mode"),
         ("runAnything.show", "W15 Run Anything palette (reference leaves the id unregistered too)"),
@@ -311,7 +325,7 @@ pub fn blocked_ids() -> &'static [(&'static str, &'static str)] {
         ("window.toggleFullScreen", "W14 host fullscreen op"),
         ("window.new", "W15 multi-window host"),
         ("toolbar.customize", "W15 Customize Main Toolbar dialog"),
-        ("help.keymapReference", "W15 Keymap Reference dialog"),
+        ("help.keymapReference", "W15 Keymap Reference PDF (no PDF renderer in this build)"),
         ("vcs.operations", "W14 VCS Operations popup"),
         ("view.quickSwitchScheme", "W14 Quick Switch Scheme popup"),
         ("localHistory.recentChanges", "W14 Recent Changes popup"),
@@ -324,11 +338,8 @@ pub fn blocked_ids() -> &'static [(&'static str, &'static str)] {
         ("vcs.createPatch", "W14 patch surface"),
         ("vcs.applyPatch", "W14 patch surface"),
         ("vcs.applyPatchFromClipboard", "W14 patch surface"),
-        ("vcs.manageRemotes", "W14 remotes dialog"),
-        ("vcs.clone", "W13 clone screen (welcome page has its own card)"),
         ("vcs.showHistoryForSelection", "W14 selection history"),
         ("vcs.compareWithBranch", "W14 compare dialog (engine vcs_diff_revisions exists)"),
-        ("vcs.resetHead", "W14 reset dialog (engine vcs_reset exists)"),
         ("navigate.selectIn", "W14 Select In targets"),
         ("view.zoomIn", "W14 IDE zoom (model ready, webview layer pending)"),
         ("view.zoomOut", "W14 IDE zoom"),
@@ -382,8 +393,6 @@ pub fn blocked_ids() -> &'static [(&'static str, &'static str)] {
         ("layout.rename", "W14 layout manager screens (:106)"),
         ("layout.delete", "W14 layout manager screens (:124)"),
         ("diff.compareWithClipboard", "W14 clipboard comparison (compare.tsx:278)"),
-        ("settings.keymap", "W13 owns Settings > Keymap"),
-        ("settings.appearance", "W13 owns Settings > Appearance"),
         ("file.renameProject", "W15 rename-project flow (fs_rename of the root)"),
         // The Edit-menu clipboard family: registered in the reference (appActions.ts:99-104,
         // hidden actions) and run through document.execCommand; the shell has no execCommand
@@ -968,13 +977,14 @@ mod tests {
         }
         let (imp, toast, blocked) = counts();
         assert_eq!(imp + toast + blocked, G16_DISTINCT_IDS);
-        // The reference registers 131 of the 309 spec ids (g16 gaps); this shell implements 80+
+        // The reference registers 131 of the 309 spec ids (g16 gaps); this shell implements 90
         // of them and declares the rest Blocked with owners — the remainder are the reference's
-        // own dead rows (ToastParity): 84 + 46 + 179 = 309.
-        assert!(imp >= 78 && imp <= 110, "implemented ids: {imp}");
-        assert!(imp >= 78 && imp <= 110, "implemented ids: {imp}");
-        assert!(blocked >= 60 && blocked <= 95, "blocked ids: {blocked}");
-        assert!(toast >= 130 && toast <= 170, "toast-parity ids: {toast}");
+        // own dead rows (ToastParity): 90 + 82 + 137 = 309.
+        // W13 moved 6 ids toast/blocked -> implemented (the settings family opens the real
+        // card; vcs.pull/manageRemotes/resetHead/newProject/clone reach the new dialogs).
+        assert_eq!(imp, 90, "implemented ids: {imp}");
+        assert_eq!(blocked, 82, "blocked ids: {blocked}");
+        assert_eq!(toast, 137, "toast-parity ids: {toast}");
         for id in [
             "vcs.commit",
             "vcs.push",
