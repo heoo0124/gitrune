@@ -216,3 +216,11 @@
 - [ ] gap-master 复点脚本：node %TEMP%\v5final\recount.cjs —— 从 docs/v5-gap-data/*.json 重算 1733 项分母，对照各片 coverage.md 行数总和（W1..W13 应无漏行、无重类）；FAIL 即回炉。
 - [ ] 全量三连：cargo test --workspace（含 crates 侧回归）、cargo clippy -p gitrune-desktop --all-targets -- -D warnings（apps/desktop 独立 workspace 口径：本壳历史只承诺 rustc 0 warning，clippy 门在此为增量项，需 lead 定口径）、pnpm test + tauri build 参照仓自检（不产出 commit 依赖）。
 - [ ] 主仓 git status 白名单核对：仅 apps/desktop/** + docs/v5-log.md + docs/v5-gap*；无 .gitrune/ 泄漏、无 target 污染。
+
+## 终验执行（W13-lead 发令后由 final-pass worker 完成，2026-12-27 00:2x）
+- 上方「终验预备」四条执行结果 + 主仓白名单复核均已落账：**主报告 = docs/v5-acceptance.md**（每个数字注来源路径，含机器提取器 node %TEMP%\v5final\tools\*.cjs）。
+- ① 动线重放 **done**：%TEMP%\v5final\journey\（journey4.py；R1 47/61 → R2 54/68 → R3 54/65 → **R4 65/65**，results.json + evidence-run.log + 每段 .script/.tree/.png/.err；repo = v5w7/repo-g01 拷贝 + 脏改 + CLI 种 stash；fresh recents 每段独立；任务内全部 FAIL 均为 harness 口径问题并逐条 root-cause 后修正，产品行为零回归）。
+- ② 21 屏截图墙 **done**：%TEMP%\v5final\wall\1..21-screen.png + wall-map.md + manifest.json（每张注 provenance 与所证 items；9 屏用 journey 复拍、12 屏用各片最佳组）。注：与 Tauri 参考屏的逐张并排受 lessons §4.12 限制（Windows cua 仅观察），参照面仍为 main 源码字段集对账 + 用户截图终审（§1-7）。
+- ③ gap-master 复点 **done**：node %TEMP%\v5final\recount.cjs → 1733 分母重算✔；机器 1423 行（G5–G21 逐屏 == items，missing-ids 全空）+ G1 59/G4 108（v5-log 内联计数）+ G2+G3 143（**%TEMP%\v5w2\coverage.md 逐行表文件已丢失**，如实标 LEDGER-LOST，不猜）= 1733 恒等✔。
+- ④ 全量三连 **partial（本任务口径不跑 cargo）**：444/0 与各片日志背书在 acceptance §5.1；workspace 回归 / clippy 门口径 / pnpm 参照自检 = 留 lead。⑤ 主仓 git status --porcelain 在写入本文档前后均为空（本轮零 git 写、零源码改动，产出仅 docs/v5-acceptance.md + 本段，未 commit 等 lead 复审）。
+- 引擎对齐机检：130 facade（89 同名 + 24 改名镜像 + 17 壳内专用）vs 195 命令（93 镜像 + 102 未覆盖按域分组，github 域 0）——tools/engine-align.json；偏差总表 D-1..D-75 一条不漏（tools/deviations.json，碎片行以 v5-log 申报段双引）。
