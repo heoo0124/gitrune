@@ -25,6 +25,7 @@ pub mod conflict;
 pub mod diff;
 pub mod editor;
 pub mod engine;
+pub mod github;
 pub mod fileicons;
 pub mod icons;
 pub mod log;

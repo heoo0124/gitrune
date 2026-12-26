@@ -41,6 +41,7 @@ use crate::diff;
 use crate::editor;
 use crate::engine::Engine;
 use crate::fileicons;
+use crate::github;
 use crate::icons;
 use crate::log;
 use crate::logview;
@@ -490,6 +491,14 @@ pub struct App {
     /// W9 evidence hook: action ids queued by `--evidence-action` (drained by the poll
     /// once a project is open; harness-only, see `evidence_action_arg`).
     pub pending_actions: Vec<String>,
+    // ---- W11: Pull Requests (G15) ------------------------------------------
+    /// The Pull Requests tool window state (src/features/github/*).
+    pub github_panel: github::Panel,
+    /// W11 evidence hook: `--evidence-url` makes every "open in browser" append the URL it asked
+    /// `Tx::open_url` to open into that file, so the flow is observable headless (rune reports no
+    /// result back to the app; the reference's `window.open` is equally unobservable to its own
+    /// tests — declared harness technique, NOTE in coverage).
+    pub evidence_url_file: Option<std::path::PathBuf>,
 }
 
 /// `Editing` (store.ts:86-88): the inline new / rename editor of a tree row.
@@ -731,6 +740,9 @@ impl App {
             conflict_panel: conflict::Panel::new(),
             conflict_editors: Default::default(),
             pending_actions: Vec::new(),
+            // W11: the Pull Requests window (per-project; reset on project switch).
+            github_panel: github::Panel::new(),
+            evidence_url_file: None,
         }
     }
 }
@@ -2177,6 +2189,10 @@ pub fn open_project(s: &mut App, path: &Path) {
             // G14: the conflict dialogs/merge tabs belong to the closed project.
             s.conflict_panel = conflict::Panel::new();
             s.conflict_editors.clear();
+            // W11 (g15 [state]): the GitHub connection/availability is per project — the
+            // reference's resetConnection() (data/repository.ts:257-261) clears availability,
+            // remotes and the connection; the persisted search history stays on disk.
+            s.github_panel = github::Panel::new();
         }
         Err(e) => s.status_message = e,
     }
@@ -2200,8 +2216,9 @@ pub fn open_recent(s: &mut App, store: usize) {
     open_project(s, &path);
 }
 
-/// Snapshot refresh after engine mutations (recents/groups/root/tree/selection).
-fn refresh(s: &mut App) {
+/// Snapshot refresh after engine mutations (recents/groups/root/tree/selection). W11: also the
+/// shell's `IdeEvent::VcsChanged` follow-up after a `gh pr checkout` (commands/github.rs:112).
+pub fn refresh(s: &mut App) {
     if s.engine.is_open() {
         s.status_message.clear();
         s.root_path = s.engine.root().map(|r| display_path(&r)).unwrap_or_default();
@@ -2881,6 +2898,13 @@ pub fn poll_all(s: &mut App) -> bool {
     if worktree::worktree_poll(s) {
         dirty = true;
     }
+    // W11 (G15): the gh jobs (availability / list / view / checkout / create) answer through
+    // their inboxes, and the window's mount effect (PullRequestsToolWindow.tsx:203-205:
+    // refreshConnection once while availability is null) + auto-refresh-on-show (:172-175) run
+    // in this lane.
+    if github::github_poll(s) {
+        dirty = true;
+    }
     // W10 (g14): merge loads / whole-file accepts / writeResolved adopt; the deferred
     // continueWhenResolved runs here (never inside the status refresh, re-entry).
     if conflict::conflict_poll(s) {
@@ -3220,6 +3244,14 @@ pub fn evidence_action_arg(args: &[String]) -> Option<String> {
     args.get(i + 1).filter(|v| !v.is_empty()).cloned()
 }
 
+/// W11 evidence hook: `--evidence-url <file>` — every "open in browser" appends the URL it asked
+/// `Tx::open_url` to open into `file`. Harness-only (rune reports no outcome to the app; the
+/// reference's `window.open` is equally unobservable to its own Playwright suite).
+pub fn evidence_url_arg(args: &[String]) -> Option<PathBuf> {
+    let i = args.iter().position(|a| a == "--evidence-url")?;
+    args.get(i + 1).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
 /// Fires the pending `--external-write-at` hook (harness-only emulation of the fs watcher,
 /// documents.rs:892-894). Returns true when the write happened (view dirty via the stamp).
 pub fn external_write_poll(s: &mut App) -> bool {
@@ -3406,6 +3438,11 @@ pub trait UiOps {
     fn copy_text(&mut self, text: &str) {
         let _ = text;
     }
+    /// W11: opens an absolute URL with the system handler (`github.pullRequest.openInBrowser`,
+    /// `data/local.ts:175-177` → `platform/openUrl.ts` → the tauri opener plugin).
+    fn open_url(&mut self, url: &str) {
+        let _ = url;
+    }
     /// The folder picker standing in for the reference's plugin-dialog open({directory:true}).
     fn pick_folder(&mut self, title: &str, default: Option<PathBuf>, on_pick: FolderPick);
     /// W4 (W3 leftover ①): claim keyboard focus for the keyed element once it is on screen. The
@@ -3423,6 +3460,10 @@ impl UiOps for rune::Tx {
     }
     fn copy_text(&mut self, text: &str) {
         rune::Tx::copy(self, text.to_string());
+    }
+    fn open_url(&mut self, url: &str) {
+        // The system's default handler once the frame is done (rune `Tx::open_url`).
+        let _ = rune::Tx::open_url(self, url);
     }
     fn focus_key(&mut self, key: &str) {
         rune::Tx::focus_when_shown(self, key, false);
@@ -3531,6 +3572,13 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
     // (vcs.merge.abort / vcs.rebase.* / …) and the whole merge.* host (mergeActions.ts).
     if conflict::is_conflict_action(id) && conflict::conflict_dispatch(s, id, tx) {
         return;
+    }
+    // W11 (G15): the GitHub family (index.ts:58-249 + runtime.ts) — the window opener, the
+    // create/checkout/openInBrowser menu rows and the per-PR list/detail actions.
+    if id.starts_with("github.") {
+        if github::github_dispatch(s, id, tx) {
+            return;
+        }
     }
     // W3 (G4): the project-view ids run against the tree state first (executeAction reaches
     // every feature through one funnel, src/platform/actions.ts).
@@ -5737,6 +5785,18 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
         dispatch(s, "file.settings", tx);
         return true;
     }
+    if ev.key == Key::Insert && m.alt && !m.shift && !m.ctrl {
+        // Alt+Insert — two reference bindings share the chord and `keyWhen` picks between them:
+        // `github.createPullRequest` only while the Pull Requests window is the active tool window
+        // (intellij-windows.ts:370 + index.ts:78 keyWhen `activeToolWindow == 'pullRequests'`),
+        // otherwise `project.newFile` (:204).
+        if s.tw.is_visible("pullRequests") {
+            dispatch(s, "github.createPullRequest", tx);
+            return true;
+        }
+        dispatch(s, "project.newFile", tx);
+        return true;
+    }
     if m.cmd && m.shift && !m.alt && matches!(&ev.key, Key::Function(12)) {
         // Ctrl+Shift+F12 = toolwindow.hideAll (intellij-windows.ts:235; stash toggle, g02-68).
         s.tw.hide_all();
@@ -6750,6 +6810,13 @@ fn gap_handle(s: &App, anchor: &'static str) -> El {
 fn tool_window_section(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El {
     let t = theme::tokens();
     let Some(tw) = model::tool_window(id) else { return col().key(format!("tw-{id}-missing")) };
+    // W11 (G15): the Pull Requests window builds its own header row — the content tabs
+    // (`PullRequestsTabs`, :236-268) and the header actions (`PullRequestsHeaderActions`,
+    // :271-280) live in the window header per the tool-window contribution (index.ts:277-280),
+    // not in the shell's generic one.
+    if tw.id == "pullRequests" {
+        return github::pr_window(s, k, layer);
+    }
     // W3 (G4): the Project window replaces the generic header with the "Project" switcher,
     // the tree toolbar and the lazy file tree (ToolWindows HeaderRow + ProjectView.tsx).
     if tw.id == "project" {
@@ -8854,6 +8921,8 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
     // W10 (G13): the Worktrees / New Worktree dialogs + the two remove confirms (the same
     // scrim layer as the balloons; cards carry their own absolute full-window scrim).
     worktree::overlay(s, k, layer);
+    // W11 (G15): the Checkout Pull Request number dialog and the New Remote Branch dialog.
+    github::overlay(s, k, layer);
     // W10 (G14): the Conflicts dialog + the merge editor's three confirms, on top of the
     // worktree layer (the reference stacks dialogs in open order).
     conflict::overlay(s, k, layer);

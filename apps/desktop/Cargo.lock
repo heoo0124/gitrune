@@ -479,6 +479,7 @@ dependencies = [
  "dirs",
  "encoding_rs",
  "ide-core",
+ "ide-github",
  "ide-text",
  "ide-vcs",
  "ide-vfs",
@@ -1401,6 +1402,19 @@ dependencies = [
  "thiserror",
  "tokio-util",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ide-github"
+version = "0.1.0"
+dependencies = [
+ "ide-core",
+ "ide-vcs",
+ "serde",
+ "serde_json",
+ "specta",
+ "tracing",
+ "which",
 ]
 
 [[package]]

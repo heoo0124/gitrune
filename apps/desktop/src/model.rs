@@ -772,6 +772,14 @@ pub fn keymap_shortcut(action: &str) -> Option<&'static str> {
         "project.open" => "F4",
         "project.findUsages" => "Alt+F7",
         "project.reformatCode" => "Ctrl+Alt+L",
+        // W11 (G15): the GitHub bindings of the intellij-windows preset (intellij-windows.ts:370-374).
+        // `github.createPullRequest` shares Alt+Insert with `project.newFile` exactly as the
+        // reference does: the keyWhen scope decides (`activeToolWindow == 'pullRequests'`,
+        // index.ts:78), so the later table entry wins inside the PR window (see app's chord).
+        "github.createPullRequest" => "Alt+Insert",
+        "github.refresh" => "Ctrl+F5",
+        "github.pullRequest.refresh" => "Ctrl+F5",
+        "github.pullRequest.toggleViewed" => "Ctrl+Shift+S",
         "project.optimizeImports" => "Ctrl+Alt+O",
         "project.expandAll" => "Ctrl+=",
         "project.collapseAll" => "Ctrl+-",

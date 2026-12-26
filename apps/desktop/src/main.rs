@@ -40,6 +40,12 @@ fn main() {
     if let Some(id) = app::evidence_action_arg(rune::extra_args()) {
         state.pending_actions.push(id);
     }
+    // W11 evidence hook: --evidence-url <file> makes every "open in browser" append its URL there
+    // (rune's Tx::open_url has no observable result; the reference's window.open is equally
+    // unobservable — harness-only, declared in coverage).
+    if let Some(f) = app::evidence_url_arg(rune::extra_args()) {
+        state.evidence_url_file = Some(f);
+    }
     // g01-1: default 1440×900, minimum 800×500, and on Windows the window is frameless with
     // the app drawing the 40px title bar (`decorations:false`, tauri.windows.conf.json:7-13).
     // `Titlebar::new(40.0).controls(false)` = Rune's custom Windows frame (resize edges, Aero
@@ -60,6 +66,11 @@ fn main() {
             // events fed back through poll; `Tx::wake_at` arms on the same clock).
             s.clock_now = t;
             let mut dirty = app::poll_all(s);
+            // W11: a queued openInBrowser (github.openInBrowser while connecting) fires now.
+            if let Some(url) = s.github_panel.pending_open_url.take() {
+                gitrune_desktop::github::open_url(s, tx, &url);
+                dirty = true;
+            }
             // W9 evidence hook: drain `--evidence-action` ids through the SAME dispatch
             // funnel the menu rows and chords run (main.rs owns the Tx here).
             if !s.pending_actions.is_empty() && s.route == app::Route::Workbench {

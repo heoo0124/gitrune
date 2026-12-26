@@ -441,6 +441,32 @@ impl Engine {
         repo.push(false, false, cancel, on_output).map_err(err)
     }
 
+    /// `vcs_remote` with `RemoteOp::PushBranch` (vcs.rs:438, create/store.ts:383-394): pushes the
+    /// local branch to `remote`/`target` and records it as upstream — the Create-PR flow's
+    /// "push the head branch first" step.
+    pub fn vcs_push_branch(
+        &self,
+        branch: &str,
+        remote: &str,
+        target: &str,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.push_branch_to(
+            branch,
+            ide_vcs::PushBranchOptions {
+                target: Some(target),
+                remote: Some(remote),
+                set_upstream: true,
+                ..Default::default()
+            },
+            cancel,
+            on_output,
+        )
+        .map_err(err)
+    }
+
     /// `vcs_remote` with `RemoteOp::DeleteBranch { branch }` (branchOps.ts:444): the balloon's
     /// "Delete Tracked Branch" action.
     pub fn vcs_delete_remote_branch(
@@ -913,7 +939,140 @@ impl Engine {
         let file = ide_core::project_dir::path(&root, "changelists.json");
         ide_vcs::changelists::save(&file, changelists).map_err(err)
     }
+
+    // ---- W11 (G15): the GitHub face — one method per src-tauri command (commands/github.rs) ----
+    // Every method calls the SAME `ide-github` function the Tauri command calls, so argv
+    // construction, JSON parsing and gh-failure classification stay in one place (the crate is
+    // read-only here, H8). The Tauri commands are `async` + `spawn_blocking`; this shell runs them
+    // off the UI thread through its own background inboxes (see `github::load_*`).
+    // `repo: Option<PathBuf>` (multi-root projects) maps to this shell's single repository: the
+    // facade ignores it and uses the opened repo's root, like `root(window, state, None)`
+    // (github.rs:19-29 → `repos.primary()`).
+
+    /// Mirrors `gh_account_repos` (github.rs:41): the repositories of the account gh is signed
+    /// in to. Needs no project, and no `root()` — gh runs wherever (account.rs).
+    pub fn gh_account_repos(&self) -> ide_github::GhAccountRepos {
+        ide_github::account_repositories()
+    }
+
+    /// Mirrors `vcs_remotes` (vcs.rs:611) — the GitHub remotes of the connected repository
+    /// (`data/repository.ts:145` calls exactly this to build its selector).
+    pub fn vcs_remotes(&self) -> EngineResult<Vec<ide_vcs::Remote>> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.remotes().map_err(err)
+    }
+
+    /// Mirrors `vcs_merge_base` (vcs.rs:716): the merge base of two revisions (`create/store.ts:334`).
+    pub fn vcs_merge_base(&self, a: &str, b: &str) -> EngineResult<Option<String>> {
+        let repo = self.repo.as_ref().ok_or_else(|| "no project open".to_string())?;
+        repo.merge_base(a, b).map_err(err)
+    }
+
+    /// Mirrors `gh_availability` (github.rs:47): whether gh is installed and signed in, and
+    /// which GitHub repository the project maps to. Never errors — every failure arrives as a
+    /// `GhAvailability` variant (`notInstalled` / `notLoggedIn` / `notGitHub` / `error`).
+    pub fn gh_availability(&self) -> EngineResult<ide_github::GhAvailability> {
+        let root = self.gh_root()?;
+        Ok(ide_github::availability(&root))
+    }
+
+    /// Mirrors `gh_pr_list` (github.rs:58).
+    pub fn gh_pr_list(
+        &self,
+        query: &ide_github::PrListQuery,
+    ) -> EngineResult<Vec<ide_github::PullRequestSummary>> {
+        let root = self.gh_root()?;
+        ide_github::list(&root, query).map_err(err)
+    }
+
+    /// Mirrors `gh_pr_view` (github.rs:70).
+    pub fn gh_pr_view(&self, number: u32) -> EngineResult<ide_github::PullRequestDetails> {
+        let root = self.gh_root()?;
+        ide_github::view(&root, number).map_err(err)
+    }
+
+    /// Mirrors `gh_pr_review_comments` (github.rs:82).
+    pub fn gh_pr_review_comments(&self, number: u32) -> EngineResult<Vec<ide_github::PrReviewComment>> {
+        let root = self.gh_root()?;
+        ide_github::review_comments(&root, number).map_err(err)
+    }
+
+    /// Mirrors `gh_pr_checkout` (github.rs:94): `gh pr checkout <n>` streamed line by line.
+    /// The reference emits `VcsChanged` afterwards (github.rs:112) — the shell's caller refreshes
+    /// the branch widget + console from its inbox (W9 lane).
+    pub fn gh_pr_checkout(
+        &self,
+        number: u32,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<()> {
+        let root = self.gh_root()?;
+        ide_github::checkout(&root, number, cancel, on_output).map_err(err)
+    }
+
+    /// Mirrors `gh_pr_create` (github.rs:119); returns the new pull request's URL.
+    pub fn gh_pr_create(
+        &self,
+        pr: &ide_github::CreatePullRequest,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<String> {
+        let root = self.gh_root()?;
+        ide_github::create(&root, pr, cancel, on_output).map_err(err)
+    }
+
+    /// Mirrors `gh_pr_review` (github.rs:143).
+    pub fn gh_pr_review(
+        &self,
+        number: u32,
+        event: ide_github::ReviewEvent,
+        body: &str,
+    ) -> EngineResult<()> {
+        let root = self.gh_root()?;
+        ide_github::submit_review(&root, number, event, body).map_err(err)
+    }
+
+    /// Mirrors `gh_pr_comment` (github.rs:157).
+    pub fn gh_pr_comment(&self, number: u32, body: &str) -> EngineResult<()> {
+        let root = self.gh_root()?;
+        ide_github::add_comment(&root, number, body).map_err(err)
+    }
+
+    /// Mirrors `gh_api` (github.rs:171): a GraphQL / REST call through `gh api`.
+    pub fn gh_api(&self, request: &ide_github::GhApiRequest) -> EngineResult<String> {
+        let root = self.gh_root()?;
+        ide_github::api(&root, request).map_err(err)
+    }
+
+    /// Mirrors `gh_pr_prepare_diff` (github.rs:185): fetches what a local PR diff needs.
+    #[allow(clippy::too_many_arguments)]
+    pub fn gh_pr_prepare_diff(
+        &self,
+        number: u32,
+        head_oid: &str,
+        base_oid: &str,
+        base_ref: &str,
+        name_with_owner: &str,
+        cancel: &ide_core::CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> EngineResult<ide_github::PrDiffRevisions> {
+        let root = self.gh_root()?;
+        ide_github::prepare_diff(&root, number, head_oid, base_oid, base_ref, name_with_owner, cancel, on_output)
+            .map_err(err)
+    }
+
+    /// `gh` runs in the primary repository's root (github.rs:27 `repos.primary()`, falling back
+    /// to the project root). No project → the shell's own message (the reference answers with an
+    /// `unavailable` IdeError from `state.project()` instead).
+    fn gh_root(&self) -> EngineResult<PathBuf> {
+        self.repo.as_ref().map(|r| r.root().to_path_buf()).ok_or_else(|| "no project open".to_string())
+    }
 }
+
+/// `github.createPullRequest` chord / `gh pr create` argument construction, re-exported so the
+/// shell's unit tests pin the argv the reference builds (lib.rs:152 `list_args`, lib.rs:239
+/// create args, lib.rs:301 `api_args`) without duplicating it.
+pub use ide_github::{PrListQuery, PrStateFilter, list_args};
 
 /// Resolves the shell's config directory: a non-empty `GITRUNE_RECENTS_DIR` wins (tests /
 /// acceptance point it at a temp dir); otherwise `dirs::config_dir()/dev.gitrune.rune` — on

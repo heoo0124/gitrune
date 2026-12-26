@@ -38,6 +38,10 @@ rune = { workspace = true, features = [
 rune-kit = { workspace = true, features = ["syntax", "code-editor", "menu"] }
 
 # Engine crates: read-only path deps (H8: never modified from here).
+# W11 (G15): the reference's own gh-CLI crate, added as a facade dependency so the shell's
+# `gh_*` methods call the SAME parsers / argv builders / failure classification the Tauri
+# commands do. The crate itself is untouched.
+ide-github = { path = "../../crates/ide-github" }
 ide-vcs = { path = "../../crates/ide-vcs" }
 ide-vfs = { path = "../../crates/ide-vfs" }
 ide-workspace = { path = "../../crates/ide-workspace" }
