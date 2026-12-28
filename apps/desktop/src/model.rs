@@ -1030,6 +1030,15 @@ impl Anchor {
             Anchor::Right => toolwindows::MIN_RIGHT,
         }
     }
+    /// Hotfix-4: the read-back inverse of `key` — an unknown name is not a side.
+    pub fn from_key(k: &str) -> Option<Anchor> {
+        match k {
+            "left" => Some(Anchor::Left),
+            "bottom" => Some(Anchor::Bottom),
+            "right" => Some(Anchor::Right),
+            _ => None,
+        }
+    }
     pub fn maximized(self) -> f32 {
         match self {
             Anchor::Left => toolwindows::MAXIMIZED_LEFT,
@@ -1116,7 +1125,7 @@ pub fn slot_key(id: &str) -> Option<String> {
 /// Tool-window stashed state for hideAll (visible map + maximized).
 type Stash = (std::collections::HashMap<String, String>, Option<(&'static str, String)>);
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ToolWindowStore {
     /// slot key -> window id occupying it (store.ts DEFAULT_VISIBLE seeds left=project).
     pub visible: std::collections::HashMap<String, String>,
@@ -1360,7 +1369,170 @@ impl ToolWindowStore {
             "stripeButtons": self.stripe_buttons,
             "stripes": self.stripes,
             "maximized": self.maximized.as_ref().map(|(a, id)| serde_json::json!({"anchor": a, "id": id})),
+            "collapsed": &self.collapsed,
+            "collapsedSizes": &self.collapsed_sizes,
         })
+    }
+
+    /// Hotfix-4: the read-back of `to_json` — the shell's equivalent of the reference's
+    /// `loadToolWindowLayout(root)` (store.ts:329-347), which every field of the stored blob
+    /// runs through a sanitizer so a missing / corrupt / foreign-shaped file can only ever
+    /// yield defaults for that field (store.ts:205-213 `readStorage` try/catch → null,
+    /// :237-246 `sanitizeSizes`, :251-260 `sanitizeSplits`, :291-296 `sanitizeStripeButtons`,
+    /// :298-306 `sanitizeVisible`).
+    ///
+    /// Restored: `visible` (slot→id, string entries only), `sizes` (80..4000 rounded),
+    /// `splits`, `stripeButtons` (bool entries only), `stripes` (44..96 per side — the named
+    /// button widths; the ON/OFF mode itself is NOT part of this file, it lives in the
+    /// settings key, exactly as the reference splits `openidea.stripes.v1` from
+    /// `appearance.showToolWindowNames`, ToolWindows.tsx:159-172 vs :1088), `maximized`
+    /// ({anchor,id}) and — our mapping of store.ts:226's "persist the stash instead of
+    /// visible" rule — the hotfix-3a collapse stash `collapsed`/`collapsedSizes`, so a side
+    /// left collapsed by a gap double-click comes back collapsed with its previous size.
+    ///
+    /// Declared gaps: `placements` (the reference stores it, store.ts:230) — the shell's
+    /// "Move To" rewrites `visible` in place (app.rs `move_tool_window`, no placement table),
+    /// so there is nothing to read; the `hideAll` stash (store.ts:226 `distractionFreeStash`)
+    /// — the shell persists the stashed-away state as an empty `visible` and never restores it
+    /// across a restart (the reference equally does not save the transient DFM stash; our
+    /// hideAll stash is session-only, NOTE); `focused`/`lastActive`/`mounted` are runtime, not
+    /// persisted, in the reference too (store.ts:83-86).
+    ///
+    /// `None` for anything that is not a readable layout object (absent file, bad UTF-8, bad
+    /// JSON, non-object root) — the caller then keeps `new_default()` and the next
+    /// `save_tw_layout` overwrites the garbage, mirroring store.ts:205-213's catch → defaults.
+    pub fn from_json(v: &serde_json::Value) -> Option<Self> {
+        let obj = v.as_object()?;
+        // store.ts:332: version is read but only shapes the placements lane (v1 had no split
+        // areas); our slots are already the v2 six-slot shape, so any object parses onward.
+        let _version = obj.get("v").and_then(|x| x.as_f64()).unwrap_or(1.0);
+        let mut s = Self::default();
+
+        // visible: sanitizeVisible (store.ts:298-306) — the six slots, string-or-null. An
+        // absent/invalid `visible` falls back to DEFAULT_VISIBLE {left:"project"} (:299).
+        if let Some(vis) = obj.get("visible").and_then(|x| x.as_object()) {
+            for slot in toolwindows::SLOTS {
+                if let Some(id) = vis.get(*slot).and_then(|x| x.as_str()) {
+                    // One window per slot; an id the shell does not contribute is dropped
+                    // (the reference's `reconcile` :313-327 keeps only registered windows).
+                    if tool_window(id).is_some() {
+                        s.visible.insert((*slot).to_string(), id.to_string());
+                    }
+                }
+            }
+        } else {
+            s.visible.insert("left".to_string(), "project".to_string());
+        }
+
+        // sizes: sanitizeSizes (store.ts:237-246) — finite, 80..4000, rounded, per anchor.
+        if let Some(sizes) = obj.get("sizes").and_then(|x| x.as_object()) {
+            for anchor in [Anchor::Left, Anchor::Bottom, Anchor::Right] {
+                if let Some(x) = sizes.get(anchor.key()).and_then(|x| x.as_f64())
+                    && x.is_finite()
+                    && x >= toolwindows::SIZE_MIN as f64
+                    && x <= toolwindows::SIZE_MAX as f64
+                {
+                    s.sizes.insert(anchor.key(), (x as f32).round());
+                }
+            }
+        }
+        for anchor in [Anchor::Left, Anchor::Bottom, Anchor::Right] {
+            s.sizes.entry(anchor.key()).or_insert_with(|| anchor.default_size());
+        }
+
+        // splits: sanitizeSplits (store.ts:251-260) — 0.1..0.9.
+        if let Some(splits) = obj.get("splits").and_then(|x| x.as_object()) {
+            for anchor in [Anchor::Left, Anchor::Bottom, Anchor::Right] {
+                if let Some(x) = splits.get(anchor.key()).and_then(|x| x.as_f64())
+                    && x >= toolwindows::MIN_SPLIT as f64
+                    && x <= toolwindows::MAX_SPLIT as f64
+                {
+                    s.splits.insert(anchor.key(), toolwindows::sanitize_split(x as f32));
+                }
+            }
+        }
+        for anchor in [Anchor::Left, Anchor::Bottom, Anchor::Right] {
+            s.splits.entry(anchor.key()).or_insert(toolwindows::DEFAULT_SPLIT);
+        }
+
+        // stripeButtons: sanitizeStripeButtons (store.ts:291-296) — boolean entries only,
+        // seeded from the contribution defaults the way `hasStripeButton` resolves a missing
+        // key (store.ts:433-435: `stripeButtons[id] ?? tw.stripe !== "onUse"`), so a blob
+        // written before a window existed still shows that window's button.
+        for tw in TOOL_WINDOWS {
+            if tw.stripe {
+                s.stripe_buttons.insert(tw.id.to_string(), true);
+            }
+        }
+        if let Some(sb) = obj.get("stripeButtons").and_then(|x| x.as_object()) {
+            for (id, x) in sb {
+                if let Some(b) = x.as_bool() {
+                    s.stripe_buttons.insert(id.clone(), b);
+                }
+            }
+        }
+
+        // stripes: our `openidea.stripes.v1` mapping (ToolWindows.tsx:159-172 readStripes) —
+        // each side's width runs through the 44..96 clamp + NaN fallback of `sanitize`.
+        if let Some(st) = obj.get("stripes").and_then(|x| x.as_object()) {
+            if let Some(x) = st.get("left").and_then(|x| x.as_f64()) {
+                s.stripes.left = StripeSizes::sanitize(x as f32);
+            }
+            if let Some(x) = st.get("right").and_then(|x| x.as_f64()) {
+                s.stripes.right = StripeSizes::sanitize(x as f32);
+            }
+        }
+
+        // maximized: the {anchor,id} shape to_json writes; anything else = not maximized.
+        // The anchor is re-resolved through `Anchor::from_key` so the map key stays 'static.
+        if let Some(m) = obj.get("maximized").and_then(|x| x.as_object())
+            && let (Some(a), Some(id)) = (m.get("anchor").and_then(|x| x.as_str()), m.get("id").and_then(|x| x.as_str()))
+            && let Some(anchor) = Anchor::from_key(a)
+            && tool_window(id).is_some()
+        {
+            s.maximized = Some((anchor.key(), id.to_string()));
+        }
+
+        // collapse stash (hotfix-3a semantics, restored by hotfix-4): anchor -> [(slot,id)] +
+        // the size the side had. Slot keys and ids must both be known or the entry drops.
+        if let Some(col) = obj.get("collapsed").and_then(|x| x.as_object()) {
+            for (name, v) in col {
+                let Some(anchor) = Anchor::from_key(name) else { continue };
+                let Some(list) = v.as_array() else { continue };
+                let mut pairs: Vec<(String, String)> = Vec::new();
+                for e in list {
+                    match e.as_array() {
+                        Some(pair) if pair.len() == 2 => {
+                            let (Some(slot), Some(id)) = (pair[0].as_str(), pair[1].as_str()) else { continue };
+                            if toolwindows::SLOTS.contains(&slot) && tool_window(id).is_some() {
+                                pairs.push((slot.to_string(), id.to_string()));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if !pairs.is_empty() {
+                    s.collapsed.insert(anchor.key(), pairs);
+                }
+            }
+        }
+        if let Some(cs) = obj.get("collapsedSizes").and_then(|x| x.as_object()) {
+            for (name, x) in cs {
+                let Some(anchor) = Anchor::from_key(name) else { continue };
+                if let Some(px) = x.as_f64().filter(|v| v.is_finite())
+                    // A stashed size below the side's splitter floor would restore a
+                    // narrower-than-possible side; clamp up like toggle_gap_side does live.
+                {
+                    let px = (px as f32).round().max(anchor.min_size());
+                    if s.collapsed.contains_key(anchor.key()) {
+                        s.collapsed_sizes.insert(anchor.key(), px);
+                    }
+                }
+            }
+        }
+        // A collapse stash without its remembered size still collapses/restores — at the
+        // side's current width (the live lane reads `collapsed_sizes.remove` as optional).
+        Some(s)
     }
 }
 
@@ -1517,6 +1689,8 @@ pub mod toolwindows {
     /// Keyboard resize step (store.ts:511-540 RESIZE_STEP) and splitter KEY_STEP.
     pub const RESIZE_STEP: f32 = 24.0;
     pub const KEY_STEP: f32 = 10.0;
+    /// The six dock areas in persisted order (store.ts:21-28 `SLOTS`).
+    pub const SLOTS: &[&str] = &["left", "left-split", "bottom", "bottom-split", "right", "right-split"];
     /// Stripe geometry (g02-45).
     pub const STRIPE_ICON_BUTTON: f32 = 30.0;
     pub const STRIPE_ICON_BUTTON_COMPACT: f32 = 24.0;
@@ -1873,6 +2047,98 @@ mod tests {
         assert!(s.is_visible("commit"));
         assert!(s.is_visible("git"));
         assert!(!s.is_visible("project"));
+    }
+
+    // --- Hotfix-4: the layout read-back lane (ToolWindowStore::from_json) -------------------
+
+    #[test]
+    fn hf4_layout_json_roundtrip_is_exact() {
+        // to_json -> from_json restores every persisted field of a mutated store: sizes,
+        // splits, visible, stripeButtons, stripes, maximized and the collapse stash.
+        let mut s = ToolWindowStore::new_default();
+        s.show("git");
+        s.show("notifications");
+        s.hide("project");
+        s.sizes.insert("left", 360.0);
+        s.sizes.insert("right", 412.0);
+        s.set_split(Anchor::Bottom, 0.37);
+        s.stripes.set("left", 70.0);
+        s.stripes.set("right", 48.0);
+        s.stripe_buttons.insert("pullRequests".into(), false);
+        // A collapsed side (hotfix-3a lane): stash + size, with the left windows folded away.
+        s.toggle_anchor_side(Anchor::Bottom, 320.0);
+        let json = s.to_json();
+        let back = ToolWindowStore::from_json(&json).expect("own blob reads back");
+        assert_eq!(back.visible, s.visible, "slot set exact");
+        assert_eq!(back.sizes, s.sizes, "sizes exact");
+        assert_eq!(back.splits, s.splits, "splits exact");
+        assert_eq!(back.stripe_buttons, s.stripe_buttons, "stripe buttons exact");
+        assert_eq!(back.stripes, s.stripes, "stripe widths exact");
+        assert_eq!(back.collapsed, s.collapsed, "collapse stash exact");
+        assert_eq!(back.collapsed_sizes, s.collapsed_sizes, "collapsed size exact");
+        assert_eq!(back.maximized, s.maximized, "maximized exact (here: cleared by collapse)");
+        // A maximized state round-trips too.
+        let mut m = ToolWindowStore::new_default();
+        m.toggle_maximized(Anchor::Left);
+        assert_eq!(m.maximized, Some(("left", "project".to_string())), "default left holds project");
+        let mb = ToolWindowStore::from_json(&m.to_json()).unwrap();
+        assert_eq!(mb.maximized, m.maximized, "maximize persists");
+    }
+
+    #[test]
+    fn hf4_layout_json_read_sanitizes_like_the_reference() {
+        // store.ts:237-246 sizes 80..4000 rounded; :251-260 splits 0.1..0.9; :291-296 only
+        // booleans; ToolWindows.tsx:165 stripe clamp 44..96 — and unknown window ids drop.
+        let junk = serde_json::json!({
+            "v": 2,
+            "visible": { "left": "ghost", "bottom": "git", "right-split": 7 },
+            "sizes": { "left": 12.0, "right": 99999.0, "bottom": 280.4 },
+            "splits": { "left": 0.01, "bottom": 2.0 },
+            "stripeButtons": { "project": "yes", "git": false, "commit": true },
+            "stripes": { "left": 10.0, "right": 500.0 },
+            "maximized": { "anchor": "sideways", "id": "project" },
+            "collapsed": { "left": [["left", "ghost"]], "top": [["left", "project"]] },
+            "collapsedSizes": { "left": 5.0, "top": 100.0 }
+        });
+        let s = ToolWindowStore::from_json(&junk).expect("a JSON object always yields a store");
+        assert!(s.visible.values().all(|id| tool_window(id).is_some()), "unknown ids dropped: {:?}", s.visible);
+        assert_eq!(s.visible.get("bottom").map(String::as_str), Some("git"), "valid slot survives");
+        assert!(!s.visible.contains_key("left"), "the ghost window is gone");
+        // Reference parity: sanitizeSizes keeps the DEFAULT when a stored number is out of the
+        // 80..4000 band or non-finite (store.ts:240-243 only assigns inside the guard) — it
+        // does NOT clamp.
+        assert_eq!(s.sizes["left"], toolwindows::DEFAULT_LEFT, "12.0 is out of band -> default 240");
+        assert_eq!(s.sizes["right"], toolwindows::DEFAULT_RIGHT, "99999 out of band -> default 300");
+        assert_eq!(s.sizes["bottom"], 280.0, "280.4 is in band, rounded");
+        // sanitizeSplits (store.ts:251-260) likewise keeps the default outside 0.1..0.9.
+        assert_eq!(s.splits["left"], toolwindows::DEFAULT_SPLIT, "0.01 out of band -> 0.5");
+        assert_eq!(s.splits["bottom"], toolwindows::DEFAULT_SPLIT, "2.0 out of band -> 0.5");
+        assert_eq!(s.splits["right"], toolwindows::DEFAULT_SPLIT, "absent -> 0.5");
+        assert_eq!(s.stripe_buttons.get("git"), Some(&false), "booleans survive");
+        assert_eq!(s.stripe_buttons.get("project"), Some(&true), "non-bool falls to the contribution default");
+        assert_eq!(s.stripes.left, 44.0, "stripe floor (readStripes :165)");
+        assert_eq!(s.stripes.right, 96.0, "stripe cap");
+        assert_eq!(s.maximized, None, "unknown anchor = not maximized");
+        assert!(s.collapsed.is_empty() && s.collapsed_sizes.is_empty(), "invalid collapse entries drop");
+    }
+
+    #[test]
+    fn hf4_layout_json_rejects_non_objects() {
+        // store.ts:205-213 readStorage: a parse failure or non-object yields null → the caller
+        // uses defaults. None (not a panic / not a half-store) for garbage roots.
+        for bad in [
+            serde_json::json!(null),
+            serde_json::json!("not json at all"),
+            serde_json::json!(42),
+            serde_json::json!([1, 2, 3]),
+        ] {
+            assert_eq!(ToolWindowStore::from_json(&bad), None, "root {bad} is not a layout");
+        }
+        // An EMPTY object is a layout with no fields: everything defaults.
+        let s = ToolWindowStore::from_json(&serde_json::json!({})).unwrap();
+        assert_eq!(s.visible.get("left").map(String::as_str), Some("project"), "DEFAULT_VISIBLE");
+        assert_eq!(s.sizes["left"], toolwindows::DEFAULT_LEFT);
+        assert_eq!(s.stripes, StripeSizes::default(), "stripe default 56 (g02-45)");
     }
 
     #[test]

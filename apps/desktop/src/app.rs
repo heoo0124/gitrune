@@ -2242,13 +2242,14 @@ pub fn open_arg(args: &[String]) -> Option<PathBuf> {
 
 /// Opens `path` through the engine and switches to the workbench.
 pub fn open_project(s: &mut App, path: &Path) {
-    match s.engine.open_project(path) {
+    let opened = match s.engine.open_project(path) {
         Ok(()) => {
             s.route = Route::Workbench;
             s.recent_menu.close();
             s.gear_menu.close();
             s.group_menu.close();
             s.clone.open = false;
+            // W5/W9/W11 per-project resets (unchanged) …
             // W5: a new project starts the commit interface clean (the reference's
             // commitStore root-switch effect, commitStore.ts:274-290: message/amend/checks/
             // selection reset; the per-root history + toggles live in the shell's blob).
@@ -2282,10 +2283,23 @@ pub fn open_project(s: &mut App, path: &Path) {
             // reference's resetConnection() (data/repository.ts:257-261) clears availability,
             // remotes and the connection; the persisted search history stays on disk.
             s.github_panel = github::Panel::new();
+            true
         }
-        Err(e) => s.status_message = e,
-    }
+        Err(e) => {
+            s.status_message = e;
+            false
+        }
+    };
     refresh(s);
+    // Hotfix-4: the per-root layout READ-BACK (the reference's `loadToolWindowLayout(root)`,
+    // store.ts:329-347, fired synchronously by activate.ts:43-48 on every root switch "so the
+    // frame's first render after opening already has the project's layout"). Runs after
+    // `refresh` because that is what sets `s.root_path` (tw_layout_path keys the file on it),
+    // and still inside this call — so nothing renders at defaults in between. Only on a
+    // successful open: a failed one leaves the previous root (and its live layout) alone.
+    if opened {
+        load_tw_layout(s);
+    }
 }
 
 /// `openRecent` (recent.ts:93-137): a vanished folder arms the "Project folder not found:
@@ -3549,6 +3563,71 @@ pub fn save_tw_layout(s: &mut App) {
     }
 }
 
+/// Hotfix-4: the READ-BACK lane that closes hotfix-2 b2 ("layout JSON write-only this rev")
+/// and hotfix-3a E4c (stripe named width / collapse state reverting to defaults after
+/// restart). Equivalent of the reference's `loadToolWindowLayout(root)` (store.ts:329-347),
+/// called synchronously when a project root becomes known (activate.ts:43-48 — "Synchronous
+/// so the frame's first render after opening already has the project's layout").
+///
+/// A missing file, unreadable bytes, bad UTF-8, bad JSON or a non-object root all fall back
+/// to `ToolWindowStore::new_default()` and NEVER fail the open (store.ts:205-213 readStorage
+/// catch → null → every sanitize lane returns its default). `from_json` sanitizes field by
+/// field, so a half-valid blob restores what it can (a garbage `sizes` object keeps the
+/// default widths but restores `visible`). The next `save_tw_layout` overwrites a corrupt
+/// file with clean bytes, matching the reference's next persist() replacing the blob.
+///
+/// Restored: side sizes (left/right/bottom onto BOTH `App::tw_*` and the store), visible /
+/// selected slot set, stripe buttons, split ratios, stripe named widths (the ON/OFF mode is
+/// the settings key's job, `stripe_names_on`, unchanged from hotfix-3a), maximized, and the
+/// hotfix-3a collapse stash (a side left collapsed stays collapsed with its handle mounted —
+/// `collapsed_side` gates frame_islands — and the previous size comes back too).
+/// Declared gaps (also in `ToolWindowStore::from_json`): `placements` (the shell has no
+/// placement table; Move To rewrites `visible`), the hideAll/Distraction-Free stash
+/// (session-only, same as the reference's `distractionFreeStash` being persisted only in
+/// place of `visible` while active) and focused/lastActive/mounted (runtime in the reference,
+/// store.ts:83-86).
+pub fn load_tw_layout(s: &mut App) {
+    let Some(path) = tw_layout_path(s) else { return };
+    let store = std::fs::read(&path)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|v| model::ToolWindowStore::from_json(&v));
+    match store {
+        Some(store) => {
+            // Live widths: the stored size runs through the same floors every other size lane
+            // uses — `sanitize_size` (store.ts:237-246, 80..4000 rounded) and the anchor's
+            // splitter minimum (ToolWindows.tsx:839-845 = MIN_LEFT/RIGHT/BOTTOM, the same
+            // `.max(min)` the gap drag applies at app.rs:8782 and `toggle_gap_side` applies to
+            // a restored size). Hand-edited or old blobs self-heal on the next save, which
+            // re-copies these live values into the JSON.
+            let pick = |a: model::Anchor| -> f32 {
+                store
+                    .sizes
+                    .get(a.key())
+                    .copied()
+                    .map(|px| model::toolwindows::sanitize_size(px).max(a.min_size()))
+                    .unwrap_or_else(|| a.default_size().max(a.min_size()))
+            };
+            s.tw_left = pick(model::Anchor::Left);
+            s.tw_right = pick(model::Anchor::Right);
+            s.tw_bottom = pick(model::Anchor::Bottom);
+            s.tw = store;
+            // The live side widths are authoritative; fold them back into the store so a
+            // later save (which re-copies them) and any size read agree.
+            s.tw.sizes.insert("left", s.tw_left);
+            s.tw.sizes.insert("right", s.tw_right);
+            s.tw.sizes.insert("bottom", s.tw_bottom);
+        }
+        None => {
+            s.tw = model::ToolWindowStore::new_default();
+            s.tw_left = model::toolwindows::DEFAULT_LEFT;
+            s.tw_right = model::toolwindows::DEFAULT_RIGHT;
+            s.tw_bottom = model::toolwindows::DEFAULT_BOTTOM;
+        }
+    }
+}
+
 /// Writes one global settings key and refreshes the cached snapshot (settings_set returns the
 /// new effective settings; the view never reads files itself).
 pub fn set_setting(s: &mut App, key: &str, value: serde_json::Value) {
@@ -4236,7 +4315,14 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             }
             actions::Outcome::LayoutRestore => {
                 // layout.restoreDefault (actions.ts:95): back to the default visible set + sizes.
+                // Hotfix-4: the LIVE side widths reset too (the menu-row lane at
+                // tw_options_menu/stripe_context_menu already did) — with the read-back wired,
+                // a defaults action that skipped them would be re-widened by the next save and
+                // come back on restart, contradicting the action.
                 s.tw = model::ToolWindowStore::new_default();
+                s.tw_left = model::toolwindows::DEFAULT_LEFT;
+                s.tw_right = model::toolwindows::DEFAULT_RIGHT;
+                s.tw_bottom = model::toolwindows::DEFAULT_BOTTOM;
                 save_tw_layout(s);
                 show_status_info(s, "Restored the default layout");
             }
@@ -13842,6 +13928,96 @@ mod tests {
         assert!(app.status_info.as_ref().is_some_and(|(m, _)| m.contains("Nothing to collapse")), "{:?}", app.status_info);
     }
 
+    // --- Hotfix-4: the layout read-back lane (load_tw_layout) --------------------------------
+
+    /// Seeds a layout blob for a fake root and reads it back into a FRESH default store, the
+    /// same way open_project does after a project opens. This is the app-level proof that the
+    /// restore actually lands on the live state (App::tw_left/tw_right/tw_bottom + the store),
+    /// not just the model round-trip.
+    fn hf4_reseed(app: &mut App) -> std::path::PathBuf {
+        // Snapshot the current live state to disk exactly as a session would on exit …
+        save_tw_layout(app);
+        let path = tw_layout_path(app).expect("root set");
+        // … then wipe the store back to defaults, as a fresh process starts with.
+        app.tw = model::ToolWindowStore::new_default();
+        app.tw_left = model::toolwindows::DEFAULT_LEFT;
+        app.tw_right = model::toolwindows::DEFAULT_RIGHT;
+        app.tw_bottom = model::toolwindows::DEFAULT_BOTTOM;
+        path
+    }
+
+    #[test]
+    fn hf4_load_restores_sizes_visible_and_stripes() {
+        let (_t, mut app) = app_with("hf4size", &[]);
+        open_fake_root(&mut app);
+        // A session: drag left to 360, show git (bottom), stripe left width 70 (named).
+        app.tw_left = 360.0;
+        app.tw_right = 410.0;
+        app.tw.show("git");
+        app.tw.stripes.set("left", 70.0);
+        let path = hf4_reseed(&mut app);
+        assert!(path.exists(), "seeded blob on disk");
+        // The read-back (open_project's lane) restores it.
+        load_tw_layout(&mut app);
+        assert_eq!(app.tw_left, 360.0, "left side restored");
+        assert_eq!(app.tw_right, 410.0, "right side restored");
+        assert!(app.tw.is_visible("git"), "visible set restored");
+        assert_eq!(app.tw.stripes.width("left"), 70.0, "stripe named width restored (hf3a E4c)");
+        assert_eq!(app.tw.sizes.get("left").copied(), Some(360.0), "store mirror in step");
+    }
+
+    #[test]
+    fn hf4_load_restores_a_collapsed_side() {
+        // hf3a Task B stash, now surviving a restart: a bottom side left collapsed comes back
+        // collapsed (handle stays mounted via collapsed_side) AND a double-click restores the
+        // previous size from the store, not just the session (hotfix-2 E5a "240 memory" now
+        // reads the store).
+        let (_t, mut app) = app_with("hf4coll", &[]);
+        open_fake_root(&mut app);
+        app.tw.show("git");
+        app.tw_bottom = 320.0;
+        toggle_gap_side(&mut app, "bottom");
+        assert!(app.tw.collapsed_side("bottom"), "collapsed before the fake restart");
+        let path = hf4_reseed(&mut app);
+        load_tw_layout(&mut app);
+        assert!(app.tw.collapsed_side("bottom"), "still collapsed after restore, {path:?}");
+        assert!(!app.tw.is_visible("git"), "git stays folded away");
+        assert_eq!(app.tw.collapsed_sizes.get("bottom").copied(), Some(320.0), "previous size restored");
+        assert_eq!(app.tw_bottom, 320.0, "live bottom width restored");
+        // A double-click now restores the side at that size (the hf3a gate interplay, live).
+        toggle_gap_side(&mut app, "bottom");
+        assert!(app.tw.is_visible("git"), "restored from the store stash");
+        assert_eq!(app.tw_bottom, 320.0, "back at the remembered 320");
+    }
+
+    #[test]
+    fn hf4_missing_and_corrupt_layout_files_use_defaults() {
+        // Missing file → new_default (never fails the open). store.ts:205-213 readStorage null
+        // → every sanitize lane yields its default.
+        let (_t, mut app) = app_with("hf4miss", &[]);
+        open_fake_root(&mut app);
+        let path = tw_layout_path(&app).unwrap();
+        assert!(!path.exists(), "no blob yet");
+        load_tw_layout(&mut app);
+        assert_eq!(app.tw_left, model::toolwindows::DEFAULT_LEFT, "missing -> default width");
+        assert!(app.tw.is_visible("project"), "missing -> DEFAULT_VISIBLE");
+
+        // Corrupt JSON → defaults, no panic; and the next save overwrites with clean bytes
+        // (reference parity: persist() replaces the invalid localStorage blob).
+        std::fs::write(&path, b"{ this is not json ").unwrap();
+        app.tw = model::ToolWindowStore::new_default();
+        app.tw_left = 999.0;
+        load_tw_layout(&mut app);
+        assert_eq!(app.tw_left, model::toolwindows::DEFAULT_LEFT, "corrupt -> default");
+        assert!(app.tw.is_visible("project"), "corrupt -> DEFAULT_VISIBLE, no panic");
+        // A subsequent change rewrites the file cleanly.
+        app.tw.show("git");
+        save_tw_layout(&mut app);
+        let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(json["v"], serde_json::json!(2), "clean rewrite");
+        assert_eq!(json["visible"]["bottom"], serde_json::json!("git"));
+    }
+
     #[test]
     fn dispatch_table_wires_the_slice_actions() {
         // toggle_theme flips the process-global palette; keep the theme tests out of the way.
@@ -15576,11 +15752,71 @@ mod tests_w12 {
         let (_t, mut app, _repo) = w12_repo("layout");
         app.tw.show("git");
         app.tw.show("notifications");
+        app.tw_left = 360.0;
         let mut cap = Cap { copied: vec![], revealed: vec![] };
         dispatch(&mut app, "layout.restoreDefault", &mut cap);
         assert!(!app.tw.is_visible("git"), "bottom window gone");
         assert!(!app.tw.is_visible("notifications"), "right window gone");
         assert!(app.tw.is_visible("project"), "the default left=project came back");
+        // Hotfix-4: the ACTION also resets the LIVE side widths (pre-existing hole; the
+        // menu-row lane always did) so the persisted defaults survive the next save/open.
+        assert_eq!(app.tw_left, model::toolwindows::DEFAULT_LEFT, "live left width reset");
+        // This is the "Restore Default Layout" MENU/ACTION lane — distinct from the startup
+        // read-back `hf4_open_project_restores_the_layout` proves; do not confuse the two.
+        std::fs::write(tw_layout_path(&app).unwrap(), b"{ garbage").unwrap();
+        load_tw_layout(&mut app);
+        assert_eq!(app.tw_left, model::toolwindows::DEFAULT_LEFT, "defaults survive a corrupt rewrite");
+        assert!(app.tw.is_visible("project"));
+    }
+
+    #[test]
+    fn hf4_open_project_restores_the_layout_end_to_end() {
+        // The REAL lane: session A opens a project, moves things, saves; a FRESH App over the
+        // same config dir opens the same root through open_project → widths/visible/stripes
+        // come back from the per-root file (before hotfix-4 this was 240/defaults every time).
+        let (_t, mut app, repo) = w12_repo("hf4e2e");
+        app.tw_left = 360.0;
+        app.tw.show("git");
+        app.tw.stripes.set("left", 70.0);
+        save_tw_layout(&mut app);
+        let dir = app.engine.config_dir().to_path_buf();
+        // Fresh-process equivalent (toolbar_persist_roundtrip pattern, app.rs:13581): App::new
+        // on the same dir, then open_project — the read-back lands inside the call, before any
+        // frame is built.
+        let mut fresh = App::new(dir);
+        assert_eq!(fresh.tw_left, model::toolwindows::DEFAULT_LEFT, "boot starts at defaults");
+        open_project(&mut fresh, &repo);
+        assert_eq!(fresh.tw_left, 360.0, "open_project restored the dragged width");
+        assert!(fresh.tw.is_visible("git"), "bottom git restored");
+        assert_eq!(fresh.tw.stripes.width("left"), 70.0, "named stripe width restored");
+        // Per-root keying: a DIFFERENT repo opens at its own defaults.
+        let other = repo.parent().unwrap().join("hf4other");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("b.txt"), "two\n").unwrap();
+        let init = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&other)
+            .args([
+                "-c",
+                "core.autocrlf=false",
+                "-c",
+                "user.name=T",
+                "-c",
+                "user.email=t@example.com",
+                "init",
+                "-q",
+                "-b",
+                "main",
+            ])
+            .output()
+            .unwrap();
+        assert!(init.status.success());
+        open_project(&mut fresh, &other);
+        assert_eq!(fresh.tw_left, model::toolwindows::DEFAULT_LEFT, "other root = its own defaults");
+        assert!(!fresh.tw.is_visible("git"), "other root never saw the git window");
+        // And back to the first root: restored again (the second open clobbered nothing).
+        open_project(&mut fresh, &repo);
+        assert_eq!(fresh.tw_left, 360.0, "per-root files hold");
     }
 
     #[test]
