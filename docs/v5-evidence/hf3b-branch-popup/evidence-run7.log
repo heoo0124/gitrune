@@ -1,0 +1,92 @@
+﻿[rc=0] e1
+PASS E1 rc==0  0
+PASS E1 search field mounted w/ real rect  [181.34, 49.0, 310.0, 28.0]
+PASS E1 four group headers present (no counts)  ['branch-grp-recent', 'branch-grp-local', 'branch-grp-remote', 'branch-grp-tags']
+PASS E1 header order Recent<Local<Remote<Tags  [225.0, 273.0, 297.0, 321.0]
+PASS E1 header labels verbatim  ['Recent', 'Local', 'Remote', 'Tags']
+PASS E1 actions mounted  [177.34, 87.0, 368.0, 24.0]
+PASS E1 search above actions  ([181.34, 49.0, 310.0, 28.0], [177.34, 87.0, 368.0, 24.0])
+PASS E1 actions above first group  ([177.34, 87.0, 368.0, 24.0], [225.0, 273.0, 297.0, 321.0])
+PASS E1 Recent expanded a11y  ['expanded', 'unselected']
+PASS E1 Remote collapsed a11y  ['collapsed', 'unselected']
+PASS E1 Tags collapsed a11y  ['collapsed', 'unselected']
+PASS E1 recent dev listed under Recent  [177.34, 249.0, 368.0, 24.0]
+PASS E1 Local collapsed while Recent shows: no local rows  None
+PASS E1 remote row hidden while collapsed  None
+PASS E1 tag rows hidden while collapsed  None
+[rc=0] e1b
+PASS E1b rc==0  0
+PASS E1b no Recent group with empty store  None
+PASS E1b Local OPEN by default (main row)  [177.34, 249.0, 368.0, 24.0]
+PASS E1b main marked current  {'actions': ['scroll-into-view'], 'bounds': [490.7, 253.5, 44.7, 15.0], 'key': 'branch-current-local-main', 'name': 'current', 'role': 'label'}
+PASS E1b feat + fix folder rows (groupByPrefix ON)  ([177.34, 273.0, 368.0, 24.0], [177.34, 297.0, 368.0, 24.0])
+PASS E1b folders alphabetical feat<fix  ([177.34, 273.0, 368.0, 24.0], [177.34, 297.0, 368.0, 24.0])
+PASS E1b folder children hidden at rest  None
+PASS E1b no favorites stored: dev ranks AFTER folders (branches.ts byRank: pinned leaves, folders, rest)  ([177.34, 273.0, 368.0, 24.0], [177.34, 321.0, 368.0, 24.0])
+PASS E1b current first above folder  ([177.34, 249.0, 368.0, 24.0], [177.34, 273.0, 368.0, 24.0])
+PASS E1 aria: list 'Branches' + popup 'Git Branches'  ('list-box', 'Branches', 'menu', 'Git Branches')
+PASS E1 search input aria/placeholder verbatim  ('Search branches and actions', 'Search branches and actions')
+[rc=0] e2
+PASS E2 rc==0  0
+PASS E2 login row survives  [177.34, 135.0, 368.0, 24.0]
+PASS E2 unrelated rows gone  (None, None)
+PASS E2 folder header stays (query force-opens it, children shown)  [177.34, 111.0, 368.0, 24.0]
+PASS E2 Recent group dropped under query  None
+[rc=0] e2b
+PASS E2b rc==0  0
+PASS E2b empty text verbatim  No matching branches
+PASS E2b no branch rows under junk query
+[rc=0] e3
+PASS E3 rc==0  0
+PASS E3 children after expand  ([177.34, 297.0, 368.0, 24.0], [177.34, 321.0, 368.0, 24.0])
+PASS E3 children order login<ui  ([177.34, 297.0, 368.0, 24.0], [177.34, 321.0, 368.0, 24.0])
+PASS E3 folder expanded a11y  ['expanded', 'unselected']
+[rc=0] e3b
+PASS E3b rc==0  0
+PASS E3b collapse hides children again  None
+PASS E3b back to collapsed a11y  ['collapsed', 'unselected']
+[rc=0] e4
+PASS E4 rc==0  0
+PASS E4 blob: favoriteBranches seeded defaults + dev  {'favoriteBranches': ['main', 'dev'], 'options': {'groupByPrefix': True, 'showRecent': True, 'showTags': True}, 'recentBranches': []}
+PASS E4 star checked a11y  ['checked']
+PASS E4 star tap did NOT checkout  main
+PASS E4 order current->favorite->folders  [('branch-row-local-main', 249.0), ('branch-row-local-dev', 273.0), ('branch-grp-folder-local-feat', 297.0), ('branch-grp-folder-local-fix', 321.0)]
+[rc=0] e4b
+PASS E4b rc==0 fresh process  0
+PASS E4b favorite persisted checked  ['checked']
+PASS E4b rerun current->favorite order  ([177.34, 249.0, 368.0, 24.0], [177.34, 273.0, 368.0, 24.0])
+[rc=0] e5
+PASS E5 rc==0  0
+PASS E5 git --show-current == feat/ui  feat/ui
+PASS E5 store recentBranches [feat/ui, main]  {'favoriteBranches': None, 'options': {'groupByPrefix': True, 'showRecent': True, 'showTags': True}, 'recentBranches': ['feat/ui', 'main']}
+[rc=0] e5b
+PASS E5b reopen Recent lists previous main (current feat/ui excluded)  [177.34, 249.0, 368.0, 24.0]
+PASS E5b Local open: feat/ui row marked current  {'actions': ['scroll-into-view'], 'bounds': [490.7, 349.5, 44.7, 15.0], 'key': 'branch-current-local-feat-ui', 'name': 'current', 'role': 'label'}
+[rc=0] e5c
+PASS E5c 4 existing recents listed, missing refs dropped  ['branch-row-recent-fix-crash', 'branch-row-recent-feat-login', 'branch-row-recent-feat-ui', 'branch-row-recent-dev']
+[rc=0] e6
+PASS E6 rc==0  0
+PASS E6 option rows verbatim  ['Group by Prefix', 'Show Recent Branches', 'Show Tags']
+PASS E6 all three checked  [('branch-opt-group-prefix', ['checked']), ('branch-opt-show-recent', ['checked']), ('branch-opt-show-tags', ['checked'])]
+[rc=0] e6b
+PASS E6b rc==0  0
+PASS E6b Tags header gone after off  None
+PASS E6b blob showTags=false  {'favoriteBranches': None, 'options': {'groupByPrefix': True, 'showRecent': True, 'showTags': False}, 'recentBranches': []}
+[rc=0] e6c
+PASS E6c fresh process still Tags-off  None
+[rc=0] e7
+PASS E7 rc==0  0
+PASS E7 v2.0 above v1.0 (numeric newest first)  ([177.34, 393.0, 368.0, 24.0], [177.34, 417.0, 368.0, 24.0])
+[rc=0] e7b
+PASS E7b rc==0  0
+PASS E7b tag tap = detached at v1.0  ('', 'b9266e6', 'b9266e6')
+PASS E7b detached recorded NO recent  None
+[rc=0] e8
+PASS E8a named stripe regression 60 + labels  (0, [0.0, 40.0, 60.0, 826.0])
+[rc=0] e8b
+PASS E8b gap dbl-click collapse regression  (0, None, [40.0, 40.0, 6.0, 820.0])
+[rc=0] e8c
+PASS E8c mid-drag 240->360 regression  (0, [40.0, 40.0, 360.0, 820.0])
+[rc=0] e8d
+PASS E8d popup coexists with named stripes  (0, [181.34, 49.0, 310.0, 28.0])
+TOTAL 71 checks, 0 FAIL

@@ -1,0 +1,4677 @@
+{
+  "t": 11.0,
+  "anim_t": 11.000000000000126,
+  "viewport": [
+    1440.0,
+    900.0
+  ],
+  "scale": 2.0,
+  "dark_system": true,
+  "reduced_motion": false,
+  "time_scale": 1.0,
+  "animating": false,
+  "elements": [
+    {
+      "path": "rune-frame",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "rune-frame",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "kit-root",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "workbench-root",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar",
+      "role": "toolbar",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#fbfcfcff",
+      "key": "title-bar",
+      "label": "Main Toolbar",
+      "borderColor": "#f5f6f7ff",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/main-menu-button",
+      "role": "button",
+      "rect": [
+        10.0,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "main-menu-button",
+      "label": "Main Menu",
+      "help": "Main Menu",
+      "expanded": false,
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/main-menu-button/#0",
+      "role": "icon",
+      "rect": [
+        17.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger",
+      "role": "group",
+      "rect": [
+        48.0,
+        5.0,
+        118.85,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "project-menu-trigger",
+      "baseline": 24.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget",
+      "role": "button",
+      "rect": [
+        48.0,
+        5.0,
+        118.85,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "project-widget",
+      "label": "shop-h4l",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l",
+      "expanded": false,
+      "baseline": 24.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/project-avatar",
+      "role": "group",
+      "rect": [
+        56.0,
+        10.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "project-avatar",
+      "baseline": 24.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/project-avatar/#0",
+      "role": "text",
+      "rect": [
+        58.17,
+        14.0,
+        15.66,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "SH",
+      "color": "#ffffffff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 600.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        15.66,
+        12.0
+      ],
+      "baseline": 24.5,
+      "inkBounds": [
+        58.17,
+        14.0,
+        15.65,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/#1",
+      "role": "text",
+      "rect": [
+        82.0,
+        10.0,
+        58.85,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "shop-h4l",
+      "text": "shop-h4l",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        58.85,
+        20.0
+      ],
+      "baseline": 25.0,
+      "inkBounds": [
+        82.0,
+        10.0,
+        58.84,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/#2",
+      "role": "icon",
+      "rect": [
+        146.85,
+        14.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger",
+      "role": "group",
+      "rect": [
+        170.85,
+        5.0,
+        90.32,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branches-popup-trigger",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger/branch-widget",
+      "role": "button",
+      "rect": [
+        170.85,
+        5.0,
+        90.32,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-widget",
+      "label": "main",
+      "help": "Git branch: main",
+      "expanded": false,
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger/branch-widget/#0",
+      "role": "icon",
+      "rect": [
+        178.85,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger/branch-widget/#1",
+      "role": "text",
+      "rect": [
+        200.85,
+        10.0,
+        32.32,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "main",
+      "text": "main",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        32.32,
+        20.0
+      ],
+      "baseline": 25.0,
+      "inkBounds": [
+        200.85,
+        10.0,
+        32.32,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger/branch-widget/#2",
+      "role": "icon",
+      "rect": [
+        239.17,
+        13.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-back",
+      "role": "button",
+      "rect": [
+        265.17,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-back",
+      "label": "Back Ctrl+Alt+Left",
+      "help": "Back Ctrl+Alt+Left",
+      "disabled": true,
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-back/#0",
+      "role": "icon",
+      "rect": [
+        272.17,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#cfd1d4ff",
+      "disabled": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-forward",
+      "role": "button",
+      "rect": [
+        299.17,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-forward",
+      "label": "Forward Ctrl+Alt+Right",
+      "help": "Forward Ctrl+Alt+Right",
+      "disabled": true,
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-forward/#0",
+      "role": "icon",
+      "rect": [
+        306.17,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#cfd1d4ff",
+      "disabled": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-drag",
+      "role": "group",
+      "rect": [
+        333.17,
+        0.0,
+        930.83,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-drag",
+      "baseline": 25.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-drag/title-bar-text",
+      "role": "text",
+      "rect": [
+        769.16,
+        10.0,
+        58.85,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-text",
+      "label": "shop-h4l",
+      "text": "shop-h4l",
+      "color": "#a4a7acff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        58.85,
+        20.0
+      ],
+      "baseline": 25.0,
+      "inkBounds": [
+        769.16,
+        10.0,
+        58.84,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger",
+      "role": "group",
+      "rect": [
+        1268.0,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "workbench-gear-menu-trigger",
+      "baseline": 30.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger/gear-button",
+      "role": "button",
+      "rect": [
+        1268.0,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gear-button",
+      "label": "IDE and Project Settings",
+      "help": "IDE and Project Settings",
+      "expanded": false,
+      "baseline": 30.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger/gear-button/#0",
+      "role": "icon",
+      "rect": [
+        1273.0,
+        10.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions",
+      "role": "group",
+      "rect": [
+        1302.0,
+        0.0,
+        138.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-captions",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-minimize",
+      "role": "button",
+      "rect": [
+        1302.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-minimize",
+      "label": "Minimize",
+      "help": "Minimize",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-minimize/#0",
+      "role": "icon",
+      "rect": [
+        1317.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-maximize",
+      "role": "button",
+      "rect": [
+        1348.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-maximize",
+      "label": "Maximize",
+      "help": "Maximize",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-maximize/#0",
+      "role": "icon",
+      "rect": [
+        1363.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-close",
+      "role": "button",
+      "rect": [
+        1394.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-close",
+      "label": "Close",
+      "help": "Close",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-close/#0",
+      "role": "icon",
+      "rect": [
+        1409.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame",
+      "role": "region",
+      "rect": [
+        0.0,
+        40.0,
+        1440.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "workbench-frame",
+      "label": "Workbench",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left",
+      "role": "toolbar",
+      "rect": [
+        0.0,
+        40.0,
+        34.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-left",
+      "label": "Tool windows",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-project",
+      "role": "button",
+      "rect": [
+        2.0,
+        45.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-button-project",
+      "label": "Project Alt+1",
+      "help": "Project (Alt+1)",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-project/#0",
+      "role": "icon",
+      "rect": [
+        7.0,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-commit",
+      "role": "button",
+      "rect": [
+        2.0,
+        85.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-button-commit",
+      "label": "Commit Alt+0",
+      "help": "Commit (Alt+0)",
+      "baseline": 110.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-commit/#0",
+      "role": "icon",
+      "rect": [
+        7.0,
+        90.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-commit/stripe-badge-commit",
+      "role": "text",
+      "rect": [
+        14.0,
+        97.0,
+        7.01,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-badge-commit",
+      "label": "1",
+      "text": "1",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        7.01,
+        16.25
+      ],
+      "baseline": 110.0,
+      "inkBounds": [
+        14.0,
+        97.0,
+        7.01,
+        16.25
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-left-spacer",
+      "role": "group",
+      "rect": [
+        0.0,
+        125.0,
+        34.0,
+        695.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-left-spacer"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-git",
+      "role": "button",
+      "rect": [
+        2.0,
+        830.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-button-git",
+      "label": "Git Alt+9",
+      "help": "Git (Alt+9)",
+      "baseline": 855.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-git/#0",
+      "role": "icon",
+      "rect": [
+        7.0,
+        835.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-left",
+      "role": "separator",
+      "rect": [
+        34.0,
+        40.0,
+        6.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-handle-left",
+      "label": "Resize tool window bar",
+      "help": "Resize tool window bar",
+      "baseline": 465.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-left/stripe-handle-left-marker",
+      "role": "group",
+      "rect": [
+        34.0,
+        441.0,
+        2.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "stripe-handle-left-marker"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid",
+      "role": "group",
+      "rect": [
+        40.0,
+        40.0,
+        1360.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "islands-grid",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left",
+      "role": "group",
+      "rect": [
+        40.0,
+        40.0,
+        360.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "side-left",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project",
+      "role": "group",
+      "rect": [
+        40.0,
+        40.0,
+        360.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "slot-project",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project",
+      "role": "region",
+      "rect": [
+        40.0,
+        40.0,
+        360.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 10.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "toolwindow-project",
+      "label": "Project",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow",
+      "role": "group",
+      "rect": [
+        40.0,
+        40.0,
+        360.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-headerrow",
+      "label": "Project",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger",
+      "role": "group",
+      "rect": [
+        48.0,
+        48.0,
+        70.78,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-title-menu-trigger",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title",
+      "role": "button",
+      "rect": [
+        48.0,
+        48.0,
+        70.78,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-title",
+      "label": "Project",
+      "expanded": false,
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title/#0",
+      "role": "text",
+      "rect": [
+        52.0,
+        50.0,
+        46.78,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Project",
+      "text": "Project",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        46.78,
+        20.0
+      ],
+      "baseline": 65.0,
+      "inkBounds": [
+        52.0,
+        50.0,
+        46.77,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title/#1",
+      "role": "icon",
+      "rect": [
+        102.78,
+        54.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions",
+      "role": "group",
+      "rect": [
+        124.78,
+        50.0,
+        64.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-header-actions",
+      "baseline": 67.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-locate",
+      "role": "button",
+      "rect": [
+        124.78,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-tool-locate",
+      "label": "Select Opened File",
+      "help": "Select Opened File",
+      "baseline": 67.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-locate/#0",
+      "role": "icon",
+      "rect": [
+        127.78,
+        53.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-expand-all",
+      "role": "button",
+      "rect": [
+        146.78,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-tool-expand-all",
+      "label": "Expand All (Ctrl+=)",
+      "help": "Expand All (Ctrl+=)",
+      "baseline": 67.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-expand-all/#0",
+      "role": "icon",
+      "rect": [
+        149.78,
+        53.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-collapse-all",
+      "role": "button",
+      "rect": [
+        168.78,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-tool-collapse-all",
+      "label": "Collapse All (Ctrl+-)",
+      "help": "Collapse All (Ctrl+-)",
+      "baseline": 67.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-collapse-all/#0",
+      "role": "icon",
+      "rect": [
+        171.78,
+        53.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-spacer",
+      "role": "group",
+      "rect": [
+        194.78,
+        60.0,
+        143.22,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-header-spacer"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner",
+      "role": "group",
+      "rect": [
+        344.0,
+        48.0,
+        50.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-corner",
+      "baseline": 68.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger",
+      "role": "group",
+      "rect": [
+        344.0,
+        48.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-options-menu-trigger",
+      "baseline": 68.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger/tw-project-options",
+      "role": "button",
+      "rect": [
+        344.0,
+        48.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-options",
+      "label": "Options",
+      "help": "Options",
+      "expanded": false,
+      "baseline": 68.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger/tw-project-options/#0",
+      "role": "icon",
+      "rect": [
+        348.0,
+        52.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-hide",
+      "role": "button",
+      "rect": [
+        370.0,
+        48.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-hide",
+      "label": "Hide",
+      "help": "Hide",
+      "baseline": 68.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-hide/#0",
+      "role": "icon",
+      "rect": [
+        374.0,
+        52.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body",
+      "role": "region",
+      "rect": [
+        40.0,
+        80.0,
+        360.0,
+        780.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-body",
+      "label": "Project files",
+      "baseline": 100.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree",
+      "role": "tree",
+      "rect": [
+        40.0,
+        80.0,
+        360.0,
+        780.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "project-tree",
+      "label": "Project",
+      "baseline": 100.0,
+      "clips": true,
+      "cursor": "default"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        80.0,
+        360.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-0",
+      "label": "shop-h4l — Unversioned",
+      "help": "Unversioned",
+      "expanded": true,
+      "baseline": 100.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/#0",
+      "role": "icon",
+      "rect": [
+        44.0,
+        84.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-icon-0",
+      "role": "group",
+      "rect": [
+        65.0,
+        84.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-0",
+      "baseline": 100.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-icon-0/#0",
+      "role": "icon",
+      "rect": [
+        65.0,
+        84.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-label-0",
+      "role": "text",
+      "rect": [
+        86.0,
+        82.0,
+        58.85,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-0",
+      "label": "shop-h4l",
+      "text": "shop-h4l",
+      "color": "#da7a90ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        58.85,
+        20.0
+      ],
+      "baseline": 97.0,
+      "inkBounds": [
+        86.0,
+        82.0,
+        58.84,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-detail-0",
+      "role": "text",
+      "rect": [
+        149.85,
+        86.0,
+        209.84,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-detail-0",
+      "label": "~/AppData/Local/Temp/v5h4lead/shop-h4l",
+      "text": "~/AppData/Local/Temp/v5h4lead/shop-h4l",
+      "color": "#b3b5b9ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        209.84,
+        12.0
+      ],
+      "baseline": 96.5,
+      "inkBounds": [
+        149.85,
+        86.0,
+        209.83,
+        12.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        104.0,
+        360.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-1",
+      "label": "src",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l/src",
+      "expanded": false,
+      "baseline": 124.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/#0",
+      "role": "icon",
+      "rect": [
+        64.0,
+        108.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-icon-1",
+      "role": "group",
+      "rect": [
+        85.0,
+        108.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-1",
+      "baseline": 124.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-icon-1/#0",
+      "role": "icon",
+      "rect": [
+        85.0,
+        108.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-label-1",
+      "role": "text",
+      "rect": [
+        106.0,
+        106.0,
+        16.05,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-1",
+      "label": "src",
+      "text": "src",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        16.05,
+        20.0
+      ],
+      "baseline": 121.0,
+      "inkBounds": [
+        106.0,
+        106.0,
+        16.04,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        128.0,
+        360.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-2",
+      "label": "notes.txt — Unversioned",
+      "help": "Unversioned",
+      "expanded": false,
+      "baseline": 152.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-chevron-pad-2",
+      "role": "group",
+      "rect": [
+        64.0,
+        128.0,
+        16.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-chevron-pad-2"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-icon-2",
+      "role": "group",
+      "rect": [
+        85.0,
+        132.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-2",
+      "baseline": 148.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-icon-2/#0",
+      "role": "icon",
+      "rect": [
+        85.0,
+        132.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-label-2",
+      "role": "text",
+      "rect": [
+        106.0,
+        130.0,
+        49.29,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-2",
+      "label": "notes.txt",
+      "text": "notes.txt",
+      "color": "#da7a90ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        49.29,
+        20.0
+      ],
+      "baseline": 145.0,
+      "inkBounds": [
+        106.0,
+        130.0,
+        49.29,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        152.0,
+        360.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-3",
+      "label": "README.md",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l/README.md",
+      "expanded": false,
+      "baseline": 176.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-chevron-pad-3",
+      "role": "group",
+      "rect": [
+        64.0,
+        152.0,
+        16.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-chevron-pad-3"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-icon-3",
+      "role": "group",
+      "rect": [
+        85.0,
+        156.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-3",
+      "baseline": 172.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-icon-3/#0",
+      "role": "icon",
+      "rect": [
+        85.0,
+        156.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-label-3",
+      "role": "text",
+      "rect": [
+        106.0,
+        154.0,
+        71.77,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-3",
+      "label": "README.md",
+      "text": "README.md",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        71.77,
+        20.0
+      ],
+      "baseline": 169.0,
+      "inkBounds": [
+        106.0,
+        154.0,
+        71.77,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/gap-left",
+      "role": "separator",
+      "rect": [
+        400.0,
+        40.0,
+        6.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gap-left",
+      "label": "Resize left tool window",
+      "help": "Resize left tool window"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre",
+      "role": "group",
+      "rect": [
+        406.0,
+        40.0,
+        994.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "islands-centre",
+      "baseline": 369.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area",
+      "role": "region",
+      "rect": [
+        406.0,
+        40.0,
+        994.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 10.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "editor-area",
+      "label": "Editor",
+      "baseline": 369.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/center-placeholder",
+      "role": "text",
+      "rect": [
+        867.48,
+        354.0,
+        71.05,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "center-placeholder",
+      "text": "No file open",
+      "color": "#aeb1bbff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        71.05,
+        20.0
+      ],
+      "baseline": 369.0,
+      "inkBounds": [
+        867.48,
+        354.0,
+        71.04,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.commit",
+      "role": "button",
+      "rect": [
+        855.96,
+        384.0,
+        94.09,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.commit",
+      "label": "Commit… Ctrl+K",
+      "baseline": 399.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.commit/#0",
+      "role": "text",
+      "rect": [
+        855.96,
+        384.0,
+        55.15,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Commit…",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        55.15,
+        20.0
+      ],
+      "baseline": 399.0,
+      "inkBounds": [
+        855.96,
+        384.0,
+        55.14,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.commit/#1",
+      "role": "text",
+      "rect": [
+        919.11,
+        388.0,
+        30.94,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Ctrl+K",
+      "text": "Ctrl+K",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        30.94,
+        12.0
+      ],
+      "baseline": 398.5,
+      "inkBounds": [
+        919.11,
+        388.0,
+        30.93,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.update",
+      "role": "button",
+      "rect": [
+        841.15,
+        414.0,
+        123.7,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.update",
+      "label": "Update Project Ctrl+T",
+      "baseline": 429.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.update/#0",
+      "role": "text",
+      "rect": [
+        841.15,
+        414.0,
+        85.38,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Update Project",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        85.38,
+        20.0
+      ],
+      "baseline": 429.0,
+      "inkBounds": [
+        841.15,
+        414.0,
+        85.38,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.update/#1",
+      "role": "text",
+      "rect": [
+        934.53,
+        418.0,
+        30.32,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Ctrl+T",
+      "text": "Ctrl+T",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        30.32,
+        12.0
+      ],
+      "baseline": 428.5,
+      "inkBounds": [
+        934.53,
+        418.0,
+        30.31,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.showLog",
+      "role": "button",
+      "rect": [
+        860.87,
+        444.0,
+        84.27,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.showLog",
+      "label": "Show Git Log",
+      "baseline": 459.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.showLog/#0",
+      "role": "text",
+      "rect": [
+        860.87,
+        444.0,
+        76.27,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Show Git Log",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        76.27,
+        20.0
+      ],
+      "baseline": 459.0,
+      "inkBounds": [
+        860.87,
+        444.0,
+        76.26,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.showLog/#1",
+      "role": "text",
+      "rect": [
+        945.13,
+        448.0,
+        0.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "",
+      "text": "",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        12.0
+      ],
+      "baseline": 458.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.branches",
+      "role": "button",
+      "rect": [
+        844.73,
+        474.0,
+        116.55,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.branches",
+      "label": "Branches Ctrl+Shift+`",
+      "baseline": 489.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.branches/#0",
+      "role": "text",
+      "rect": [
+        844.73,
+        474.0,
+        51.63,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Branches",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        51.63,
+        20.0
+      ],
+      "baseline": 489.0,
+      "inkBounds": [
+        844.73,
+        474.0,
+        51.62,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.branches/#1",
+      "role": "text",
+      "rect": [
+        904.35,
+        478.0,
+        56.93,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Ctrl+Shift+`",
+      "text": "Ctrl+Shift+`",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        56.93,
+        12.0
+      ],
+      "baseline": 488.5,
+      "inkBounds": [
+        904.35,
+        478.0,
+        56.93,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.localHistory",
+      "role": "button",
+      "rect": [
+        862.1,
+        504.0,
+        81.8,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.localHistory",
+      "label": "Local History",
+      "baseline": 519.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.localHistory/#0",
+      "role": "text",
+      "rect": [
+        862.1,
+        504.0,
+        73.8,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Local History",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        73.8,
+        20.0
+      ],
+      "baseline": 519.0,
+      "inkBounds": [
+        862.1,
+        504.0,
+        73.79,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.localHistory/#1",
+      "role": "text",
+      "rect": [
+        943.9,
+        508.0,
+        0.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "",
+      "text": "",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        12.0
+      ],
+      "baseline": 518.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-drop-hint",
+      "role": "text",
+      "rect": [
+        832.75,
+        534.0,
+        140.51,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-drop-hint",
+      "text": "Drop files here to open them",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        140.51,
+        12.0
+      ],
+      "baseline": 544.5,
+      "inkBounds": [
+        832.75,
+        534.0,
+        140.5,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-right",
+      "role": "separator",
+      "rect": [
+        1400.0,
+        40.0,
+        6.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-handle-right",
+      "label": "Resize right tool window bar",
+      "help": "Resize right tool window bar",
+      "baseline": 465.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-right/stripe-handle-right-marker",
+      "role": "group",
+      "rect": [
+        1400.0,
+        441.0,
+        2.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "stripe-handle-right-marker"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-right",
+      "role": "toolbar",
+      "rect": [
+        1406.0,
+        40.0,
+        34.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-right",
+      "label": "Right tool windows",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-right/stripe-button-notifications",
+      "role": "button",
+      "rect": [
+        1408.0,
+        45.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-button-notifications",
+      "label": "Notifications",
+      "help": "Notifications",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-right/stripe-button-notifications/#0",
+      "role": "icon",
+      "rect": [
+        1413.0,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar",
+      "role": "contentinfo",
+      "rect": [
+        0.0,
+        866.0,
+        1440.0,
+        34.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#fbfcfcff",
+      "key": "status-bar",
+      "label": "Status bar",
+      "borderColor": "#f5f6f7ff",
+      "baseline": 888.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar/status-root",
+      "role": "text",
+      "rect": [
+        12.0,
+        873.0,
+        348.8,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "status-root",
+      "label": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l",
+      "text": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l",
+      "color": "#aeb1bbff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        348.8,
+        20.0
+      ],
+      "baseline": 888.0,
+      "inkBounds": [
+        12.0,
+        873.0,
+        348.79,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar/status-info",
+      "role": "status",
+      "rect": [
+        364.8,
+        873.0,
+        191.01,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "status-info",
+      "label": "Restored the project tool window",
+      "text": "Restored the project tool window",
+      "color": "#a4a7acff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "help": "Restored the project tool window",
+      "textSize": [
+        191.01,
+        20.0
+      ],
+      "baseline": 888.0,
+      "inkBounds": [
+        364.8,
+        873.0,
+        191.0,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar/status-spacer",
+      "role": "group",
+      "rect": [
+        559.8,
+        883.0,
+        835.34,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "status-spacer"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar/status-clock",
+      "role": "text",
+      "rect": [
+        1399.15,
+        873.0,
+        30.85,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "status-clock",
+      "label": "00:29",
+      "text": "00:29",
+      "color": "#aeb1bbff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        30.85,
+        20.0
+      ],
+      "baseline": 888.0,
+      "inkBounds": [
+        1399.15,
+        873.0,
+        30.85,
+        20.0
+      ]
+    }
+  ],
+  "warnings": [],
+  "title": "shop-h4l",
+  "pointer": {
+    "at": [
+      43.0,
+      450.0
+    ],
+    "cursor": "default"
+  },
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      1440.0,
+      900.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1440.0,
+          900.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              1440.0,
+              900.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  0.0,
+                  1440.0,
+                  900.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "context-menu"
+                    ],
+                    "bounds": [
+                      0.0,
+                      0.0,
+                      1440.0,
+                      40.0
+                    ],
+                    "children": [
+                      {
+                        "actions": [
+                          "click",
+                          "expand"
+                        ],
+                        "bounds": [
+                          10.0,
+                          5.0,
+                          30.0,
+                          30.0
+                        ],
+                        "hasPopup": "menu",
+                        "key": "main-menu-button",
+                        "name": "Main Menu",
+                        "role": "button",
+                        "states": [
+                          "collapsed"
+                        ]
+                      },
+                      {
+                        "bounds": [
+                          48.0,
+                          5.0,
+                          118.8,
+                          30.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "expand"
+                            ],
+                            "bounds": [
+                              48.0,
+                              5.0,
+                              118.8,
+                              30.0
+                            ],
+                            "description": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l",
+                            "hasPopup": "menu",
+                            "key": "project-widget",
+                            "name": "shop-h4l",
+                            "role": "button",
+                            "states": [
+                              "collapsed"
+                            ]
+                          }
+                        ],
+                        "key": "project-menu-trigger",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          170.9,
+                          5.0,
+                          90.3,
+                          30.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "expand"
+                            ],
+                            "bounds": [
+                              170.9,
+                              5.0,
+                              90.3,
+                              30.0
+                            ],
+                            "description": "Git branch: main",
+                            "hasPopup": "menu",
+                            "key": "branch-widget",
+                            "name": "main",
+                            "role": "button",
+                            "states": [
+                              "collapsed"
+                            ]
+                          }
+                        ],
+                        "key": "branches-popup-trigger",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          265.2,
+                          5.0,
+                          30.0,
+                          30.0
+                        ],
+                        "key": "title-bar-back",
+                        "name": "Back Ctrl+Alt+Left",
+                        "role": "button",
+                        "states": [
+                          "disabled"
+                        ]
+                      },
+                      {
+                        "bounds": [
+                          299.2,
+                          5.0,
+                          30.0,
+                          30.0
+                        ],
+                        "key": "title-bar-forward",
+                        "name": "Forward Ctrl+Alt+Right",
+                        "role": "button",
+                        "states": [
+                          "disabled"
+                        ]
+                      },
+                      {
+                        "bounds": [
+                          333.2,
+                          0.0,
+                          930.8,
+                          40.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              769.2,
+                              10.0,
+                              58.8,
+                              20.0
+                            ],
+                            "key": "title-bar-text",
+                            "name": "shop-h4l",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "title-bar-drag",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          1268.0,
+                          5.0,
+                          30.0,
+                          30.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "expand"
+                            ],
+                            "bounds": [
+                              1268.0,
+                              5.0,
+                              30.0,
+                              30.0
+                            ],
+                            "hasPopup": "menu",
+                            "key": "gear-button",
+                            "name": "IDE and Project Settings",
+                            "role": "button",
+                            "states": [
+                              "collapsed"
+                            ]
+                          }
+                        ],
+                        "key": "workbench-gear-menu-trigger",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          1302.0,
+                          0.0,
+                          138.0,
+                          40.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click"
+                            ],
+                            "bounds": [
+                              1302.0,
+                              0.0,
+                              46.0,
+                              40.0
+                            ],
+                            "key": "title-bar-minimize",
+                            "name": "Minimize",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click"
+                            ],
+                            "bounds": [
+                              1348.0,
+                              0.0,
+                              46.0,
+                              40.0
+                            ],
+                            "key": "title-bar-maximize",
+                            "name": "Maximize",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click"
+                            ],
+                            "bounds": [
+                              1394.0,
+                              0.0,
+                              46.0,
+                              40.0
+                            ],
+                            "key": "title-bar-close",
+                            "name": "Close",
+                            "role": "button"
+                          }
+                        ],
+                        "key": "title-bar-captions",
+                        "role": "group"
+                      }
+                    ],
+                    "key": "title-bar",
+                    "name": "Main Toolbar",
+                    "role": "toolbar"
+                  },
+                  {
+                    "bounds": [
+                      0.0,
+                      40.0,
+                      1440.0,
+                      826.0
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          0.0,
+                          40.0,
+                          34.0,
+                          826.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "context-menu"
+                            ],
+                            "bounds": [
+                              2.0,
+                              45.0,
+                              30.0,
+                              30.0
+                            ],
+                            "description": "Project (Alt+1)",
+                            "key": "stripe-button-project",
+                            "name": "Project Alt+1",
+                            "role": "button",
+                            "states": [
+                              "selected"
+                            ]
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "context-menu"
+                            ],
+                            "bounds": [
+                              2.0,
+                              85.0,
+                              30.0,
+                              30.0
+                            ],
+                            "description": "Commit (Alt+0)",
+                            "key": "stripe-button-commit",
+                            "name": "Commit Alt+0",
+                            "role": "button",
+                            "states": [
+                              "unselected"
+                            ]
+                          },
+                          {
+                            "bounds": [
+                              0.0,
+                              125.0,
+                              34.0,
+                              695.0
+                            ],
+                            "key": "stripe-left-spacer",
+                            "role": "group"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "context-menu"
+                            ],
+                            "bounds": [
+                              2.0,
+                              830.0,
+                              30.0,
+                              30.0
+                            ],
+                            "description": "Git (Alt+9)",
+                            "key": "stripe-button-git",
+                            "name": "Git Alt+9",
+                            "role": "button",
+                            "states": [
+                              "unselected"
+                            ]
+                          }
+                        ],
+                        "key": "stripe-left",
+                        "name": "Tool windows",
+                        "role": "toolbar"
+                      },
+                      {
+                        "bounds": [
+                          34.0,
+                          40.0,
+                          6.0,
+                          826.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              34.0,
+                              441.0,
+                              2.0,
+                              24.0
+                            ],
+                            "key": "stripe-handle-left-marker",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "stripe-handle-left",
+                        "name": "Resize tool window bar",
+                        "orientation": "vertical",
+                        "role": "splitter"
+                      },
+                      {
+                        "bounds": [
+                          40.0,
+                          40.0,
+                          1360.0,
+                          826.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              40.0,
+                              40.0,
+                              360.0,
+                              820.0
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  40.0,
+                                  40.0,
+                                  360.0,
+                                  820.0
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      40.0,
+                                      40.0,
+                                      360.0,
+                                      820.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "bounds": [
+                                          40.0,
+                                          40.0,
+                                          360.0,
+                                          40.0
+                                        ],
+                                        "children": [
+                                          {
+                                            "bounds": [
+                                              48.0,
+                                              48.0,
+                                              70.8,
+                                              24.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "click",
+                                                  "expand"
+                                                ],
+                                                "bounds": [
+                                                  48.0,
+                                                  48.0,
+                                                  70.8,
+                                                  24.0
+                                                ],
+                                                "hasPopup": "menu",
+                                                "key": "tw-project-title",
+                                                "name": "Project",
+                                                "role": "button",
+                                                "states": [
+                                                  "collapsed"
+                                                ]
+                                              }
+                                            ],
+                                            "key": "tw-project-title-menu-trigger",
+                                            "role": "group"
+                                          },
+                                          {
+                                            "bounds": [
+                                              124.8,
+                                              50.0,
+                                              64.0,
+                                              20.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "click"
+                                                ],
+                                                "bounds": [
+                                                  124.8,
+                                                  50.0,
+                                                  20.0,
+                                                  20.0
+                                                ],
+                                                "key": "tw-project-tool-locate",
+                                                "name": "Select Opened File",
+                                                "role": "button"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "click"
+                                                ],
+                                                "bounds": [
+                                                  146.8,
+                                                  50.0,
+                                                  20.0,
+                                                  20.0
+                                                ],
+                                                "key": "tw-project-tool-expand-all",
+                                                "name": "Expand All (Ctrl+=)",
+                                                "role": "button"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "click"
+                                                ],
+                                                "bounds": [
+                                                  168.8,
+                                                  50.0,
+                                                  20.0,
+                                                  20.0
+                                                ],
+                                                "key": "tw-project-tool-collapse-all",
+                                                "name": "Collapse All (Ctrl+-)",
+                                                "role": "button"
+                                              }
+                                            ],
+                                            "key": "tw-project-header-actions",
+                                            "role": "group"
+                                          },
+                                          {
+                                            "bounds": [
+                                              194.8,
+                                              60.0,
+                                              143.2,
+                                              0.0
+                                            ],
+                                            "key": "tw-project-header-spacer",
+                                            "role": "group"
+                                          },
+                                          {
+                                            "bounds": [
+                                              344.0,
+                                              48.0,
+                                              50.0,
+                                              24.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "bounds": [
+                                                  344.0,
+                                                  48.0,
+                                                  24.0,
+                                                  24.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "click",
+                                                      "expand"
+                                                    ],
+                                                    "bounds": [
+                                                      344.0,
+                                                      48.0,
+                                                      24.0,
+                                                      24.0
+                                                    ],
+                                                    "hasPopup": "menu",
+                                                    "key": "tw-project-options",
+                                                    "name": "Options",
+                                                    "role": "button",
+                                                    "states": [
+                                                      "collapsed"
+                                                    ]
+                                                  }
+                                                ],
+                                                "key": "tw-project-options-menu-trigger",
+                                                "role": "group"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "click"
+                                                ],
+                                                "bounds": [
+                                                  370.0,
+                                                  48.0,
+                                                  24.0,
+                                                  24.0
+                                                ],
+                                                "key": "tw-project-hide",
+                                                "name": "Hide",
+                                                "role": "button"
+                                              }
+                                            ],
+                                            "key": "tw-project-corner",
+                                            "role": "group"
+                                          }
+                                        ],
+                                        "key": "tw-project-headerrow",
+                                        "name": "Project",
+                                        "role": "group"
+                                      },
+                                      {
+                                        "bounds": [
+                                          40.0,
+                                          80.0,
+                                          360.0,
+                                          780.0
+                                        ],
+                                        "children": [
+                                          {
+                                            "actions": [
+                                              "focus",
+                                              "context-menu",
+                                              "scroll-up",
+                                              "scroll-down",
+                                              "set-scroll-offset"
+                                            ],
+                                            "bounds": [
+                                              40.0,
+                                              80.0,
+                                              360.0,
+                                              780.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "click",
+                                                  "context-menu",
+                                                  "collapse",
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  40.0,
+                                                  80.0,
+                                                  360.0,
+                                                  24.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      65.0,
+                                                      84.0,
+                                                      16.0,
+                                                      16.0
+                                                    ],
+                                                    "key": "tree-icon-0",
+                                                    "role": "group"
+                                                  },
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      86.0,
+                                                      82.0,
+                                                      58.8,
+                                                      20.0
+                                                    ],
+                                                    "key": "tree-label-0",
+                                                    "name": "shop-h4l",
+                                                    "role": "label"
+                                                  },
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      149.8,
+                                                      86.0,
+                                                      209.8,
+                                                      12.0
+                                                    ],
+                                                    "key": "tree-detail-0",
+                                                    "name": "~/AppData/Local/Temp/v5h4lead/shop-h4l",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "tree-row-0",
+                                                "name": "shop-h4l — Unversioned",
+                                                "role": "tree-item",
+                                                "states": [
+                                                  "expanded",
+                                                  "unselected"
+                                                ]
+                                              },
+                                              {
+                                                "actions": [
+                                                  "click",
+                                                  "context-menu",
+                                                  "expand",
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  40.0,
+                                                  104.0,
+                                                  360.0,
+                                                  24.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      85.0,
+                                                      108.0,
+                                                      16.0,
+                                                      16.0
+                                                    ],
+                                                    "key": "tree-icon-1",
+                                                    "role": "group"
+                                                  },
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      106.0,
+                                                      106.0,
+                                                      16.1,
+                                                      20.0
+                                                    ],
+                                                    "key": "tree-label-1",
+                                                    "name": "src",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "description": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l/src",
+                                                "key": "tree-row-1",
+                                                "name": "src",
+                                                "role": "tree-item",
+                                                "states": [
+                                                  "collapsed",
+                                                  "unselected"
+                                                ]
+                                              },
+                                              {
+                                                "actions": [
+                                                  "click",
+                                                  "context-menu",
+                                                  "expand",
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  40.0,
+                                                  128.0,
+                                                  360.0,
+                                                  24.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      64.0,
+                                                      128.0,
+                                                      16.0,
+                                                      24.0
+                                                    ],
+                                                    "key": "tree-chevron-pad-2",
+                                                    "role": "group"
+                                                  },
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      85.0,
+                                                      132.0,
+                                                      16.0,
+                                                      16.0
+                                                    ],
+                                                    "key": "tree-icon-2",
+                                                    "role": "group"
+                                                  },
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      106.0,
+                                                      130.0,
+                                                      49.3,
+                                                      20.0
+                                                    ],
+                                                    "key": "tree-label-2",
+                                                    "name": "notes.txt",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "tree-row-2",
+                                                "name": "notes.txt — Unversioned",
+                                                "role": "tree-item",
+                                                "states": [
+                                                  "collapsed",
+                                                  "unselected"
+                                                ]
+                                              },
+                                              {
+                                                "actions": [
+                                                  "click",
+                                                  "context-menu",
+                                                  "expand",
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  40.0,
+                                                  152.0,
+                                                  360.0,
+                                                  24.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      64.0,
+                                                      152.0,
+                                                      16.0,
+                                                      24.0
+                                                    ],
+                                                    "key": "tree-chevron-pad-3",
+                                                    "role": "group"
+                                                  },
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      85.0,
+                                                      156.0,
+                                                      16.0,
+                                                      16.0
+                                                    ],
+                                                    "key": "tree-icon-3",
+                                                    "role": "group"
+                                                  },
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      106.0,
+                                                      154.0,
+                                                      71.8,
+                                                      20.0
+                                                    ],
+                                                    "key": "tree-label-3",
+                                                    "name": "README.md",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "description": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l/README.md",
+                                                "key": "tree-row-3",
+                                                "name": "README.md",
+                                                "role": "tree-item",
+                                                "states": [
+                                                  "collapsed",
+                                                  "unselected"
+                                                ]
+                                              }
+                                            ],
+                                            "key": "project-tree",
+                                            "name": "Project",
+                                            "role": "tree",
+                                            "scroll": [
+                                              0.0,
+                                              0.0,
+                                              0.0
+                                            ],
+                                            "states": [
+                                              "clips"
+                                            ]
+                                          }
+                                        ],
+                                        "key": "tw-project-body",
+                                        "name": "Project files",
+                                        "role": "region"
+                                      }
+                                    ],
+                                    "key": "toolwindow-project",
+                                    "name": "Project",
+                                    "role": "region"
+                                  }
+                                ],
+                                "key": "slot-project",
+                                "role": "group"
+                              }
+                            ],
+                            "key": "side-left",
+                            "role": "group"
+                          },
+                          {
+                            "bounds": [
+                              400.0,
+                              40.0,
+                              6.0,
+                              820.0
+                            ],
+                            "key": "gap-left",
+                            "name": "Resize left tool window",
+                            "orientation": "vertical",
+                            "role": "splitter"
+                          },
+                          {
+                            "bounds": [
+                              406.0,
+                              40.0,
+                              994.0,
+                              820.0
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  406.0,
+                                  40.0,
+                                  994.0,
+                                  820.0
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      867.5,
+                                      354.0,
+                                      71.1,
+                                      20.0
+                                    ],
+                                    "key": "center-placeholder",
+                                    "name": "No file open",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click"
+                                    ],
+                                    "bounds": [
+                                      856.0,
+                                      384.0,
+                                      94.1,
+                                      20.0
+                                    ],
+                                    "key": "editor-hint-vcs.commit",
+                                    "name": "Commit… Ctrl+K",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click"
+                                    ],
+                                    "bounds": [
+                                      841.2,
+                                      414.0,
+                                      123.7,
+                                      20.0
+                                    ],
+                                    "key": "editor-hint-vcs.update",
+                                    "name": "Update Project Ctrl+T",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click"
+                                    ],
+                                    "bounds": [
+                                      860.9,
+                                      444.0,
+                                      84.3,
+                                      20.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "bounds": [
+                                          945.1,
+                                          448.0,
+                                          0.0,
+                                          12.0
+                                        ],
+                                        "name": "",
+                                        "role": "label"
+                                      }
+                                    ],
+                                    "key": "editor-hint-vcs.showLog",
+                                    "name": "Show Git Log",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click"
+                                    ],
+                                    "bounds": [
+                                      844.7,
+                                      474.0,
+                                      116.6,
+                                      20.0
+                                    ],
+                                    "key": "editor-hint-vcs.branches",
+                                    "name": "Branches Ctrl+Shift+`",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click"
+                                    ],
+                                    "bounds": [
+                                      862.1,
+                                      504.0,
+                                      81.8,
+                                      20.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "bounds": [
+                                          943.9,
+                                          508.0,
+                                          0.0,
+                                          12.0
+                                        ],
+                                        "name": "",
+                                        "role": "label"
+                                      }
+                                    ],
+                                    "key": "editor-hint-vcs.localHistory",
+                                    "name": "Local History",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "bounds": [
+                                      832.8,
+                                      534.0,
+                                      140.5,
+                                      12.0
+                                    ],
+                                    "key": "editor-drop-hint",
+                                    "name": "Drop files here to open them",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "editor-area",
+                                "name": "Editor",
+                                "role": "region"
+                              }
+                            ],
+                            "key": "islands-centre",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "islands-grid",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          1400.0,
+                          40.0,
+                          6.0,
+                          826.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              1400.0,
+                              441.0,
+                              2.0,
+                              24.0
+                            ],
+                            "key": "stripe-handle-right-marker",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "stripe-handle-right",
+                        "name": "Resize right tool window bar",
+                        "orientation": "vertical",
+                        "role": "splitter"
+                      },
+                      {
+                        "bounds": [
+                          1406.0,
+                          40.0,
+                          34.0,
+                          826.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "context-menu"
+                            ],
+                            "bounds": [
+                              1408.0,
+                              45.0,
+                              30.0,
+                              30.0
+                            ],
+                            "key": "stripe-button-notifications",
+                            "name": "Notifications",
+                            "role": "button",
+                            "states": [
+                              "unselected"
+                            ]
+                          }
+                        ],
+                        "key": "stripe-right",
+                        "name": "Right tool windows",
+                        "role": "toolbar"
+                      }
+                    ],
+                    "key": "workbench-frame",
+                    "name": "Workbench",
+                    "role": "region"
+                  },
+                  {
+                    "actions": [
+                      "context-menu"
+                    ],
+                    "bounds": [
+                      0.0,
+                      866.0,
+                      1440.0,
+                      34.0
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          12.0,
+                          873.0,
+                          348.8,
+                          20.0
+                        ],
+                        "key": "status-root",
+                        "name": "C:/Users/heoo0124/AppData/Local/Temp/v5h4lead/shop-h4l",
+                        "role": "label"
+                      },
+                      {
+                        "bounds": [
+                          364.8,
+                          873.0,
+                          191.0,
+                          20.0
+                        ],
+                        "key": "status-info",
+                        "name": "Restored the project tool window",
+                        "role": "status",
+                        "states": [
+                          "live-polite"
+                        ]
+                      },
+                      {
+                        "bounds": [
+                          559.8,
+                          883.0,
+                          835.3,
+                          0.0
+                        ],
+                        "key": "status-spacer",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          1399.2,
+                          873.0,
+                          30.8,
+                          20.0
+                        ],
+                        "key": "status-clock",
+                        "name": "00:29",
+                        "role": "label"
+                      }
+                    ],
+                    "key": "status-bar",
+                    "name": "Status bar",
+                    "role": "content-info"
+                  }
+                ],
+                "key": "workbench-root",
+                "role": "group"
+              }
+            ],
+            "key": "kit-root",
+            "role": "group"
+          }
+        ],
+        "key": "rune-frame",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "shop-h4l",
+    "role": "window"
+  }
+}

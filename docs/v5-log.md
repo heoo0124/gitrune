@@ -378,3 +378,11 @@
 - **lead-verify（留空给你）**：建议核对 ①E1b 行序 vs 截图1 的 移动到/调整大小/最大化/隐藏；②四行文案取英文（与同菜单兄弟行一致）而截图为 IDEA 中文本地化，是否需要走 text catalog；③步长保留既有 40（非参照 24）+ 锚地板 140/160/90 的取舍是否接受；④E4 用 `--evidence-action` 代物理按键的理由（共享stroke 归 W14）是否认可；⑤run3 results.json 原始 33 断言 + 484 测。
 - 架构师独立复验（02:1x）：最终树 `cargo test --lib -j 2` **484 passed / 0 failed** 原样（hf5_* 3 条含真 Runtime ⋮ 菜单探针 + w12_resize 加牙齿）；自建取证（重编 02:06 exe，%TEMP%\v5h5lead\）：⋮→Resize 子菜单四行真 rect 在档；连点 Resize Up ×2 → Git 面板 280→**360** 且 layout json bottom=360.0；单次 dispatch toolwindow.resizeUp → **320** 并持久化——行/键同咽喉双向等价，同时端到端坐实 worker 挖出的 W12 真 bug（chord 只写 store、帧读 live、save 反抄 store = 静默 no-op，四年绿测无牙典型案例）。D-82 超参照申报核批；物理箭头键被 code.moveElement 族抢走的 NOTE 接受（toolWindowFocus 语境 = W14）。
 
+## 证据归档 · docs/v5-evidence（%TEMP% 大清洗教训）
+
+- 2026-12-29 凌晨 Windows %TEMP% 清理抹掉历史取证目录：**损失清单** = v5final（journey R4 65/65 + 21 屏 wall + recount/extract 工具）、v5w1–v5w13 全部 results/coverage.md/png 原件、v5crash\lead。这些目录名散见本文与 docs/v5-acceptance.md 的来源列——**那些 %TEMP% 路径自此全部是历史引用（dead paths），数字账不再可回访**，acceptance 文档不回填改写。
+- **幸存者归档**：%TEMP% 幸存的五个热修目录已入 permanent 档——docs/v5-evidence/hf2-splitters（=v5crash\gap3, 验 7c75bf5, 22/22）、hf3a-named-stripe（8febbd3, 55/55）、hf3b-branch-popup（4593f54, 71/71）、hf4-layout-restore（44d316e, 35/35）、hf5-resize-menu（f46e479, 33/33 + reg3a 55/55 + reg4 35/35）。每目录 = 最终 results.json + 完整证据 run log + 驱动 .py + ≤3 张代表 png + HANDOFF + lead-verify 最小件；README.md 含复现口径与 LOSS REGISTER 全文。
+- 入库配套：.gitignore 追加 `!docs/v5-evidence/` + `!docs/v5-evidence/**` 两行例外（全局 `*.log` 会吃掉证据 run log），check-ignore 验证全档 62 文件不在 ignore 名单。
+- **新纪律（lead-verify 条款）**：今后每切片/热修，lead-verify 当场把 finals（results.json/最终 run log/驱动/代表 png/handoff 副本）复制进 docs/v5-evidence/<slice>/，与代码同批 commit——证据在 %TEMP% 活不过一晚，验证完不入库 = 没验证。
+- 本节为事后补救记录（archivist 执行），非 worker 交付；热修各节正文不改写，损失账只在此登记。
+

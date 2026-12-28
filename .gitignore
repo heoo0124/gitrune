@@ -55,3 +55,7 @@ pycharm-screenshots/
 
 # Vitest output
 .vitest/
+
+# hotfix evidence archive: docs/v5-evidence keeps its *.log evidence runs despite the global *.log rule
+!docs/v5-evidence/
+!docs/v5-evidence/**

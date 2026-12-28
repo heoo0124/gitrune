@@ -1,0 +1,199 @@
+{
+ "exe_mtime": "Tue Dec 29 00:17:48 2026",
+ "checks": [
+  {
+   "name": "E0 rc==0 (fresh recents dir boots)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E0 default stripe icons-only 34",
+   "ok": true,
+   "detail": "[0.0, 40.0, 34.0, 826.0]"
+  },
+  {
+   "name": "E0 gap-left mounted, length >=700 (hf2 E5a regression)",
+   "ok": true,
+   "detail": "[280.0, 40.0, 6.0, 820.0]"
+  },
+  {
+   "name": "E0 toolwindow-project default 240",
+   "ok": true,
+   "detail": "[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "E1a run A drag 240->360",
+   "ok": true,
+   "detail": "[40.0, 40.0, 360.0, 820.0]"
+  },
+  {
+   "name": "E1a layout json sizes.left==360",
+   "ok": true,
+   "detail": "{'bottom': 280.0, 'left': 360.0, 'right': 300.0}"
+  },
+  {
+   "name": "E1b run B FRESH process restored 360 (before-fix 240)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 360.0, 820.0]"
+  },
+  {
+   "name": "E1c from 360 drag +40 -> 400 (restore is LIVE, not a paint-only trick)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 400.0, 820.0]"
+  },
+  {
+   "name": "E1c gap-left rect length >=700 after restore",
+   "ok": true,
+   "detail": "[440.0, 40.0, 6.0, 820.0]"
+  },
+  {
+   "name": "E2a run A stripe drag committed named width 70",
+   "ok": true,
+   "detail": "{'left': 70.0, 'right': 56.0}"
+  },
+  {
+   "name": "E2a settings showToolWindowNames ON persisted",
+   "ok": true,
+   "detail": "[appearance]\nshowToolWindowNames = true\n"
+  },
+  {
+   "name": "E2b run B stripe width 70 RESTORED (stripe-left 74=70+4)",
+   "ok": true,
+   "detail": "[0.0, 40.0, 74.0, 826.0]"
+  },
+  {
+   "name": "E2b run B named label still mounted",
+   "ok": true,
+   "detail": "[4.0, 72.5, 66.0, 12.0]"
+  },
+  {
+   "name": "E3a run A collapsed: toolwindow-project gone",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E3a collapsed side keeps gap-left mounted at x=40 (hf3a gate live)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 6.0, 820.0]"
+  },
+  {
+   "name": "E3a layout json collapsed.left stash present",
+   "ok": true,
+   "detail": "{'left': [['left', 'project']]}"
+  },
+  {
+   "name": "E3a layout json collapsedSizes.left==360",
+   "ok": true,
+   "detail": "{'left': 360.0}"
+  },
+  {
+   "name": "E3a visible.left empty after collapse",
+   "ok": true,
+   "detail": "{}"
+  },
+  {
+   "name": "E3b run B FRESH still collapsed (toolwindow gone)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E3b run B gap-left handle STILL mounted at x=40",
+   "ok": true,
+   "detail": "[40.0, 40.0, 6.0, 820.0]"
+  },
+  {
+   "name": "E3b run B icons-only stripe (left side collapsed, named setting OFF here) width 34",
+   "ok": true,
+   "detail": "[0.0, 40.0, 34.0, 826.0]"
+  },
+  {
+   "name": "E3c dbl-click restored previous 360 (FROM STORE, cross-process)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 360.0, 820.0]"
+  },
+  {
+   "name": "E3c gap-left shifted back to x=400 after restore",
+   "ok": true,
+   "detail": "[400.0, 40.0, 6.0, 820.0]"
+  },
+  {
+   "name": "E4seed blob exists before corruption (git shown)",
+   "ok": true,
+   "detail": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h4\\rec-e4\\layout.C__Users_heoo0124_AppData_Local_Temp_v5demo_shop_h4.json"
+  },
+  {
+   "name": "E4b corrupt file -> launches at defaults, rc==0 no crash",
+   "ok": true,
+   "detail": "(0, [40.0, 40.0, 240.0, 820.0])"
+  },
+  {
+   "name": "E4b corrupt file -> git window NOT restored (defaults visible set)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E4c after change the corrupt file is rewritten clean (sizes.left 360)",
+   "ok": true,
+   "detail": "{'bottom': 280.0, 'left': 360.0, 'right': 300.0}"
+  },
+  {
+   "name": "E4d clean rewrite now restores on the NEXT boot (360)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 360.0, 820.0]"
+  },
+  {
+   "name": "E5a widened to 360 first",
+   "ok": true,
+   "detail": "[40.0, 40.0, 360.0, 820.0]"
+  },
+  {
+   "name": "E5b Restore Default Layout ACTION -> toolwindow back to 240",
+   "ok": true,
+   "detail": "[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "E5b defaults persisted to disk",
+   "ok": true,
+   "detail": "{'bottom': 280.0, 'left': 240.0, 'right': 300.0}"
+  },
+  {
+   "name": "E5c fresh process still at defaults (menu action != startup restore)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "E6 default boot rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E6 gap-bottom NOT mounted (git hidden by default)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E6 no stripe-label-* in default icons-only",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "pids": [
+  11648,
+  21900,
+  12588,
+  4324,
+  16732,
+  22096,
+  8684,
+  5924,
+  1956,
+  2988,
+  9808,
+  14404,
+  24212,
+  17992,
+  2216,
+  6420,
+  24388
+ ]
+}

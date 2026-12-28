@@ -1,0 +1,124 @@
+{
+ "exe_mtime": "Mon Dec 28 19:11:43 2026",
+ "checks": [
+  {
+   "name": "a1 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "a1 gap-left present",
+   "ok": true,
+   "detail": "[280.0, 40.0, 6.0, 1.0]"
+  },
+  {
+   "name": "a1 gap-left h >= 700 (was 1.0)",
+   "ok": false,
+   "detail": "[280.0, 40.0, 6.0, 1.0]"
+  },
+  {
+   "name": "a1 gap-left w == 6 (thickness kept)",
+   "ok": true,
+   "detail": "[280.0, 40.0, 6.0, 1.0]"
+  },
+  {
+   "name": "a1 toolwindow-project w ~ 240 (default)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "a1 mid point [283,450] inside gap-left",
+   "ok": false,
+   "detail": "[280.0, 40.0, 6.0, 1.0]"
+  },
+  {
+   "name": "a1 a11y splitter role",
+   "ok": true,
+   "detail": "splitter"
+  },
+  {
+   "name": "a2 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "a2 gap-bottom present after git tap",
+   "ok": true,
+   "detail": "[286.0, 574.0, 1.0, 6.0]"
+  },
+  {
+   "name": "a2 gap-bottom w >= 1000 (was 1.0)",
+   "ok": false,
+   "detail": "[286.0, 574.0, 1.0, 6.0]"
+  },
+  {
+   "name": "a2 gap-bottom h == 6 (thickness kept)",
+   "ok": true,
+   "detail": "[286.0, 574.0, 1.0, 6.0]"
+  },
+  {
+   "name": "a2 toolwindow-git present",
+   "ok": true,
+   "detail": "[286.0, 580.0, 1114.0, 280.0]"
+  },
+  {
+   "name": "b1 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "b1 mid-line drag -> toolwindow-project w 240->360 (was no-op)",
+   "ok": false,
+   "detail": "[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "b1 layout.*.json exists",
+   "ok": false,
+   "detail": "None"
+  },
+  {
+   "name": "b1 persisted left=360",
+   "ok": false,
+   "detail": "None"
+  },
+  {
+   "name": "b2 cross-process rerun rc==0 + file still left=360",
+   "ok": false,
+   "detail": "None"
+  },
+  {
+   "name": "c1 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "c1 bottom mid drag dy=-80 -> git h 280.0 -> ~+80",
+   "ok": false,
+   "detail": "before=280.0 after=280.0 at [700.0,577.0]"
+  },
+  {
+   "name": "c1 bottom size persisted ~360",
+   "ok": false,
+   "detail": "{'bottom': 280.0, 'left': 240.0, 'right': 300.0}"
+  },
+  {
+   "name": "d1 key-based gap-left drag (center) 240->300",
+   "ok": true,
+   "detail": "[40.0, 40.0, 300.0, 820.0]"
+  },
+  {
+   "name": "d2 old top-zone point drag still works 240->290",
+   "ok": false,
+   "detail": "[40.0, 40.0, 240.0, 820.0]"
+  }
+ ],
+ "pids": [
+  9756,
+  22212,
+  12928,
+  24472,
+  14264,
+  13920,
+  15908
+ ]
+}

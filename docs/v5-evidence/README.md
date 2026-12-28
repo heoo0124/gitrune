@@ -1,0 +1,47 @@
+# docs/v5-evidence · V5 hotfix 证据归档（permanent archive of hotfix evidence）
+
+> 为什么存在：2026-12-29 凌晨 Windows %TEMP% 清理一夜抹掉了 V5 大部分历史取证目录（见文末 LOSS REGISTER）。
+> 教训：**temp 目录不是证据的家**。lead-verify 当场必须把 finals 复制进本目录并随代码一起 commit。
+
+## 目录一览（哪个目录验哪个提交）
+
+| 目录 | Hotfix | 验证的提交 | 最终 results.json | 断言 | 驱动脚本 | 最终证据日志 |
+|------|--------|-----------|-------------------|------|----------|--------------|
+| `hf2-splitters/` | hotfix-2 分隔条命中区补满长度轴 | `7c75bf5` | results.json（gap3 修复后 22/22；before-results.json = 修复前 exe 同脚本 12/22） | 22 PASS | gap3.py | gap3-run3.log |
+| `hf3a-named-stripe/` | hotfix-3a 具名侧条接通 + 双击收起（D-76） | `8febbd3` | results.json | 55 PASS（run5, 0 FAIL） | hf3a.py | evidence-run5.log |
+| `hf3b-branch-popup/` | hotfix-3b Branches 弹窗对齐参照（搜索行/Recent·Local·Remote·Tags/★收藏/⚙） | `4593f54` | results.json | 71 PASS（run7, 0 FAIL） | hf3b.py | evidence-run7.log |
+| `hf4-layout-restore/` | hotfix-4 布局重启恢复（layout json 读回+消毒） | `44d316e` | results.json | 35 PASS（run2, 0 FAIL） | hf4.py | run2.log |
+| `hf5-resize-menu/` | hotfix-5 ⋮ 菜单 Resize 子菜单（D-82）+ W12 chord 空枪真洞修复 | `f46e479` | results.json（run5） + reg3a/reg4-results.json（旧套件在新树回归） | 33 PASS + 回归 55/35 PASS | hf5.py（回归件 hf3a_reuse.py / hf4_reuse.py） | run5.log, reg3a-final.log, reg4-final.log |
+
+每目录内容：`results.json`（最终轮机器账，`{exe_mtime, checks[], pids[]}`，全部 `ok:true`）、最终一轮完整证据日志（`[rc=0] <tag>` + `PASS <断言>` + 末尾 `TOTAL n checks, 0 FAIL`）、`HANDOFF*.md`（worker 交件账，含引用行号）、主驱动 `.py`、≤3 张代表性截图（`e*`/`a*` 前缀 = 场景号，与 results.json 断言前缀一致）、`lead-verify/`（架构师独立复验的最小件：探针 .py + 关键 script/tree json 或 png）。
+
+截图速查：`hf3a/e2.png` 具名宽条+标签；`hf3a/e3.png` ⋮ 右键 Show Tool Window Names 菜单；`hf3a/e4b.png` 拖拽提交后 74px；`hf3a/lead-verify/named.png` lead 亲验窗；`hf3b/e1.png` 弹窗四组全开；`hf3b/e2.png` 搜索过滤（Recent 组消失）；`hf3b/e6.png` ⚙ 选项三行；`hf4/e1a.png` A 程拖 360；`hf4/e1b.png` B 程 fresh 进程仍 360；`hf4/e3c.png` 跨进程双击还原；`hf5/e1b.png` ⋮ 行序 Move To/Resize/Maximize/Hide；`hf5/e1c.png` Resize 四行展开；`hf5/e3a.png` ×10 Resize Down 钳在 90；`hf2/a1.png` 竖把手全长；`hf2/b1.png` 中点拖拽生效；`hf2/c1.png` 底部把手。
+
+## 复现（reproduction pointers）
+
+驱动均为 ASCII python3（3.8 跑通），依赖 debug exe 的取证 CLI：`--open <repo> --size 1440x900 --script s.json --tree t.json --at <sec> [--evidence-action <id>]`，每场景用 `GITRUNE_RECENTS_DIR` 隔离，Popen 后只 taskkill 自己记录的 PID。
+
+1. 先 `cargo build -p gitrune-desktop`（CARGO_TARGET_DIR=E:\rust-target）得到 debug exe；
+2. 驱动默认 `EXE=E:\rust-target\debug\gitrune-desktop.exe`，可用环境变量覆盖：`GAP3_EXE / HF3A_EXE / HF4_EXE / HF5_EXE`（hf3b.py 与 lead-verify 探针是硬路径，需要时手改）；输出目录写死 `%TEMP%\v5h3a` 等，源文件头注即口径；
+3. demo 仓由脚本自建：gap3/hf3a 建 `%TEMP%\v5demo\shop`，hf3b 复制成 `shop-h3b` 并配 origin/tags/favorites 种子，hf4/hf5 用 `shop-h4`/`shop-h5` 副本——**跑前若 %TEMP% 又被清，脚本会重新造，无需手工准备**；
+4. 复现历史轮请 checkout 对应 commit 重编 exe（表内提交号）；results.json 的 `exe_mtime` 就是当轮 exe 时间戳，对得上才算同一轮。
+
+机器账之外的口径（测试数 450→456→474→481→484、cargo/clippy 尾巴）在 `docs/v5-log.md` 各 Hotfix 节与 HANDOFF 里有原样记录，当轮完整 test log 未入档（属构建产物级，v5-log 已引用）。
+
+## LOSS REGISTER · 2026-12-29 %TEMP% 大清洗
+
+当夜清理摧毁了 hotfix 之前的绝大部分原始证据，永久丢失（数字账仍被 `docs/v5-acceptance.md` 引用，但那些 %TEMP% 路径已是**历史引用/dead paths**，不可回访）：
+
+- `v5final\`：终验全家桶——journey R4 65/65（results.json+evidence-run.log）、21 屏 wall（wall\N-screen.png + wall-map.md + manifest.json）、recount.cjs、tools\extract-coverage.cjs。acceptance §头部/§4/§5 的来源列全部指向这里。
+- `v5w4\`–`v5w13\`（含 `v5w1`、`v5w3`）：W4–W13 各切片的 coverage.md 逐项原表、results.json、tree/png 原始 dump（acceptance 表格 G5–G21 的「来源」列）。`v5w2` 早在 12-27 已登记 LEDGER-LOST（acceptance:27,52），本轮再无可恢复。
+- `v5crash\lead`（架构师 12-28 中检探针目录；`v5crash` 只剩 `gap3\`，其内 `gitrune-before.exe` 141MB 未入档，属可重编产物）。
+- 幸存（已入本档）：`v5h3a\`、`v5h3b\`、`v5h4\`、`v5h5\`、`v5crash\gap3\`，以及配套 lead 复验目录 `v5h3alead(2) / v5h3blead / v5h4lead / v5h5lead / v5h5rel`（最小件已进各 `lead-verify/`，其余为可再生物）；`v5demo\shop*` 演示仓由脚本自重建。
+
+**新纪律**：今后每个切片/热修，lead-verify 当场把 finals（results.json + 最终 run log + 驱动 .py + 2–3 张 png + handoff 副本）复制进 `docs/v5-evidence/<slice>/`，与代码同一批 commit；`docs/v5-acceptance.md` 中残留的 %TEMP% 路径不再回填修复，读时一律按历史引用处理。
+
+## 入库注意
+
+- 仓库 `.gitignore` 有全局 `*.log`，本目录靠追加的 `!docs/v5-evidence/` + `!docs/v5-evidence/**` 例外存活（png/json 本不受限，log 靠此两行）。
+- 证据 run log 是 PowerShell 时代产物，编码为 UTF-16LE/BOM 混合，属原始字节保真，**不要转码**；用 `Get-Content` 或 `open(..., encoding='utf-16')`/`utf-8-sig` 读。
+- 本目录禁止放 exe/node_modules 等可重编产物；单目录体量控制在 ~1.5MB 内。
+

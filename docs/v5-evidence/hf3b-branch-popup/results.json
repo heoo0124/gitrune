@@ -1,0 +1,382 @@
+{
+ "exe_mtime": "Mon Dec 28 23:11:19 2026",
+ "checks": [
+  {
+   "name": "E1 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E1 search field mounted w/ real rect",
+   "ok": true,
+   "detail": "[181.34, 49.0, 310.0, 28.0]"
+  },
+  {
+   "name": "E1 four group headers present (no counts)",
+   "ok": true,
+   "detail": "['branch-grp-recent', 'branch-grp-local', 'branch-grp-remote', 'branch-grp-tags']"
+  },
+  {
+   "name": "E1 header order Recent<Local<Remote<Tags",
+   "ok": true,
+   "detail": "[225.0, 273.0, 297.0, 321.0]"
+  },
+  {
+   "name": "E1 header labels verbatim",
+   "ok": true,
+   "detail": "['Recent', 'Local', 'Remote', 'Tags']"
+  },
+  {
+   "name": "E1 actions mounted",
+   "ok": true,
+   "detail": "[177.34, 87.0, 368.0, 24.0]"
+  },
+  {
+   "name": "E1 search above actions",
+   "ok": true,
+   "detail": "([181.34, 49.0, 310.0, 28.0], [177.34, 87.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E1 actions above first group",
+   "ok": true,
+   "detail": "([177.34, 87.0, 368.0, 24.0], [225.0, 273.0, 297.0, 321.0])"
+  },
+  {
+   "name": "E1 Recent expanded a11y",
+   "ok": true,
+   "detail": "['expanded', 'unselected']"
+  },
+  {
+   "name": "E1 Remote collapsed a11y",
+   "ok": true,
+   "detail": "['collapsed', 'unselected']"
+  },
+  {
+   "name": "E1 Tags collapsed a11y",
+   "ok": true,
+   "detail": "['collapsed', 'unselected']"
+  },
+  {
+   "name": "E1 recent dev listed under Recent",
+   "ok": true,
+   "detail": "[177.34, 249.0, 368.0, 24.0]"
+  },
+  {
+   "name": "E1 Local collapsed while Recent shows: no local rows",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E1 remote row hidden while collapsed",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E1 tag rows hidden while collapsed",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E1b rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E1b no Recent group with empty store",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E1b Local OPEN by default (main row)",
+   "ok": true,
+   "detail": "[177.34, 249.0, 368.0, 24.0]"
+  },
+  {
+   "name": "E1b main marked current",
+   "ok": true,
+   "detail": "{'actions': ['scroll-into-view'], 'bounds': [490.7, 253.5, 44.7, 15.0], 'key': 'branch-current-local-main', 'name': 'current', 'role': 'label'}"
+  },
+  {
+   "name": "E1b feat + fix folder rows (groupByPrefix ON)",
+   "ok": true,
+   "detail": "([177.34, 273.0, 368.0, 24.0], [177.34, 297.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E1b folders alphabetical feat<fix",
+   "ok": true,
+   "detail": "([177.34, 273.0, 368.0, 24.0], [177.34, 297.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E1b folder children hidden at rest",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E1b no favorites stored: dev ranks AFTER folders (branches.ts byRank: pinned leaves, folders, rest)",
+   "ok": true,
+   "detail": "([177.34, 273.0, 368.0, 24.0], [177.34, 321.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E1b current first above folder",
+   "ok": true,
+   "detail": "([177.34, 249.0, 368.0, 24.0], [177.34, 273.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E1 aria: list 'Branches' + popup 'Git Branches'",
+   "ok": true,
+   "detail": "('list-box', 'Branches', 'menu', 'Git Branches')"
+  },
+  {
+   "name": "E1 search input aria/placeholder verbatim",
+   "ok": true,
+   "detail": "('Search branches and actions', 'Search branches and actions')"
+  },
+  {
+   "name": "E2 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E2 login row survives",
+   "ok": true,
+   "detail": "[177.34, 135.0, 368.0, 24.0]"
+  },
+  {
+   "name": "E2 unrelated rows gone",
+   "ok": true,
+   "detail": "(None, None)"
+  },
+  {
+   "name": "E2 folder header stays (query force-opens it, children shown)",
+   "ok": true,
+   "detail": "[177.34, 111.0, 368.0, 24.0]"
+  },
+  {
+   "name": "E2 Recent group dropped under query",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E2b rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E2b empty text verbatim",
+   "ok": true,
+   "detail": "No matching branches"
+  },
+  {
+   "name": "E2b no branch rows under junk query",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "E3 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E3 children after expand",
+   "ok": true,
+   "detail": "([177.34, 297.0, 368.0, 24.0], [177.34, 321.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E3 children order login<ui",
+   "ok": true,
+   "detail": "([177.34, 297.0, 368.0, 24.0], [177.34, 321.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E3 folder expanded a11y",
+   "ok": true,
+   "detail": "['expanded', 'unselected']"
+  },
+  {
+   "name": "E3b rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E3b collapse hides children again",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E3b back to collapsed a11y",
+   "ok": true,
+   "detail": "['collapsed', 'unselected']"
+  },
+  {
+   "name": "E4 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E4 blob: favoriteBranches seeded defaults + dev",
+   "ok": true,
+   "detail": "{'favoriteBranches': ['main', 'dev'], 'options': {'groupByPrefix': True, 'showRecent': True, 'showTags': True}, 'recentBranches': []}"
+  },
+  {
+   "name": "E4 star checked a11y",
+   "ok": true,
+   "detail": "['checked']"
+  },
+  {
+   "name": "E4 star tap did NOT checkout",
+   "ok": true,
+   "detail": "main"
+  },
+  {
+   "name": "E4 order current->favorite->folders",
+   "ok": true,
+   "detail": "[('branch-row-local-main', 249.0), ('branch-row-local-dev', 273.0), ('branch-grp-folder-local-feat', 297.0), ('branch-grp-folder-local-fix', 321.0)]"
+  },
+  {
+   "name": "E4b rc==0 fresh process",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E4b favorite persisted checked",
+   "ok": true,
+   "detail": "['checked']"
+  },
+  {
+   "name": "E4b rerun current->favorite order",
+   "ok": true,
+   "detail": "([177.34, 249.0, 368.0, 24.0], [177.34, 273.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E5 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E5 git --show-current == feat/ui",
+   "ok": true,
+   "detail": "feat/ui"
+  },
+  {
+   "name": "E5 store recentBranches [feat/ui, main]",
+   "ok": true,
+   "detail": "{'favoriteBranches': None, 'options': {'groupByPrefix': True, 'showRecent': True, 'showTags': True}, 'recentBranches': ['feat/ui', 'main']}"
+  },
+  {
+   "name": "E5b reopen Recent lists previous main (current feat/ui excluded)",
+   "ok": true,
+   "detail": "[177.34, 249.0, 368.0, 24.0]"
+  },
+  {
+   "name": "E5b Local open: feat/ui row marked current",
+   "ok": true,
+   "detail": "{'actions': ['scroll-into-view'], 'bounds': [490.7, 349.5, 44.7, 15.0], 'key': 'branch-current-local-feat-ui', 'name': 'current', 'role': 'label'}"
+  },
+  {
+   "name": "E5c 4 existing recents listed, missing refs dropped",
+   "ok": true,
+   "detail": "['branch-row-recent-fix-crash', 'branch-row-recent-feat-login', 'branch-row-recent-feat-ui', 'branch-row-recent-dev']"
+  },
+  {
+   "name": "E6 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E6 option rows verbatim",
+   "ok": true,
+   "detail": "['Group by Prefix', 'Show Recent Branches', 'Show Tags']"
+  },
+  {
+   "name": "E6 all three checked",
+   "ok": true,
+   "detail": "[('branch-opt-group-prefix', ['checked']), ('branch-opt-show-recent', ['checked']), ('branch-opt-show-tags', ['checked'])]"
+  },
+  {
+   "name": "E6b rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E6b Tags header gone after off",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E6b blob showTags=false",
+   "ok": true,
+   "detail": "{'favoriteBranches': None, 'options': {'groupByPrefix': True, 'showRecent': True, 'showTags': False}, 'recentBranches': []}"
+  },
+  {
+   "name": "E6c fresh process still Tags-off",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E7 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E7 v2.0 above v1.0 (numeric newest first)",
+   "ok": true,
+   "detail": "([177.34, 393.0, 368.0, 24.0], [177.34, 417.0, 368.0, 24.0])"
+  },
+  {
+   "name": "E7b rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E7b tag tap = detached at v1.0",
+   "ok": true,
+   "detail": "('', 'b9266e6', 'b9266e6')"
+  },
+  {
+   "name": "E7b detached recorded NO recent",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E8a named stripe regression 60 + labels",
+   "ok": true,
+   "detail": "(0, [0.0, 40.0, 60.0, 826.0])"
+  },
+  {
+   "name": "E8b gap dbl-click collapse regression",
+   "ok": true,
+   "detail": "(0, None, [40.0, 40.0, 6.0, 820.0])"
+  },
+  {
+   "name": "E8c mid-drag 240->360 regression",
+   "ok": true,
+   "detail": "(0, [40.0, 40.0, 360.0, 820.0])"
+  },
+  {
+   "name": "E8d popup coexists with named stripes",
+   "ok": true,
+   "detail": "(0, [181.34, 49.0, 310.0, 28.0])"
+  }
+ ],
+ "pids": [
+  16388,
+  5088,
+  4492,
+  7452,
+  16608,
+  7780,
+  17296,
+  13780,
+  22956,
+  19052,
+  9496,
+  15988,
+  3084,
+  22116,
+  16500,
+  11092,
+  11040,
+  5868,
+  22436,
+  17748
+ ]
+}

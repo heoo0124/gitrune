@@ -1,0 +1,6281 @@
+{
+  "t": 9.0,
+  "anim_t": 9.000000000000027,
+  "viewport": [
+    1440.0,
+    900.0
+  ],
+  "scale": 2.0,
+  "dark_system": true,
+  "reduced_motion": false,
+  "time_scale": 1.0,
+  "animating": false,
+  "elements": [
+    {
+      "path": "rune-frame",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "rune-frame",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "kit-root",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "workbench-root",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar",
+      "role": "toolbar",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#fbfcfcff",
+      "key": "title-bar",
+      "label": "Main Toolbar",
+      "borderColor": "#f5f6f7ff",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/main-menu-button",
+      "role": "button",
+      "rect": [
+        10.0,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "main-menu-button",
+      "label": "Main Menu",
+      "help": "Main Menu",
+      "expanded": false,
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/main-menu-button/#0",
+      "role": "icon",
+      "rect": [
+        17.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger",
+      "role": "group",
+      "rect": [
+        48.0,
+        5.0,
+        123.34,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "project-menu-trigger",
+      "baseline": 24.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget",
+      "role": "button",
+      "rect": [
+        48.0,
+        5.0,
+        123.34,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "project-widget",
+      "label": "shop-h3b",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h3b",
+      "expanded": false,
+      "baseline": 24.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/project-avatar",
+      "role": "group",
+      "rect": [
+        56.0,
+        10.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "project-avatar",
+      "baseline": 24.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/project-avatar/#0",
+      "role": "text",
+      "rect": [
+        58.17,
+        14.0,
+        15.66,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "SH",
+      "color": "#ffffffff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 600.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        15.66,
+        12.0
+      ],
+      "baseline": 24.5,
+      "inkBounds": [
+        58.17,
+        14.0,
+        15.65,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/#1",
+      "role": "text",
+      "rect": [
+        82.0,
+        10.0,
+        63.34,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "shop-h3b",
+      "text": "shop-h3b",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        63.34,
+        20.0
+      ],
+      "baseline": 25.0,
+      "inkBounds": [
+        82.0,
+        10.0,
+        63.34,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/#2",
+      "role": "icon",
+      "rect": [
+        151.34,
+        14.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger",
+      "role": "group",
+      "rect": [
+        175.34,
+        5.0,
+        90.32,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branches-popup-trigger",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger/branch-widget",
+      "role": "button",
+      "rect": [
+        175.34,
+        5.0,
+        90.32,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-widget",
+      "label": "main",
+      "help": "Git branch: main",
+      "expanded": true,
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger/branch-widget/#0",
+      "role": "icon",
+      "rect": [
+        183.34,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger/branch-widget/#1",
+      "role": "text",
+      "rect": [
+        205.34,
+        10.0,
+        32.32,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "main",
+      "text": "main",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        32.32,
+        20.0
+      ],
+      "baseline": 25.0,
+      "inkBounds": [
+        205.34,
+        10.0,
+        32.32,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/branches-popup-trigger/branch-widget/#2",
+      "role": "icon",
+      "rect": [
+        243.66,
+        13.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-back",
+      "role": "button",
+      "rect": [
+        269.66,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-back",
+      "label": "Back Ctrl+Alt+Left",
+      "help": "Back Ctrl+Alt+Left",
+      "disabled": true,
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-back/#0",
+      "role": "icon",
+      "rect": [
+        276.66,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#cfd1d4ff",
+      "disabled": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-forward",
+      "role": "button",
+      "rect": [
+        303.66,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-forward",
+      "label": "Forward Ctrl+Alt+Right",
+      "help": "Forward Ctrl+Alt+Right",
+      "disabled": true,
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-forward/#0",
+      "role": "icon",
+      "rect": [
+        310.66,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#cfd1d4ff",
+      "disabled": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-drag",
+      "role": "group",
+      "rect": [
+        337.66,
+        0.0,
+        926.34,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-drag",
+      "baseline": 25.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-drag/title-bar-text",
+      "role": "text",
+      "rect": [
+        769.16,
+        10.0,
+        63.34,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-text",
+      "label": "shop-h3b",
+      "text": "shop-h3b",
+      "color": "#a4a7acff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        63.34,
+        20.0
+      ],
+      "baseline": 25.0,
+      "inkBounds": [
+        769.16,
+        10.0,
+        63.34,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger",
+      "role": "group",
+      "rect": [
+        1268.0,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "workbench-gear-menu-trigger",
+      "baseline": 30.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger/gear-button",
+      "role": "button",
+      "rect": [
+        1268.0,
+        5.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gear-button",
+      "label": "IDE and Project Settings",
+      "help": "IDE and Project Settings",
+      "expanded": false,
+      "baseline": 30.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger/gear-button/#0",
+      "role": "icon",
+      "rect": [
+        1273.0,
+        10.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions",
+      "role": "group",
+      "rect": [
+        1302.0,
+        0.0,
+        138.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-captions",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-minimize",
+      "role": "button",
+      "rect": [
+        1302.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-minimize",
+      "label": "Minimize",
+      "help": "Minimize",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-minimize/#0",
+      "role": "icon",
+      "rect": [
+        1317.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-maximize",
+      "role": "button",
+      "rect": [
+        1348.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-maximize",
+      "label": "Maximize",
+      "help": "Maximize",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-maximize/#0",
+      "role": "icon",
+      "rect": [
+        1363.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-close",
+      "role": "button",
+      "rect": [
+        1394.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-close",
+      "label": "Close",
+      "help": "Close",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-close/#0",
+      "role": "icon",
+      "rect": [
+        1409.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame",
+      "role": "region",
+      "rect": [
+        0.0,
+        40.0,
+        1440.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "workbench-frame",
+      "label": "Workbench",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left",
+      "role": "toolbar",
+      "rect": [
+        0.0,
+        40.0,
+        34.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-left",
+      "label": "Tool windows",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-project",
+      "role": "button",
+      "rect": [
+        2.0,
+        45.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-button-project",
+      "label": "Project Alt+1",
+      "help": "Project (Alt+1)",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-project/#0",
+      "role": "icon",
+      "rect": [
+        7.0,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-commit",
+      "role": "button",
+      "rect": [
+        2.0,
+        85.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-button-commit",
+      "label": "Commit Alt+0",
+      "help": "Commit (Alt+0)",
+      "baseline": 110.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-commit/#0",
+      "role": "icon",
+      "rect": [
+        7.0,
+        90.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-left-spacer",
+      "role": "group",
+      "rect": [
+        0.0,
+        125.0,
+        34.0,
+        695.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-left-spacer"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-git",
+      "role": "button",
+      "rect": [
+        2.0,
+        830.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-button-git",
+      "label": "Git Alt+9",
+      "help": "Git (Alt+9)",
+      "baseline": 855.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-git/#0",
+      "role": "icon",
+      "rect": [
+        7.0,
+        835.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-left",
+      "role": "separator",
+      "rect": [
+        34.0,
+        40.0,
+        6.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-handle-left",
+      "label": "Resize tool window bar",
+      "help": "Resize tool window bar",
+      "baseline": 465.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-left/stripe-handle-left-marker",
+      "role": "group",
+      "rect": [
+        34.0,
+        441.0,
+        2.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "stripe-handle-left-marker"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid",
+      "role": "group",
+      "rect": [
+        40.0,
+        40.0,
+        1360.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "islands-grid",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left",
+      "role": "group",
+      "rect": [
+        40.0,
+        40.0,
+        240.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "side-left",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project",
+      "role": "group",
+      "rect": [
+        40.0,
+        40.0,
+        240.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "slot-project",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project",
+      "role": "region",
+      "rect": [
+        40.0,
+        40.0,
+        240.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 10.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "toolwindow-project",
+      "label": "Project",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow",
+      "role": "group",
+      "rect": [
+        40.0,
+        40.0,
+        240.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-headerrow",
+      "label": "Project",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger",
+      "role": "group",
+      "rect": [
+        48.0,
+        48.0,
+        70.78,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-title-menu-trigger",
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title",
+      "role": "button",
+      "rect": [
+        48.0,
+        48.0,
+        70.78,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-title",
+      "label": "Project",
+      "expanded": false,
+      "baseline": 65.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title/#0",
+      "role": "text",
+      "rect": [
+        52.0,
+        50.0,
+        46.78,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Project",
+      "text": "Project",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        46.78,
+        20.0
+      ],
+      "baseline": 65.0,
+      "inkBounds": [
+        52.0,
+        50.0,
+        46.77,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title/#1",
+      "role": "icon",
+      "rect": [
+        102.78,
+        54.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions",
+      "role": "group",
+      "rect": [
+        124.78,
+        50.0,
+        64.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-header-actions",
+      "baseline": 67.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-locate",
+      "role": "button",
+      "rect": [
+        124.78,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-tool-locate",
+      "label": "Select Opened File",
+      "help": "Select Opened File",
+      "baseline": 67.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-locate/#0",
+      "role": "icon",
+      "rect": [
+        127.78,
+        53.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-expand-all",
+      "role": "button",
+      "rect": [
+        146.78,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-tool-expand-all",
+      "label": "Expand All (Ctrl+=)",
+      "help": "Expand All (Ctrl+=)",
+      "baseline": 67.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-expand-all/#0",
+      "role": "icon",
+      "rect": [
+        149.78,
+        53.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-collapse-all",
+      "role": "button",
+      "rect": [
+        168.78,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-tool-collapse-all",
+      "label": "Collapse All (Ctrl+-)",
+      "help": "Collapse All (Ctrl+-)",
+      "baseline": 67.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-actions/tw-project-tool-collapse-all/#0",
+      "role": "icon",
+      "rect": [
+        171.78,
+        53.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-header-spacer",
+      "role": "group",
+      "rect": [
+        194.78,
+        60.0,
+        23.22,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-header-spacer"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner",
+      "role": "group",
+      "rect": [
+        224.0,
+        48.0,
+        50.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-corner",
+      "baseline": 68.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger",
+      "role": "group",
+      "rect": [
+        224.0,
+        48.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-options-menu-trigger",
+      "baseline": 68.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger/tw-project-options",
+      "role": "button",
+      "rect": [
+        224.0,
+        48.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-options",
+      "label": "Options",
+      "help": "Options",
+      "expanded": false,
+      "baseline": 68.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger/tw-project-options/#0",
+      "role": "icon",
+      "rect": [
+        228.0,
+        52.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-hide",
+      "role": "button",
+      "rect": [
+        250.0,
+        48.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-hide",
+      "label": "Hide",
+      "help": "Hide",
+      "baseline": 68.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-hide/#0",
+      "role": "icon",
+      "rect": [
+        254.0,
+        52.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body",
+      "role": "region",
+      "rect": [
+        40.0,
+        80.0,
+        240.0,
+        780.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tw-project-body",
+      "label": "Project files",
+      "baseline": 100.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree",
+      "role": "tree",
+      "rect": [
+        40.0,
+        80.0,
+        240.0,
+        780.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "project-tree",
+      "label": "Project",
+      "baseline": 100.0,
+      "clips": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        80.0,
+        240.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-0",
+      "label": "shop-h3b",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h3b",
+      "expanded": true,
+      "baseline": 100.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/#0",
+      "role": "icon",
+      "rect": [
+        44.0,
+        84.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-icon-0",
+      "role": "group",
+      "rect": [
+        65.0,
+        84.0,
+        10.93,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-0",
+      "baseline": 100.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-icon-0/#0",
+      "role": "icon",
+      "rect": [
+        62.46,
+        84.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-label-0",
+      "role": "text",
+      "rect": [
+        80.93,
+        82.0,
+        43.26,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-0",
+      "label": "shop-h3b",
+      "text": "shop-h3b",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        42.66,
+        20.0
+      ],
+      "baseline": 97.0,
+      "inkBounds": [
+        80.93,
+        82.0,
+        42.66,
+        20.0
+      ],
+      "truncate": true,
+      "textCut": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-detail-0",
+      "role": "text",
+      "rect": [
+        129.18,
+        86.0,
+        142.82,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-detail-0",
+      "label": "~/AppData/Local/Temp/v5demo/shop-h3b",
+      "text": "~/AppData/Local/Temp/v5demo/shop-h3b",
+      "color": "#b3b5b9ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        137.95,
+        12.0
+      ],
+      "baseline": 96.5,
+      "inkBounds": [
+        129.18,
+        86.0,
+        137.94,
+        12.0
+      ],
+      "truncate": true,
+      "textCut": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        104.0,
+        240.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-1",
+      "label": "src",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h3b/src",
+      "expanded": false,
+      "baseline": 124.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/#0",
+      "role": "icon",
+      "rect": [
+        64.0,
+        108.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-icon-1",
+      "role": "group",
+      "rect": [
+        85.0,
+        108.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-1",
+      "baseline": 124.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-icon-1/#0",
+      "role": "icon",
+      "rect": [
+        85.0,
+        108.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-label-1",
+      "role": "text",
+      "rect": [
+        106.0,
+        106.0,
+        16.05,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-1",
+      "label": "src",
+      "text": "src",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        16.05,
+        20.0
+      ],
+      "baseline": 121.0,
+      "inkBounds": [
+        106.0,
+        106.0,
+        16.04,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        128.0,
+        240.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-2",
+      "label": "notes.md",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h3b/notes.md",
+      "expanded": false,
+      "baseline": 152.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-chevron-pad-2",
+      "role": "group",
+      "rect": [
+        64.0,
+        128.0,
+        16.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-chevron-pad-2"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-icon-2",
+      "role": "group",
+      "rect": [
+        85.0,
+        132.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-2",
+      "baseline": 148.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-icon-2/#0",
+      "role": "icon",
+      "rect": [
+        85.0,
+        132.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-label-2",
+      "role": "text",
+      "rect": [
+        106.0,
+        130.0,
+        53.37,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-2",
+      "label": "notes.md",
+      "text": "notes.md",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        53.37,
+        20.0
+      ],
+      "baseline": 145.0,
+      "inkBounds": [
+        106.0,
+        130.0,
+        53.36,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        152.0,
+        240.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-3",
+      "label": "notes.txt",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h3b/notes.txt",
+      "expanded": false,
+      "baseline": 176.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-chevron-pad-3",
+      "role": "group",
+      "rect": [
+        64.0,
+        152.0,
+        16.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-chevron-pad-3"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-icon-3",
+      "role": "group",
+      "rect": [
+        85.0,
+        156.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-3",
+      "baseline": 172.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-icon-3/#0",
+      "role": "icon",
+      "rect": [
+        85.0,
+        156.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-label-3",
+      "role": "text",
+      "rect": [
+        106.0,
+        154.0,
+        49.29,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-3",
+      "label": "notes.txt",
+      "text": "notes.txt",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        49.29,
+        20.0
+      ],
+      "baseline": 169.0,
+      "inkBounds": [
+        106.0,
+        154.0,
+        49.29,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4",
+      "role": "treeitem",
+      "rect": [
+        40.0,
+        176.0,
+        240.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-row-4",
+      "label": "README.md",
+      "help": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h3b/README.md",
+      "expanded": false,
+      "baseline": 200.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4/tree-chevron-pad-4",
+      "role": "group",
+      "rect": [
+        64.0,
+        176.0,
+        16.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-chevron-pad-4"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4/tree-icon-4",
+      "role": "group",
+      "rect": [
+        85.0,
+        180.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-icon-4",
+      "baseline": 196.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4/tree-icon-4/#0",
+      "role": "icon",
+      "rect": [
+        85.0,
+        180.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4/tree-label-4",
+      "role": "text",
+      "rect": [
+        106.0,
+        178.0,
+        71.77,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "tree-label-4",
+      "label": "README.md",
+      "text": "README.md",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        71.77,
+        20.0
+      ],
+      "baseline": 193.0,
+      "inkBounds": [
+        106.0,
+        178.0,
+        71.77,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/gap-left",
+      "role": "separator",
+      "rect": [
+        280.0,
+        40.0,
+        6.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gap-left",
+      "label": "Resize left tool window",
+      "help": "Resize left tool window"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre",
+      "role": "group",
+      "rect": [
+        286.0,
+        40.0,
+        1114.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "islands-centre",
+      "baseline": 369.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area",
+      "role": "region",
+      "rect": [
+        286.0,
+        40.0,
+        1114.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 10.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "editor-area",
+      "label": "Editor",
+      "baseline": 369.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/center-placeholder",
+      "role": "text",
+      "rect": [
+        807.48,
+        354.0,
+        71.05,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "center-placeholder",
+      "text": "No file open",
+      "color": "#aeb1bbff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        71.05,
+        20.0
+      ],
+      "baseline": 369.0,
+      "inkBounds": [
+        807.48,
+        354.0,
+        71.04,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.commit",
+      "role": "button",
+      "rect": [
+        795.96,
+        384.0,
+        94.09,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.commit",
+      "label": "Commit… Ctrl+K",
+      "baseline": 399.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.commit/#0",
+      "role": "text",
+      "rect": [
+        795.96,
+        384.0,
+        55.15,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Commit…",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        55.15,
+        20.0
+      ],
+      "baseline": 399.0,
+      "inkBounds": [
+        795.96,
+        384.0,
+        55.14,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.commit/#1",
+      "role": "text",
+      "rect": [
+        859.11,
+        388.0,
+        30.94,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Ctrl+K",
+      "text": "Ctrl+K",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        30.94,
+        12.0
+      ],
+      "baseline": 398.5,
+      "inkBounds": [
+        859.11,
+        388.0,
+        30.93,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.update",
+      "role": "button",
+      "rect": [
+        781.15,
+        414.0,
+        123.7,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.update",
+      "label": "Update Project Ctrl+T",
+      "baseline": 429.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.update/#0",
+      "role": "text",
+      "rect": [
+        781.15,
+        414.0,
+        85.38,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Update Project",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        85.38,
+        20.0
+      ],
+      "baseline": 429.0,
+      "inkBounds": [
+        781.15,
+        414.0,
+        85.38,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.update/#1",
+      "role": "text",
+      "rect": [
+        874.53,
+        418.0,
+        30.32,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Ctrl+T",
+      "text": "Ctrl+T",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        30.32,
+        12.0
+      ],
+      "baseline": 428.5,
+      "inkBounds": [
+        874.53,
+        418.0,
+        30.31,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.showLog",
+      "role": "button",
+      "rect": [
+        800.87,
+        444.0,
+        84.27,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.showLog",
+      "label": "Show Git Log",
+      "baseline": 459.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.showLog/#0",
+      "role": "text",
+      "rect": [
+        800.87,
+        444.0,
+        76.27,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Show Git Log",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        76.27,
+        20.0
+      ],
+      "baseline": 459.0,
+      "inkBounds": [
+        800.87,
+        444.0,
+        76.26,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.showLog/#1",
+      "role": "text",
+      "rect": [
+        885.13,
+        448.0,
+        0.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "",
+      "text": "",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        12.0
+      ],
+      "baseline": 458.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.branches",
+      "role": "button",
+      "rect": [
+        784.73,
+        474.0,
+        116.55,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.branches",
+      "label": "Branches Ctrl+Shift+`",
+      "baseline": 489.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.branches/#0",
+      "role": "text",
+      "rect": [
+        784.73,
+        474.0,
+        51.63,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Branches",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        51.63,
+        20.0
+      ],
+      "baseline": 489.0,
+      "inkBounds": [
+        784.73,
+        474.0,
+        51.62,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.branches/#1",
+      "role": "text",
+      "rect": [
+        844.35,
+        478.0,
+        56.93,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Ctrl+Shift+`",
+      "text": "Ctrl+Shift+`",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        56.93,
+        12.0
+      ],
+      "baseline": 488.5,
+      "inkBounds": [
+        844.35,
+        478.0,
+        56.93,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.localHistory",
+      "role": "button",
+      "rect": [
+        802.1,
+        504.0,
+        81.8,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-hint-vcs.localHistory",
+      "label": "Local History",
+      "baseline": 519.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.localHistory/#0",
+      "role": "text",
+      "rect": [
+        802.1,
+        504.0,
+        73.8,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Local History",
+      "color": "#77a3ddff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        73.8,
+        20.0
+      ],
+      "baseline": 519.0,
+      "inkBounds": [
+        802.1,
+        504.0,
+        73.79,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-hint-vcs.localHistory/#1",
+      "role": "text",
+      "rect": [
+        883.9,
+        508.0,
+        0.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "",
+      "text": "",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        12.0
+      ],
+      "baseline": 518.5
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-drop-hint",
+      "role": "text",
+      "rect": [
+        772.75,
+        534.0,
+        140.51,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "editor-drop-hint",
+      "text": "Drop files here to open them",
+      "color": "#cfd1d4ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        140.51,
+        12.0
+      ],
+      "baseline": 544.5,
+      "inkBounds": [
+        772.75,
+        534.0,
+        140.5,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-right",
+      "role": "separator",
+      "rect": [
+        1400.0,
+        40.0,
+        6.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-handle-right",
+      "label": "Resize right tool window bar",
+      "help": "Resize right tool window bar",
+      "baseline": 465.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-right/stripe-handle-right-marker",
+      "role": "group",
+      "rect": [
+        1400.0,
+        441.0,
+        2.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "stripe-handle-right-marker"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-right",
+      "role": "toolbar",
+      "rect": [
+        1406.0,
+        40.0,
+        34.0,
+        826.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-right",
+      "label": "Right tool windows",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-right/stripe-button-notifications",
+      "role": "button",
+      "rect": [
+        1408.0,
+        45.0,
+        30.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "stripe-button-notifications",
+      "label": "Notifications",
+      "help": "Notifications",
+      "baseline": 70.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/workbench-frame/stripe-right/stripe-button-notifications/#0",
+      "role": "icon",
+      "rect": [
+        1413.0,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#aeb1bbff"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar",
+      "role": "contentinfo",
+      "rect": [
+        0.0,
+        866.0,
+        1440.0,
+        34.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#fbfcfcff",
+      "key": "status-bar",
+      "label": "Status bar",
+      "borderColor": "#f5f6f7ff",
+      "baseline": 888.0
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar/status-root",
+      "role": "text",
+      "rect": [
+        12.0,
+        873.0,
+        347.98,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "status-root",
+      "label": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h3b",
+      "text": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h3b",
+      "color": "#aeb1bbff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        347.98,
+        20.0
+      ],
+      "baseline": 888.0,
+      "inkBounds": [
+        12.0,
+        873.0,
+        347.97,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar/status-spacer",
+      "role": "group",
+      "rect": [
+        363.98,
+        883.0,
+        1031.17,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "status-spacer"
+    },
+    {
+      "path": "rune-frame/kit-root/workbench-root/status-bar/status-clock",
+      "role": "text",
+      "rect": [
+        1399.15,
+        873.0,
+        30.85,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "status-clock",
+      "label": "23:16",
+      "text": "23:16",
+      "color": "#aeb1bbff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        30.85,
+        20.0
+      ],
+      "baseline": 888.0,
+      "inkBounds": [
+        1399.15,
+        873.0,
+        30.85,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-scrim",
+      "role": "none",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": true,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branches-popup-scrim"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu",
+      "role": "menu",
+      "rect": [
+        175.34,
+        41.0,
+        380.0,
+        358.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#fbfcfcff",
+      "key": "branches-popup-menu",
+      "label": "Git Branches",
+      "baseline": 63.0,
+      "shadows": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "blur": 0.0,
+          "spread": 0.5,
+          "color": "#0000001a",
+          "inset": false
+        },
+        {
+          "x": 0.0,
+          "y": 4.0,
+          "blur": 8.0,
+          "spread": 0.0,
+          "color": "#12161f29",
+          "inset": false
+        }
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area",
+      "role": "group",
+      "rect": [
+        175.34,
+        41.0,
+        380.0,
+        358.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branches-popup-scroll-area",
+      "baseline": 63.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll",
+      "role": "group",
+      "rect": [
+        175.34,
+        41.0,
+        380.0,
+        358.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "scroll",
+      "baseline": 63.0,
+      "clips": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows",
+      "role": "group",
+      "rect": [
+        175.34,
+        41.0,
+        380.0,
+        358.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "rows",
+      "baseline": 63.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body",
+      "role": "group",
+      "rect": [
+        177.34,
+        43.0,
+        368.0,
+        354.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branches-body",
+      "baseline": 63.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header",
+      "role": "group",
+      "rect": [
+        177.34,
+        43.0,
+        368.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-header",
+      "borderColor": "#eaebeeff",
+      "baseline": 63.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header/branch-search",
+      "role": "textbox",
+      "rect": [
+        181.34,
+        49.0,
+        310.0,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-search",
+      "baseline": 63.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header/branch-search/value",
+      "role": "group",
+      "rect": [
+        181.34,
+        49.0,
+        302.0,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "value",
+      "baseline": 63.0,
+      "clips": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header/branch-search/value/#0",
+      "role": "group",
+      "rect": [
+        181.34,
+        63.0,
+        2.0,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header/branch-search/value/input",
+      "role": "textbox",
+      "rect": [
+        189.34,
+        55.0,
+        294.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": true,
+      "focused": true,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "input",
+      "label": "Search branches and actions",
+      "text": "",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.0,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        16.0
+      ],
+      "baseline": 68.0,
+      "caret": [
+        189.34,
+        54.0,
+        1.5,
+        17.5
+      ],
+      "selection": [
+        0,
+        0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header/branch-fetch",
+      "role": "button",
+      "rect": [
+        495.34,
+        53.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-fetch",
+      "label": "Fetch",
+      "help": "Fetch",
+      "description": "Fetch",
+      "baseline": 71.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header/branch-fetch/icon",
+      "role": "icon",
+      "rect": [
+        497.34,
+        55.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "icon",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header/branch-gear",
+      "role": "button",
+      "rect": [
+        519.34,
+        53.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-gear",
+      "label": "Options",
+      "help": "Options",
+      "description": "Options",
+      "expanded": false,
+      "baseline": 71.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branch-header/branch-gear/icon",
+      "role": "icon",
+      "rect": [
+        521.34,
+        55.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "icon",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap",
+      "role": "group",
+      "rect": [
+        177.34,
+        83.0,
+        368.0,
+        314.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branches-listwrap",
+      "baseline": 104.0,
+      "clips": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list",
+      "role": "listbox",
+      "rect": [
+        177.34,
+        87.0,
+        368.0,
+        306.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branches-list",
+      "label": "Branches",
+      "baseline": 104.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.update",
+      "role": "option",
+      "rect": [
+        177.34,
+        87.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#e9f0ffff",
+      "key": "branch-action-vcs.update",
+      "label": "Update Project…",
+      "baseline": 104.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.update/#0",
+      "role": "text",
+      "rect": [
+        189.34,
+        89.0,
+        94.91,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Update Project…",
+      "text": "Update Project…",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        94.91,
+        20.0
+      ],
+      "baseline": 104.0,
+      "inkBounds": [
+        189.34,
+        89.0,
+        94.91,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.update/branch-action-keys-vcs.update",
+      "role": "text",
+      "rect": [
+        292.26,
+        93.0,
+        30.32,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-action-keys-vcs.update",
+      "label": "Ctrl+T",
+      "text": "Ctrl+T",
+      "color": "#b3b5b9ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        30.32,
+        12.0
+      ],
+      "baseline": 103.5,
+      "inkBounds": [
+        292.26,
+        93.0,
+        30.31,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.commit",
+      "role": "option",
+      "rect": [
+        177.34,
+        111.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-action-vcs.commit",
+      "label": "Commit…",
+      "baseline": 128.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.commit/#0",
+      "role": "text",
+      "rect": [
+        189.34,
+        113.0,
+        55.15,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Commit…",
+      "text": "Commit…",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        55.15,
+        20.0
+      ],
+      "baseline": 128.0,
+      "inkBounds": [
+        189.34,
+        113.0,
+        55.14,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.commit/branch-action-keys-vcs.commit",
+      "role": "text",
+      "rect": [
+        252.49,
+        117.0,
+        30.94,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-action-keys-vcs.commit",
+      "label": "Ctrl+K",
+      "text": "Ctrl+K",
+      "color": "#b3b5b9ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        30.94,
+        12.0
+      ],
+      "baseline": 127.5,
+      "inkBounds": [
+        252.49,
+        117.0,
+        30.93,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.push",
+      "role": "option",
+      "rect": [
+        177.34,
+        135.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-action-vcs.push",
+      "label": "Push…",
+      "baseline": 152.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.push/#0",
+      "role": "text",
+      "rect": [
+        189.34,
+        137.0,
+        37.04,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Push…",
+      "text": "Push…",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        37.04,
+        20.0
+      ],
+      "baseline": 152.0,
+      "inkBounds": [
+        189.34,
+        137.0,
+        37.04,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.push/branch-action-keys-vcs.push",
+      "role": "text",
+      "rect": [
+        234.38,
+        141.0,
+        60.37,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-action-keys-vcs.push",
+      "label": "Ctrl+Shift+K",
+      "text": "Ctrl+Shift+K",
+      "color": "#b3b5b9ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        60.37,
+        12.0
+      ],
+      "baseline": 151.5,
+      "inkBounds": [
+        234.38,
+        141.0,
+        60.36,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-separator-action-vcs.newBranch",
+      "role": "group",
+      "rect": [
+        177.34,
+        159.0,
+        368.0,
+        9.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-separator-action-vcs.newBranch",
+      "baseline": 164.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-separator-action-vcs.newBranch/branch-separator-action-vcs.newBranch-line",
+      "role": "separator",
+      "rect": [
+        181.34,
+        163.0,
+        368.0,
+        1.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#eaebeeff",
+      "key": "branch-separator-action-vcs.newBranch-line",
+      "label": "Separator"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.newBranch",
+      "role": "option",
+      "rect": [
+        177.34,
+        168.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-action-vcs.newBranch",
+      "label": "New Branch…",
+      "baseline": 185.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.newBranch/#0",
+      "role": "text",
+      "rect": [
+        189.34,
+        170.0,
+        78.31,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "New Branch…",
+      "text": "New Branch…",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        78.31,
+        20.0
+      ],
+      "baseline": 185.0,
+      "inkBounds": [
+        189.34,
+        170.0,
+        78.31,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.newBranch/branch-action-keys-vcs.newBranch",
+      "role": "text",
+      "rect": [
+        275.66,
+        174.0,
+        53.8,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-action-keys-vcs.newBranch",
+      "label": "Ctrl+Alt+N",
+      "text": "Ctrl+Alt+N",
+      "color": "#b3b5b9ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        53.8,
+        12.0
+      ],
+      "baseline": 184.5,
+      "inkBounds": [
+        275.66,
+        174.0,
+        53.79,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.checkoutRevision",
+      "role": "option",
+      "rect": [
+        177.34,
+        192.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-action-vcs.checkoutRevision",
+      "label": "Checkout Tag or Revision…",
+      "baseline": 209.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-action-vcs.checkoutRevision/#0",
+      "role": "text",
+      "rect": [
+        189.34,
+        194.0,
+        153.23,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Checkout Tag or Revision…",
+      "text": "Checkout Tag or Revision…",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        153.23,
+        20.0
+      ],
+      "baseline": 209.0,
+      "inkBounds": [
+        189.34,
+        194.0,
+        153.23,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-separator-tree",
+      "role": "group",
+      "rect": [
+        177.34,
+        216.0,
+        368.0,
+        9.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-separator-tree",
+      "baseline": 221.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-separator-tree/branch-separator-tree-line",
+      "role": "separator",
+      "rect": [
+        181.34,
+        220.0,
+        368.0,
+        1.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#eaebeeff",
+      "key": "branch-separator-tree-line",
+      "label": "Separator"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-local",
+      "role": "button",
+      "rect": [
+        177.34,
+        225.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-grp-local",
+      "label": "Local",
+      "expanded": true,
+      "baseline": 243.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-local/#0",
+      "role": "icon",
+      "rect": [
+        189.34,
+        231.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#b3b5b9ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-local/#1",
+      "role": "text",
+      "rect": [
+        209.34,
+        227.0,
+        326.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Local",
+      "text": "Local",
+      "color": "#a4a7acff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        29.51,
+        20.0
+      ],
+      "baseline": 242.0,
+      "inkBounds": [
+        209.34,
+        227.0,
+        29.5,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-row-local-main",
+      "role": "option",
+      "rect": [
+        177.34,
+        249.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-row-local-main",
+      "label": "main",
+      "help": "Current branch",
+      "baseline": 269.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-row-local-main/branch-star-local-main",
+      "role": "img",
+      "rect": [
+        205.34,
+        253.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-star-local-main",
+      "label": "Current branch",
+      "color": "#81b2f1ff",
+      "help": "Current branch"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-row-local-main/#1",
+      "role": "text",
+      "rect": [
+        229.34,
+        252.0,
+        253.34,
+        18.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "main",
+      "text": "main",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 400.0,
+        "lineHeight": 18.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Cascadia Mono"
+      },
+      "textSize": [
+        28.13,
+        18.0
+      ],
+      "baseline": 265.0,
+      "inkBounds": [
+        229.34,
+        252.0,
+        28.13,
+        18.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-row-local-main/branch-current-local-main",
+      "role": "text",
+      "rect": [
+        490.68,
+        253.5,
+        44.66,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 3.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#81b2f129",
+      "key": "branch-current-local-main",
+      "label": "current",
+      "text": "current",
+      "color": "#81b2f1ff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        34.66,
+        12.0
+      ],
+      "baseline": 264.0,
+      "inkBounds": [
+        495.68,
+        253.5,
+        34.66,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-folder-local-feat",
+      "role": "button",
+      "rect": [
+        177.34,
+        273.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-grp-folder-local-feat",
+      "label": "feat",
+      "expanded": false,
+      "baseline": 291.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-folder-local-feat/#0",
+      "role": "icon",
+      "rect": [
+        205.34,
+        279.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#b3b5b9ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-folder-local-feat/#1",
+      "role": "icon",
+      "rect": [
+        225.34,
+        278.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#b3b5b9ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-folder-local-feat/#2",
+      "role": "text",
+      "rect": [
+        247.34,
+        275.0,
+        288.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "feat",
+      "text": "feat",
+      "color": "#a4a7acff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        21.89,
+        20.0
+      ],
+      "baseline": 290.0,
+      "inkBounds": [
+        247.34,
+        275.0,
+        21.89,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-folder-local-fix",
+      "role": "button",
+      "rect": [
+        177.34,
+        297.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-grp-folder-local-fix",
+      "label": "fix",
+      "expanded": false,
+      "baseline": 315.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-folder-local-fix/#0",
+      "role": "icon",
+      "rect": [
+        205.34,
+        303.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#b3b5b9ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-folder-local-fix/#1",
+      "role": "icon",
+      "rect": [
+        225.34,
+        302.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#b3b5b9ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-folder-local-fix/#2",
+      "role": "text",
+      "rect": [
+        247.34,
+        299.0,
+        288.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "fix",
+      "text": "fix",
+      "color": "#a4a7acff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        13.19,
+        20.0
+      ],
+      "baseline": 314.0,
+      "inkBounds": [
+        247.34,
+        299.0,
+        13.18,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-row-local-dev",
+      "role": "option",
+      "rect": [
+        177.34,
+        321.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-row-local-dev",
+      "label": "dev",
+      "help": "Check out this branch",
+      "baseline": 341.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-row-local-dev/branch-star-local-dev",
+      "role": "button",
+      "rect": [
+        205.34,
+        325.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-star-local-dev",
+      "label": "Add to Favorites",
+      "color": "#b3b5b9ff",
+      "help": "Add to Favorites"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-row-local-dev/#1",
+      "role": "text",
+      "rect": [
+        229.34,
+        324.0,
+        306.0,
+        18.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "dev",
+      "text": "dev",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 400.0,
+        "lineHeight": 18.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Cascadia Mono"
+      },
+      "textSize": [
+        21.09,
+        18.0
+      ],
+      "baseline": 337.0,
+      "inkBounds": [
+        229.34,
+        324.0,
+        21.09,
+        18.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-remote",
+      "role": "button",
+      "rect": [
+        177.34,
+        345.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-grp-remote",
+      "label": "Remote",
+      "expanded": false,
+      "baseline": 363.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-remote/#0",
+      "role": "icon",
+      "rect": [
+        189.34,
+        351.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#b3b5b9ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-remote/#1",
+      "role": "text",
+      "rect": [
+        209.34,
+        347.0,
+        326.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Remote",
+      "text": "Remote",
+      "color": "#a4a7acff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        44.21,
+        20.0
+      ],
+      "baseline": 362.0,
+      "inkBounds": [
+        209.34,
+        347.0,
+        44.21,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-tags",
+      "role": "button",
+      "rect": [
+        177.34,
+        369.0,
+        368.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "branch-grp-tags",
+      "label": "Tags",
+      "expanded": false,
+      "baseline": 387.0
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-tags/#0",
+      "role": "icon",
+      "rect": [
+        189.34,
+        375.0,
+        12.0,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#b3b5b9ff"
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll/rows/branches-body/branches-listwrap/branches-list/branch-grp-tags/#1",
+      "role": "text",
+      "rect": [
+        209.34,
+        371.0,
+        326.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "label": "Tags",
+      "text": "Tags",
+      "color": "#a4a7acff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        25.14,
+        20.0
+      ],
+      "baseline": 386.0,
+      "inkBounds": [
+        209.34,
+        371.0,
+        25.14,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll-bar",
+      "role": "group",
+      "rect": [
+        541.34,
+        43.0,
+        14.0,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "scroll-bar",
+      "target": [
+        175.34,
+        41.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll-bar/press-strip",
+      "role": "group",
+      "rect": [
+        541.34,
+        43.0,
+        14.0,
+        0.0
+      ],
+      "opacity": 0.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "press-strip",
+      "target": [
+        175.34,
+        41.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll-bar/press-hover",
+      "role": "group",
+      "rect": [
+        541.34,
+        43.0,
+        14.0,
+        0.0
+      ],
+      "opacity": 0.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "press-hover",
+      "target": [
+        175.34,
+        41.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll-bar/thumb-slot",
+      "role": "group",
+      "rect": [
+        543.34,
+        43.0,
+        10.0,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "thumb-slot",
+      "target": [
+        175.34,
+        41.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/branches-popup-menu/branches-popup-scroll-area/scroll-bar/thumb-slot/thumb",
+      "role": "group",
+      "rect": [
+        547.34,
+        43.0,
+        6.0,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f5f6f7ff",
+      "key": "thumb",
+      "target": [
+        175.34,
+        41.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "warnings": [
+    "overflow: rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-icon-0/#0 2.5pt past its parent"
+  ],
+  "imeArea": [
+    189.5,
+    54.0,
+    2.0,
+    17.5
+  ],
+  "title": "shop-h3b",
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      1440.0,
+      900.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1440.0,
+          900.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              1440.0,
+              900.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  0.0,
+                  1440.0,
+                  900.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      0.0,
+                      0.0,
+                      1440.0,
+                      40.0
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          175.3,
+                          5.0,
+                          90.3,
+                          30.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              175.3,
+                              5.0,
+                              90.3,
+                              30.0
+                            ],
+                            "controls": [
+                              "branches-popup-menu"
+                            ],
+                            "description": "Git branch: main",
+                            "hasPopup": "menu",
+                            "key": "branch-widget",
+                            "name": "main",
+                            "role": "button",
+                            "states": [
+                              "expanded"
+                            ]
+                          }
+                        ],
+                        "key": "branches-popup-trigger",
+                        "role": "group"
+                      }
+                    ],
+                    "key": "title-bar",
+                    "name": "Main Toolbar",
+                    "role": "toolbar"
+                  }
+                ],
+                "key": "workbench-root",
+                "role": "group"
+              },
+              {
+                "bounds": [
+                  175.3,
+                  41.0,
+                  380.0,
+                  358.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      175.3,
+                      41.0,
+                      380.0,
+                      358.0
+                    ],
+                    "children": [
+                      {
+                        "actions": [
+                          "scroll-up",
+                          "scroll-down",
+                          "set-scroll-offset"
+                        ],
+                        "bounds": [
+                          175.3,
+                          41.0,
+                          380.0,
+                          358.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              175.3,
+                              41.0,
+                              380.0,
+                              358.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  177.3,
+                                  43.0,
+                                  368.0,
+                                  354.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      177.3,
+                                      43.0,
+                                      368.0,
+                                      40.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          181.3,
+                                          49.0,
+                                          310.0,
+                                          28.0
+                                        ],
+                                        "children": [
+                                          {
+                                            "actions": [
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              181.3,
+                                              49.0,
+                                              302.0,
+                                              28.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "click",
+                                                  "focus",
+                                                  "set-value",
+                                                  "replace-selected-text",
+                                                  "set-text-selection",
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  189.3,
+                                                  55.0,
+                                                  294.0,
+                                                  16.0
+                                                ],
+                                                "key": "input",
+                                                "name": "Search branches and actions",
+                                                "placeholder": "Search branches and actions",
+                                                "role": "text-input",
+                                                "selection": [
+                                                  1,
+                                                  0,
+                                                  1,
+                                                  0
+                                                ],
+                                                "states": [
+                                                  "focused"
+                                                ],
+                                                "value": ""
+                                              }
+                                            ],
+                                            "key": "value",
+                                            "role": "group"
+                                          }
+                                        ],
+                                        "key": "branch-search",
+                                        "role": "group"
+                                      },
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          495.3,
+                                          53.0,
+                                          20.0,
+                                          20.0
+                                        ],
+                                        "description": "Fetch",
+                                        "key": "branch-fetch",
+                                        "name": "Fetch",
+                                        "role": "button"
+                                      },
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "expand",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          519.3,
+                                          53.0,
+                                          20.0,
+                                          20.0
+                                        ],
+                                        "description": "Options",
+                                        "hasPopup": "menu",
+                                        "key": "branch-gear",
+                                        "name": "Options",
+                                        "role": "button",
+                                        "states": [
+                                          "collapsed"
+                                        ]
+                                      }
+                                    ],
+                                    "key": "branch-header",
+                                    "role": "group"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view",
+                                      "scroll-up",
+                                      "scroll-down",
+                                      "set-scroll-offset"
+                                    ],
+                                    "bounds": [
+                                      177.3,
+                                      83.0,
+                                      368.0,
+                                      314.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          177.3,
+                                          87.0,
+                                          368.0,
+                                          306.0
+                                        ],
+                                        "children": [
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              87.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  292.3,
+                                                  93.0,
+                                                  30.3,
+                                                  12.0
+                                                ],
+                                                "key": "branch-action-keys-vcs.update",
+                                                "name": "Ctrl+T",
+                                                "role": "label"
+                                              }
+                                            ],
+                                            "key": "branch-action-vcs.update",
+                                            "name": "Update Project…",
+                                            "role": "list-box-option",
+                                            "states": [
+                                              "selected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              111.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  252.5,
+                                                  117.0,
+                                                  30.9,
+                                                  12.0
+                                                ],
+                                                "key": "branch-action-keys-vcs.commit",
+                                                "name": "Ctrl+K",
+                                                "role": "label"
+                                              }
+                                            ],
+                                            "key": "branch-action-vcs.commit",
+                                            "name": "Commit…",
+                                            "role": "list-box-option",
+                                            "states": [
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              135.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  234.4,
+                                                  141.0,
+                                                  60.4,
+                                                  12.0
+                                                ],
+                                                "key": "branch-action-keys-vcs.push",
+                                                "name": "Ctrl+Shift+K",
+                                                "role": "label"
+                                              }
+                                            ],
+                                            "key": "branch-action-vcs.push",
+                                            "name": "Push…",
+                                            "role": "list-box-option",
+                                            "states": [
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              159.0,
+                                              368.0,
+                                              9.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  181.3,
+                                                  163.0,
+                                                  368.0,
+                                                  1.0
+                                                ],
+                                                "key": "branch-separator-action-vcs.newBranch-line",
+                                                "name": "Separator",
+                                                "role": "splitter"
+                                              }
+                                            ],
+                                            "key": "branch-separator-action-vcs.newBranch",
+                                            "role": "group"
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              168.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  275.7,
+                                                  174.0,
+                                                  53.8,
+                                                  12.0
+                                                ],
+                                                "key": "branch-action-keys-vcs.newBranch",
+                                                "name": "Ctrl+Alt+N",
+                                                "role": "label"
+                                              }
+                                            ],
+                                            "key": "branch-action-vcs.newBranch",
+                                            "name": "New Branch…",
+                                            "role": "list-box-option",
+                                            "states": [
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              192.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "key": "branch-action-vcs.checkoutRevision",
+                                            "name": "Checkout Tag or Revision…",
+                                            "role": "list-box-option",
+                                            "states": [
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              216.0,
+                                              368.0,
+                                              9.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  181.3,
+                                                  220.0,
+                                                  368.0,
+                                                  1.0
+                                                ],
+                                                "key": "branch-separator-tree-line",
+                                                "name": "Separator",
+                                                "role": "splitter"
+                                              }
+                                            ],
+                                            "key": "branch-separator-tree",
+                                            "role": "group"
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "collapse",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              225.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "key": "branch-grp-local",
+                                            "name": "Local",
+                                            "role": "button",
+                                            "states": [
+                                              "expanded",
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              249.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "click",
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  205.3,
+                                                  253.0,
+                                                  16.0,
+                                                  16.0
+                                                ],
+                                                "key": "branch-star-local-main",
+                                                "name": "Current branch",
+                                                "role": "image",
+                                                "states": [
+                                                  "unchecked"
+                                                ]
+                                              },
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  490.7,
+                                                  253.5,
+                                                  44.7,
+                                                  15.0
+                                                ],
+                                                "key": "branch-current-local-main",
+                                                "name": "current",
+                                                "role": "label"
+                                              }
+                                            ],
+                                            "description": "Current branch",
+                                            "key": "branch-row-local-main",
+                                            "name": "main",
+                                            "role": "list-box-option",
+                                            "states": [
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "expand",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              273.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "key": "branch-grp-folder-local-feat",
+                                            "name": "feat",
+                                            "role": "button",
+                                            "states": [
+                                              "collapsed",
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "expand",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              297.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "key": "branch-grp-folder-local-fix",
+                                            "name": "fix",
+                                            "role": "button",
+                                            "states": [
+                                              "collapsed",
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              321.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "click",
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  205.3,
+                                                  325.0,
+                                                  16.0,
+                                                  16.0
+                                                ],
+                                                "key": "branch-star-local-dev",
+                                                "name": "Add to Favorites",
+                                                "role": "button",
+                                                "states": [
+                                                  "unchecked"
+                                                ]
+                                              }
+                                            ],
+                                            "description": "Check out this branch",
+                                            "key": "branch-row-local-dev",
+                                            "name": "dev",
+                                            "role": "list-box-option",
+                                            "states": [
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "expand",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              345.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "key": "branch-grp-remote",
+                                            "name": "Remote",
+                                            "role": "button",
+                                            "states": [
+                                              "collapsed",
+                                              "unselected"
+                                            ]
+                                          },
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "expand",
+                                              "scroll-into-view"
+                                            ],
+                                            "bounds": [
+                                              177.3,
+                                              369.0,
+                                              368.0,
+                                              24.0
+                                            ],
+                                            "key": "branch-grp-tags",
+                                            "name": "Tags",
+                                            "role": "button",
+                                            "states": [
+                                              "collapsed",
+                                              "unselected"
+                                            ]
+                                          }
+                                        ],
+                                        "key": "branches-list",
+                                        "name": "Branches",
+                                        "role": "list-box"
+                                      }
+                                    ],
+                                    "key": "branches-listwrap",
+                                    "role": "scroll-view",
+                                    "scroll": [
+                                      0.0,
+                                      0.0,
+                                      0.0
+                                    ],
+                                    "states": [
+                                      "clips"
+                                    ]
+                                  }
+                                ],
+                                "key": "branches-body",
+                                "role": "group"
+                              }
+                            ],
+                            "key": "rows",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "scroll",
+                        "role": "scroll-view",
+                        "scroll": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "states": [
+                          "clips"
+                        ]
+                      }
+                    ],
+                    "key": "branches-popup-scroll-area",
+                    "role": "group"
+                  }
+                ],
+                "key": "branches-popup-menu",
+                "name": "Git Branches",
+                "role": "menu"
+              }
+            ],
+            "key": "kit-root",
+            "role": "group"
+          }
+        ],
+        "key": "rune-frame",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "shop-h3b",
+    "role": "window"
+  }
+}
