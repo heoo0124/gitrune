@@ -1031,11 +1031,14 @@ impl SettingsDialog {
     }
 
     /// selectPage + the history stack (picking truncates forward entries).
+    /// W13 FIX: only REAL page ids are selectable — a group-folder key (`group:<title>`,
+    /// build_tree) is a container, not a page (IntelliJ parity: clicking a header is inert),
+    /// and it must never land in `page_id` where `page_by_id_opt` would have no answer.
     pub fn select_page(&mut self, page: &str) {
         if self.page_id == page || page.is_empty() {
             return;
         }
-        if flatten(&build_tree(&pages())).iter().all(|n| n.key != page) {
+        if pages().iter().all(|p| p.id != page) {
             return;
         }
         let mut stack: Vec<String> = if self.history_at < self.history.len() {
@@ -1109,13 +1112,29 @@ pub fn live_value(a: &App, scope: Scope, key: &str) -> Json {
     a.settings_dialog.live(&base, scope, key)
 }
 
+/// The page for `id`, or None when the id names no registered page (W13 FIX: `page_id` can
+/// only become a group/unknown key through a legacy or future code path, so every live caller
+/// resolves through this and a fallback instead of unwrapping existence).
+fn page_by_id_opt(id: &str) -> Option<Page> {
+    pages().into_iter().find(|p| p.id == id)
+}
+
+/// The rendered page for `page_id`: the page itself, else the dialog's default page
+/// ("appearance", DEFAULT_PAGE in model/pages.ts), else the first contributed page.
+/// Never panics: an unknown id yields a real page, so the main thread survives.
+fn resolved_page(id: &str) -> Option<Page> {
+    page_by_id_opt(id).or_else(|| page_by_id_opt("appearance")).or_else(|| pages().into_iter().next())
+}
+
+/// Test-only: the page for a VALID id (the inline tests pass real ids).
+#[cfg(test)]
 fn page_by_id(id: &str) -> Page {
-    pages().into_iter().find(|p| p.id == id).expect("page exists")
+    page_by_id_opt(id).expect("page exists")
 }
 
 /// The scope of the CURRENT page (what every control of the body edits).
 pub fn current_scope(a: &App) -> Scope {
-    let page = page_by_id(&a.settings_dialog.page_id);
+    let Some(page) = resolved_page(&a.settings_dialog.page_id) else { return Scope::Global };
     scope_for(&a.settings_dialog, &page, !a.root_path.is_empty())
 }
 
@@ -1133,7 +1152,8 @@ fn field_text(v: &Json) -> String {
 pub fn stage_current(a: &mut App, key: &str, value: Json) {
     let scope = current_scope(a);
     let base = snapshot_json(a, scope);
-    let page = page_by_id(&a.settings_dialog.page_id);
+    // W13 FIX: no expect — an unknown page_id stages against the fallback page (or nothing).
+    let Some(page) = resolved_page(&a.settings_dialog.page_id) else { return };
     a.settings_dialog.stage(&base, scope, key, value.clone(), page.id);
     // Keep the field buffer coherent with the staged value.
     let id = stage_key(scope, key);
@@ -4261,5 +4281,71 @@ mod tests {
         assert_eq!(clamp_number(99.0, 10.0, 18.0, 13.0), 18.0);
         assert_eq!(clamp_number(f64::NAN, 10.0, 18.0, 13.0), 13.0);
         assert_eq!(clamp_number(13.6, 10.0, 18.0, 13.0), 14.0);
+    }
+
+    // W13 FIX (group-row crash, `page exists` at page_by_id): a tree group folder is a
+    // container, so its synthesized `group:<title>` key must never become the current page.
+
+    #[test]
+    fn w13fix_group_key_not_selectable() {
+        let mut d = SettingsDialog::default();
+        let before = d.page_id.clone();
+        let back_before = d.can_back();
+        let history_before = d.history.clone();
+        let at_before = d.history_at;
+        d.select_page(&group_key(APPEARANCE_GROUP));
+        assert_eq!(d.page_id, before, "a group row is inert: page_id unchanged");
+        assert_eq!(d.can_back(), back_before, "no phantom history entry");
+        assert_eq!(d.history, history_before, "history untouched");
+        assert_eq!(d.history_at, at_before, "history cursor untouched");
+        // A group key is not a page id at all (the same set page_by_id_opt resolves).
+        assert!(pages().iter().all(|p| p.id != group_key(APPEARANCE_GROUP)));
+        // The dialog still renders its default page.
+        assert_eq!(resolved_page(&d.page_id).map(|p| p.id), Some("appearance"));
+    }
+
+    #[test]
+    fn w13fix_every_group_key_inert() {
+        let groups: Vec<String> = flatten(&build_tree(&pages()))
+            .into_iter()
+            .filter(|n| n.page.is_none())
+            .map(|n| n.key.clone())
+            .collect();
+        assert!(!groups.is_empty(), "the tree does synthesize group folders");
+        for g in &groups {
+            let mut d = SettingsDialog::default();
+            let before = d.page_id.clone();
+            d.select_page(g);
+            assert_eq!(&d.page_id, &before, "group key {g} must not be selectable");
+            assert!(d.history.is_empty(), "group key {g} wrote history");
+            // And from a non-default page too (no path where it lands in page_id).
+            d.select_page("keymap");
+            let mid = d.page_id.clone();
+            d.select_page(g);
+            assert_eq!(d.page_id, mid, "group key {g} hijacked a real page");
+            assert_eq!(&d.history[d.history_at], "keymap", "history top stays real");
+        }
+        // An unknown id is rejected by the same guard.
+        let mut d = SettingsDialog::default();
+        d.select_page("no-such-page");
+        assert_eq!(d.page_id, "appearance", "unknown ids are inert too");
+    }
+
+    #[test]
+    fn w13fix_current_scope_safe_after_forced_group() {
+        let (_d, mut a) = tmp_app();
+        open(&mut a, None, false);
+        // Bypass select_page: the guard alone must not be what keeps the app alive.
+        a.settings_dialog.page_id = "group:Xyz".to_string();
+        let sc = current_scope(&a);
+        assert!(matches!(sc, Scope::Global | Scope::Project), "current_scope returned {sc:?}");
+        assert_eq!(sc, Scope::Global, "fallback page = appearance (not projectScope)");
+        // stage_current resolves the same fallback page instead of panicking.
+        stage_current(&mut a, "appearance.zoom", Json::Number(120.into()));
+        let staged = a.settings_dialog.staged.clone();
+        assert_eq!(staged.len(), 1, "the edit landed against the fallback page");
+        assert_eq!(staged[0].page, "appearance", "staged owner is a real page");
+        // The tree card finds a page to render for the bogus id (never a hard exit).
+        assert_eq!(resolved_page(&a.settings_dialog.page_id).map(|p| p.id), Some("appearance"));
     }
 }

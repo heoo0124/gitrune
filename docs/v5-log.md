@@ -224,3 +224,10 @@
 - ③ gap-master 复点 **done**：node %TEMP%\v5final\recount.cjs → 1733 分母重算✔；机器 1423 行（G5–G21 逐屏 == items，missing-ids 全空）+ G1 59/G4 108（v5-log 内联计数）+ G2+G3 143（**%TEMP%\v5w2\coverage.md 逐行表文件已丢失**，如实标 LEDGER-LOST，不猜）= 1733 恒等✔。
 - ④ 全量三连 **partial（本任务口径不跑 cargo）**：444/0 与各片日志背书在 acceptance §5.1；workspace 回归 / clippy 门口径 / pnpm 参照自检 = 留 lead。⑤ 主仓 git status --porcelain 在写入本文档前后均为空（本轮零 git 写、零源码改动，产出仅 docs/v5-acceptance.md + 本段，未 commit 等 lead 复审）。
 - 引擎对齐机检：130 facade（89 同名 + 24 改名镜像 + 17 壳内专用）vs 195 命令（93 镜像 + 102 未覆盖按域分组，github 域 0）——tools/engine-align.json；偏差总表 D-1..D-75 一条不漏（tools/deviations.json，碎片行以 v5-log 申报段双引）。
+
+## Hotfix 2026-12-28 · 设置分组行点击闪退（用户实操首报）
+
+- 现象：真窗口点击 Settings 树中分组标题行（Appearance & Behavior 等）→ 主线程 panic `settings.rs:1113: page exists` 闪退。
+- 根因：build_tree 合成的 `group:<title>` 容器节点被 select_page 的"节点键存在"守卫放行 → `page_id` 落入分组键 → page_by_id 查不到页 expect 崩。参照语义：IntelliJ 树分组标题是容器，点击应无效果。
+- 修复（仅 settings.rs）：① select_page 改校验真实 page.id，分组/未知键一律 inert；② 生产路径 page_by_id_opt/resolved_page 兜底（appearance→首个页），expect 退居 #[cfg(test)]；③ +3 回归单测（分组键不可选 / 全部分组遍历 inert / 强注非法 page_id 后 current_scope+stage_current 不崩）。
+- 架构师独立复验（12:2x）：447/447 重跑；重编 12:17 exe 后自建三跑（appearance 组/Editor 组/general 页）全 rc=0 零 panic，同脚本修前 rc=101；分组点击后 crumb 停 `Appearance & Behavior › Appearance`（inert 正确）；general 页字段正常（Confirmation/Reopen 在档）。%TEMP%\v5crash\lead\。
