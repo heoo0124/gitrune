@@ -497,3 +497,28 @@ pub static STOP: Icon = Icon {
     view: 16.0,
     body: r##"<rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1"/>"##,
 };
+
+/// `openidea/vcs/favorite.svg` (icons.tsx:447 "star") — hotfix-3b: the Branches popup's
+/// favorite rows. The reference bakes #FFAF0F/#F2C55C into the light/dark SVGs; the shell
+/// tints through currentColor (same precedent as the balloon level icons above).
+pub static STAR: Icon = Icon {
+    name: "gr-star",
+    view: 16.0,
+    body: r##"<path d="M8 2.6L9.5 6L13.2 6.4L10.4 8.9L11.2 12.5L8 10.6L4.8 12.5L5.6 8.9L2.8 6.4L6.5 6z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>"##,
+};
+
+/// `openidea/vcs/notFavorite.svg` (icons.tsx:448 "star-outline") — the empty star the
+/// reference shows on non-favorite rows (revealed on hover; the shell keeps it always
+/// visible, declared deviation in v5-log 3b).
+pub static STAR_OUTLINE: Icon = Icon {
+    name: "gr-star-outline",
+    view: 16.0,
+    body: r##"<path d="M8 2.6L9.5 6L13.2 6.4L10.4 8.9L11.2 12.5L8 10.6L4.8 12.5L5.6 8.9L2.8 6.4L6.5 6z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>"##,
+};
+
+/// `openidea/vcs/tag.svg` (icons.tsx:449 "tag") — the popup's tag rows.
+pub static TAG: Icon = Icon {
+    name: "gr-tag",
+    view: 16.0,
+    body: r##"<path d="M2.5 2.5H7.59L13.5 8.41L8.41 13.5L2.5 7.59V2.5Z" stroke="currentColor" stroke-linejoin="round"/><circle cx="5.5" cy="5.5" r="1" fill="currentColor"/>"##,
+};

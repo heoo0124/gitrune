@@ -219,6 +219,23 @@ pub struct App {
     pub branches: Vec<ide_vcs::Branch>,
     /// Head of each branch popup section row: "Local"/"Remote" markers rendered as sections.
     pub branches_error: Option<String>,
+    /// Hotfix-3b: tag names for the popup's Tags section (`Engine::vcs_tags`, re-read on open).
+    pub branch_tags: Vec<String>,
+    /// Hotfix-3b: stored favorite branch list; `None` = the reference defaults (main/master),
+    /// mirroring the absent `openidea.vcs.favoriteBranches:<root>` key.
+    pub branch_favorites: Option<Vec<String>>,
+    /// Hotfix-3b: recently checked-out branch names, newest first (the reference's
+    /// `openidea.vcs.recentBranches:<root>`, store cap 20).
+    pub branch_recents: Vec<String>,
+    /// Hotfix-3b: the gear options (Group by Prefix / Show Recent Branches / Show Tags).
+    pub branch_options: crate::branches::PopupOptions,
+    /// Hotfix-3b: groups/folders the user expanded or collapsed THIS session (the reference's
+    /// `useExpansion` store: kept across openings, never persisted).
+    pub branch_expanded: std::collections::HashMap<String, bool>,
+    /// Hotfix-3b: roving active row of the popup list (BranchWidget.tsx `active`).
+    pub branch_active: usize,
+    /// Hotfix-3b: the inline options submenu open under the gear row.
+    pub branch_options_open: bool,
     /// Git progress line for the running engine job (fetch/pull/push/checkout/branch).
     pub git_progress: Arc<Mutex<String>>,
     /// Git job outcome slot: (label, Ok/Err).
@@ -685,6 +702,13 @@ impl App {
             branch_query: TextEdit::default(),
             branches: Vec::new(),
             branches_error: None,
+            branch_tags: Vec::new(),
+            branch_favorites: None,
+            branch_recents: Vec::new(),
+            branch_options: crate::branches::PopupOptions::default(),
+            branch_expanded: std::collections::HashMap::new(),
+            branch_active: 0,
+            branch_options_open: false,
             git_progress: Arc::new(Mutex::new(String::new())),
             git_inbox: Arc::new(Mutex::new(None)),
             notice_inbox: Arc::new(Mutex::new(None)),
@@ -3639,7 +3663,22 @@ fn open_project_dialog(s: &mut App, tx: &mut dyn UiOps) {
 }
 
 /// Runs the engine side of a git outcome label on the current checkout (used by branch rows).
+/// Hotfix-3b: THE checkout choke point — after a successful BRANCH checkout it records the
+/// previous and the new HEAD into the per-project recent-branches store, like
+/// `checkoutBranch`'s `rememberBranch(previous)` + `rememberBranch(head)` (branchOps.ts:152-157).
+/// The writes run on the JOB thread (lessons §6: no file IO in the frame loop).
 pub fn checkout_branch(s: &mut App, branch: &str) {
+    checkout_lane(s, branch, true);
+}
+
+/// The popup's TAG rows (hotfix-3b): reference `tagMenu` Checkout → `checkoutDetached(tag)`
+/// (branchMenu.ts:135, branchOps.ts:139-142) — the detached lane carries NO `rememberBranch`
+/// (branchOps.ts:208 is the plain `performCheckout`), so `remember` stays false.
+pub fn checkout_revision_detached(s: &mut App, rev: &str) {
+    checkout_lane(s, rev, false);
+}
+
+fn checkout_lane(s: &mut App, branch: &str, remember: bool) {
     let name = branch.to_string();
     // W8 (branchOps.ts:87,93): runOp title `Checkout ${rev}` (the failure text derives
     // from it) + the success balloon `Checked out ${branch}`, read AFTER the switch.
@@ -3647,10 +3686,22 @@ pub fn checkout_branch(s: &mut App, branch: &str) {
     // "Checkout {rev} failed") and the SUCCESS balloon is read after the switch, from the
     // new HEAD name — so the job builds its own notice (notify::JobNotice).
     let target = name.clone();
+    let root = s.root_path.clone();
     spawn_git_notice(s, &format!("Checkout {name}"), move |e, _on| {
+        let prev = remember.then(|| e.vcs_branch_info().ok().and_then(|b| b.head)).flatten();
         e.vcs_checkout(&target, false)?;
         let head = e.branch_label();
         let shown = if head.is_empty() { target.clone() } else { head };
+        if remember {
+            let dir = e.config_dir().to_path_buf();
+            // branchOps.ts:154 + :156: the branch LEAVING HEAD and the branch arriving.
+            if let Some(p) = prev {
+                crate::branches::remember_branch(&dir, &root, &p);
+            }
+            if let Some(h) = e.vcs_branch_info().ok().and_then(|b| b.head) {
+                crate::branches::remember_branch(&dir, &root, &h);
+            }
+        }
         Ok(notify::JobNotice::info(notify::checked_out(&shown)))
     });
 }
@@ -4118,6 +4169,16 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
             actions::Outcome::VcsNewTag => open_tag_dialog(s),
             actions::Outcome::VcsBranches => {
                 refresh_branches(s);
+                // Hotfix-3b: the popup's own model inputs — tags + the persisted stores
+                // (the reference's `loadFavoriteBranches()` / `recentBranches()` /
+                // `loadOptions()` + `commands.vcsTags` in BranchesPanel's effects).
+                s.branch_tags = s.engine.vcs_tags().unwrap_or_default();
+                let stores = crate::branches::load_stores(s.engine.config_dir(), &s.root_path);
+                s.branch_favorites = stores.favorite_branches;
+                s.branch_recents = stores.recent_branches;
+                s.branch_options = stores.options;
+                s.branch_active = 0;
+                s.branch_options_open = false;
                 s.branch_popup.open();
             }
             actions::Outcome::WelcomeProjects => {
@@ -4330,6 +4391,15 @@ pub fn close_project(s: &mut App) {
     s.nav = model::NavHistory::default();
     s.branches.clear();
     s.branch_popup.close();
+    // Hotfix-3b: the popup's per-project view state resets with the project (the reference's
+    // favorites/recents are re-LOADED per root, `loadFavoriteBranches` key check :696-697).
+    s.branch_tags.clear();
+    s.branch_favorites = None;
+    s.branch_recents.clear();
+    s.branch_options = crate::branches::PopupOptions::default();
+    s.branch_expanded.clear();
+    s.branch_options_open = false;
+    s.branch_query = TextEdit::default();
     s.project_menu.close();
     s.workbench_gear.close();
     s.toolbar_menu.close();
@@ -7461,89 +7531,568 @@ fn branch_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     branches_popup(s, k, button, layer)
 }
 
-/// The Branches popup (g03-12..15): search placeholder "Search branches and actions" (its field
-/// lives in the popup header in the reference; here the rows filter on the typed query through
-/// the kit menu's own search — NOTE: kit Menu has no search field, the query TextEdit drives
-/// `branch_rows` instead, so type-to-filter works via the tree), the five top actions with their
-/// chords, then Local/Remote grouped rows with the current marker. Row click = Checkout (real);
-/// the full per-row context menu (merge/rebase/rename/delete, g03-15) is partial → NOTE.
+/// The Branches popup (g03-12..15, hotfix-3b reference-shape rewrite): the reference panel is
+/// search row → action rows → (separator) → Recent / Local / Remote / Tags collapsible groups
+/// with prefix folders, favorites stars and tag rows (BranchWidget.tsx:322-484 + branches.ts
+/// :203-283, ported pure in `branches.rs`). The kit Menu keeps the trigger/open/outside-close
+/// lane; one Custom entry carries the panel body. Deviations declared in v5-log 3b:
+/// no per-row branch submenu (row tap = checkout, star = favorite), the reference's hover-reveal
+/// star is always visible (no hover-fan element state), keys sanitize `:`/`/` to `-`.
 fn branches_popup(s: &App, k: &Kit, trigger: El, layer: &mut Vec<El>) -> El {
-    let q = s.branch_query.text.trim().to_lowercase();
-    let rows = model::branch_rows(
-        &s.branches
-            .iter()
-            .filter(|b| q.is_empty() || b.name.to_lowercase().contains(&q))
-            .map(|b| (b.name.clone(), b.remote, b.current))
-            .collect::<Vec<_>>(),
+    let t = theme::tokens();
+    let brs: Vec<crate::branches::Br> = s
+        .branches
+        .iter()
+        .map(|b| crate::branches::Br { name: b.name.clone(), remote: b.remote, current: b.current })
+        .collect();
+    let rows = crate::branches::build_popup_rows(
+        &brs,
+        &s.branch_recents,
+        &s.branch_query.text,
+        &crate::branches::POPUP_ACTIONS,
+        s.branch_favorites.as_deref(),
+        &s.branch_tags,
+        &s.branch_options,
+        &s.branch_expanded,
     );
-    let mut entries: Vec<MenuEntry> = Vec::new();
-    // POPUP_ACTIONS exact order + labels (BranchWidget.tsx:128-134).
-    for (id, label) in [
-        ("vcs.update", "Update Project…"),
-        ("vcs.commit", "Commit…"),
-        ("vcs.push", "Push…"),
-        ("vcs.newBranch", "New Branch…"),
-        ("vcs.checkoutRevision", "Checkout Tag or Revision…"),
-    ] {
-        let item = MenuItem::new(label).key(format!("branch-action-{id}"));
-        let item = match model::shortcut_label(id) {
-            Some(h) => item.shortcut(h.to_string()),
-            None => item,
-        };
-        entries.push(MenuEntry::item(item.on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-            a.branch_popup.close();
-            dispatch(a, id, tx);
-        })));
-    }
-    entries.push(MenuEntry::Separator);
+    // The roving active index lands on the first selectable row (BranchWidget.tsx:364
+    // `firstSelectable`), clamped into the current row set.
+    let sel = branch_selectable(&rows);
+    let active = sel.first().map(|_| sel[s.branch_active.min(sel.len() - 1)]);
+
+    let mut body = col().key("branches-list").role("listbox").label("Branches").w_full().items_stretch();
     for (i, row) in rows.iter().enumerate() {
-        match row.kind {
-            model::BranchRowKind::Section => {
-                // branches.ts section headers: exactly "Local" / "Remote".
-                entries.push(MenuEntry::Label(row.label.clone()));
-            }
-            _ => {
-                let name = row.branch.clone().unwrap_or_default();
-                let current = row.current;
-                // Current branch: the accent marker; others (local or remote) the plain branch
-                // glyph (BranchWidget.tsx:866-884 — favorites/star is the W7 row polish).
-                let icon = if current { &icons::CURRENT_BRANCH } else { &icons::BRANCH };
-                let item = MenuItem::new(name.clone())
-                    .key(format!("branch-row-{i}"))
-                    .icon(icon)
-                    .radio(current)
-                    .help(if current {
-                        "Current branch"
-                    } else if row.remote {
-                        "Check out this remote branch"
-                    } else {
-                        "Check out this branch"
-                    })
-                    .on_select_tx(move |a: &mut App, tx: &mut rune::Tx| {
-                        a.branch_popup.close();
-                        if !current {
-                            a.nav.push(&format!("branch://{name}"));
-                            checkout_branch(a, &name);
-                        }
-                        let _ = tx;
-                    });
-                entries.push(MenuEntry::item(item));
-            }
-        }
+        body = body.child(branch_popup_row(k, row, active == Some(i)));
+    }
+    if rows.iter().all(|r| r.kind == crate::branches::PopupRowKind::Section) {
+        // BranchWidget.tsx:477: `loaded ? "No matching branches" : "Loading…"`. This shell
+        // re-reads the engine synchronously on open (refresh_branches), so `loaded` is true:
+        // a query with no hits, or an empty repo, reads "No matching branches" (NOTE parity).
+        let msg = "No matching branches";
+        body = body.child(text(msg).key("branch-empty").font(k.ty.small).color(t.fg_faint).pl(12.0).label(msg));
     }
     if let Some(err) = &s.branches_error {
-        entries.push(MenuEntry::Label(format!("Cannot read branches: {err}")));
+        let label = format!("Cannot read branches: {err}");
+        let err_el =
+            text(label.clone()).key("branch-error").font(k.ty.small).color(t.fg_faint).pl(12.0).label(label);
+        body = body.child(err_el);
     }
+
+    // --- header: search + Fetch + gear (BranchWidget.tsx:439-455) ---
+    let search = TextInput::new(&s.branch_query)
+        .label("Search branches and actions")
+        .placeholder("Search branches and actions")
+        .plain()
+        .width(None)
+        .autofocus()
+        .on_edit(|a: &mut App| &mut a.branch_query)
+        .on_change(|a: &mut App, _tx: &mut rune::Tx| a.branch_active = 0)
+        .on_key(|a: &mut App, ev: &KeyEvent, _tx: &mut rune::Tx| branch_key(a, ev))
+        .build(k)
+        .key("branch-search")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0);
+    let fetch = IconButton::new(&icons::GIT_FETCH)
+        .variant(IconButtonVariant::Ghost)
+        .control_size(rune_kit::ControlSize::Small)
+        .label("Fetch")
+        .help("Fetch")
+        .on_press(|a: &mut App, tx: &mut rune::Tx| {
+            a.branch_popup.close();
+            dispatch(a, "vcs.fetch", tx);
+        })
+        .build(k)
+        .key("branch-fetch");
+    let gear = IconButton::new(&icons::SETTINGS)
+        .variant(IconButtonVariant::Ghost)
+        .control_size(rune_kit::ControlSize::Small)
+        .label("Options")
+        .help("Options")
+        .on_press(|a: &mut App, _tx: &mut rune::Tx| a.branch_options_open = !a.branch_options_open)
+        .build(k)
+        .key("branch-gear")
+        .has_popup(HasPopup::Menu)
+        .expanded(s.branch_options_open);
+    let header = row()
+        .key("branch-header")
+        .w_full()
+        .shrink()
+        .items_center()
+        .gap(4.0)
+        .pl(4.0)
+        .pr(6.0)
+        .pt(6.0)
+        .pb(6.0)
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border_popup)
+        .child(search)
+        .child(fetch)
+        .child(gear);
+
+    let mut panel = col().key("branches-body").w(368.0).shrink().gap(0.0).child(header);
+    if s.branch_options_open {
+        panel = panel.child(branch_options_rows(s, k));
+    }
+    panel = panel.child(
+        col()
+            .key("branches-listwrap")
+            .w_full()
+            .max_h(440.0)
+            .scroll(ScrollSpec::default())
+            .pt(4.0)
+            .pb(4.0)
+            .child(body),
+    );
     let menu = push_entries(
         Menu::new("branches-popup")
             .label("Git Branches")
             .trigger(trigger)
             .open_state(&s.branch_popup, |a: &mut App| &mut a.branch_popup)
             .placement(Placement::BottomStart)
-            .min_width(280.0),
-        entries,
+            .min_width(380.0),
+        vec![MenuEntry::Custom(panel)],
     );
     menu.build(k, layer)
+}
+
+/// One popup row (BranchWidget.tsx renderers GroupRowView :813-826 / BranchRowView :828-901).
+/// Keys sanitize the reference React keys: group `branch-grp-<k>`, branch `branch-row-<k>`,
+/// star `branch-star-<k>`, tag `branch-tag-<k>`, action `branch-action-<id>`.
+fn branch_popup_row(k: &Kit, prows: &crate::branches::PopupRow, active: bool) -> El {
+    use crate::branches::PopupRowKind as Kind;
+    let t = theme::tokens();
+    let indent = (prows.depth as f32) * 16.0;
+    match prows.kind {
+        Kind::Section => {
+            // .separator (BranchWidget.module.css:163-168): 1px line, margin 0 4px, 9px band.
+            let line = branches_row_key(&prows.key);
+            row().key(format!("branch-{line}")).h(9.0).shrink().w_full().items_center().child(
+                row()
+                    .key(format!("branch-{line}-line"))
+                    .w_full()
+                    .h(1.0)
+                    .ml(4.0)
+                    .mr(4.0)
+                    .fill(t.border_popup)
+                    .role("separator")
+                    .label("Separator"),
+            )
+        }
+        Kind::Action => {
+            let id = prows.action_id.unwrap_or("").to_string();
+            let item = row()
+                .key(format!("branch-action-{id}"))
+                .role("option")
+                .label(prows.label.clone())
+                .w_full()
+                .h(24.0)
+                .shrink()
+                .items_center()
+                .gap(8.0)
+                .pl(12.0)
+                .pr(10.0)
+                .radius(4.0)
+                .hover(t.bg_tree_hover)
+                .a11y_selected(active)
+                .fill(if active { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+                .child(action_label(k, t, prows));
+            let item = match model::shortcut_label(&id) {
+                Some(h) => item
+                    .grow(1.0)
+                    .child(
+                        text(h.to_string())
+                            .key(format!("branch-action-keys-{id}"))
+                            .font(k.ty.small)
+                            .color(t.fg_subtle)
+                            .label(h.to_string()),
+                    ),
+                None => item,
+            };
+            let action = id.clone();
+            item.on_press(move |a: &mut App, tx: &mut rune::Tx| {
+                a.branch_popup.close();
+                dispatch(a, &action, tx);
+            })
+        }
+        Kind::Group => {
+            let key = prows.key.clone();
+            let was = prows.expanded;
+            let chevron = if prows.expanded { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+            let mut el = row()
+                .key(format!("branch-grp-{}", branches_row_key(&key)))
+                .role("button")
+                .label(prows.label.clone())
+                .expanded(prows.expanded)
+                .w_full()
+                .h(24.0)
+                .shrink()
+                .items_center()
+                .gap(8.0)
+                .pl(12.0 + indent)
+                .pr(10.0)
+                .radius(4.0)
+                .hover(t.bg_tree_hover)
+                .a11y_selected(active)
+                .fill(if active { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+                .child(glyph(chevron, 12.0).color(t.fg_subtle));
+            if prows.depth > 0 {
+                el = el.child(glyph(&fileicons::FOLDER, 14.0).color(t.fg_subtle));
+            }
+            el.child(branch_label_text(k, prows, t.fg_secondary, false))
+                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                    // BranchWidget.tsx:392-393: while searching the group rows are inert
+                    // (every group is force-open; a collapse would be a lie). Otherwise
+                    // setOpen(key, !prows.expanded): flip the EFFECTIVE state.
+                    if a.branch_query.text.trim().is_empty() {
+                        a.branch_expanded.insert(key.clone(), !was);
+                    }
+                })
+        }
+        Kind::Branch => {
+            let name = prows.name.clone().unwrap_or_default();
+            let rk = branches_row_key(&prows.key);
+            let base = row()
+                .key(format!("branch-row-{rk}"))
+                .role("option")
+                .label(name.clone())
+                .w_full()
+                .h(24.0)
+                .shrink()
+                .items_center()
+                .gap(8.0)
+                .pl(12.0 + indent)
+                .pr(10.0)
+                .radius(4.0)
+                .hover(t.bg_tree_hover)
+                .a11y_selected(active)
+                .fill(if active { t.bg_tree_selected } else { rune::Color::TRANSPARENT });
+            // current: the accent current-branch glyph (BranchWidget.tsx:866-867); others:
+            // the favorite star button (:869-884 — aria 'Add to Favorites'/'Remove from
+            // Favorites', aria-pressed). Deviation: the reference hides the filled star
+            // until hover; the shell always shows outline-vs-filled (a11y carries state).
+            let icon: &'static Icon = if prows.current {
+                &icons::CURRENT_BRANCH
+            } else if prows.favorite {
+                &icons::STAR
+            } else {
+                &icons::STAR_OUTLINE
+            };
+            let fav = prows.favorite;
+            let is_current = prows.current;
+            let nm = name.clone();
+            let base = base.child(
+                glyph(icon, 14.0)
+                    .color(if prows.current { t.accent } else if fav { t.accent } else { t.fg_subtle })
+                    .key(format!("branch-star-{rk}"))
+                    .role(if is_current { "img" } else { "button" })
+                    .label(if is_current {
+                        "Current branch".to_string()
+                    } else if fav {
+                        "Remove from Favorites".to_string()
+                    } else {
+                        "Add to Favorites".to_string()
+                    })
+                    .help(if is_current {
+                        "Current branch"
+                    } else if fav {
+                        "Remove from Favorites"
+                    } else {
+                        "Add to Favorites"
+                    })
+                    .checked(!is_current && fav)
+                    .w(16.0)
+                    .h(16.0)
+                    .shrink()
+                    .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                        if is_current {
+                            return;
+                        }
+                        toggle_branch_favorite(a, &nm);
+                    }),
+            );
+            let label_color = if prows.current { t.fg_strong } else { t.fg };
+            let base = base.child(branch_label_text(k, prows, label_color, true));
+            let base = if prows.current {
+                // .tag "current" pill (BranchWidget.tsx:799-803 + module.css:103-111)
+                base.child(
+                    text("current")
+                        .key(format!("branch-current-{rk}"))
+                        .font(k.ty.small)
+                        .color(t.accent)
+                        .fill(t.accent_soft)
+                        .px(5.0)
+                        .h(15.0)
+                        .shrink()
+                        .radius(3.0)
+                        .label("current"),
+                )
+            } else if !prows.remote {
+                // the reference trails the upstream name (css :112-121) — the engine's Branch
+                // carries it but the row stays name-only in this pass (NOTE, g03-14).
+                base
+            } else {
+                base
+            };
+            let checkout = name.clone();
+            base.help(if is_current {
+                "Current branch".to_string()
+            } else if prows.remote {
+                "Check out this remote branch".to_string()
+            } else {
+                "Check out this branch".to_string()
+            })
+            .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                a.branch_popup.close();
+                if is_current {
+                    return;
+                }
+                a.nav.push(&format!("branch://{checkout}"));
+                checkout_branch(a, &checkout);
+            })
+        }
+        Kind::Tag => {
+            let tag = prows.name.clone().unwrap_or_default();
+            let rk = branches_row_key(&tag);
+            row()
+                .key(format!("branch-tag-{rk}"))
+                .role("option")
+                .label(tag.clone())
+                .help("Check out this tag (detached HEAD)")
+                .w_full()
+                .h(24.0)
+                .shrink()
+                .items_center()
+                .gap(8.0)
+                .pl(12.0 + indent)
+                .pr(10.0)
+                .radius(4.0)
+                .hover(t.bg_tree_hover)
+                .a11y_selected(active)
+                .fill(if active { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+                .child(glyph(&icons::TAG, 14.0).color(t.fg_subtle))
+                .child(branch_label_text(k, prows, t.fg, true))
+                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                    a.branch_popup.close();
+                    a.nav.push(&format!("branch://{tag}"));
+                    // tagMenu.ts:135 Checkout = checkoutDetached(tag) — the engine detaches
+                    // any non-branch rev on its own (ide-vcs lib.rs:1084-1086).
+                    checkout_revision_detached(a, &tag);
+                })
+        }
+    }
+}
+
+/// Element-key fragment: the `group:`/`tag:` prefixes drop, `:` and `/` become `-`
+/// (github.rs:3198 sanitize_key precedent), so keys read `branch-grp-local`,
+/// `branch-row-local-feat-ui`, `branch-tag-v2.0`.
+fn branches_row_key(key: &str) -> String {
+    let core = key.strip_prefix("group:").or_else(|| key.strip_prefix("tag:")).unwrap_or(key);
+    core.chars().map(|c| if c == ':' || c == '/' { '-' } else { c }).collect()
+}
+
+/// The gear's inline options block (BranchWidget.tsx:197-227 OptionsButton menu): rows
+/// "Group by Prefix" / "Show Recent Branches" / ("Show Tags" only when the repo has tags —
+/// the reference OMITS the row, :203) with check marks, each toggle persisting through
+/// `savePopupOptions` (localStorage key `openidea.vcs.branchesPopup.options` → our blob).
+fn branch_options_rows(s: &App, k: &Kit) -> El {
+    let t = theme::tokens();
+    let opts = s.branch_options;
+    let has_tags = !s.branch_tags.is_empty();
+    let rows: [(&'static str, &'static str, bool, bool); 3] = [
+        ("branch-opt-group-prefix", "Group by Prefix", opts.group_by_prefix, true),
+        ("branch-opt-show-recent", "Show Recent Branches", opts.show_recent, true),
+        ("branch-opt-show-tags", "Show Tags", opts.show_tags, has_tags),
+    ];
+    let mut out = col().key("branch-options").role("menu").label("Branches Popup Options").w_full().items_stretch();
+    for (key, label, checked, visible) in rows {
+        if !visible {
+            continue;
+        }
+        out = out.child(
+            row()
+                .key(key)
+                .role("menuitemcheckbox")
+                .label(label.to_string())
+                .checked(checked)
+                .w_full()
+                .h(24.0)
+                .shrink()
+                .items_center()
+                .gap(8.0)
+                .pl(8.0)
+                .pr(10.0)
+                .radius(4.0)
+                .hover(t.bg_tree_hover)
+                // The reference draws the check mark only on checked rows (Menu MenuItem
+                // .checked); the row's a11y `checked` state carries the toggle for evidence.
+                .child(if checked {
+                    glyph(&icons::CHECK, 14.0).color(t.fg_strong).a11y_hidden()
+                } else {
+                    row().key(format!("{key}-blank")).w(14.0).h(0.0)
+                })
+                .child(text(label.to_string()).font(k.ty.ui).color(t.fg_strong).label(label.to_string()))
+                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                    toggle_branch_option(a, key);
+                }),
+        );
+    }
+    out
+}
+
+fn toggle_branch_option(a: &mut App, key: &str) {
+    match key {
+        "branch-opt-group-prefix" => a.branch_options.group_by_prefix = !a.branch_options.group_by_prefix,
+        "branch-opt-show-recent" => a.branch_options.show_recent = !a.branch_options.show_recent,
+        _ => a.branch_options.show_tags = !a.branch_options.show_tags,
+    }
+    persist_branch_options(a);
+}
+
+/// Writes the current popup stores (favorites/options; recents update on the job thread)
+/// through the same-blob lane, so an options flip survives a restart.
+pub fn persist_branch_options(a: &App) {
+    let mut stores = crate::branches::load_stores(a.engine.config_dir(), &a.root_path);
+    stores.options = a.branch_options;
+    stores.favorite_branches = a.branch_favorites.clone();
+    stores.recent_branches = a.branch_recents.clone();
+    crate::branches::save_stores(a.engine.config_dir(), &a.root_path, &stores);
+}
+
+/// ★ toggle on a popup row (BranchWidget.tsx:877-880 → `toggleFavoriteBranch`): seed-from-
+/// defaults on first edit (`branches::toggle_favorite`), then persist + re-read live lists.
+pub fn toggle_branch_favorite(a: &mut App, name: &str) {
+    let brs: Vec<crate::branches::Br> = a
+        .branches
+        .iter()
+        .map(|b| crate::branches::Br { name: b.name.clone(), remote: b.remote, current: b.current })
+        .collect();
+    a.branch_favorites = Some(crate::branches::toggle_favorite(a.branch_favorites.as_deref(), &brs, name));
+    persist_branch_options(a);
+}
+
+/// Popup keyboard (BranchWidget.tsx:399-434, single-repo panel): the list keys run through
+/// `listNavigate` skipping sections; Enter activates the row; ArrowRight/ArrowLeft toggle a
+/// group's expansion (the reference opens the row submenu here — declared deviation).
+fn branch_popup_rows(a: &App) -> Vec<crate::branches::PopupRow> {
+    let brs: Vec<crate::branches::Br> = a
+        .branches
+        .iter()
+        .map(|b| crate::branches::Br { name: b.name.clone(), remote: b.remote, current: b.current })
+        .collect();
+    crate::branches::build_popup_rows(
+        &brs,
+        &a.branch_recents,
+        &a.branch_query.text,
+        &crate::branches::POPUP_ACTIONS,
+        a.branch_favorites.as_deref(),
+        &a.branch_tags,
+        &a.branch_options,
+        &a.branch_expanded,
+    )
+}
+
+/// Indices of the selectable (non-section) rows — the reference's `firstSelectable` /
+/// `listNavigate` domain (BranchWidget.tsx:363-364, List.tsx:56-63).
+fn branch_selectable(rows: &[crate::branches::PopupRow]) -> Vec<usize> {
+    rows.iter()
+        .enumerate()
+        .filter(|(_, r)| r.kind != crate::branches::PopupRowKind::Section)
+        .map(|(i, _)| i)
+        .collect()
+}
+
+/// The action row's label (`BranchRowView` :843 HighlightedText of `tx(a.label)`).
+fn action_label(k: &Kit, t: theme::Tokens, prows: &crate::branches::PopupRow) -> El {
+    let l = prows.label.clone();
+    text(l.clone()).font(k.ty.ui).color(t.fg_strong).truncate().label(l)
+}
+
+/// A branch/folder label: `.label`/`.branchName` (module.css:90-99 — mono + fs-small for
+/// branch names, the UI face for headers); `strong` marks the current row's ink (:100-102).
+fn branch_label_text(k: &Kit, prows: &crate::branches::PopupRow, ink: rune::Color, mono: bool) -> El {
+    let l = prows.label.clone();
+    let f = if mono { k.ty.mono } else { k.ty.ui };
+    text(l.clone()).font(f).color(ink).truncate().grow(1.0).shrink().min_w(0.0).label(l)
+}
+
+fn branch_key(a: &mut App, ev: &KeyEvent) -> bool {
+    let name = match ev.key {
+        Key::Down => "ArrowDown",
+        Key::Up => "ArrowUp",
+        Key::Home => "Home",
+        Key::End => "End",
+        Key::PageDown => "PageDown",
+        Key::PageUp => "PageUp",
+        _ => "",
+    };
+    let rows = branch_popup_rows(a);
+    let sel = branch_selectable(&rows);
+    if sel.is_empty() {
+        return !name.is_empty();
+    }
+    let cur = a.branch_active.min(sel.len() - 1);
+    if !name.is_empty() {
+        a.branch_active = model::list_navigate(name, cur, sel.len(), 8).unwrap_or(cur);
+        return true;
+    }
+    let row = &rows[sel[cur]];
+    match ev.key {
+        Key::Enter => {
+            branch_activate(a, row);
+            true
+        }
+        Key::Right if row.kind == crate::branches::PopupRowKind::Group => {
+            if a.branch_query.text.trim().is_empty() {
+                a.branch_expanded.insert(row.key.clone(), true);
+            }
+            true
+        }
+        Key::Left if row.kind == crate::branches::PopupRowKind::Group && row.expanded => {
+            if a.branch_query.text.trim().is_empty() {
+                a.branch_expanded.insert(row.key.clone(), false);
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+fn branch_activate(a: &mut App, row: &crate::branches::PopupRow) {
+    use crate::branches::PopupRowKind as Kind;
+    match row.kind {
+        Kind::Action => {
+            let Some(id) = row.action_id else { return };
+            a.branch_popup.close();
+            // Enter = the row's dispatch. The key handler has no kit Tx here, so the id
+            // rides the existing deferred lane (main.rs's poll drains pending_actions
+            // through the real dispatch — the same queue --evidence-action uses).
+            a.pending_actions.push(id.to_string());
+        }
+        Kind::Group => {
+            if a.branch_query.text.trim().is_empty() {
+                let now = row.expanded;
+                a.branch_expanded.insert(row.key.clone(), !now);
+            }
+        }
+        Kind::Branch => {
+            let Some(name) = &row.name else { return };
+            if row.current {
+                return;
+            }
+            let name = name.clone();
+            a.branch_popup.close();
+            a.nav.push(&format!("branch://{name}"));
+            checkout_branch(a, &name);
+        }
+        Kind::Tag => {
+            let Some(tag) = &row.name else { return };
+            let tag = tag.clone();
+            a.branch_popup.close();
+            a.nav.push(&format!("branch://{tag}"));
+            checkout_revision_detached(a, &tag);
+        }
+        Kind::Section => {}
+    }
 }
 
 /// The settings gear (g03-17, TitleBar.tsx:235-245): IconButton, icon "settings" size 20, box
@@ -15220,4 +15769,189 @@ mod tests_w12 {
             .collect();
         assert_eq!(rows, vec![("topic".to_string(), false)]);
     }
+
+    // --- Hotfix-3b: branches popup stores, checkout lane, and the popup layout -------------
+
+    /// The recent-recording choke point: `checkout_branch` (the popup rows AND the logview
+    /// menu run through it) persists previous + new HEAD; the detached lane never does.
+    #[test]
+    fn hf3b_checkout_branch_records_recents() {
+        let (_t, mut app, repo) = w12_repo("h3brec");
+        let dir = app.engine.config_dir().to_path_buf();
+        let root = app.root_path.clone();
+        assert!(crate::branches::load_stores(&dir, &root).recent_branches.is_empty(), "fresh store");
+        checkout_branch(&mut app, "topic");
+        w12_wait(&mut app);
+        let stores = crate::branches::load_stores(&dir, &root);
+        assert_eq!(stores.recent_branches, vec!["topic".to_string(), "main".to_string()], "new then previous (branchOps.ts:154-156 order)");
+        // checkout of the SAME branch keeps the list deduped / re-fronted
+        checkout_branch(&mut app, "main");
+        w12_wait(&mut app);
+        let stores = crate::branches::load_stores(&dir, &root);
+        assert_eq!(stores.recent_branches, vec!["main".to_string(), "topic".to_string()]);
+        // the detached lane records NOTHING (branchOps.ts:208 checkoutRevision has no remember)
+        let tag = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(["-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        };
+        tag(&["tag", "v1.0"]);
+        checkout_revision_detached(&mut app, "v1.0");
+        w12_wait(&mut app);
+        assert_eq!(
+            crate::branches::load_stores(&dir, &root).recent_branches,
+            vec!["main".to_string(), "topic".to_string()],
+            "detached checkout leaves the store untouched"
+        );
+    }
+
+    /// The vcs.branches dispatch re-reads tags + all three stores into the popup model.
+    #[test]
+    fn hf3b_open_popup_loads_stores_and_tags() {
+        let (_t, mut app, repo) = w12_repo("h3bopen");
+        let dir = app.engine.config_dir().to_path_buf();
+        let root = app.root_path.clone();
+        // seed a store state + a tag
+        let mut st = crate::branches::ProjectStores::default();
+        st.recent_branches = vec!["topic".to_string()];
+        st.favorite_branches = Some(vec!["x".to_string()]);
+        st.options.show_tags = false;
+        crate::branches::save_stores(&dir, &root, &st);
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com", "tag", "v9.9"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "vcs.branches", &mut cap);
+        assert!(app.branch_popup.is_open());
+        assert_eq!(app.branch_recents, vec!["topic".to_string()]);
+        assert_eq!(app.branch_favorites.as_deref(), Some(["x".to_string()].as_slice()));
+        assert!(!app.branch_options.show_tags, "options round-trip");
+        assert!(app.branch_tags.iter().any(|t| t == "v9.9"), "tags read: {:?}", app.branch_tags);
+    }
+
+    /// Favorites toggle persists through the blob and survives a fresh App on the same dir.
+    #[test]
+    fn hf3b_favorite_toggle_persists_across_process() {
+        let (_t, mut app, _repo) = w12_repo("h3bfav");
+        refresh_branches(&mut app);
+        toggle_branch_favorite(&mut app, "topic");
+        // First edit seeds from the shown defaults (branchOps.ts:713-718: main is a default
+        // favorite), THEN appends the toggled name.
+        assert_eq!(app.branch_favorites.as_deref(), Some(["main".to_string(), "topic".to_string()].as_slice()));
+        let dir = app.engine.config_dir().to_path_buf();
+        let root = app.root_path.clone();
+        let on_disk = crate::branches::load_stores(&dir, &root).favorite_branches.clone().unwrap_or_default();
+        assert!(on_disk.contains(&"topic".to_string()) && on_disk.contains(&"main".to_string()), "first edit seeds the shown defaults: {on_disk:?}");
+        // Fresh process reads the same list back (dispatch re-loads on open).
+        let mut app2 = App::new(dir);
+        app2.root_path = root.clone();
+        app2.branch_favorites = crate::branches::load_stores(app2.engine.config_dir(), &root).favorite_branches;
+        assert_eq!(app2.branch_favorites, app.branch_favorites);
+        // untoggle main drops it, the rest of the stored list survives
+        toggle_branch_favorite(&mut app, "main");
+        assert_eq!(app.branch_favorites.as_deref(), Some(["topic".to_string()].as_slice()));
+    }
+
+    /// Options flip persists through the same blob write path.
+    #[test]
+    fn hf3b_options_toggle_persists() {
+        let (_t, mut app, _repo) = w12_repo("h3bopt");
+        app.branch_options.show_tags = false;
+        persist_branch_options(&app);
+        let root = app.root_path.clone();
+        let back = crate::branches::load_stores(app.engine.config_dir(), &root);
+        assert!(!back.options.show_tags && back.options.group_by_prefix && back.options.show_recent);
+    }
+
+    /// Real Runtime layout probe (the gap_probe/stripe_probe lane, Hotfix-2/3a precedent):
+    /// the popup mounts the search row + the four group headers IN ORDER with real rects.
+    fn popup_probe(build: impl FnOnce(&mut App)) -> rune::Runtime<App> {
+        fn view_popup(s: &App, cx: &mut rune::Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer: Vec<El> = Vec::new();
+                let base = col().key("popup-host").w(1440.0).h(900.0).child(row().key("popup-bar").child(
+                    branches_popup(s, &k, row().key("branch-widget").w(80.0).h(30.0), &mut layer),
+                ));
+                root(base, layer)
+            })
+        }
+        let tmpd = tempfile::tempdir().unwrap();
+        let recents = tmpd.path().join("recents-h3bprobe");
+        std::fs::create_dir_all(&recents).unwrap();
+        let mut app = App::new(recents);
+        std::mem::forget(tmpd);
+        app.root_path = "C:/fake/shop".into();
+        app.branches = vec![
+            ide_vcs::Branch { name: "main".into(), remote: false, current: true, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+            ide_vcs::Branch { name: "feat/ui".into(), remote: false, current: false, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+            ide_vcs::Branch { name: "origin/main".into(), remote: true, current: false, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+        ];
+        app.branch_recents = vec!["feat/ui".to_string()];
+        app.branch_tags = vec!["v1.0".to_string(), "v2.0".to_string()];
+        app.branch_popup.open();
+        build(&mut app);
+        let mut rt = rune::Runtime::new(app, view_popup, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    #[test]
+    fn hf3b_popup_probe_search_row_and_group_headers() {
+        let rt = popup_probe(|_| {});
+        let (sr, _) = rt.presented("branch-search").expect("search field mounted");
+        assert!(sr[2] > 100.0, "search field has real width: {sr:?}");
+        // header ABOVE the list (reference order search->rows)
+        let (lst, _) = rt.presented("branches-list").expect("list mounted");
+        assert!(lst[1] > sr[1] + sr[3] - 1.0, "rows sit below the search row: {sr:?} {lst:?}");
+        for key in ["branch-grp-recent", "branch-grp-local", "branch-grp-remote", "branch-grp-tags"] {
+            let (r, _) = rt.presented(key).expect(key);
+            assert!(r[2] > 100.0 && r[3] >= 24.0, "{key} real rect: {r:?}");
+        }
+        // the four headers stack in the reference order Recent -> Local -> Remote -> Tags
+        let y = |k: &str| rt.presented(k).unwrap().0[1];
+        assert!(y("branch-grp-recent") < y("branch-grp-local"), "Recent before Local");
+        assert!(y("branch-grp-local") < y("branch-grp-remote"), "Local before Remote");
+        assert!(y("branch-grp-remote") < y("branch-grp-tags"), "Remote before Tags");
+        // Recent is open -> its dev row shows; Local collapses (recents non-empty); Remote
+        // and Tags closed -> no rows for them at rest.
+        assert!(rt.presented("branch-row-recent-feat-ui").is_some(), "recent row under Recent");
+        assert!(rt.presented("branch-row-local-main").is_none(), "Local collapsed: its rows absent");
+        assert!(rt.presented("branch-tag-v2.0").is_none(), "Tags collapsed: its rows absent");
+        // gear + fetch present; gear toggling opens the options block (checked rows verbatim)
+        assert!(rt.presented("branch-gear").is_some() && rt.presented("branch-fetch").is_some());
+        let actions = ["branch-action-vcs.update", "branch-action-vcs.commit", "branch-action-vcs.push", "branch-action-vcs.newBranch", "branch-action-vcs.checkoutRevision"];
+        for a in actions {
+            assert!(rt.presented(a).is_some(), "action row {a}");
+        }
+        // actions ABOVE the groups
+        assert!(rt.presented(&actions[0]).unwrap().0[1] < y("branch-grp-recent"));
+    }
+
+    #[test]
+    fn hf3b_popup_probe_expands_tags_and_folds_via_state() {
+        let rt = popup_probe(|a| {
+            a.branch_expanded.insert("group:tags".into(), true);
+            a.branch_expanded.insert("group:local".into(), true);
+        });
+        let (t2, _) = rt.presented("branch-tag-v2.0").expect("v2.0 after expand");
+        let (t1, _) = rt.presented("branch-tag-v1.0").expect("v1.0 after expand");
+        assert!(t2[1] < t1[1], "tags numeric-newest-first: v2.0 above v1.0 {t2:?} {t1:?}");
+        assert!(rt.presented("branch-row-local-main").is_some(), "Local forced open shows main first");
+        // a query drops the Recent group and opens Local (probe with "ui")
+        let rt2 = popup_probe(|a| a.branch_query = TextEdit::new("ui"));
+        assert!(rt2.presented("branch-grp-recent").is_none(), "Recent dropped under query");
+        assert!(rt2.presented("branch-row-local-feat-ui").is_some(), "feat/ui survives under Local");
+    }
+
 }

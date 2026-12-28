@@ -19,6 +19,7 @@
 
 pub mod actions;
 pub mod app;
+pub mod branches;
 pub mod changes;
 pub mod commit;
 pub mod conflict;

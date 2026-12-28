@@ -959,6 +959,8 @@ pub struct BranchRow {
 
 /// Groups branches Local first then Remote keeping the engine's order inside each group, with the
 /// current branch on top of Local (`branches.ts buildBranchRows` reduces to this here).
+/// Hotfix-3b NOTE: superseded for the popup by `branches::build_popup_rows` (the reference-shape
+/// model); kept as the flat grouping unit + for any future simple list host.
 pub fn branch_rows(branches: &[(String, bool, bool)]) -> Vec<BranchRow> {
     let mut local: Vec<BranchRow> = Vec::new();
     let mut remote: Vec<BranchRow> = Vec::new();

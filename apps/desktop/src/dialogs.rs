@@ -655,14 +655,15 @@ pub fn run_reset_head(s: &mut App) {
 }
 
 /// Checkout Tag or Revision OK (branchOps.ts:199-209): vcs_checkout(rev, create=false) —
-/// the same lane as the branch popup rows.
+/// the same engine lane as the branch popup rows, hotfix-3b: the *detached* lane, which
+/// records NO recent entry (checkoutRevision has no `rememberBranch`, branchOps.ts:208).
 pub fn run_checkout_rev(s: &mut App) {
     let Some(edit) = s.dialogs.checkout_rev.take() else { return };
     let rev = edit.text.trim().to_string();
     if rev.is_empty() {
         return;
     }
-    crate::app::checkout_branch(s, &rev);
+    crate::app::checkout_revision_detached(s, &rev);
 }
 
 /// New Project Create (NewProject.tsx:33-55): create the folder -> vcs_init when asked -> open.
