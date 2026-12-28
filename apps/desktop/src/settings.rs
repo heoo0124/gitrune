@@ -1358,6 +1358,9 @@ pub fn apply_runtime_settings(a: &mut App) {
     });
     a.engine.apply_git_executable(&s.vcs.git.executable);
     ide_core::proxy_settings::set_proxy(s.proxy.clone());
+    // Hotfix-3a A4: "Show tool window names" joins the runtime lane (ToolWindows.tsx:1108-1114:
+    // a settings change recomputes the stripes and clears any per-side drag override).
+    crate::app::sync_stripe_settings(a);
 }
 
 /// OK: apply, close only when EVERYTHING saved (SettingsDialog.tsx:355-359).

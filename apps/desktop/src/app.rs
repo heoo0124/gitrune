@@ -187,6 +187,18 @@ pub struct App {
     pub tw_bottom: f32,
     /// Which side a splitter is actively dragging (`"left"` / `"bottom"` / `"right"`).
     pub dragging: Option<&'static str>,
+    /// Hotfix-3a Task A: the stripe's named-mode live override while its inner edge is
+    /// dragged (ToolWindows.tsx:234 `onPreview`); committed to `appearance.showToolWindowNames`
+    /// on the drag's Up (:244 `onCommit`). Cleared by any settings apply (:1110-1114).
+    pub stripe_drag_names: Option<bool>,
+    /// Hotfix-3a Task A: the side whose stripe edge is being dragged (`"left"` / `"right"`).
+    pub stripe_drag: Option<&'static str>,
+    /// Hotfix-3a Task A: the stripe-button context menu (ToolWindows.tsx:123-139) — the
+    /// owning window id, its press point, and the open state (one shared MenuState: the
+    /// V4 key-collision lesson, same lane as `tw_options_menu`).
+    pub stripe_menu: MenuState,
+    pub stripe_menu_id: Option<&'static str>,
+    pub stripe_menu_at: Option<(f32, f32)>,
     /// Branch popup / project popup / gear popup / toolbar-context / options menus.
     pub project_menu: MenuState,
     pub branch_popup: MenuState,
@@ -656,6 +668,11 @@ impl App {
             tw_right: model::toolwindows::DEFAULT_RIGHT,
             tw_bottom: model::toolwindows::DEFAULT_BOTTOM,
             dragging: None,
+            stripe_drag_names: None,
+            stripe_drag: None,
+            stripe_menu: MenuState::new(),
+            stripe_menu_id: None,
+            stripe_menu_at: None,
             project_menu: MenuState::new(),
             branch_popup: MenuState::new(),
             workbench_gear: MenuState::new(),
@@ -7745,17 +7762,25 @@ fn frame_islands(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         centre = centre.child(gap_handle(s, "bottom")).child(
             col().key("tw-git-slot").h(s.tw_bottom).shrink().w_full().child(tool_window_section(s, k, layer, "git")),
         );
+    } else if s.tw.collapsed_side("bottom") {
+        // Hotfix-3a Task B: a collapsed side keeps its gap handle mounted — without it the
+        // collapse would unmount the very element a second double-click needs to restore.
+        centre = centre.child(gap_handle(s, "bottom"));
     }
     let mut grid = row()
         .key("islands-grid")
         .grow(1.0)
         .min_h(0.0)
         .w_full()
-        .pl(gap)
-        .pr(if right_window { 0.0 } else { gap })
+        // Hotfix-3a: the frame's StripeHandle columns TAKE OVER the grid's pl/pr gap
+        // padding (left always, right only while the right stripe exists) so the island
+        // content keeps its pre-hotfix track: default dump center still ends at 1400.
+        .pr(if right_window || right_visible { 0.0 } else { gap })
         .pb(gap);
     if left_visible {
         grid = grid.child(left_side(s, k, layer)).child(gap_handle(s, "left"));
+    } else if s.tw.collapsed_side("left") {
+        grid = grid.child(gap_handle(s, "left")); // Task B: handle stays for the restore.
     }
     grid = grid.child(centre);
     // g02-41: side areas stack their visible windows; empty side = no island (the reference
@@ -7769,6 +7794,8 @@ fn frame_islands(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                 "notifications",
             )),
         );
+    } else if s.tw.collapsed_side("right") {
+        grid = grid.child(gap_handle(s, "right")); // Task B: handle stays for the restore.
     }
     let mut frame = row()
         .key("workbench-frame")
@@ -7779,10 +7806,20 @@ fn frame_islands(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .w_full()
         .items_stretch()
         .fill(t.bg_frame);
-    frame = frame.child(stripe(s, "left")).child(grid);
+    // Hotfix-3a DOM order (ToolWindows.tsx:1169-1183): left = [stripe][StripeHandle][grid];
+    // right = [grid][StripeHandle][stripe]. The handle is a zero-content edge in the reference
+    // (width 0 + ::before inset -6px hit area, CSS :198-213); the shell makes that hit band
+    // layout-real as a 6px column (the same fix shape as Hotfix-2's gap handles) and RETIRES
+    // the grid's matching pl/pr padding, so the island content keeps its pre-hotfix x exactly
+    // ([40 … 1400] at 1440w): `gap-*`, `side-*`, `toolwindow-*` rects are UNCHANGED in
+    // icons-only mode (g02 dumps regression-proof); the handle is a NEW key between them.
+    // Paint NOTE: the reference has no visible grip in that band (hover/focus-only,
+    // :214-219) — the shell paints a 2px marker for discoverability (declared, D-76-adjacent
+    // NOTE in this section; hit geometry follows the reference).
+    frame = frame.child(stripe(s, k, "left")).child(stripe_handle(s, "left")).child(grid);
     // g02-49: the right stripe only exists while a right/bottom-split window shows.
     if right_visible {
-        frame = frame.child(stripe(s, "right"));
+        frame = frame.child(stripe_handle(s, "right")).child(stripe(s, k, "right"));
     }
     frame
 }
@@ -7809,8 +7846,25 @@ fn left_side(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
 /// the left stripe (g02-52). Buttons: label = title + shortcut (aria-keyshortcuts has no rune
 /// setter — encoded in the label, NOTE), pressed = visible (aria-pressed has no rune setter —
 /// a11y-selected stands in, NOTE).
-fn stripe(s: &App, side: &str) -> El {
-    let width = model::toolwindows::STRIPE_ICON_BUTTON + model::toolwindows::STRIPE_OUTER_PADDING;
+/// Hotfix-3a: "Show Tool Window Names" mode (ToolWindows.tsx:385-556) — when the effective
+/// `appearance.showToolWindowNames` setting is ON, buttons carry the window title UNDER the
+/// icon (:430-434 `<span class=stripeLabel>` after `<span class=stripeIcon>`; the CSS
+/// `flex-direction: column` :244 puts it below, NOT rotated; `.stripeLabel` :289-307 clamps
+/// 2 lines / 1 line under the 62px container; `--fs-stripe-label` 11px tokens.css:342), the
+/// button width becomes the stored named width (default 56, band 44..96, :147-150) and the
+/// inter-button gap becomes 4px (`stripeWithNames` :186). Icons-only mode keeps the g02
+/// geometry byte-for-byte (stripe 34 = 30 + 4 outer padding) so the 21-screen a11y dumps and
+/// the `stripe-button-*` rects stay regression-proof.
+fn stripe(s: &App, k: &Kit, side: &str) -> El {
+    // Per-side decision (ToolWindows.tsx:1106 `stripes[side].names ?? appearance.names`):
+    // only a live inner-edge drag overrides the setting, and only for its own side.
+    let named = stripe_side_names(s, side);
+    let (button_w, gap) = if named {
+        (stripe_width(s, side), model::toolwindows::STRIPE_NAMED_GAP)
+    } else {
+        (model::toolwindows::STRIPE_ICON_BUTTON, 10.0)
+    };
+    let width = button_w + model::toolwindows::STRIPE_OUTER_PADDING;
     let primary_side: &[model::Anchor] = if side == "left" { &[model::Anchor::Left] } else { &[model::Anchor::Right] };
     let mut el = col()
         .key(format!("stripe-{side}"))
@@ -7821,13 +7875,13 @@ fn stripe(s: &App, side: &str) -> El {
         .shrink()
         .pt(5.0)
         .pb(6.0)
-        .gap(10.0)
+        .gap(gap)
         .items_center();
     for tw in model::TOOL_WINDOWS
         .iter()
         .filter(|w| primary_side.contains(&w.anchor) && s.tw.stripe_buttons.get(w.id).copied().unwrap_or(false))
     {
-        el = el.child(stripe_button(s, tw));
+        el = el.child(stripe_button(s, k, tw, named, button_w));
     }
     if side == "left" {
         el = el.child(col().key("stripe-left-spacer").grow(1.0).w_full());
@@ -7835,13 +7889,218 @@ fn stripe(s: &App, side: &str) -> El {
             .iter()
             .filter(|w| w.anchor == model::Anchor::Bottom && s.tw.stripe_buttons.get(w.id).copied().unwrap_or(false))
         {
-            el = el.child(stripe_button(s, tw));
+            el = el.child(stripe_button(s, k, tw, named, button_w));
         }
     }
+    // Hotfix-3a: the inner-edge handle is a FRAME child (reference DOM :1169-1183 — left:
+    // stripe then handle; right: handle then stripe), built by `stripe_handle`.
     el
 }
 
-fn stripe_button(s: &App, tw: &'static model::ToolWindowSpec) -> El {
+/// The settings truth of "Show tool window names" — `useToolWindowAppearance` (:1088):
+/// `names = a?.showToolWindowNames === true`, i.e. the default is OFF (icons-only), which is
+/// why the existing 21-screen dumps are untouched. The W13 settings page persisted this key
+/// (settings.rs ~2008) while app.rs never read it — Hotfix-3a closes that gap; the drag
+/// preview overlays it for the dragged side only (per-side `names` in the reference store,
+/// :1106 `stripes[side].names ?? appearance.names`).
+fn stripe_names_on(s: &App) -> bool {
+    s.settings.appearance.show_tool_window_names
+}
+
+/// The live named-mode decision for one side: the drag preview of THAT side beats the setting
+/// (ToolWindows.tsx:1106), so a drag crosses icons↔named live, then commits to the setting.
+fn stripe_side_names(s: &App, side: &str) -> bool {
+    match s.stripe_drag {
+        Some(d) if d == side => s.stripe_drag_names.unwrap_or_else(|| stripe_names_on(s)),
+        _ => stripe_names_on(s),
+    }
+}
+
+/// The stored named button width for one side (our `openidea.stripes.v1` mapping lives in the
+/// layout JSON's `stripes` object — model::StripeSizes), clamped to the reference band.
+fn stripe_width(s: &App, side: &str) -> f32 {
+    model::StripeSizes::sanitize(s.tw.stripes.width(side))
+}
+
+/// Settings-apply lane (Hotfix-3a): the reference recomputes stripes when the setting value
+/// changes (ToolWindows.tsx:1108-1114) — that clears any per-side drag override; our drag
+/// override only ever lives during the gesture, so re-applying the persisted settings to the
+/// render snapshot is the whole job. `apply_runtime_settings` (settings.rs) calls this on the
+/// same lane as theme / compact.
+pub fn sync_stripe_settings(s: &mut App) {
+    let stored = s.engine.settings_effective();
+    s.settings.appearance.show_tool_window_names = stored.appearance.show_tool_window_names;
+    if !s.stripe_menu.is_open() {
+        s.stripe_menu_id = None;
+    }
+}
+
+/// The stripe's inner-edge resize handle (ToolWindows.tsx:197-274 `StripeHandle`): a
+/// zero-width, stripe-tall `role=separator` sitting between the stripe and the island grid,
+/// whose HIT AREA extends one island gap outward (CSS `.stripeHandle::before` inset
+/// :205-213 — here the same math made layout-real: 6px wide with a centered 2px marker).
+/// Reference semantics (verified, cited): dragging OUTWARD past STRIPE_MIN switches
+/// icons-only → named and tracks the width 44..96; dragging back below 44 switches to
+/// icons-only and the width is not persisted (:214-217 `resolve` + :244 `onCommit`) — the
+/// handle TOGGLES the mode by crossing the boundary, exactly what Task A.3 asked to follow
+/// (no clamp-only custom: `names` rides the dragged px). Up commits through the settings
+/// store (`setShowToolWindowNames`, :141-144) so the stripe drag lane and the Settings page
+/// persist ONE key; the width persists in the layout JSON (`stripes`, see model::StripeSizes).
+fn stripe_handle(_s: &App, side: &str) -> El {
+    let t = theme::tokens();
+    let left = side == "left";
+    let side_static: &'static str = if left { "left" } else { "right" };
+    let label = if left { "Resize tool window bar" } else { "Resize right tool window bar" };
+    let hit = model::toolwindows::ISLAND_GAP;
+    col()
+        .key(format!("stripe-handle-{side}"))
+        .role("separator")
+        .label(label)
+        .help(label)
+        .orientation(rune::Orientation::Vertical)
+        .w(hit)
+        .h_full()
+        .shrink()
+        .justify_center()
+        .cursor(rune::Cursor::ResizeColumn)
+        .tab_index(0)
+        .child(
+            col()
+                .key(format!("stripe-handle-{side}-marker"))
+                .w(2.0)
+                .h(24.0)
+                .shrink()
+                .fill(t.border),
+        )
+        .on_drag(move |a: &mut App, d: &mut rune::Drag, _tx| {
+            let named = stripe_side_names(a, side_static);
+            let width = stripe_width(a, side_static);
+            // The icons-only floor: the reference reads `--stripe-icon-button` (fallback 30,
+            // :226; 24 under [data-compact], tokens.css:1459). The shell's icons-only stripe
+            // keeps the current 30px geometry in BOTH modes (regression mandate), so 30 is
+            // also the drag floor — the compact-24 band is declared with the W14 chrome pass.
+            let icons = model::toolwindows::STRIPE_ICON_BUTTON;
+            // Reference sign convention (:212): left stripe grows dragging right, right
+            // stripe grows dragging left; the track starts at the current mode's width.
+            let grow = if left { d.dx } else { -d.dx };
+            match d.phase {
+                rune::Phase::Down => {
+                    d.data = if named { width } else { icons };
+                    a.stripe_drag = Some(side_static);
+                    a.stripe_drag_names = Some(named);
+                }
+                rune::Phase::Move => {
+                    // :231-237 `move`: track the pointer, flip the live mode when the drag
+                    // crosses STRIPE_MIN (`onPreview`), keep the named width only ≥ 44.
+                    let (now, _px, stored) = model::StripeSizes::resolve(width, d.data + grow, icons);
+                    a.stripe_drag_names = Some(now);
+                    a.tw.stripes.set(side_static, stored);
+                }
+                rune::Phase::Up => {
+                    let final_names = a.stripe_drag_names.unwrap_or(named);
+                    a.stripe_drag = None;
+                    a.stripe_drag_names = None;
+                    save_tw_layout(a);
+                    if final_names != stripe_names_on(a) {
+                        // :133-136 + :141-144: the mode survives as the persisted setting.
+                        set_setting(a, "appearance.showToolWindowNames", serde_json::json!(final_names));
+                        show_status_info(
+                            a,
+                            if final_names { "Tool window names shown" } else { "Tool window names hidden" },
+                        );
+                    }
+                }
+            }
+        })
+}
+
+/// The stripe-button context menu (ToolWindows.tsx:123-139 `stripeButtonMenu`, exact order):
+/// "Hide" (removeFromStripe — closes the window AND drops the button, store.ts:438-442) /
+/// separator / "Move To" submenu (shared `moveToMenu` lane, :104-121) / separator /
+/// "Show Tool Window Names" checkbox (:130-137: `resetStripeNames()` + persist the flip).
+fn stripe_context_menu(s: &App, k: &Kit, layer: &mut Vec<El>) {
+    let Some(id) = s.stripe_menu_id else { return };
+    let Some(tw) = model::tool_window(id) else { return };
+    let (x, y) = s.stripe_menu_at.unwrap_or((60.0, 120.0));
+    let show = stripe_names_on(s);
+    let mut move_items: Vec<MenuEntry> = Vec::new();
+    for (slot, label) in MOVE_TARGETS {
+        let at: &'static str = *slot;
+        let slot_key: &'static str = *slot;
+        let id_owned = id.to_string();
+        let is_current = slot_key == model::slot_key(id).unwrap_or_default();
+        move_items.push(MenuEntry::item(
+            MenuItem::new(label.to_string())
+                .key(format!("tw-{id_owned}-opt-move-{slot_key}"))
+                .checked(is_current)
+                .aria_disabled(is_current)
+                .on_select(move |a: &mut App| {
+                    move_tool_window(a, &id_owned, at);
+                    save_tw_layout(a);
+                }),
+        ));
+    }
+    move_items.push(MenuEntry::Separator);
+    move_items.push(MenuEntry::item(
+        MenuItem::new("Restore Default Layout").key(format!("tw-{id}-opt-move-reset")).on_select(|a: &mut App| {
+            a.tw = model::ToolWindowStore::new_default();
+            a.tw_left = model::toolwindows::DEFAULT_LEFT;
+            a.tw_right = model::toolwindows::DEFAULT_RIGHT;
+            a.tw_bottom = model::toolwindows::DEFAULT_BOTTOM;
+            save_tw_layout(a);
+        }),
+    ));
+    let items = vec![
+        MenuEntry::item(
+            MenuItem::new("Hide").key(format!("stripe-menu-{id}-hide")).on_select(move |a: &mut App| {
+                // removeFromStripe (store.ts:438-442): hide + stripeButtons[id] = false.
+                a.tw.hide(tw.id);
+                a.tw.stripe_buttons.insert(tw.id.to_string(), false);
+                a.stripe_menu.close();
+                save_tw_layout(a);
+            }),
+        ),
+        MenuEntry::Separator,
+        MenuEntry::item(
+            MenuItem::new("Move To").key(format!("stripe-menu-{id}-move")).submenu_entries(move_items),
+        ),
+        MenuEntry::Separator,
+        MenuEntry::item(
+            MenuItem::new("Show Tool Window Names")
+                .key(format!("stripe-menu-{id}-names"))
+                .checked(show)
+                .on_select(move |a: &mut App| {
+                    // :133-136: resetStripeNames() (no per-side override survives the menu)
+                    // + setShowToolWindowNames(!showNames) through the settings store.
+                    a.stripe_drag = None;
+                    a.stripe_drag_names = None;
+                    set_setting(a, "appearance.showToolWindowNames", serde_json::json!(!stripe_names_on(a)));
+                    a.stripe_menu.close();
+                }),
+        ),
+    ];
+    push_entries(
+        Menu::new("stripe-context-menu")
+            .label(tw.title)
+            .open_state(&s.stripe_menu, |a: &mut App| &mut a.stripe_menu)
+            .at(x, y)
+            .min_width(240.0),
+        items,
+    )
+    .build_overlay(k, layer);
+}
+
+/// `.stripeNamed` (:254-258): width `--stripe-button`, height auto, min-height 44, padding
+/// 6/2/5; `.stripeLabel` (:289-307): 11px (`--fs-stripe-label` tokens.css:342), centered,
+/// color `--fg-stripe-label` (#9fa2a8 dark / #5f6269 light), 2-line clamp — under the
+/// 62px container width CSS switches to one truncated line (:312-318); the default 56px
+/// is under that breakpoint, so the shell renders ONE truncated line at the stored width
+/// (`.truncate()`, NOTE: the reference's 2-line wrap is a CSS container query rune has no
+/// ResizeObserver equivalent for). `aria-hidden` on the label span (:431) — the button's
+/// accessible name stays the g02 title+shortcut label, so a11y readers are unchanged.
+/// Right-click = the stripe button menu (:419-422 `onContextMenu` → `stripeButtonMenu`).
+/// Icons-only mode keeps the pre-hotfix element byte-for-byte (same key/w/h/rect).
+fn stripe_button(s: &App, k: &Kit, tw: &'static model::ToolWindowSpec, named: bool, button_w: f32) -> El {
     let t = theme::tokens();
     let pressed = s.tw.is_visible(tw.id);
     let icon: &'static Icon = match tw.id {
@@ -7871,7 +8130,14 @@ fn stripe_button(s: &App, tw: &'static model::ToolWindowSpec) -> El {
     // ToolWindows.tsx:379-381: Settings › Appearance › Tool Windows › "Show tool window
     // badges" switches the whole badge layer off.
     let badge = s.settings.appearance.show_tool_window_badges.then_some(badge).flatten();
-    row()
+    // Icons-only: the pre-hotfix element untouched (30×30 `row()` + `.center()`); named: the
+    // `.stripeNamed` column (icon, then label) at the stored width, min-height 44 (:254-258).
+    let box_el = if named {
+        col().w(button_w).h(model::toolwindows::STRIPE_NAMED_MIN_H).justify_center().gap(3.0)
+    } else {
+        row().w(model::toolwindows::STRIPE_ICON_BUTTON).h(model::toolwindows::STRIPE_ICON_BUTTON).center()
+    };
+    let button = box_el
         .key(format!("stripe-button-{}", tw.id))
         .role("button")
         .label(label.clone())
@@ -7879,27 +8145,50 @@ fn stripe_button(s: &App, tw: &'static model::ToolWindowSpec) -> El {
             Some(sc) => format!("{} ({})", tw.title, sc),
             None => tw.title.to_string(),
         })
-        .w(model::toolwindows::STRIPE_ICON_BUTTON)
-        .h(model::toolwindows::STRIPE_ICON_BUTTON)
         .shrink()
         .radius(6.0)
-        .center()
+        .items_center()
         .a11y_selected(pressed)
         .child(glyph(icon, 20.0).color(if pressed { t.fg_strong } else { t.fg_muted }))
         .children(badge.map(|b| {
             text(b.clone()).key(format!("stripe-badge-{}", tw.id)).color(t.fg_strong).absolute(12.0, 12.0).label(b)
         }))
+        .children(named.then(|| {
+            text(tw.title.to_string())
+                .key(format!("stripe-label-{}", tw.id))
+                .font(k.ty.small)
+                .color(t.fg_stripe_label)
+                .w((button_w - 4.0).max(20.0))
+                .align(rune::Align::Center)
+                .truncate()
+                // :431 aria-hidden — the button's label stays the accessible name.
+                .a11y_hidden()
+                .label(tw.title.to_string())
+        }))
         .hover(t.bg_toolbar_hover)
         .on_press(move |a: &mut App, tx: &mut rune::Tx| {
             // Stripe click = plain toggle (g02-65).
             dispatch(a, &format!("toolwindow.{}", tw.id), tx);
-        })
+        });
+    button.on_secondary_press(move |a: &mut App, p: rune::PointerPress, _tx: &mut rune::Tx| {
+        a.stripe_menu_id = Some(tw.id);
+        a.stripe_menu_at = Some((p.x, p.y));
+        a.stripe_menu.open();
+    })
 }
 
 /// A side gap splitter (g02-42: role=separator, aria-orientation, label "Resize {anchor} tool
 /// window", tabIndex 0, col/row-resize cursor, 6px hit area). Drag clamps to the anchor minimum
 /// (g02-39) — left 140 / right 160 / bottom 90 — and keeps the editor at ≥200×60 implicitly
 /// because the centre column also has min sizes.
+/// Hotfix-3a Task B (D-76, beyond-reference per user request): `on_double_press` collapses
+/// the side (IDEA splitter double-click folds the panel) and a second double-click restores
+/// it at the size kept before the collapse. The reference's GapHandle (ToolWindows.tsx:980-1080)
+/// has NO double-press lane — declared deviation. Drag coexists untouched: rune fires
+/// `on_press` for each press and `on_double_press` once per pair
+/// (rune tests/integration/script_double_click.rs), and the drag machine only arms on Move
+/// (same pattern as the tab strip's tap + drag + double-promote trio at ~8430 and the tool
+/// window header's maximize double-click at 8024).
 fn gap_handle(s: &App, anchor: &'static str) -> El {
     let _ = s;
     let vertical = anchor != "bottom";
@@ -7954,6 +8243,47 @@ fn gap_handle(s: &App, anchor: &'static str) -> El {
                 }
             }
         })
+        // Hotfix-3a Task B (D-76): double-click collapses / restores this side.
+        .on_double_press(move |a: &mut App, _tx: &mut rune::Tx| toggle_gap_side(a, anchor))
+}
+
+/// Task B lane: the gap anchor's window pair is collapsed by the first double-click and put
+/// back by the second, at the size it had before (`ToolWindowStore::toggle_anchor_side`).
+/// "Restore = previous size from layout store" per the task brief: the size rides the layout
+/// JSON (`sizes`) plus the collapse stash, so a restart keeps it (the layout lane is
+/// write-only in this rev — Hotfix-2 b2 NOTE — so the proof is the persisted bytes).
+pub fn toggle_gap_side(a: &mut App, anchor: &'static str) {
+    let kind = match anchor {
+        "left" => model::Anchor::Left,
+        "right" => model::Anchor::Right,
+        _ => model::Anchor::Bottom,
+    };
+    let current = match anchor {
+        "left" => a.tw_left,
+        "right" => a.tw_right,
+        _ => a.tw_bottom,
+    };
+    let Some((id, restored)) = a.tw.toggle_anchor_side(kind, current) else {
+        show_status_info(a, &format!("Nothing to collapse on the {anchor} side"));
+        return;
+    };
+    match restored {
+        Some(size) => {
+            let size = model::toolwindows::sanitize_size(size.max(match anchor {
+                "left" => model::toolwindows::MIN_LEFT,
+                "right" => model::toolwindows::MIN_RIGHT,
+                _ => model::toolwindows::MIN_BOTTOM,
+            }));
+            match anchor {
+                "left" => a.tw_left = size,
+                "right" => a.tw_right = size,
+                _ => a.tw_bottom = size,
+            }
+            show_status_info(a, &format!("Restored the {id} tool window"));
+        }
+        None => show_status_info(a, &format!("Collapsed the {id} tool window")),
+    }
+    save_tw_layout(a);
 }
 
 /// One tool window (g02-61 `<section data-toolwindow aria-label=title>`): 40px header
@@ -10265,6 +10595,11 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
         .fill(theme::tokens().bg_frame)
         .child(title_bar_project(s, k, cx, layer, title))
         .child(frame_islands(s, k, layer));
+    // Hotfix-3a A2: the stripe-button context menu (ToolWindows.tsx:123-139) at its press
+    // point, in the same overlay lane as the toolbar-context menu above.
+    if s.stripe_menu.is_open() {
+        stripe_context_menu(s, k, layer);
+    }
     // W9 dialogs over the workbench (Stash Changes… / Unstash Changes… / Drop Stash
     // confirm — changeOps.tsx:332/416/492; the same card pattern as the W5 set).
     if let Some(card) = stash::stash_dialog_card(s, k) {
@@ -12792,6 +13127,170 @@ mod tests {
         app.tw_left = model::toolwindows::sanitize_size(next);
         assert!(app.tw_left.is_finite() && app.tw_left >= model::toolwindows::MIN_LEFT, "{:?}", app.tw_left);
         assert_eq!(model::toolwindows::sanitize_size(360.0), 360.0, "plain sizes pass through");
+    }
+
+    // --- Hotfix-3a: named stripe mode (Task A) + gap double-click (Task B) ---------------
+
+    /// Headless stripe probe on the real rune layout engine (the `gap_probe` lane, Hotfix-2):
+    /// returns the Runtime so a test can `presented(key)` any stripe subtree element.
+    fn stripe_probe(named: bool, width: Option<f32>) -> rune::Runtime<App> {
+        fn view_stripe(s: &App, cx: &mut rune::Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                row().key("stripe-host").w(1440.0).h(900.0).child(stripe(s, &k, "left"))
+            })
+        }
+        let (_t, mut app) = app_with("stripe", &[]);
+        app.settings.appearance.show_tool_window_names = named;
+        if let Some(w) = width {
+            app.tw.stripes.set("left", w);
+        }
+        let mut rt = rune::Runtime::new(app, view_stripe, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    #[test]
+    fn hf3a_stripe_width_clamps_to_44_96_band() {
+        // readStripes clamp (ToolWindows.tsx:165) + the resolve track (:214-217).
+        assert_eq!(model::StripeSizes::default().left, 56.0, "default named width 56 (g02-45)");
+        assert_eq!(model::StripeSizes::sanitize(10.0), 44.0, "clamps up to STRIPE_MIN");
+        assert_eq!(model::StripeSizes::sanitize(500.0), 96.0, "clamps down to STRIPE_MAX");
+        assert_eq!(model::StripeSizes::sanitize(61.6), 62.0, "rounds to whole px");
+        assert_eq!(model::StripeSizes::sanitize(f32::NAN), 56.0, "non-finite falls back to the default");
+        let mut sz = model::StripeSizes::default();
+        assert_eq!(sz.set("left", 30.0), 44.0, "set() stores the clamped value");
+        assert_eq!(sz.width("left"), 44.0);
+        assert_eq!(sz.width("right"), 56.0, "the other side is untouched");
+        // resolve: below STRIPE_MIN the stripe goes icons-only and the NAMED width is KEPT
+        // (:216 returns the stored `width`, not the px); at/above it names show and the
+        // dragged px becomes the stored width.
+        let (names, px, stored) = model::StripeSizes::resolve(70.0, 38.0, 30.0);
+        assert!(!names, "38 < 44 crosses back to icons-only");
+        assert_eq!(px, 38.0, "the px track runs down to the 30 icons floor");
+        assert_eq!(stored, 70.0, "the named width is kept for the next outward drag");
+        let (names, _px, stored) = model::StripeSizes::resolve(70.0, 52.4, 30.0);
+        assert!(names, "52 >= 44 shows names");
+        assert_eq!(stored, 52.0, "the named width follows the drag (rounded)");
+        let (names, px, _w) = model::StripeSizes::resolve(70.0, 400.0, 30.0);
+        assert!(names && px == 96.0, "track caps at STRIPE_MAX");
+    }
+
+    #[test]
+    fn hf3a_stripe_default_mode_rects_unchanged_no_labels() {
+        // A1 no-regression: setting OFF (the default) keeps the g02 geometry byte-for-byte —
+        // stripe 34 = 30 + 4 outer padding, buttons 30×30, gap 10 — and NO stripe-label-* els.
+        let rt = stripe_probe(false, None);
+        let (rect, _) = rt.presented("stripe-left").expect("stripe mounted");
+        assert_eq!(rect[2], 34.0, "icons-only stripe stays 34px wide");
+        let (b0, _) = rt.presented("stripe-button-project").expect("button mounted");
+        assert_eq!((b0[2], b0[3]), (30.0, 30.0), "icons-only button rect unchanged (g02-52)");
+        let (b1, _) = rt.presented("stripe-button-commit").expect("second button mounted");
+        assert_eq!(b1[1] - (b0[1] + b0[3]), 10.0, "icons-only gap stays 10");
+        assert!(rt.presented("stripe-label-project").is_none(), "no title labels while OFF");
+        // The stripe track = 30 + 4 outer padding; the inner-edge StripeHandle is a FRAME
+        // child (built by stripe_handle in frame_islands), covered by the live-run dump.
+    }
+
+    #[test]
+    fn hf3a_stripe_named_mode_renders_labels_and_width() {
+        // A1: setting ON -> buttons become 56px columns with a stripe-label-* title text under
+        // the icon; gap 4 (stripeWithNames :186); a dragged/stored width rides the band.
+        let rt = stripe_probe(true, None);
+        let (rect, _) = rt.presented("stripe-left").expect("stripe mounted");
+        assert_eq!(rect[2], 60.0, "named stripe = 56 button + 4 outer padding");
+        let (b0, _) = rt.presented("stripe-button-project").expect("button mounted");
+        assert_eq!(b0[2], 56.0, "named button width 56 default");
+        assert!(b0[3] >= 44.0, "named button min-height 44, got {}", b0[3]);
+        let (l0, _) = rt.presented("stripe-label-project").expect("title label mounted");
+        assert!(l0[1] > b0[1] + 10.0, "the label sits UNDER the icon inside the button: {b0:?} {l0:?}");
+        let (b1, _) = rt.presented("stripe-button-commit").expect("second button mounted");
+        assert_eq!(b1[1] - (b0[1] + b0[3]), 4.0, "named gap is 4px (:186)");
+        // Stored dragged width rides through: 80 -> stripe 84.
+        let rt = stripe_probe(true, Some(80.0));
+        let (rect, _) = rt.presented("stripe-left").unwrap();
+        assert_eq!(rect[2], 84.0, "stored named width drives the stripe track");
+        // Out-of-band values clamp before render (96 cap).
+        let rt = stripe_probe(true, Some(140.0));
+        let (rect, _) = rt.presented("stripe-left").unwrap();
+        assert_eq!(rect[2], 100.0, "140 clamps to 96 + 4 padding");
+    }
+
+    #[test]
+    fn hf3a_show_names_toggle_roundtrip_and_persist() {
+        // A4: the setting drives the LIVE render (was persisted-never-read) and survives a
+        // restart (fresh App on the same config dir); the default is OFF.
+        let (_t, mut app) = app_with("namesround", &[]);
+        open_fake_root(&mut app);
+        assert!(!stripe_names_on(&app), "default OFF = icons-only (useToolWindowAppearance :1088)");
+        set_setting(&mut app, "appearance.showToolWindowNames", serde_json::json!(true));
+        assert!(stripe_names_on(&app), "the flip re-renders the stripes live");
+        sync_stripe_settings(&mut app);
+        assert!(stripe_names_on(&app), "a settings re-apply keeps the persisted ON");
+        // Fresh process: same config dir reloads the effective settings.
+        let back = App::new(app.engine.config_dir().to_path_buf());
+        assert!(back.settings.appearance.show_tool_window_names, "persisted across restart");
+        assert!(stripe_names_on(&back));
+        // And back OFF (the menu row's flip).
+        let mut back = back;
+        set_setting(&mut back, "appearance.showToolWindowNames", serde_json::json!(false));
+        assert!(!stripe_names_on(&back), "toggle back to icons-only");
+    }
+
+    #[test]
+    fn hf3a_stripe_drag_overrides_its_own_side_only() {
+        // A3 semantics (ToolWindows.tsx:1106 `stripes[side].names ?? appearance.names`):
+        // the live drag preview overrides the SETTING for the dragged side only.
+        let (_t, mut app) = app_with("stripedrag", &[]);
+        app.settings.appearance.show_tool_window_names = false;
+        app.stripe_drag = Some("left");
+        app.stripe_drag_names = Some(true);
+        assert!(stripe_side_names(&app, "left"), "left is previewed named");
+        assert!(!stripe_side_names(&app, "right"), "the other side follows the setting");
+        app.stripe_drag = None;
+        app.stripe_drag_names = None;
+        assert!(!stripe_side_names(&app, "left"), "after Up/cancel the setting rules again");
+    }
+
+    #[test]
+    fn hf3a_gap_double_click_collapses_and_restores_size() {
+        // B (D-76): first double-click removes the side's windows (stripe buttons stay), the
+        // second restores them at the PREVIOUS size; layout JSON shows both states.
+        let (_t, mut app) = app_with("gapdclick", &[]);
+        open_fake_root(&mut app);
+        app.tw_left = 240.0;
+        assert!(app.tw.is_visible("project"));
+        toggle_gap_side(&mut app, "left");
+        assert!(!app.tw.is_visible("project"), "collapsed: the left windows fold away");
+        assert!(!app.tw.is_visible("commit"));
+        assert!(app.tw.collapsed_side("left"), "the stash keeps the side restorable (handle stays mounted)");
+        assert_eq!(app.tw.collapsed_sizes.get("left").copied(), Some(240.0), "size stashed");
+        assert!(app.tw.stripe_buttons.get("project").copied().unwrap_or(false), "buttons remain for restore");
+        let json: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(tw_layout_path(&app).unwrap()).unwrap()).unwrap();
+        assert!(json["visible"].get("left").is_none(), "collapse persisted: {json}");
+        assert!(json["stripes"].get("left").is_some(), "stripes ride the layout JSON (A mapping)");
+        // A drag while collapsed moves the remembered size; the restore uses the LIVE size
+        // value passed at double-click time (the current side width, here unchanged).
+        toggle_gap_side(&mut app, "left");
+        assert!(app.tw.is_visible("project"), "restored at the previous size");
+        assert_eq!(app.tw_left, 240.0, "240 -> gone -> 240");
+        assert!(app.tw.collapsed.is_empty() && app.tw.collapsed_sizes.is_empty(), "stash consumed");
+        // Bottom lane after showing git (evidence 5 parity): same collapse/restore roundtrip.
+        app.tw.show("git");
+        app.tw_bottom = 280.0;
+        toggle_gap_side(&mut app, "bottom");
+        assert!(!app.tw.is_visible("git"), "bottom collapsed");
+        toggle_gap_side(&mut app, "bottom");
+        assert!(app.tw.is_visible("git") && app.tw_bottom == 280.0, "bottom restored at 280");
+        // Nothing to collapse -> status note, state untouched.
+        app.tw.hide("project");
+        app.tw.hide("commit");
+        let before = app.tw.collapsed.len();
+        toggle_gap_side(&mut app, "left");
+        assert_eq!(app.tw.collapsed.len(), before, "no-op");
+        assert!(app.status_info.as_ref().is_some_and(|(m, _)| m.contains("Nothing to collapse")), "{:?}", app.status_info);
     }
 
     #[test]

@@ -118,6 +118,9 @@ pub struct Tokens {
     /// W7 (G9): `--bg-toolbar-selected` (#2e4d89 dark / #d0dffe light, tokens.css:358/689) —
     /// the active filter-chip fill (GitLog.module.css:101-105).
     pub bg_toolbar_selected: Color,
+    /// Hotfix-3a: `--fg-stripe-label` (tokens.css:341 dark #9fa2a8 / :677 light #5f6269 /
+    /// :937 dark-hc #ccced3) — the named stripe button's title text colour.
+    pub fg_stripe_label: Color,
     /// W7 (G9): the graph-lane palette beyond the core bundle — the 8-token cycle of
     /// `graph.ts:577-586` (`--accent`, `--vcs-added`, `--vcs-modified`, `--syn-annotation`,
     /// `--syn-number`, `--syn-string`, `--syn-type`, `--danger`) needs the syntax colours, and
@@ -338,6 +341,7 @@ pub fn tokens() -> Tokens {
         diff_inserted_stripe: lookup("diff-inserted-stripe"),
         diff_deleted_stripe: lookup("diff-deleted-stripe"),
         bg_toolbar_selected: lookup("bg-toolbar-selected"),
+        fg_stripe_label: lookup("fg-stripe-label"),
         syn_annotation: lookup("syn-annotation"),
         syn_number: lookup("syn-number"),
         syn_string: lookup("syn-string"),

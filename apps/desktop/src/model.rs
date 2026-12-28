@@ -1130,6 +1130,15 @@ pub struct ToolWindowStore {
     pub last_active: Option<String>,
     /// `toolwindow.hideAll` stash: (visible map, maximized) saved when everything was hidden.
     stashed: Option<Stash>,
+    /// Hotfix-3a Task A: named-mode button width per side (our `openidea.stripes.v1` mapping;
+    /// persisted under `stripes` in the layout JSON, same write-only lane as `sizes` — NOTE).
+    pub stripes: StripeSizes,
+    /// Hotfix-3a Task B (D-76): sides collapsed by a gap-handle double-click:
+    /// anchor -> [(slot, window id)] in slot order, so the restore re-places the pair.
+    pub collapsed: std::collections::HashMap<&'static str, Vec<(String, String)>>,
+    /// The anchor's side size at collapse time (px, rounded) — the "previous size" a second
+    /// double-click restores (IDEA splitter double-click semantics).
+    pub collapsed_sizes: std::collections::HashMap<&'static str, f32>,
 }
 
 impl ToolWindowStore {
@@ -1182,6 +1191,10 @@ impl ToolWindowStore {
         self.visible.insert(slot, id.to_string());
         self.stripe_buttons.insert(id.to_string(), true);
         self.stashed = None;
+        // Hotfix-3a Task B: an explicit show retires that side's collapse stash — otherwise a
+        // later double-click would restore the stashed pair ON TOP of the fresh show.
+        self.collapsed.remove(tw.anchor.key());
+        self.collapsed_sizes.remove(tw.anchor.key());
         self.last_active = Some(id.to_string());
         if self.maximized.as_ref().is_some_and(|(a, _)| *a != tw.anchor.key()) {
             self.maximized = None;
@@ -1254,9 +1267,68 @@ impl ToolWindowStore {
         self.sizes.insert(anchor.key(), toolwindows::sanitize_size(size));
     }
 
+    /// Hotfix-3a Task B (D-76): the anchor's window currently shown, primary slot first
+    /// (that is the window the side's gap handle borders on the editor/canvas side).
+    pub fn anchor_window(&self, anchor: Anchor) -> Option<&'static ToolWindowSpec> {
+        let a = anchor.key();
+        self.visible_id(a).or_else(|| self.visible_id(&format!("{a}-split"))).and_then(tool_window)
+    }
+
+    /// Hotfix-3a Task B (D-76): double-click on a side's gap handle = collapse the side /
+    /// restore it at its PREVIOUS size. IDEA's splitter double-click semantics (user-sourced;
+    /// the reference's GapHandle has no double-press lane - ToolWindows.tsx:980-1080 - hence
+    /// the deviation declaration).
+    /// Returns `Some((touched window id, restored size when this was a RESTORE))`.
+    pub fn toggle_anchor_side(&mut self, anchor: Anchor, current: f32) -> Option<(&'static str, Option<f32>)> {
+        let a = anchor.key();
+        if let Some(stash) = self.collapsed.remove(a) {
+            for (slot, id) in &stash {
+                self.visible.insert(slot.clone(), id.clone());
+                self.stripe_buttons.insert(id.clone(), true);
+            }
+            let first = stash.first().map(|(_, id)| id.clone());
+            self.last_active = first.clone();
+            self.stashed = None;
+            let size = self.collapsed_sizes.remove(a);
+            let id = first?;
+            return Some((tool_window(&id)?.id, size));
+        }
+        let primary = a.to_string();
+        let split = format!("{a}-split");
+        let mut stash: Vec<(String, String)> = Vec::new();
+        for slot in [primary.as_str(), split.as_str()] {
+            if let Some(id) = self.visible.remove(slot) {
+                stash.push((slot.to_string(), id));
+            }
+        }
+        if stash.is_empty() {
+            return None;
+        }
+        // Collapse: keep slot+id order and the size the side had; hide clears maximize/focus.
+        self.collapsed.insert(a, stash.clone());
+        self.collapsed_sizes.insert(a, current.round());
+        if self.maximized.as_ref().is_some_and(|(m, _)| *m == a) {
+            self.maximized = None;
+        }
+        if let Some(id) = self.last_active.clone()
+            && tool_window(&id).is_some_and(|t| t.anchor == anchor)
+        {
+            self.last_active = None;
+        }
+        Some((tool_window(&stash[0].1)?.id, None))
+    }
+
     /// `setSplit` (store.ts:248-249).
     pub fn set_split(&mut self, anchor: Anchor, ratio: f32) {
         self.splits.insert(anchor.key(), toolwindows::sanitize_split(ratio));
+    }
+
+    /// Hotfix-3a Task B: true while a side sits collapsed behind a gap-handle double-click.
+    /// The side's gap handle stays mounted in that state (frame_islands) so a second
+    /// double-click can reach the restore - otherwise collapsing would unmount its own
+    /// restore target (audit find: the landed lane left the side un-restorable live).
+    pub fn collapsed_side(&self, anchor: &str) -> bool {
+        self.collapsed.contains_key(anchor)
     }
 
     /// `toggleMaximize` for an anchor: records the anchor's window id (ToolWindows.tsx:979-987).
@@ -1274,6 +1346,9 @@ impl ToolWindowStore {
 
     /// The persisted layout, mirroring {v:2, visible, sizes, splits, placements, stripeButtons}
     /// (store.ts:215-235); placements/maximized are kept here too (harmless extras).
+    /// Hotfix-3a adds `stripes` = the named-mode button width per side: our mapping of the
+    /// reference's separate localStorage key `openidea.stripes.v1` (ToolWindows.tsx:150) onto
+    /// the shell's per-project layout file (the `openidea.layout.v1:<root>` channel).
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
             "v": 2,
@@ -1281,14 +1356,76 @@ impl ToolWindowStore {
             "sizes": self.sizes,
             "splits": self.splits,
             "stripeButtons": self.stripe_buttons,
+            "stripes": self.stripes,
             "maximized": self.maximized.as_ref().map(|(a, id)| serde_json::json!({"anchor": a, "id": id})),
         })
     }
 }
 
 /// The width band for the stripe in named-button mode (g02-45/54): clamp 44..96.
+///
+/// Hotfix-3a: this was a dead constant-only helper. `StripeSizes::set` is the live
+/// path now (it carries the icons-only floor too, which this clamp cannot express).
 pub fn stripe_width(raw: f32) -> f32 {
     raw.clamp(toolwindows::STRIPE_MIN, toolwindows::STRIPE_MAX)
+}
+
+/// Per-side named stripe button width (g02-45/54). The reference keeps this in
+/// localStorage `openidea.stripes.v1` as `{left:{width,names},right:{width,names}}`
+/// (ToolWindows.tsx:147-183); our mapping is ONE key in the shell's per-project layout
+/// file (`layout.<flattened-root>.json`, same channel as `openidea.layout.v1:<root>`,
+/// app.rs `tw_layout_path`): `stripes: {left: <px>, right: <px>}`. The `names` override
+/// the reference stores per side is NOT mirrored - the reference itself resets it to
+/// undefined whenever the setting changes (ToolWindows.tsx:186-191 `resetStripeNames`,
+/// :1110-1114) or a menu toggle runs (:134), so the setting is the surviving truth, and
+/// our drag lane has no read-back channel (write-only layout JSON, Hotfix-2 b2 NOTE).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+pub struct StripeSizes {
+    pub left: f32,
+    pub right: f32,
+}
+
+impl Default for StripeSizes {
+    fn default() -> Self {
+        Self { left: toolwindows::STRIPE_DEFAULT, right: toolwindows::STRIPE_DEFAULT }
+    }
+}
+
+impl StripeSizes {
+    /// `readStripes` clamp (ToolWindows.tsx:165): `min(MAX, min(MIN, v))` = 44..96.
+    pub fn sanitize(v: f32) -> f32 {
+        if !v.is_finite() {
+            return toolwindows::STRIPE_DEFAULT;
+        }
+        v.clamp(toolwindows::STRIPE_MIN, toolwindows::STRIPE_MAX).round()
+    }
+
+    /// The side's named button width.
+    pub fn width(&self, side: &str) -> f32 {
+        if side == "right" { self.right } else { self.left }
+    }
+
+    /// Records a drag/keyboard width for one side and returns the stored (clamped) value.
+    pub fn set(&mut self, side: &str, raw: f32) -> f32 {
+        let v = Self::sanitize(raw);
+        if side == "right" { self.right = v } else { self.left = v }
+        v
+    }
+
+    /// `StripeHandle.resolve` (ToolWindows.tsx:214-217): the pointer track runs from the
+    /// icons-only floor up to STRIPE_MAX; BELOW STRIPE_MIN the stripe is icons-only (the mode
+    /// follows the dragged px, not the previous state - :216 `names: false`) and the stored
+    /// named width is KEPT; AT/ABOVE STRIPE_MIN the names show and the width becomes the drag.
+    /// Returns `(names_now, tracked_px, stored_named_width)`.
+    pub fn resolve(named: f32, raw: f32, icons: f32) -> (bool, f32, f32) {
+        let lo = icons.min(toolwindows::STRIPE_MIN);
+        let px = raw.clamp(lo, toolwindows::STRIPE_MAX).round();
+        if px < toolwindows::STRIPE_MIN {
+            (false, px, Self::sanitize(named))
+        } else {
+            (true, px, Self::sanitize(px))
+        }
+    }
 }
 
 /// `src/editor/core/model/navHistory.ts`: the navigation stack — MAX_ENTRIES 100, the cursor
@@ -1385,6 +1522,10 @@ pub mod toolwindows {
     pub const STRIPE_DEFAULT: f32 = 56.0;
     pub const STRIPE_MAX: f32 = 96.0;
     pub const STRIPE_OUTER_PADDING: f32 = 4.0;
+    /// Hotfix-3a named mode: `.stripeNamed` min-height 44 (ToolWindows.module.css:257) and the
+    /// 4px button gap of `.stripeWithNames` (:186, replacing the icons-only `--stripe-gap`).
+    pub const STRIPE_NAMED_MIN_H: f32 = 44.0;
+    pub const STRIPE_NAMED_GAP: f32 = 4.0;
     pub const ISLAND_GAP: f32 = 6.0;
     pub const ISLAND_RADIUS: f32 = 10.0;
 
