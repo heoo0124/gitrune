@@ -231,3 +231,24 @@
 - 根因：build_tree 合成的 `group:<title>` 容器节点被 select_page 的"节点键存在"守卫放行 → `page_id` 落入分组键 → page_by_id 查不到页 expect 崩。参照语义：IntelliJ 树分组标题是容器，点击应无效果。
 - 修复（仅 settings.rs）：① select_page 改校验真实 page.id，分组/未知键一律 inert；② 生产路径 page_by_id_opt/resolved_page 兜底（appearance→首个页），expect 退居 #[cfg(test)]；③ +3 回归单测（分组键不可选 / 全部分组遍历 inert / 强注非法 page_id 后 current_scope+stage_current 不崩）。
 - 架构师独立复验（12:2x）：447/447 重跑；重编 12:17 exe 后自建三跑（appearance 组/Editor 组/general 页）全 rc=0 零 panic，同脚本修前 rc=101；分组点击后 crumb 停 `Appearance & Behavior › Appearance`（inert 正确）；general 页字段正常（Confirmation/Reopen 在档）。%TEMP%\v5crash\lead\。
+
+## Hotfix 2026-12-28-2 · 分隔条命中区长度轴 1px（用户截图三连实锤）
+
+- 现象：用户实操报告工具窗分隔条**拖不动**（两张红框截图：左侧 Project/Git 岛之间、底部 Git 面板上缘，红框圈住整条分隔带）；16:48 一条补充"只有鼠标刚好压在条的顶端一小格时才变 resize 光标"，与 14:16 前一条（悬浮仅端点命中）连成三连实锤。headless 取证复现：`gap-left` rect 实测 **[280,40,6,1]**（6px 宽 × **1px 长**），中段坐标 [283,450] dx=120 拖动 = **no-op**（toolwindow-project 恒 240）。
+- 根因：`gap_handle`（app.rs ~7903）把**长度轴**也钉成了常量——vertical 分支 `.h(1.0)`、bottom 分支 `.w(1.0)`，只有厚度轴用 ISLAND_GAP=6 → 每条 splitter 都是 6×1 / 1×6 的细条，命中区只剩一个端点角。W2 漏检原因：当时取证走 **key 拖动**（`"type":"drag","key":"gap-left"`），rune 把 key 拖动的落点放在元素**中心**——细条的中心恰是顶端那一格（y≈40.5），永远命中；中段坐标拖（真实用户手势）从未测过。本次修前臂实证：key-drag 在坏版本照样 240→300 PASS，而 [283,42] 坐标拖（离顶端 1px 条 1px）已经 no-op。
+- 修复（仅 app.rs `gap_handle`，+7/−3）：厚度轴 = `ISLAND_GAP` 且 `.shrink()`，长度轴 = **满铺父轴**——`vertical ? col().w(gap).h_full() : col().w_full().h(gap)`（`h_full`/`w_full` 在本 rune rev（fe9b5cf）存在 = `Dimension::percent(1.0)`，与 `side-left`/`side-right` 同法），删掉两行钉死的 `.w(...)`. `.h(...)`。+3 单测（tests mod，w14_gap_*）：① `w14_gap_left_handle_spans_the_full_side_length`、② `w14_gap_bottom_handle_spans_the_full_centre_width` 走**真布局探针**（`rune::Runtime::new` 离屏 1440×900 + `presented(key)` 取实测 rect，断言长度轴 ≥700 / ≥1000 且厚度轴 ==6——与 `--tree` dump 同源证据，非 model 复述；修前臂这两测**实测 FAILED**，修后 ok，回归牙齿真实）；③ `w14_gap_drag_clamps_and_sanitizes_unchanged`（拖拽钳位/sanitize 语义不变，f32::NAN 走 `.max(min)` 地板——声明等价）。cargo check --all-targets 0e/0w；cargo test --lib **450/450**（447 基线 + 3）。
+- 取证（%TEMP%\v5crash\gap3\，python 驱动 gap3.py；每 run fresh GITRUNE_RECENTS_DIR；Popen 只 taskkill 自有 PID；repo=%TEMP%\v5demo\shop；1440×900；修前臂用回退代码单独编的 gitrune-before.exe 落 before\，修后臂 = 19:14:20 exe 落根目录；results.json + 每 run .script/.tree/.png/.out/.err）：
+
+  | 项 | 修前（实测） | 修后（实测） |
+  | --- | --- | --- |
+  | a. gap-left rect | [280,40,6,**1**] | [280,40,6,**820**] ≥700 ✔ |
+  | a2. gap-bottom rect（stripe-git 后） | [286,574,**1**,6] | [286,574,**1114**,6] ≥1000 ✔ |
+  | b. 中段 [283,450] dx=120 | toolwindow-project **240→240 no-op**，layout.*.json 不存在 | **240→360**，layout.*.json sizes.left=**360.0** |
+  | b2. 跨进程复跑（同 recents dir） | 无文件 | rc=0 不崩，文件仍 left=360（注：本 rev 布局为 write-only 通道，无启动读回（restore 属 W14 已登记缺口），故"复跑 dump 显示 360"不可达——以**持久化字节存活**为证，如实申报） |
+  | c. 底条中段 [700,577] dy=−80（git 面板先开） | git h **280→280 no-op** | **280→360**（+80 ✔），sizes.bottom=360.0 |
+  | d1. key 拖动（regression） | 240→300 PASS | 240→300 PASS |
+  | d2. 顶端附近 [283,42] 坐标拖 | **240 no-op**（1px 条外 1px 即失效） | 240→290 PASS |
+  | 断言 | 22 项 12 FAIL | **22 项全 PASS（run3）** |
+
+- 纪律：**handle/hit-area 断言必须验"长度轴 ≥700/1000"**（厚度轴 ==6 不够，1px 事故正是只看了厚度轴），**中段坐标拖才算数**——key 拖动落点是元素中心，细条的中心永远命中，等于没测；新增 splitter/滚动条/拖拽带类取证一律"rect 长度轴下限 + 非端点坐标 dx/dy"双断言。
+- 架构师独立复验（19:3x）：最终树 `cargo test --lib -j 2` **450 passed / 0 failed** 原样（3 条 w14_gap_* 新测含真 Runtime 布局探针，且对旧坏码验过牙齿）；自建中段坐标取证（x/y 字段正解，%TEMP%\v5lead28\）：gap-left=[280,40,6,820]（修前 6×1）、(283,450) dx120 → 面板 240→360（修前同坐标 no-op）、(700,577) dy-80 → Git 面板 280→360 且把手随动 [286,494,1114,6]。worker 诚实申报 b2（布局无读回通道 = W14 gap，持久化以文件字节+新进程为准）核批。

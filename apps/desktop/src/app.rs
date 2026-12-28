@@ -7909,14 +7909,18 @@ fn gap_handle(s: &App, anchor: &'static str) -> El {
         "right" => model::toolwindows::MIN_RIGHT,
         _ => model::toolwindows::MIN_BOTTOM,
     };
-    let base = col();
+    // Hotfix-2 (g02-42): the handle spans the FULL side between islands. The THICKNESS axis is
+    // pinned to ISLAND_GAP (6px hit area) and shrinks; the LENGTH axis fills the parent —
+    // h_full / w_full = `Dimension::percent(1.0)` (rune flat_core `El::h_full`), the same cross
+    // fill `side-left` / `side-right` use inside this row. The old fixed `1.0` on the length axis
+    // made every handle a 6×1 / 1×6 sliver: grabbable only at one corner (user bug).
+    let gap = model::toolwindows::ISLAND_GAP;
+    let base = if vertical { col().w(gap).h_full() } else { col().w_full().h(gap) };
     base.key(format!("gap-{anchor}"))
         .role("separator")
         .label(label.clone())
         .help(label.clone())
         .orientation(if vertical { rune::Orientation::Vertical } else { rune::Orientation::Horizontal })
-        .w(if vertical { model::toolwindows::ISLAND_GAP } else { 1.0 })
-        .h(if vertical { 1.0 } else { model::toolwindows::ISLAND_GAP })
         .shrink()
         .cursor(if vertical { rune::Cursor::ResizeColumn } else { rune::Cursor::ResizeRow })
         .tab_index(0)
@@ -12722,6 +12726,72 @@ mod tests {
     /// Gives the app a fake project root (layout persistence keys need one, no repo needed).
     fn open_fake_root(app: &mut App) {
         app.root_path = "C:/fake/project".into();
+    }
+
+    // --- Hotfix-2 (g02-42): gap-handle hit-area LENGTH axis -------------------------------
+    // The lane is the real rune layout engine driven headless (`Runtime::new` + `frame` +
+    // `presented(key)` → drawn rect `[x, y, w, h]` in points), i.e. the same post-layout rect
+    // evidence the `--tree` dumps report, so the assertion measures the built element's ACTUAL
+    // laid-out hit area instead of restating the `.w()`/`.h()` inputs. The host box mirrors the
+    // production parent: `islands-grid` is a `row()` of window height (frame_islands) and
+    // `islands-centre` is a `col()` of window width, both min-cross 0 — here 1440×900, the
+    // g02-1 evidence window.
+
+    fn gap_probe(anchor: &'static str, vertical: bool) -> (f32, f32) {
+        fn view_left(s: &App, _cx: &mut rune::Cx<App>) -> El {
+            row().key("gap-host").w(1440.0).h(900.0).child(gap_handle(s, "left"))
+        }
+        fn view_bottom(s: &App, _cx: &mut rune::Cx<App>) -> El {
+            col().key("gap-host").w(1440.0).h(900.0).child(gap_handle(s, "bottom"))
+        }
+        let (_t, app) = app_with("gapv", &[]);
+        let mut rt = rune::Runtime::new(
+            app,
+            if vertical { view_left } else { view_bottom },
+            (1440.0, 900.0),
+            rune::Env::new(true, 1.0),
+        );
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let (rect, _o) = rt.presented(&format!("gap-{anchor}")).expect("handle mounted after layout");
+        (rect[2], rect[3])
+    }
+
+    #[test]
+    fn w14_gap_left_handle_spans_the_full_side_length() {
+        // BEFORE the hotfix this rect was [280, 40, 6, 1]: a 6×1px sliver, so a mid-side drag
+        // (the user's gesture) missed the handle entirely and resizing was a no-op.
+        let (w, h) = gap_probe("left", true);
+        assert_eq!(w, model::toolwindows::ISLAND_GAP, "thickness axis stays the 6px hit area");
+        assert!(h >= 700.0, "gap-left length axis must fill the side, got h={h}");
+        assert!(h >= 899.0, "gap-left h should be the full host height, got {h}");
+    }
+
+    #[test]
+    fn w14_gap_bottom_handle_spans_the_full_centre_width() {
+        // BEFORE: 1×6px. The bottom splitter has to stretch across the centre column.
+        let (w, h) = gap_probe("bottom", false);
+        assert_eq!(h, model::toolwindows::ISLAND_GAP, "thickness axis stays the 6px hit area");
+        assert!(w >= 1000.0, "gap-bottom length axis must fill the centre, got w={w}");
+        assert!(w >= 1439.0, "gap-bottom w should be the full host width, got {w}");
+    }
+
+    #[test]
+    fn w14_gap_drag_clamps_and_sanitizes_unchanged() {
+        // Model-level guard for the hotfix (behaviour unchanged by design): the drag still
+        // clamps to the anchor minimum and runs the size through `sanitize_size`.
+        let (_t, mut app) = app_with("gapc", &[]);
+        open_fake_root(&mut app);
+        app.tw_left = 240.0;
+        // Shrinking below MIN_LEFT clamps up (the on_drag arithmetic: (start + grow).max(min)).
+        let next = (app.tw_left - 500.0).max(model::toolwindows::MIN_LEFT);
+        app.tw_left = model::toolwindows::sanitize_size(next);
+        assert_eq!(app.tw_left, model::toolwindows::MIN_LEFT);
+        // A NaN delta is floored by `.max(min)` (f32::max returns the non-NaN operand).
+        let next = f32::NAN.max(model::toolwindows::MIN_LEFT);
+        app.tw_left = model::toolwindows::sanitize_size(next);
+        assert!(app.tw_left.is_finite() && app.tw_left >= model::toolwindows::MIN_LEFT, "{:?}", app.tw_left);
+        assert_eq!(model::toolwindows::sanitize_size(360.0), 360.0, "plain sizes pass through");
     }
 
     #[test]
