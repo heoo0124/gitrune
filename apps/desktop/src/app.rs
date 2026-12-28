@@ -4007,9 +4007,41 @@ pub fn last_edit_location(s: &mut App, tx: &mut dyn UiOps) {
     }
 }
 
+/// Hotfix-5 (D-82): the ⋮ "Resize" submenu rows, shared by the builder and the unit tests so the
+/// menu order/keys have ONE source. `dir` is the `resize_toolwindow` argument = exactly the
+/// `toolwindow.resize{Left,Right,Up,Down}` chord direction, so one row IS one chord (same lane,
+/// same semantics); `name` labels the row and its key, the last field is the chord id used only
+/// for the row's shortcut hint.
+pub const RESIZE_ROWS: &[(&str, &str, &str, &str)] = &[
+    ("left", "left", "Resize Left", "toolwindow.resizeLeft"),
+    ("right", "right", "Resize Right", "toolwindow.resizeRight"),
+    ("top", "up", "Resize Up", "toolwindow.resizeUp"),
+    ("bottom", "down", "Resize Down", "toolwindow.resizeDown"),
+];
+
+/// The row keys of the ⋮ Resize submenu (unit-test view of `RESIZE_ROWS`; the rendered rows are
+/// `tw-{id}-opt-resize-{name}` in this exact order).
+pub fn tw_resize_row_keys(id: &str) -> Vec<String> {
+    RESIZE_ROWS.iter().map(|(_, name, _, _)| format!("tw-{id}-opt-resize-{name}")).collect()
+}
+
 /// `toolwindow.resizeLeft/Right/Up/Down` (actions.ts:241-244 + store.ts resize): stretch the
 /// anchor by a fixed step, clamped to the store's size bounds. Left widens the left side,
 /// Right widens the right side, Up/Down grow/shrink the bottom (IDEA's vertical stretch).
+///
+/// Hotfix-5 fixed the W12 lane's persistence hole: it wrote ONLY `s.tw.sizes`, but the frame
+/// lays out from the LIVE `tw_left/tw_right/tw_bottom` and `save_tw_layout` re-copies those
+/// over the store on every save (:3557) — so the chord moved nothing visible and the next change
+/// erased its store write (same shape as hotfix-4's `layout.restoreDefault` hole). The live
+/// field is now written through `sanitize_size` (store.ts:237-246, 80..4000 rounded) raised to
+/// the anchor's splitter minimum (MIN_LEFT/RIGHT/BOTTOM, ToolWindows.tsx:839-845 — the floors
+/// the gap drag and the hf4 read-back apply, so a resized size never drifts across restart),
+/// and the store keeps the same value so reads agree. Step (40) and the SIZE_MIN/MAX clamp are
+/// the EXISTING lane's and stay byte-identical: the reference grows the FOCUSED window's inner
+/// edge by RESIZE_STEP=24 (store.ts:511-540), but the shell has no tool-window focus model yet
+/// (W14), so D-82 declares: the ⋮ rows are direction-keyed side stretches = the chords verbatim,
+/// "one row = one chord". The rows (and the W12 tests) call THIS function, so menu and chord
+/// can never diverge.
 pub fn resize_toolwindow(s: &mut App, dir: &'static str) {
     let (anchor, delta) = match dir {
         "left" => ("left", 40.0),
@@ -4017,12 +4049,22 @@ pub fn resize_toolwindow(s: &mut App, dir: &'static str) {
         "top" => ("bottom", 40.0),
         _ => ("bottom", -40.0),
     };
-    let cur = s.tw.sizes.get(anchor).copied().unwrap_or_else(|| match anchor {
-        "left" => model::toolwindows::DEFAULT_LEFT,
-        "right" => model::toolwindows::DEFAULT_RIGHT,
-        _ => model::toolwindows::DEFAULT_BOTTOM,
-    });
+    let cur = match anchor {
+        "left" => s.tw_left,
+        "right" => s.tw_right,
+        _ => s.tw_bottom,
+    };
     let next = (cur + delta).clamp(model::toolwindows::SIZE_MIN, model::toolwindows::SIZE_MAX);
+    let next = model::toolwindows::sanitize_size(next).max(match anchor {
+        "left" => model::toolwindows::MIN_LEFT,
+        "right" => model::toolwindows::MIN_RIGHT,
+        _ => model::toolwindows::MIN_BOTTOM,
+    });
+    match anchor {
+        "left" => s.tw_left = next,
+        "right" => s.tw_right = next,
+        _ => s.tw_bottom = next,
+    }
     s.tw.sizes.insert(anchor, next);
     save_tw_layout(s);
     show_status_info(s, &format!("Stretched to {} px", next as i32));
@@ -9083,8 +9125,25 @@ pub fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El 
             save_tw_layout(a);
         }),
     ));
+    // Hotfix-5 (D-82): "Resize ▸" submenu between Move To and Maximize (the user's IDEA screenshot
+    // 1 order 移动到/调整大小/最大化/隐藏; the reference has no such submenu — declared beyond-
+    // reference). Four rows, each one call into the SAME lane as its W12 chord (resize_toolwindow
+    // with the chord's direction), always enabled like the chords are.
+    let mut resize_items: Vec<MenuEntry> = Vec::new();
+    for &(dir, name, label, action) in RESIZE_ROWS {
+        // `dir` is the SAME 'static direction constant the chord route yields; the capture makes
+        // one row = one chord by construction (no second lane to drift).
+        let id_owned = id.to_string();
+        resize_items.push(MenuEntry::item(
+            MenuItem::new(label)
+                .key(format!("tw-{id_owned}-opt-resize-{name}"))
+                .shortcut(model::shortcut_label(action).unwrap_or(""))
+                .on_select(move |a: &mut App| resize_toolwindow(a, dir)),
+        ));
+    }
     let options_menu = push_entries(options_menu, own_entries)
         .item(MenuItem::new("Move To").key(format!("tw-{id}-opt-move")).submenu_entries(move_items))
+        .item(MenuItem::new("Resize").key(format!("tw-{id}-opt-resize")).submenu_entries(resize_items))
         .item(
             MenuItem::new(if maximized { "Restore Size" } else { "Maximize" })
                 .key(format!("tw-{id}-opt-maximize"))
@@ -15826,8 +15885,12 @@ mod tests_w12 {
         let mut cap = Cap { copied: vec![], revealed: vec![] };
         dispatch(&mut app, "toolwindow.resizeLeft", &mut cap);
         assert_eq!(app.tw.sizes.get("left").copied().unwrap(), before + 40.0);
+        // Hotfix-5: the chord now ALSO moves the live side the frame lays out from (the W12 lane
+        // wrote only the store, which save_tw_layout clobbered from the live field).
+        assert_eq!(app.tw_left, before + 40.0, "live left width moved by the chord");
         dispatch(&mut app, "toolwindow.resizeRight", &mut cap);
         assert!(app.tw.sizes.contains_key("right"));
+        assert_eq!(app.tw_right, model::toolwindows::DEFAULT_RIGHT + 40.0, "live right width moved");
     }
 
     #[test]
@@ -16190,4 +16253,115 @@ mod tests_w12 {
         assert!(rt2.presented("branch-row-local-feat-ui").is_some(), "feat/ui survives under Local");
     }
 
+    // ---------------------------------------------------------------------
+    // Hotfix-5 (D-82): the ⋮ "Resize ▸" submenu — menu model, row lane, clamp.
+    // ---------------------------------------------------------------------
+
+    /// Real Runtime layout probe on the OPEN ⋮ options menu (the popup_probe lane, Hotfix-3b):
+    /// the menu surface rows come out with real rects, so the IDEA row ORDER is assertable at
+    /// unit level (E1 evidence repeats it through the a11y tree of the live window).
+    fn options_probe(build: impl FnOnce(&mut App)) -> rune::Runtime<App> {
+        fn view_options(s: &App, cx: &mut rune::Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer: Vec<El> = Vec::new();
+                let base = col().key("opts-host").w(1440.0).h(900.0).child(tw_corner_actions(s, &k, &mut layer, "git"));
+                root(base, layer)
+            })
+        }
+        let tmpd = tempfile::tempdir().unwrap();
+        let recents = tmpd.path().join("recents-h5probe");
+        std::fs::create_dir_all(&recents).unwrap();
+        let mut app = App::new(recents);
+        std::mem::forget(tmpd);
+        app.root_path = "C:/fake/shop".into();
+        app.tw.show("git");
+        // The kit reads the open phase off the stored MenuState (same field the trigger toggles).
+        app.tw_options_menu.push(("git".to_string(), MenuState::default()));
+        app.tw_options_menu.last_mut().unwrap().1.open();
+        build(&mut app);
+        let mut rt = rune::Runtime::new(app, view_options, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    #[test]
+    fn hf5_corner_menu_orders_resize_between_move_and_maximize() {
+        // Menu model (1): the ⋮ entries are Move To / Resize / Maximize / Hide in this order
+        // (IDEA screenshot 1: 移动到 / 调整大小 / 最大化 / 隐藏), all rows with real rects.
+        let rt = options_probe(|_| {});
+        let y = |k: &str| rt.presented(k).map(|(r, _)| r[1]).unwrap_or(f32::NAN);
+        let order = ["tw-git-opt-move", "tw-git-opt-resize", "tw-git-opt-maximize", "tw-git-opt-hide"];
+        for k in order {
+            let (r, _) = rt.presented(k).expect(k);
+            assert!(r[2] > 100.0 && r[3] >= 24.0, "{k} real rect: {r:?}");
+        }
+        assert!(y("tw-git-opt-move") < y("tw-git-opt-resize"), "Resize sits after Move To");
+        assert!(y("tw-git-opt-resize") < y("tw-git-opt-maximize"), "Resize sits before Maximize");
+        assert!(y("tw-git-opt-maximize") < y("tw-git-opt-hide"), "Hide stays last");
+        // The submenu row spec (the builder renders exactly these, verified live in E1): four
+        // rows, verbatim labels, keys tw-git-opt-resize-{left,right,up,down}, chords as hints.
+        let keys = tw_resize_row_keys("git");
+        assert_eq!(
+            keys,
+            vec!["tw-git-opt-resize-left", "tw-git-opt-resize-right", "tw-git-opt-resize-up", "tw-git-opt-resize-down"]
+        );
+        let labels: Vec<&str> = RESIZE_ROWS.iter().map(|(_, _, l, _)| *l).collect();
+        assert_eq!(labels, vec!["Resize Left", "Resize Right", "Resize Up", "Resize Down"]);
+        // One row = one chord: each dir is exactly the action id's direction (route lands on
+        // ToolWindowResize with the same &'static str the row handler captures).
+        for (dir, _, _, action) in RESIZE_ROWS {
+            match actions::route(action) {
+                actions::Outcome::ToolWindowResize(d) => assert_eq!(d, *dir, "{action} chord lane"),
+                other => panic!("{action} routes to {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn hf5_resize_rows_move_live_size_persist_and_match_the_chords() {
+        // Menu model (2) + evidence item 2/4 at unit level: a row call grows/shrinks the LIVE
+        // side by the lane step (40), the store follows, the layout JSON on disk holds the new
+        // size (the lane saves), and the chord produces the SAME delta.
+        let (_t, mut app, _repo) = w12_repo("resize-rows");
+        let start = app.tw_right;
+        // Row lane: exactly what MenuItem::on_select captures for "Resize Right".
+        resize_toolwindow(&mut app, "right");
+        assert_eq!(app.tw_right, start + 40.0, "live right side moved (before-fix: only the store)");
+        assert_eq!(app.tw.sizes.get("right").copied(), Some(start + 40.0), "store agrees");
+        // The persisted blob carries it (save_tw_layout re-copies the live fields).
+        let key: String = app.root_path.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+        let path = app.engine.config_dir().join(format!("layout.{key}.json"));
+        let raw = std::fs::read_to_string(&path).expect("layout json written by the row lane");
+        let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["sizes"]["right"].as_f64(), Some((start + 40.0) as f64), "persisted: {raw}");
+        // Chord equivalence (E4): the same action through the dispatch funnel adds another step.
+        let mut cap = Cap { copied: vec![], revealed: vec![] };
+        dispatch(&mut app, "toolwindow.resizeRight", &mut cap);
+        assert_eq!(app.tw_right, start + 80.0, "chord step == row step");
+    }
+
+    #[test]
+    fn hf5_resize_repeated_rows_clamp_at_min_and_max() {
+        // Menu model (3): boundary — hammering a row never escapes the lane's floors: the store
+        // band 80..4000 AND the anchor's splitter minimum (ToolWindows.tsx:839-845, the same
+        // floor the gap drag uses), so the persisted size always survives the hf4 read-back
+        // unchanged (evidence E3/E6: bottom lands at 90 and restores as 90, no drift).
+        let (_t, mut app, _repo) = w12_repo("resize-clamp");
+        for _ in 0..10 {
+            resize_toolwindow(&mut app, "bottom"); // Resize Down shrinks the bottom side
+        }
+        assert_eq!(app.tw_bottom, model::toolwindows::MIN_BOTTOM, "clamped at the bottom floor 90");
+        assert_eq!(app.tw.sizes.get("bottom").copied(), Some(model::toolwindows::MIN_BOTTOM));
+        for _ in 0..200 {
+            resize_toolwindow(&mut app, "top"); // Resize Up grows it back
+        }
+        assert_eq!(app.tw_bottom, model::toolwindows::SIZE_MAX, "clamped at 4000, no overflow");
+        assert!(app.tw_bottom.is_finite());
+        let key: String = app.root_path.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+        let raw = std::fs::read_to_string(app.engine.config_dir().join(format!("layout.{key}.json"))).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["sizes"]["bottom"].as_f64(), Some(model::toolwindows::SIZE_MAX as f64));
+    }
 }
