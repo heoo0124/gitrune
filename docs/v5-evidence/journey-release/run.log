@@ -1,0 +1,76 @@
+seed: README=8c9b4e659a36381b new.txt=e63cddbcca6d1924 ncommits=8
+== j1 rc=0 wall=0.6s
+PASS J1 rc=0  | 0
+PASS J1 welcome frame at t=1.0: recent-0 row w/ project name + branch chip (txt lane)  | ('repo', 'main')
+PASS J1 workbench after tap recent-0: project tree rows (README.md among labels)  | ['.gitrune', 'CHANGELOG.md', 'README.md', 'loose', 'repo', 'src']
+PASS J1 status-bar clock HH:MM  | 21:04
+PASS J1 branch-widget (toolbar) shows main  | main
+PASS J1 stripe buttons mounted  | ['stripe-button-project', 'stripe-button-commit', 'stripe-button-git', 'stripe-button-notifications']
+== probe rc=0 wall=0.3s
+== j2 rc=0 wall=3.9s
+PASS J2 rc=0  | 0
+PASS J2 log rows >=8 adopted with NO input after ~t=10 (hf9 wake lane, release)  | rows=8 last_event=9.9s dump@12 final@44
+PASS J2 graph lanes mounted (merge visible)  | 8
+PASS J2 top-3 subjects verbatim (seed order)  | ['chore: add CHANGELOG', "Merge branch 'feature'", 'fix: rounding drift']
+PASS J2 date buckets: relative + Today/Yesterday/absolute all render (4-day seed)  | ['4 min ago', '10 min ago', '14 min ago', '22 min ago', 'Today 11:44', 'Today 03:34', 'Yesterday 11:04', '25.12.2026']
+PASS J2 ref labels branch main + branch feature + tag v1.0 render  | ['HEAD HEAD', 'branch feature', 'branch main', 'tag v1.0']
+PASS J2 no loading placeholder at final  | ['log-split', 'log-branches-pane', 'log-branches-row']
+== j3 rc=0 wall=2.5s
+PASS J3 rc=0  | 0
+PASS J3 log-0 details: changed file = CHANGELOG.md  | CHANGELOG.md
+PASS J3 diff viewer mounted as editor tab (toolbar+body+labels band)  | 39
+PASS J3 counter reads '1 difference'  | 1 difference
+PASS J3 dual line-number gutter elements present  | 5
+PASS J3 diff tab title shows both sides ((does not exist) <-> hash)  | ['CHANGELOG.md ((does not exist) ? 1fd4a964)']
+== j4 rc=0 wall=1.5s
+PASS J4 rc=0  | 0
+PASS J4 editor tab for README.md mounted after tree double-click  | ['README.md ?']
+PASS J4 caret widget present in status bar  | 12:3
+PASS J4 focus in the editor before typing  | ['input']
+PASS J4 dirty marker while unsaved (dot key in dump 0 OR bullet in tab label)  | ("['editor-tab-dot-tab2', 'editor-tab-dotmark-tab2']", "['README.md ?']", True)
+PASS J4 disk bytes CHANGED after type + Ctrl+S  | 8c9b4e659a36381b -> 35176f45400008c8 (+2 B)
+PASS J4 exactly the ZZ insertion landed (byte-level)  | b'rney\n\nediting from the release build.\nZZ'
+PASS J4 dirty marker GONE after save (no dot keys, no bullet)  | ([], ['editor-tab-close-tab2'], "['README.md']")
+PASS J4 saved content readable from disk for review stage  | 1
+== j5c rc=0 wall=1.4s
+== j5a rc=0 wall=2.9s
+PASS J5a rc=0  | 0
+PASS J5a Ctrl+K mounted commit panel, message field focused  | ['input']
+PASS J5a typed message lands in the field  | None
+PASS J5a README row auto-included (row label 'README.md checked')  | ['Changes checked', 'README.md checked', 'Unversioned Files unchecked']
+PASS J5a git CLI HEAD subject == typed message  | journey: release re-run
+PASS J5a commit contains exactly README.md  | README.md
+PASS J5a README gone from porcelain; untracked loose/ remains  | ?? loose/
+PASS J5a commit success notice adopted in-process (no input after t=15.6): '1 file committed: journey: release re-run'  | ('hit-dump-idx', [0], "[['1 file committed: journey: release re-run']]")
+PASS J5a README row GONE from commit panel post-commit (Unversioned Files remains)  | ['Unversioned Files unchecked']
+PASS J5a notice persisted to rec notifications.json (commit title in store)  | {"v": 1, "items": [{"id": 1, "key": null, "level": "info", "title": "1 file committed: journey: release re-run", "body":
+== j5b rc=0 wall=2.0s
+PASS J5b rc=0  | 0
+PASS J5b Expand All reveals the untracked leaf row (new.txt)  | ['new.txt checked']
+PASS J5b group-checkbox cascade -> leaf checked  | ['new.txt checked']
+PASS J5b message field replaced with commit2 subject  | journey: add loose file
+PASS J5b git CLI HEAD == 'journey: add loose file'  | journey: add loose file
+PASS J5b git show --name-only == loose/new.txt  | loose/new.txt
+PASS J5b porcelain CLEAN after both commits  | 
+PASS J5b committed file on disk byte-identical to pre-journey  | e63cddbcca6d1924
+== probe rc=0 wall=0.4s
+== j6 rc=0 wall=2.0s
+PASS J6 rc=0  | 0
+PASS J6 two journey commits on top of the log  | ['journey: add loose file', 'journey: release re-run', 'chore: add CHANGELOG', "Merge branch 'feature'"]
+PASS J6 top row bucket 'Moments ago' (or N min ago)  | ['Moments ago', 'Moments ago', '4 min ago']
+PASS J6 HEAD row carries a refs badge after commits  | ['log-ref-0-0', 'log-ref-0-0-glyph']
+PASS J6 >=10 rows total  | 10
+PASS J6 both journey subjects visible in rows (cross-process review)  | journey: release re-run
+== probe rc=0 wall=0.3s
+== j7 rc=0 wall=1.8s
+PASS J7 rc=0  | 0
+PASS J7 stash tab empty state 'No stashes'  | No stashes
+PASS J7 options menu order Move To < Resize < Maximize < Hide (hf5)  | [620.0, 648.0, 676.0, 709.0]
+PASS J7 fetch job result adopted in-process (balloon/badge; no input after t=12.4)  | ("['Fetch successful', 'Fetching?']", '2')
+PASS J7 console tab mounted after commits ran (empty-state OR command lines)  | (1, False)
+== j8 rc=0 wall=0.2s
+PASS J8 rc=0 + welcome frame renders (logo/app-name/recents list)  | 55
+PASS J8 version chip renders (product NOTE: '0.1.0' = CARGO_PKG_VERSION; release script did not inject GITRUNE_VERSION at build)  | 0.1.0
+PASS GX no panics across all stage runs  | []
+PASS GX user pid 21796 never in kill/wait list  | [24212, 21548, 2908, 22828, 10744, 24340, 24008, 5728, 17768, 23440, 4688, 11632, 8724]
+SUMMARY final: 61/61  PIDS=[24212, 21548, 2908, 22828, 10744, 24340, 24008, 5728, 17768, 23440, 4688, 11632, 8724]

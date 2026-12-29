@@ -1,0 +1,345 @@
+{
+ "mode": "final",
+ "exe": "E:\\rust-target\\release\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-29 19:02:44",
+ "pids": [
+  24212,
+  21548,
+  2908,
+  22828,
+  10744,
+  24340,
+  24008,
+  5728,
+  17768,
+  23440,
+  4688,
+  11632,
+  8724
+ ],
+ "user_pids_untouched": [
+  21796
+ ],
+ "repo": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5jr\\repo",
+ "rec": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5jr\\rec-journey",
+ "bytes_table": {
+  "README_before_edit": "8c9b4e659a36381b",
+  "README_after_edit": "35176f45400008c8",
+  "README_len_delta": 2,
+  "new_txt": "e63cddbcca6d1924"
+ },
+ "git_final": {
+  "log3": "948a71c journey: add loose file\n9579926 journey: release re-run\n1fd4a96 chore: add CHANGELOG\n",
+  "porcelain": "",
+  "show_head": "journey: add loose file\n\nloose/new.txt"
+ },
+ "checks": [
+  {
+   "check": "J1 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J1 welcome frame at t=1.0: recent-0 row w/ project name + branch chip (txt lane)",
+   "pass": true,
+   "detail": "('repo', 'main')"
+  },
+  {
+   "check": "J1 workbench after tap recent-0: project tree rows (README.md among labels)",
+   "pass": true,
+   "detail": "['.gitrune', 'CHANGELOG.md', 'README.md', 'loose', 'repo', 'src']"
+  },
+  {
+   "check": "J1 status-bar clock HH:MM",
+   "pass": true,
+   "detail": "21:04"
+  },
+  {
+   "check": "J1 branch-widget (toolbar) shows main",
+   "pass": true,
+   "detail": "main"
+  },
+  {
+   "check": "J1 stripe buttons mounted",
+   "pass": true,
+   "detail": "['stripe-button-project', 'stripe-button-commit', 'stripe-button-git', 'stripe-button-notifications']"
+  },
+  {
+   "check": "J2 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J2 log rows >=8 adopted with NO input after ~t=10 (hf9 wake lane, release)",
+   "pass": true,
+   "detail": "rows=8 last_event=9.9s dump@12 final@44"
+  },
+  {
+   "check": "J2 graph lanes mounted (merge visible)",
+   "pass": true,
+   "detail": "8"
+  },
+  {
+   "check": "J2 top-3 subjects verbatim (seed order)",
+   "pass": true,
+   "detail": "['chore: add CHANGELOG', \"Merge branch 'feature'\", 'fix: rounding drift']"
+  },
+  {
+   "check": "J2 date buckets: relative + Today/Yesterday/absolute all render (4-day seed)",
+   "pass": true,
+   "detail": "['4 min ago', '10 min ago', '14 min ago', '22 min ago', 'Today 11:44', 'Today 03:34', 'Yesterday 11:04', '25.12.2026']"
+  },
+  {
+   "check": "J2 ref labels branch main + branch feature + tag v1.0 render",
+   "pass": true,
+   "detail": "['HEAD HEAD', 'branch feature', 'branch main', 'tag v1.0']"
+  },
+  {
+   "check": "J2 no loading placeholder at final",
+   "pass": true,
+   "detail": "['log-split', 'log-branches-pane', 'log-branches-row']"
+  },
+  {
+   "check": "J3 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J3 log-0 details: changed file = CHANGELOG.md",
+   "pass": true,
+   "detail": "CHANGELOG.md"
+  },
+  {
+   "check": "J3 diff viewer mounted as editor tab (toolbar+body+labels band)",
+   "pass": true,
+   "detail": "39"
+  },
+  {
+   "check": "J3 counter reads '1 difference'",
+   "pass": true,
+   "detail": "1 difference"
+  },
+  {
+   "check": "J3 dual line-number gutter elements present",
+   "pass": true,
+   "detail": "5"
+  },
+  {
+   "check": "J3 diff tab title shows both sides ((does not exist) <-> hash)",
+   "pass": true,
+   "detail": "['CHANGELOG.md ((does not exist) ? 1fd4a964)']"
+  },
+  {
+   "check": "J4 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J4 editor tab for README.md mounted after tree double-click",
+   "pass": true,
+   "detail": "['README.md ?']"
+  },
+  {
+   "check": "J4 caret widget present in status bar",
+   "pass": true,
+   "detail": "12:3"
+  },
+  {
+   "check": "J4 focus in the editor before typing",
+   "pass": true,
+   "detail": "['input']"
+  },
+  {
+   "check": "J4 dirty marker while unsaved (dot key in dump 0 OR bullet in tab label)",
+   "pass": true,
+   "detail": "(\"['editor-tab-dot-tab2', 'editor-tab-dotmark-tab2']\", \"['README.md ?']\", True)"
+  },
+  {
+   "check": "J4 disk bytes CHANGED after type + Ctrl+S",
+   "pass": true,
+   "detail": "8c9b4e659a36381b -> 35176f45400008c8 (+2 B)"
+  },
+  {
+   "check": "J4 exactly the ZZ insertion landed (byte-level)",
+   "pass": true,
+   "detail": "b'rney\\n\\nediting from the release build.\\nZZ'"
+  },
+  {
+   "check": "J4 dirty marker GONE after save (no dot keys, no bullet)",
+   "pass": true,
+   "detail": "([], ['editor-tab-close-tab2'], \"['README.md']\")"
+  },
+  {
+   "check": "J4 saved content readable from disk for review stage",
+   "pass": true,
+   "detail": "1"
+  },
+  {
+   "check": "J5a rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J5a Ctrl+K mounted commit panel, message field focused",
+   "pass": true,
+   "detail": "['input']"
+  },
+  {
+   "check": "J5a typed message lands in the field",
+   "pass": true,
+   "detail": "None"
+  },
+  {
+   "check": "J5a README row auto-included (row label 'README.md checked')",
+   "pass": true,
+   "detail": "['Changes checked', 'README.md checked', 'Unversioned Files unchecked']"
+  },
+  {
+   "check": "J5a git CLI HEAD subject == typed message",
+   "pass": true,
+   "detail": "journey: release re-run"
+  },
+  {
+   "check": "J5a commit contains exactly README.md",
+   "pass": true,
+   "detail": "README.md"
+  },
+  {
+   "check": "J5a README gone from porcelain; untracked loose/ remains",
+   "pass": true,
+   "detail": "?? loose/"
+  },
+  {
+   "check": "J5a commit success notice adopted in-process (no input after t=15.6): '1 file committed: journey: release re-run'",
+   "pass": true,
+   "detail": "('hit-dump-idx', [0], \"[['1 file committed: journey: release re-run']]\")"
+  },
+  {
+   "check": "J5a README row GONE from commit panel post-commit (Unversioned Files remains)",
+   "pass": true,
+   "detail": "['Unversioned Files unchecked']"
+  },
+  {
+   "check": "J5a notice persisted to rec notifications.json (commit title in store)",
+   "pass": true,
+   "detail": "{\"v\": 1, \"items\": [{\"id\": 1, \"key\": null, \"level\": \"info\", \"title\": \"1 file committed: journey: release re-run\", \"body\":"
+  },
+  {
+   "check": "J5b rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J5b Expand All reveals the untracked leaf row (new.txt)",
+   "pass": true,
+   "detail": "['new.txt checked']"
+  },
+  {
+   "check": "J5b group-checkbox cascade -> leaf checked",
+   "pass": true,
+   "detail": "['new.txt checked']"
+  },
+  {
+   "check": "J5b message field replaced with commit2 subject",
+   "pass": true,
+   "detail": "journey: add loose file"
+  },
+  {
+   "check": "J5b git CLI HEAD == 'journey: add loose file'",
+   "pass": true,
+   "detail": "journey: add loose file"
+  },
+  {
+   "check": "J5b git show --name-only == loose/new.txt",
+   "pass": true,
+   "detail": "loose/new.txt"
+  },
+  {
+   "check": "J5b porcelain CLEAN after both commits",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "J5b committed file on disk byte-identical to pre-journey",
+   "pass": true,
+   "detail": "e63cddbcca6d1924"
+  },
+  {
+   "check": "J6 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J6 two journey commits on top of the log",
+   "pass": true,
+   "detail": "['journey: add loose file', 'journey: release re-run', 'chore: add CHANGELOG', \"Merge branch 'feature'\"]"
+  },
+  {
+   "check": "J6 top row bucket 'Moments ago' (or N min ago)",
+   "pass": true,
+   "detail": "['Moments ago', 'Moments ago', '4 min ago']"
+  },
+  {
+   "check": "J6 HEAD row carries a refs badge after commits",
+   "pass": true,
+   "detail": "['log-ref-0-0', 'log-ref-0-0-glyph']"
+  },
+  {
+   "check": "J6 >=10 rows total",
+   "pass": true,
+   "detail": "10"
+  },
+  {
+   "check": "J6 both journey subjects visible in rows (cross-process review)",
+   "pass": true,
+   "detail": "journey: release re-run"
+  },
+  {
+   "check": "J7 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J7 stash tab empty state 'No stashes'",
+   "pass": true,
+   "detail": "No stashes"
+  },
+  {
+   "check": "J7 options menu order Move To < Resize < Maximize < Hide (hf5)",
+   "pass": true,
+   "detail": "[620.0, 648.0, 676.0, 709.0]"
+  },
+  {
+   "check": "J7 fetch job result adopted in-process (balloon/badge; no input after t=12.4)",
+   "pass": true,
+   "detail": "(\"['Fetch successful', 'Fetching?']\", '2')"
+  },
+  {
+   "check": "J7 console tab mounted after commits ran (empty-state OR command lines)",
+   "pass": true,
+   "detail": "(1, False)"
+  },
+  {
+   "check": "J8 rc=0 + welcome frame renders (logo/app-name/recents list)",
+   "pass": true,
+   "detail": "55"
+  },
+  {
+   "check": "J8 version chip renders (product NOTE: '0.1.0' = CARGO_PKG_VERSION; release script did not inject GITRUNE_VERSION at build)",
+   "pass": true,
+   "detail": "0.1.0"
+  },
+  {
+   "check": "GX no panics across all stage runs",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "check": "GX user pid 21796 never in kill/wait list",
+   "pass": true,
+   "detail": "[24212, 21548, 2908, 22828, 10744, 24340, 24008, 5728, 17768, 23440, 4688, 11632, 8724]"
+  }
+ ],
+ "pass": 61,
+ "total": 61
+}
