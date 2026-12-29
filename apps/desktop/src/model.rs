@@ -240,7 +240,22 @@ fn camel_initials(text: &str) -> String {
 }
 
 /// `RecentList.tsx:167-177`: the popup row timestamp ("just now" / "Nh ago" / "Nd ago" / date).
+///
+/// Hotfix 11 split (per-site decision): "Nh ago"/"Nd ago" are ELAPSED-DURATION math on
+/// `diff = now - ms` (RecentList.tsx:174-175 `Math.round(diff / hour)`), offset-invariant —
+/// left untouched. Only the ≥30-day tail renders an absolute calendar date, and the
+/// reference formats it with the LOCAL zone (`new Date(ms).toLocaleDateString()`, :176);
+/// the old code floored UTC days (self-declared "approximate"). The tail now buckets via
+/// `log::local_day_at(ms, offset)` on the single hf10 lane. NOTE: JS `toLocaleDateString()`
+/// is locale-ordered (en-US `M/D/YYYY`; this port's existing shape is kept — switching the
+/// SHAPE is out of this family's scope, only the DAY FRAME was wrong and that is fixed).
 pub fn relative_time(ms: f64, now_ms: f64) -> Option<String> {
+    relative_time_at(ms, now_ms, crate::log::local_offset_secs())
+}
+
+/// Offset-injected core (pure; the injection seam for tests — offset 0 = the UTC frame the
+/// pre-hotfix fixtures pin).
+pub fn relative_time_at(ms: f64, now_ms: f64, offset_secs: i64) -> Option<String> {
     if ms == 0.0 {
         return None;
     }
@@ -257,9 +272,8 @@ pub fn relative_time(ms: f64, now_ms: f64) -> Option<String> {
     if diff < 30.0 * day {
         return Some(format!("{}d ago", (diff / day).round() as i64));
     }
-    // toLocaleDateString(): approximate with the civil date (UTC day).
-    let days = (ms / 86_400_000.0).floor() as i64;
-    let (y, m, d) = civil_from_days(days);
+    // toLocaleDateString(): the LOCAL civil date of the stamp (hf11 — was the UTC day).
+    let (y, m, d) = civil_from_days(crate::log::local_day_at(ms, offset_secs));
     Some(format!("{y}/{m:02}/{d:02}"))
 }
 
@@ -1811,11 +1825,32 @@ mod tests {
 
     #[test]
     fn relative_time_buckets() {
+        // Hotfix 11: seam-injected. The "Nh/Nd ago" arms are elapsed-duration math (tz-
+        // invariant, left alone); the ≥30-day absolute date now buckets on LOCAL days, so
+        // the UTC-frame fixtures pin offset 0 verbatim (lessons §4-16).
         let now = 1_700_000_000_000.0;
-        assert_eq!(relative_time(now - 30_000.0, now).as_deref(), Some("just now"));
-        assert_eq!(relative_time(now - 3_600_000.0 * 2.0, now).as_deref(), Some("2h ago"));
-        assert_eq!(relative_time(now - 86_400_000.0 * 5.0, now).as_deref(), Some("5d ago"));
-        assert_eq!(relative_time(0.0, now), None);
+        assert_eq!(relative_time_at(now - 30_000.0, now, 0).as_deref(), Some("just now"));
+        assert_eq!(relative_time_at(now - 3_600_000.0 * 2.0, now, 0).as_deref(), Some("2h ago"));
+        assert_eq!(relative_time_at(now - 86_400_000.0 * 5.0, now, 0).as_deref(), Some("5d ago"));
+        assert_eq!(relative_time_at(0.0, now, 0), None);
+        assert_eq!(relative_time(now, now).as_deref(), relative_time_at(now, now, crate::log::local_offset_secs()).as_deref());
+    }
+
+    /// hf11: the absolute-date tail follows the injected zone (RecentList.tsx:176
+    /// `toLocaleDateString()` is LOCAL). 2023-06-15T20:00:00Z = 1686859200000: UTC day 15,
+    /// +08:00 local day 16; and the duration arms move NOT at all between frames.
+    #[test]
+    fn h11_relative_time_local_day_tail() {
+        let now = 1_767_225_600_000.0; // 2026-01-01T00:00:00Z
+        let ms = 1_686_859_200_000.0; // 2023-06-15T20:00:00Z (older than 30 days)
+        assert_eq!(relative_time_at(ms, now, 0).as_deref(), Some("2023/06/15"), "UTC frame");
+        assert_eq!(relative_time_at(ms, now, 28_800).as_deref(), Some("2023/06/16"), "local +08:00");
+        assert_eq!(relative_time_at(ms, now, -5 * 3600).as_deref(), Some("2023/06/15"), "west of UTC");
+        // Duration arms are offset-invariant (the fix must not touch them).
+        for off in [0i64, 28_800, -18_000] {
+            assert_eq!(relative_time_at(now - 5.0 * 86_400_000.0, now, off).as_deref(), Some("5d ago"));
+            assert_eq!(relative_time_at(now - 2.0 * 3_600_000.0, now, off).as_deref(), Some("2h ago"));
+        }
     }
 
     #[test]

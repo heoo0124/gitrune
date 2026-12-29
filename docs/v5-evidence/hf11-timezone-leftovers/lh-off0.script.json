@@ -1,0 +1,56 @@
+[
+ {
+  "t": 1.8,
+  "type": "secondary-click",
+  "key": "tree-row-0",
+  "wait_s": 3.0
+ },
+ {
+  "t": 3.4,
+  "type": "tap",
+  "key": "tree-menu-history",
+  "wait_s": 2.0
+ },
+ {
+  "t": 4.6,
+  "type": "tap",
+  "key": "tree-menu-putlabel",
+  "wait_s": 2.0
+ },
+ {
+  "t": 6.0,
+  "type": "tap",
+  "key": "put-label-value",
+  "wait_s": 2.0
+ },
+ {
+  "t": 7.0,
+  "type": "type",
+  "text": "h11mark",
+  "every": 0.05
+ },
+ {
+  "t": 8.4,
+  "type": "tap",
+  "key": "put-label-ok",
+  "wait_s": 2.0
+ },
+ {
+  "t": 10.0,
+  "type": "secondary-click",
+  "key": "tree-row-0",
+  "wait_s": 2.5
+ },
+ {
+  "t": 11.6,
+  "type": "tap",
+  "key": "tree-menu-history",
+  "wait_s": 2.0
+ },
+ {
+  "t": 13.0,
+  "type": "tap",
+  "key": "tree-menu-localhistory",
+  "wait_s": 2.0
+ }
+]

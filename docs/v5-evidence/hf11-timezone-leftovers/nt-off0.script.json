@@ -1,0 +1,8 @@
+[
+ {
+  "t": 1.8,
+  "type": "tap",
+  "key": "stripe-button-notifications",
+  "wait_s": 3.0
+ }
+]

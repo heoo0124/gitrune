@@ -1,0 +1,51 @@
+{
+ "arms": {
+  "lv-off0": {
+   "committer": "Committed by heoo0124 <18826136729@163.com> 2026-12-29 11:26",
+   "on": "on 2026-12-29 11:25",
+   "rc": 0,
+   "rows": 291
+  },
+  "lv-off28800": {
+   "committer": "Committed by heoo0124 <18826136729@163.com> 2026-12-29 19:26",
+   "on": "on 2026-12-29 19:25",
+   "rc": 0,
+   "rows": 291
+  }
+ },
+ "checks": [
+  {
+   "check": "E4 logview lv-off0: rc==0, log rows present, the detail panel rendered 5d1b189's committer line",
+   "detail": "{'rc': 0, 'rows': 291, 'subject': 'fix(v5): hotfix-9 pending-job wake lane (rune at-rest drew n', 'committer': 'Committed by heoo0124 <18826136729@163.com> 2026-12-29 11:26'}",
+   "pass": true
+  },
+  {
+   "check": "E4 logview local_string OFF=0 keeps the old UTC frame: 'on 2026-12-29 11:25' + committed 11:26 (seam offset 0)",
+   "detail": "{'on': 'on 2026-12-29 11:25', 'committer': 'Committed by heoo0124 <18826136729@163.com> 2026-12-29 11:26'}",
+   "pass": true
+  },
+  {
+   "check": "E4 logview local_string OFF=28800 renders the LOCAL frame: 'on 2026-12-29 19:25' + committed 19:26 (git CLI --date=local agrees)",
+   "detail": "{'on': 'on 2026-12-29 19:25', 'committer': 'Committed by heoo0124 <18826136729@163.com> 2026-12-29 19:26'}",
+   "pass": true
+  },
+  {
+   "check": "E4 A/B: same commit + same exe, only the injected offset changed -> both detail date lines shift exactly 8h (480 min)",
+   "detail": "{'on_delta_min': 480, 'committer_delta_min': 480, 'off0': 'on 2026-12-29 11:25', 'off28800': 'on 2026-12-29 19:25'}",
+   "pass": true
+  }
+ ],
+ "commit": "5d1b189 (at 1798543545 / ct 1798543582)",
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-30 00:46:39",
+ "fail": 0,
+ "pass": 4,
+ "pids": [
+  23856,
+  21712
+ ],
+ "repo": "E:\\AIProjects\\gitrune",
+ "user_pids_kept": [
+  16636
+ ]
+}

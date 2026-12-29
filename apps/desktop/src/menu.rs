@@ -1740,12 +1740,18 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 
 /// `history_time`: `MM-dd HH:mm` (the list timestamp shape; formatDate/formatTime,
 /// vcs/model.ts:116-122 simplified to the same locale-free form).
+/// Hotfix 11: the old hardcoded `+ 8 * 3600` (W3-era convention) rendered the LOCAL date
+/// and clock only while the box itself sat at UTC+8 — same root cause as the hf10 log
+/// columns. The live wrapper now reads the single offset lane `log::local_offset_secs()`
+/// and reuses the hf10 seams (`local_day_at` + `clock_at`) for the day/clock halves.
 fn history_time(ms: f64) -> String {
-    let secs = (ms / 1000.0) as i64 + 8 * 3600;
-    let day = secs.div_euclid(86_400);
-    let tod = secs.rem_euclid(86_400);
-    let (y, mo, d) = civil_from_days(day);
-    format!("{y:04}-{mo:02}-{d:02} {:02}:{:02}", tod / 3600, (tod % 3600) / 60)
+    history_time_at(ms, crate::log::local_offset_secs())
+}
+
+/// Offset-injected core (pure; the injection seam for tests — offset 0 = UTC frame).
+fn history_time_at(ms: f64, offset_secs: i64) -> String {
+    let (y, mo, d) = civil_from_days(crate::log::local_day_at(ms, offset_secs));
+    format!("{y:04}-{mo:02}-{d:02} {}", crate::log::clock_at(ms, offset_secs))
 }
 
 /// The shell's Local History store: the recents dir (the reference keeps it under the project's
@@ -2178,6 +2184,23 @@ mod tests {
     }
 
     const ROOT: &str = "C:/p";
+
+    /// Hotfix 11: `history_time` on the injected offset seam. The old hardcoded +8 render
+    /// survives verbatim as the explicit 28 800 case; offset 0 is the UTC frame; the live
+    /// wrapper must equal the seam at the machine offset (never a literal zone value).
+    #[test]
+    fn h11_history_time_follows_the_injected_offset() {
+        // 2024-01-05T20:30:00Z.
+        let ms = 1_704_486_600_000.0;
+        assert_eq!(history_time_at(ms, 0), "2024-01-05 20:30", "UTC frame");
+        assert_eq!(history_time_at(ms, 28_800), "2024-01-06 04:30", "the old +08:00 render");
+        assert_eq!(history_time_at(ms, -2 * 3600), "2024-01-05 18:30", "west of UTC");
+        // Same ms, two zones: exactly 8 h apart on the same instant (day bucket moves with it).
+        assert_ne!(history_time_at(ms, 0), history_time_at(ms, 28_800));
+        assert_eq!(history_time(ms), history_time_at(ms, crate::log::local_offset_secs()));
+        // Negative epoch stays on the Euclidean day frame (no truncation bug).
+        assert_eq!(history_time_at(-1.0, 0), "1969-12-31 23:59");
+    }
 
     #[test]
     fn project_root_menu_has_no_refactor_arms() {

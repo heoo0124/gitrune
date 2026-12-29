@@ -1,0 +1,5 @@
+rune: GPU "Intel(R) UHD Graphics 630" (wgpu; Dx12, IntegratedGpu): the GPU driving the primary display
+gitrune: [info] Label 'h11mark' added to Local History
+rune: 3841 frames at 240 fps, gpu init 188.0 ms, first frame 190.70 ms, frame cpu mean 6.322 ms p50 0.507 p95 27.425 max 545.216, 420 instances
+rune: frame cpu p99 36.746 ms, over budget 1034 of 3840 frames after the first (4.17 ms a frame at 240 fps)
+rune: animating frames 857 (cpu p50 20.640 p95 33.619 ms), at-rest frames 2983 (the window draws none; forced cpu p50 0.461 p95 12.479 ms), layout nodes 143, glyphs 379

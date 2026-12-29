@@ -1,0 +1,50 @@
+{
+ "ran_at": "2026-12-30 00:06:41",
+ "checks": [
+  {
+   "test": "menu::tests::h11_history_time_follows_the_injected_offset",
+   "pass": true,
+   "tail": ". | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 515 filtered out; finished in 0.00s"
+  },
+  {
+   "test": "notify::tests::w8_time_label_is_hhmm_24h",
+   "pass": true,
+   "tail": ". | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 515 filtered out; finished in 0.00s"
+  },
+  {
+   "test": "notify::tests::h11_time_label_at_wraps_across_utc_days",
+   "pass": true,
+   "tail": ". | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 515 filtered out; finished in 0.00s"
+  },
+  {
+   "test": "stash::tests_w9::w9_console_time_format",
+   "pass": true,
+   "tail": ". | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 515 filtered out; finished in 0.00s"
+  },
+  {
+   "test": "github::tests::h11_pretty_date_local_day_bucket_at_the_tail",
+   "pass": true,
+   "tail": ". | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 515 filtered out; finished in 0.00s"
+  },
+  {
+   "test": "github::tests::pretty_date_buckets_are_the_reference_ones",
+   "pass": true,
+   "tail": ". | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 515 filtered out; finished in 0.00s"
+  },
+  {
+   "test": "model::tests::h11_relative_time_local_day_tail",
+   "pass": true,
+   "tail": ". | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 515 filtered out; finished in 0.00s"
+  },
+  {
+   "test": "model::tests::relative_time_buckets",
+   "pass": true,
+   "tail": ". | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 515 filtered out; finished in 0.00s"
+  }
+ ],
+ "full_suite": {
+  "passed": "516",
+  "failed": "0"
+ },
+ "exit": 0
+}

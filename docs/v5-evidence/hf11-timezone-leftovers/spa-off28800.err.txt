@@ -1,0 +1,5 @@
+rune: GPU "Intel(R) UHD Graphics 630" (wgpu; Dx12, IntegratedGpu): the GPU driving the primary display
+rune: `on_press` on "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-stashes" blocked 16 ms (CPU 1 ms) on the main thread: move IO off it with `rune::Latest` or a thread. (debug builds only; RUNE_PERF_WARN=0 silences)
+rune: 2041 frames at 240 fps, gpu init 142.6 ms, first frame 176.30 ms, frame cpu mean 4.413 ms p50 0.437 p95 22.194 max 458.958, 354 instances
+rune: frame cpu p99 28.019 ms, over budget 385 of 2040 frames after the first (4.17 ms a frame at 240 fps)
+rune: animating frames 362 (cpu p50 19.825 p95 28.019 ms), at-rest frames 1678 (the window draws none; forced cpu p50 0.412 p95 0.737 ms), layout nodes 164, glyphs 308

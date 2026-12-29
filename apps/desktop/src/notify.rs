@@ -579,12 +579,18 @@ impl Store {
     }
 
     /// `timeLabel(n.time)` (Notifications.tsx:20-23): `HH:MM`, 24-hour zero-padded.
-    /// The reference reads the LOCAL zone; the shell keeps its fixed +08:00 convention
-    /// (clock_hhmm, V4 S6-1) — deviation D-3 in coverage.
+    /// Hotfix 11: the reference reads the LOCAL zone (`new Date(...).getHours()`); the
+    /// shell used to hardcode +08:00 here (old deviation D-3, clock_hhmm V4 S6-1). Now
+    /// routed through the single hf10 lane — `log::clock_at(ms, log::local_offset_secs())`
+    /// — so history times follow the machine's zone like the log columns do.
     pub fn time_label(ms: i64) -> String {
-        let secs = ms.div_euclid(1000) + 8 * 3600;
-        let tod = secs.rem_euclid(86_400);
-        format!("{:02}:{:02}", tod / 3600, (tod % 3600) / 60)
+        Store::time_label_at(ms, crate::log::local_offset_secs())
+    }
+
+    /// Offset-injected core (pure; the injection seam for tests — offset 0 = the old
+    /// UTC-frame fixtures). Reuses `log::clock_at` so the minute-floor math lives once.
+    pub fn time_label_at(ms: i64, offset_secs: i64) -> String {
+        crate::log::clock_at(ms as f64, offset_secs)
     }
 }
 
@@ -1886,10 +1892,30 @@ mod tests {
 
     #[test]
     fn w8_time_label_is_hhmm_24h() {
-        // Notifications.tsx:20-23 (local 24h zero-padded) at the shell's +08:00 zone.
-        assert_eq!(Store::time_label(0), "08:00");
-        assert_eq!(Store::time_label(8 * 3600 * 1000), "16:00");
-        assert_eq!(Store::time_label((16 * 3600 + 5 * 60) * 1000), "00:05");
+        // Notifications.tsx:20-23 (local 24h zero-padded). Hotfix 11: seam-injected offset
+        // (single source `log::clock_at`); the old hardcoded +08:00 basis now lives as the
+        // explicit 28 800 case — verbatim literals kept, so the assertion still has teeth.
+        assert_eq!(Store::time_label_at(0, 28_800), "08:00");
+        assert_eq!(Store::time_label_at(8 * 3600 * 1000, 28_800), "16:00");
+        assert_eq!(Store::time_label_at((16 * 3600 + 5 * 60) * 1000, 28_800), "00:05");
+        // UTC-frame anchor: the same instants at offset 0 read the raw UTC HH:MM.
+        assert_eq!(Store::time_label_at(8 * 3600 * 1000, 0), "08:00");
+        assert_eq!(Store::time_label_at((16 * 3600 + 5 * 60) * 1000, 0), "16:05");
+        // The live wrapper equals the seam at the machine's offset (zone-agnostic: no flake
+        // on the runner's own zone, per lessons §4-16).
+        let ms = 1_700_000_123_456;
+        let live = Store::time_label(ms);
+        assert_eq!(live, Store::time_label_at(ms, crate::log::local_offset_secs()));
+        assert!(live.len() == 5 && live.as_bytes()[2] == b':', "meta HH:MM: {live}");
+    }
+
+    /// hf11 seam: negative/next-day wraps on the shared `clock_at` floor.
+    #[test]
+    fn h11_time_label_at_wraps_across_utc_days() {
+        assert_eq!(Store::time_label_at(0, 0), "00:00");
+        assert_eq!(Store::time_label_at(0, -2 * 3600), "22:00"); // previous UTC day, still HH:MM
+        // 20:59:30 UTC + 08:00 = 04:59:30 next day (seconds dropped with the minute floor).
+        assert_eq!(Store::time_label_at((20 * 3600 + 59 * 60 + 30) * 1000, 28_800), "04:59");
     }
 
     #[test]

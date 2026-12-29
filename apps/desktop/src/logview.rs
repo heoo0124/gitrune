@@ -1190,15 +1190,24 @@ fn kind_word(k: Option<ide_vcs::ChangeKind>) -> &'static str {
 
 /// `new Date(ms).toLocaleString()` stand-in — NOTE fixed "YYYY-MM-DD HH:mm" shape
 /// (rune has no Intl locale formatter; the parts the spec lists all appear).
+/// Hotfix 11 (last same-family leftover): the reference reads LOCAL fields, so the live
+/// wrapper resolves the single offset lane `log::local_offset_secs()` like the log columns
+/// do — the old body was a UTC frame despite the name (day index + truncating hour math).
 fn local_string(ms: f64) -> String {
-    let days = (ms / log::DAY_MS).floor() as i64;
-    let (y, m, d) = civil(ms);
-    let mins = ((ms - days as f64 * log::DAY_MS) / 60_000.0).floor() as i64;
-    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}", mins.div_euclid(60), mins.rem_euclid(60))
+    local_string_at(ms, log::local_offset_secs())
 }
 
-fn civil(ms: f64) -> (i64, u32, u32) {
-    let z = (ms / log::DAY_MS).floor() as i64 + 719_468;
+/// Offset-injected core (pure; the injection seam for tests — offset 0 = the old UTC frame
+/// the original literals pin). Day half reuses the shared `log::local_day_at` and the clock
+/// half `log::clock_at`, so no offset math is duplicated here.
+fn local_string_at(ms: f64, offset_secs: i64) -> String {
+    let (y, m, d) = civil_from_days(log::local_day_at(ms, offset_secs));
+    format!("{y:04}-{m:02}-{d:02} {}", log::clock_at(ms, offset_secs))
+}
+
+/// Howard Hinnant's days→civil, on the day index `log::local_day_at` produced.
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = (z - era * 146_097) as u64;
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
@@ -2806,7 +2815,21 @@ mod tests_view {
 
     #[test]
     fn w7_local_string_shape() {
-        assert_eq!(local_string(0.0), "1970-01-01 00:00");
-        assert_eq!(local_string(365.0 * 86_400_000.0 + 7.0 * 3_600_000.0 + 24.0 * 60_000.0), "1971-01-01 07:24");
+        // Literals kept verbatim, now pinned on the offset-injected seam (offset 0 = the
+        // frame they were written against) so the suite does not flake on other zones.
+        let epoch = 0.0;
+        let y1_0724 = 365.0 * 86_400_000.0 + 7.0 * 3_600_000.0 + 24.0 * 60_000.0;
+        let y1_1724 = 365.0 * 86_400_000.0 + 17.0 * 3_600_000.0 + 24.0 * 60_000.0;
+        assert_eq!(local_string_at(epoch, 0), "1970-01-01 00:00");
+        assert_eq!(local_string_at(y1_0724, 0), "1971-01-01 07:24");
+        // Same instants under the old hardcoded +08:00: the clock shifts 8 h and the third
+        // case crosses local midnight into the next calendar day.
+        assert_eq!(local_string_at(epoch, 28_800), "1970-01-01 08:00");
+        assert_eq!(local_string_at(y1_0724, 28_800), "1971-01-01 15:24");
+        assert_eq!(local_string_at(y1_1724, 0), "1971-01-01 17:24");
+        assert_eq!(local_string_at(y1_1724, 28_800), "1971-01-02 01:24");
+        // Live wrapper resolves the machine offset (zone-agnostic meta assertion).
+        let ms = 1_704_486_600_000.0;
+        assert_eq!(local_string(ms), local_string_at(ms, crate::log::local_offset_secs()));
     }
 }

@@ -1,0 +1,223 @@
+{
+ "hotfix": "2026-12-29-11",
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-29 23:42:56",
+ "machine_local": "2026-12-30 00:05:35 +0800",
+ "note_zone": "all arms set GITRUNE_TZ_OFFSET explicitly; box zone irrelevant",
+ "fixed_ms": 1767240000000,
+ "pinned_stash_epoch": 1798554272,
+ "ab": {
+  "menu": {
+   "lh-off0": {
+    "rc": 0,
+    "dt": [
+     "2026-12-29 16:03",
+     "2026-12-29 16:03"
+    ],
+    "row": [
+     "h11mark \u2014 C:/Users/heoo0124/AppData/Local/Temp/v5h11/repo-lh",
+     "h11mark"
+    ],
+    "want": 963,
+    "off": 0
+   },
+   "lh-off28800": {
+    "rc": 0,
+    "dt": [
+     "2026-12-30 00:04",
+     "2026-12-30 00:04"
+    ],
+    "row": [
+     "h11mark \u2014 C:/Users/heoo0124/AppData/Local/Temp/v5h11/repo-lh",
+     "h11mark"
+    ],
+    "want": 3,
+    "off": 28800
+   }
+  },
+  "notify": {
+   "nt-off0": {
+    "rc": 0,
+    "got": "04:00",
+    "off": 0,
+    "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h11\\nt-off0.tree.json"
+   },
+   "nt-off28800": {
+    "rc": 0,
+    "got": "12:00",
+    "off": 28800,
+    "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h11\\nt-off28800.tree.json"
+   }
+  },
+  "stash_panel": {
+   "spa-off0": {
+    "rc": 0,
+    "got": "Today 14:24",
+    "want": "Today 14:24",
+    "off": 0
+   },
+   "spa-off28800": {
+    "rc": 0,
+    "got": "Yesterday 22:24",
+    "want": "Yesterday 22:24",
+    "off": 28800
+   }
+  },
+  "stash_console": {
+   "st-off0": {
+    "rc": 0,
+    "stamps": [
+     "16:05:09 "
+    ],
+    "apply": [
+     "16:05:09 Apply stash@{0}"
+    ],
+    "off": 0,
+    "apply_at": 1798560305.7746727
+   },
+   "st-off28800": {
+    "rc": 0,
+    "stamps": [
+     "00:05:25 "
+    ],
+    "apply": [
+     "00:05:25 Apply stash@{0}"
+    ],
+    "off": 28800,
+    "apply_at": 1798560322.1024783
+   }
+  }
+ },
+ "pids": [
+  20612,
+  24032,
+  11632,
+  4080,
+  20332,
+  8332,
+  7088,
+  23852
+ ],
+ "user_pids_untouched": [
+  16636
+ ],
+ "checks": [
+  {
+   "check": "E1 menu lh-off0 rc==0 and the local-history dialog rendered its stamped row",
+   "pass": true,
+   "detail": "(0, ['2026-12-29 16:03'], ['h11mark \u2014 C:/Users/heoo0124/AppData/Local/Temp/v5h11/repo-lh'])"
+  },
+  {
+   "check": "E1 menu lh-off28800 rc==0 and the local-history dialog rendered its stamped row",
+   "pass": true,
+   "detail": "(0, ['2026-12-30 00:04'], ['h11mark \u2014 C:/Users/heoo0124/AppData/Local/Temp/v5h11/repo-lh'])"
+  },
+  {
+   "check": "E1 menu history_time OFF=0 renders the UTC clock of the stamped ms (no hardcoded +8 left)",
+   "pass": true,
+   "detail": "{'row': '2026-12-29 16:03', 'want': '16:03'}"
+  },
+  {
+   "check": "E1 menu history_time OFF=28800 renders +08:00 (the old hardcoded value, now injected)",
+   "pass": true,
+   "detail": "{'row': '2026-12-30 00:04', 'want': '00:03'}"
+  },
+  {
+   "check": "E1 A/B table: same lane two offsets, exactly 8h apart (the offset VALUE drives it)",
+   "pass": true,
+   "detail": "{'off0': '2026-12-29 16:03', 'off28800': '2026-12-30 00:04', 'delta_min': 481}"
+  },
+  {
+   "check": "E2 notify nt-off0 rc==0 and the history row's time rendered",
+   "pass": true,
+   "detail": "(0, '04:00')"
+  },
+  {
+   "check": "E2 notify nt-off28800 rc==0 and the history row's time rendered",
+   "pass": true,
+   "detail": "(0, '12:00')"
+  },
+  {
+   "check": "E2 time_label OFF=0 on FIXED_MS(2026-01-01T04:00:00Z) == '04:00' (UTC frame, exact)",
+   "pass": true,
+   "detail": "04:00"
+  },
+  {
+   "check": "E2 time_label OFF=28800 on the SAME ms == '12:00' (local frame, exact 8h shift)",
+   "pass": true,
+   "detail": "12:00"
+  },
+  {
+   "check": "E2 A/B table: identical stored ms, two renderings 8h apart (reads the offset, not a constant)",
+   "pass": true,
+   "detail": "{'off0': '04:00', 'off28800': '12:00', 'ms': 1767240000000}"
+  },
+  {
+   "check": "E3a stash spa-off0 rc==0 and the row's date column rendered",
+   "pass": true,
+   "detail": "(0, 'Today 14:24')"
+  },
+  {
+   "check": "E3a stash spa-off28800 rc==0 and the row's date column rendered",
+   "pass": true,
+   "detail": "(0, 'Yesterday 22:24')"
+  },
+  {
+   "check": "E3a date column OFF=0 == python's UTC-frame render (bucket + clock)",
+   "pass": true,
+   "detail": "{'got': 'Today 14:24', 'want': 'Today 14:24'}"
+  },
+  {
+   "check": "E3a date column OFF=28800 == python's +08:00 render for the SAME git stamp",
+   "pass": true,
+   "detail": "{'got': 'Yesterday 22:24', 'want': 'Yesterday 22:24'}"
+  },
+  {
+   "check": "E3a A/B table: same pinned ms, the two arms differ (8h clock shift, bucket may roll)",
+   "pass": true,
+   "detail": "{'off0': 'Today 14:24', 'off28800': 'Yesterday 22:24'}"
+  },
+  {
+   "check": "E3b stash st-off0 rc==0 and the Apply console line with its clock rendered",
+   "pass": true,
+   "detail": "(0, ['16:05:09 Apply stash@{0}'])"
+  },
+  {
+   "check": "E3b stash st-off28800 rc==0 and the Apply console line with its clock rendered",
+   "pass": true,
+   "detail": "(0, ['00:05:25 Apply stash@{0}'])"
+  },
+  {
+   "check": "E3b console clock OFF=0 follows UTC now of the Apply stamp (window +/-12 min)",
+   "pass": true,
+   "detail": "{'got': ['16:05:09 Apply stash@{0}'], 'want': '16:05'}"
+  },
+  {
+   "check": "E3b console clock OFF=28800 follows +08:00 now (no hardcoded +8 left)",
+   "pass": true,
+   "detail": "{'got': ['00:05:25 Apply stash@{0}'], 'want': '00:05'}"
+  },
+  {
+   "check": "E3b A/B table: same op, two offsets, 8h apart on the console clock",
+   "pass": true,
+   "detail": "{'off0': ['16:05:09 Apply stash@{0}'], 'off28800': ['00:05:25 Apply stash@{0}'], 'delta_min': 480}"
+  },
+  {
+   "check": "GX no panics across all six arms",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "check": "GX user pid 16636 never in our Popen/taskkill list",
+   "pass": true,
+   "detail": "[20612, 24032, 11632, 4080, 20332, 8332, 7088, 23852]"
+  },
+  {
+   "check": "GX evidence repos intact after the runs (lh HEAD 1 commit; st HEAD 1 commit + the stash kept)",
+   "pass": true,
+   "detail": "('1', '1', 'stash@{0}: On main: h11 pinned stash')"
+  }
+ ],
+ "pass": 23,
+ "total": 23
+}

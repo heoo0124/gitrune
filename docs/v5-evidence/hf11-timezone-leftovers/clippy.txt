@@ -1,0 +1,2424 @@
+﻿cargo :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:1 字符: 220
++ ... s\gitrune\apps\desktop'; cargo clippy --all-targets -j 2 2>&1 | Out-F ...
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+warning: empty line after doc comment
+    --> src\worktree.rs:1502:1
+     |
+1502 | / /// trigger anchor: the trigger renders in the card, the popup lands in `layer` on top).
+1503 | |
+     | |_^
+...
+1506 |   pub fn overlay(s: &App, k: &Kit, layer: &mut Vec<El>) {
+     |   -------------- the comment documents this function
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#empty_line_a
+fter_doc_comments
+     = note: `#[warn(clippy::empty_line_after_doc_comments)]` on by default
+     = help: if the empty line is unintentional, remove it
+help: if the documentation should include the empty line include it in the comment
+     |
+1503 | ///
+     |
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\app.rs:245:23
+    |
+245 |     pub notice_inbox: Arc<Mutex<Option<(String, Result<notify::JobNotice, String>)>>>,
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexi
+ty
+    = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\app.rs:399:23
+    |
+399 |     pub commit_inbox: Arc<Mutex<Option<(String, Result<(), String>)>>>,
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexi
+ty
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\app.rs:420:21
+    |
+420 |     pub diff_inbox: Arc<Mutex<Option<(diff::DiffData, Result<(String, String, bool), String>)>>>,
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexi
+ty
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+   --> src\app.rs:776:17
+    |
+776 |                 p.opts = log::load_options(&engine_dir_probe);
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+note: consider initializing the variable with `log::Panel { opts: log::load_options(&engine_dir_probe), bookmarks: log:
+:load_bookmarks(&engine_dir_probe), ..Default::default() }` and removing relevant reassignments
+   --> src\app.rs:775:17
+    |
+775 |                 let mut p = log::Panel::default();
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassig
+n_with_default
+    = note: `#[warn(clippy::field_reassign_with_default)]` on by default
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:1051:17
+     |
+1051 | /                 if !still {
+1052 | |                     if let Some(m) = s.docs.get_mut(p) {
+1053 | |                         m.dirty = false;
+1054 | |                     }
+1055 | |                 }
+     | |_________________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+     = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+     |
+1051 ~                 if !still
+1052 ~                     && let Some(m) = s.docs.get_mut(p) {
+1053 |                         m.dirty = false;
+1054 ~                     }
+     |
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\app.rs:1282:49
+     |
+1282 |             s.tabs.close_unmodified(&pane, &|t| dirty.iter().any(|p| *p == t.input.key));
+     |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `dirty.contai
+ns(&t.input.key)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+     = note: `#[warn(clippy::manual_contains)]` on by default
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\app.rs:1289:50
+     |
+1289 |             s.tabs.close_unmodified(&pane, &|t| !ro.iter().any(|p| *p == t.input.key));
+     |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `ro.contains(&t
+.input.key)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:1521:9
+     |
+1521 | /         if compact {
+1522 | |             if let Some(listing) = s.listings.get(&dir).cloned() {
+1523 | |                 let visible = tree::visible_entries(&listing, &s.tree_options, &ignored_names(s));
+1524 | |                 if visible.len() == 1 && visible[0].dir && !s.listings.contains_key(&visible[0].path) {
+...    |
+1528 | |         }
+     | |_________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1521 ~         if compact
+1522 ~             && let Some(listing) = s.listings.get(&dir).cloned() {
+1523 |                 let visible = tree::visible_entries(&listing, &s.tree_options, &ignored_names(s));
+ ...
+1526 |                 }
+1527 ~             }
+     |
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\app.rs:1635:13
+     |
+1635 |         if !next.iter().any(|k| *k == dir) {
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `next.contains(&dir)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\app.rs:1884:9
+     |
+1884 |     if !s.expanded.iter().any(|k| *k == s.root_path) {
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `s.expanded.contains(&s.root_path)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:1897:5
+     |
+1897 | /     if let Some(key) = tree::node_key_for(&model, path) {
+1898 | |         if let Some(i) = rows.iter().position(|n| n.key == key) {
+1899 | |             select_row(s, &rows, i);
+1900 | |         }
+1901 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1897 ~     if let Some(key) = tree::node_key_for(&model, path)
+1898 ~         && let Some(i) = rows.iter().position(|n| n.key == key) {
+1899 |             select_row(s, &rows, i);
+1900 ~         }
+     |
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\app.rs:1943:9
+     |
+1943 |     if !s.expanded.iter().any(|k| *k == parent) {
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `s.expanded.contains(&parent)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\app.rs:2815:91
+     |
+2815 |                 stash::log_console(&console, stash::Kind::Info, &notify::remote_cancelled(&done));
+     |                                                                                           ^^^^^ help: change thi
+s to: `done`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+     = note: `#[warn(clippy::needless_borrow)]` on by default
+
+warning: doc list item without indentation
+    --> src\app.rs:2993:5
+     |
+2993 | /// All under key `vcs.remote` so the progress balloon is replaced, never stacked.
+     |     ^
+     |
+     = help: if this is supposed to be its own paragraph, add a blank line
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#doc_lazy_con
+tinuation
+     = note: `#[warn(clippy::doc_lazy_continuation)]` on by default
+help: indent this line
+     |
+2993 | ///   All under key `vcs.remote` so the progress balloon is replaced, never stacked.
+     |     ++
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:2999:9
+     |
+2999 | /         if let (Some(from), Some(to)) = (before, after) {
+3000 | |             if from != to {
+3001 | |                 let (files, commits) = s.engine.updated_counts(&from, &to);
+3002 | |                 push_notification(
+...    |
+3010 | |         }
+     | |_________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+2999 ~         if let (Some(from), Some(to)) = (before, after)
+3000 ~             && from != to {
+3001 |                 let (files, commits) = s.engine.updated_counts(&from, &to);
+ ...
+3008 |                 return;
+3009 ~             }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:3047:5
+     |
+3047 | /     if s.tw.is_visible("git") && s.commit_panel.git_tab == "log" {
+3048 | |         if log_poll(s) {
+3049 | |             dirty = true;
+3050 | |         }
+3051 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+3047 ~     if s.tw.is_visible("git") && s.commit_panel.git_tab == "log"
+3048 ~         && log_poll(s) {
+3049 |             dirty = true;
+3050 ~         }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:3082:5
+     |
+3082 | /     if (s.tw.is_visible("git") && s.commit_panel.git_tab == "worktrees") || s.worktree_panel.dialog {
+3083 | |         if !s.worktree_panel.loaded && s.git_pending.load(Ordering::SeqCst) == 0 {
+3084 | |             worktree::load_worktrees(s);
+3085 | |             dirty = true;
+3086 | |         }
+3087 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+3082 ~     if ((s.tw.is_visible("git") && s.commit_panel.git_tab == "worktrees") || s.worktree_panel.dialog) {
+3083 ~         && !s.worktree_panel.loaded && s.git_pending.load(Ordering::SeqCst) == 0 {
+3084 |             worktree::load_worktrees(s);
+3085 |             dirty = true;
+3086 ~         }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:3092:12
+     |
+3092 |       } else if (s.tw.is_visible("git") && s.commit_panel.git_tab == "stashes")
+     |  ____________^
+3093 | |         || (s.tw.is_visible("commit") && s.commit_panel.tab == "stashes")
+3094 | |     {
+3095 | |         if !s.stash_panel.loaded && s.git_pending.load(Ordering::SeqCst) == 0 {
+...    |
+3099 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+3092 ~     } else if ((s.tw.is_visible("git") && s.commit_panel.git_tab == "stashes")
+3093 ~         || (s.tw.is_visible("commit") && s.commit_panel.tab == "stashes")
+3094 ~         || (s.tw.is_visible("commit") && s.commit_panel.tab == "stashes"))
+3095 |     {
+3096 ~         && !s.stash_panel.loaded && s.git_pending.load(Ordering::SeqCst) == 0 {
+3097 |             stash::load_stashes(s);
+3098 |             dirty = true;
+3099 ~         }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:3111:5
+     |
+3111 | /     if s.tw.is_visible("commit") || (s.tw.is_visible("git") && s.commit_panel.git_tab == "changes") {
+3112 | |         if commit::refresh_caches(s) {
+3113 | |             dirty = true;
+3114 | |         }
+3115 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+3111 ~     if (s.tw.is_visible("commit") || (s.tw.is_visible("git") && s.commit_panel.git_tab == "changes")) {
+3112 ~         && commit::refresh_caches(s) {
+3113 |             dirty = true;
+3114 ~         }
+     |
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\app.rs:3635:51
+     |
+3635 |             crate::dialogs::open_delete_remote(s, &upstream);
+     |                                                   ^^^^^^^^^ help: change this to: `upstream`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:4260:5
+     |
+4260 | /     if commit::commit_only(id) || id == "vcs.commit" || (shared && !s.commit_panel.selected.is_empty()) {
+4261 | |         if commit::commit_dispatch(s, id, tx) {
+4262 | |             return;
+4263 | |         }
+4264 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+4260 ~     if (commit::commit_only(id) || id == "vcs.commit" || (shared && !s.commit_panel.selected.is_empty())) {
+4261 ~         && commit::commit_dispatch(s, id, tx) {
+4262 |             return;
+4263 ~         }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:4296:5
+     |
+4296 | /     if id.starts_with("github.") {
+4297 | |         if github::github_dispatch(s, id, tx) {
+4298 | |             return;
+4299 | |         }
+4300 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+4296 ~     if id.starts_with("github.")
+4297 ~         && github::github_dispatch(s, id, tx) {
+4298 |             return;
+4299 ~         }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\app.rs:4314:5
+     |
+4314 | /     if id.starts_with("diff.") {
+4315 | |         if let Some((key, _)) = diff_focus(s) {
+4316 | |             match id {
+4317 | |                 "diff.nextDifference" => diff_step(s, &key, 1),
+...    |
+4343 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+4314 ~     if id.starts_with("diff.")
+4315 ~         && let Some((key, _)) = diff_focus(s) {
+4316 |             match id {
+ ...
+4341 |             }
+4342 ~         }
+     |
+
+warning: this `if` has identical blocks
+    --> src\app.rs:8107:45
+     |
+8107 |                     .color(if prows.current { t.accent } else if fav { t.accent } else { t.fg_subtle })
+     |                                             ^^^^^^^^^^^^
+     |
+note: same as this
+    --> src\app.rs:8107:70
+     |
+8107 |                     .color(if prows.current { t.accent } else if fav { t.accent } else { t.fg_subtle })
+     |                                                                      ^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#if_same_then
+_else
+     = note: `#[warn(clippy::if_same_then_else)]` on by default
+
+warning: deref which would be done by auto-deref
+    --> src\app.rs:8935:32
+     |
+8935 |         let at: &'static str = *slot;
+     |                                ^^^^^ help: try: `slot`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#explicit_aut
+o_deref
+     = note: `#[warn(clippy::explicit_auto_deref)]` on by default
+
+warning: deref which would be done by auto-deref
+    --> src\app.rs:8936:38
+     |
+8936 |         let slot_key: &'static str = *slot;
+     |                                      ^^^^^ help: try: `slot`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#explicit_aut
+o_deref
+
+warning: deref which would be done by auto-deref
+    --> src\app.rs:9335:32
+     |
+9335 |         let at: &'static str = *slot;
+     |                                ^^^^^ help: try: `slot`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#explicit_aut
+o_deref
+
+warning: deref which would be done by auto-deref
+    --> src\app.rs:9336:38
+     |
+9336 |         let slot_key: &'static str = *slot;
+     |                                      ^^^^^ help: try: `slot`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#explicit_aut
+o_deref
+
+warning: this `if` statement can be collapsed
+     --> src\app.rs:10152:5
+      |
+10152 | /     if m.alt && !m.ctrl && !m.logo {
+10153 | |         if let Key::Text(t) = &ev.key {
+10154 | |             match t.to_ascii_lowercase().as_str() {
+10155 | |                 "c" => s.find.opts.case_sensitive = !s.find.opts.case_sensitive,
+...     |
+10162 | |     }
+      | |_____^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible
+_if
+help: collapse nested if block
+      |
+10152 ~     if m.alt && !m.ctrl && !m.logo
+10153 ~         && let Key::Text(t) = &ev.key {
+10154 |             match t.to_ascii_lowercase().as_str() {
+  ...
+10160 |             return true;
+10161 ~         }
+      |
+
+warning: this `if` statement can be collapsed
+     --> src\app.rs:10294:5
+      |
+10294 | /     if !abs.is_dir() {
+10295 | |         if let Some(par) = abs.parent() {
+10296 | |             abs = par.to_path_buf();
+10297 | |         }
+10298 | |     }
+      | |_____^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible
+_if
+help: collapse nested if block
+      |
+10294 ~     if !abs.is_dir()
+10295 ~         && let Some(par) = abs.parent() {
+10296 |             abs = par.to_path_buf();
+10297 ~         }
+      |
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+     --> src\app.rs:10593:40
+      |
+10593 |     let q = notify::read_only_question(&tree::name_of(&p), meta.read_only);
+      |                                        ^^^^^^^^^^^^^^^^^^ help: change this to: `tree::name_of(&p)`
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bo
+rrow
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+     --> src\app.rs:10628:65
+      |
+10628 |         Err(e) => notify_error(s, &notify::cannot_make_writable(&tree::name_of(&p.path), p.to_writable), &e),
+      |                                                                 ^^^^^^^^^^^^^^^^^^^^^^^ help: change this to: `
+tree::name_of(&p.path)`
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bo
+rrow
+
+warning: this `if` has identical blocks
+     --> src\app.rs:10665:49
+      |
+10665 |                     glyph(if c.icon == "module" { &icons::FOLDER } else { &icons::FOLDER }, 14.0)
+      |                                                 ^^^^^^^^^^^^^^^^^^
+      |
+note: same as this
+     --> src\app.rs:10665:73
+      |
+10665 |                     glyph(if c.icon == "module" { &icons::FOLDER } else { &icons::FOLDER }, 14.0)
+      |                                                                         ^^^^^^^^^^^^^^^^^^
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#if_same_the
+n_else
+
+error: this comparison involving the minimum or maximum element for this type contains a case that is always true or al
+ways false
+     --> src\app.rs:10929:28
+      |
+10929 |             .aria_disabled(index <= 0)
+      |                            ^^^^^^^^^^
+      |
+      = help: because `0` is the minimum value for this type, the case where the two sides are not equal never occurs, 
+consider using `index == 0` instead
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#absurd_extr
+eme_comparisons
+      = note: `#[deny(clippy::absurd_extreme_comparisons)]` on by default
+
+warning: this `if` statement can be collapsed
+     --> src\app.rs:11628:5
+      |
+11628 | /     if s.about_open {
+11629 | |         if let Some(card) = about_card(s, k) {
+11630 | |             col_el = col_el.child(card);
+11631 | |         }
+11632 | |     }
+      | |_____^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible
+_if
+help: collapse nested if block
+      |
+11628 ~     if s.about_open
+11629 ~         && let Some(card) = about_card(s, k) {
+11630 |             col_el = col_el.child(card);
+11631 ~         }
+      |
+
+warning: this `if` statement can be collapsed
+     --> src\app.rs:11897:5
+      |
+11897 | /     if let Some(m) = s.diffs.get(key) {
+11898 | |         if let Some((_, c)) = m.reveal(first) {
+11899 | |             s.diff_caret.insert(key.to_string(), c);
+11900 | |         }
+11901 | |     }
+      | |_____^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible
+_if
+help: collapse nested if block
+      |
+11897 ~     if let Some(m) = s.diffs.get(key)
+11898 ~         && let Some((_, c)) = m.reveal(first) {
+11899 |             s.diff_caret.insert(key.to_string(), c);
+11900 ~         }
+      |
+
+warning: unnecessary use of `to_path_buf`
+     --> src\app.rs:11909:30
+      |
+11909 |     let _ = s.diff_opts.save(&s.engine.config_dir().to_path_buf());
+      |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use: `s.engine.config_dir()`
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary
+_to_owned
+      = note: `#[warn(clippy::unnecessary_to_owned)]` on by default
+
+warning: this function has too many arguments (8/7)
+     --> src\app.rs:12232:1
+      |
+12232 | / fn diff_toolbar(
+12233 | |     s: &App,
+12234 | |     k: &Kit,
+12235 | |     layer: &mut Vec<El>,
+...     |
+12240 | |     caret: Option<usize>,
+12241 | | ) -> El {
+      | |_______^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_ar
+guments
+      = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: unnecessary closure used with `bool::then`
+     --> src\app.rs:12771:5
+      |
+12771 |     (idx >= 0).then(|| idx as usize)
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary
+_lazy_evaluations
+      = note: `#[warn(clippy::unnecessary_lazy_evaluations)]` on by default
+help: use `then_some` instead
+      |
+12771 -     (idx >= 0).then(|| idx as usize)
+12771 +     (idx >= 0).then_some(idx as usize)
+      |
+
+warning: this `if` statement can be collapsed
+     --> src\app.rs:13335:9
+      |
+13335 | /         if let Some(r) = p.page_inbox.lock().ok().and_then(|mut g| g.take()) {
+13336 | |             if r.rev >= p.loaded_rev {
+13337 | |                 p.loaded_rev = r.rev;
+13338 | |                 p.loading = false;
+...     |
+13384 | |         }
+      | |_________^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible
+_if
+help: collapse nested if block
+      |
+13335 ~         if let Some(r) = p.page_inbox.lock().ok().and_then(|mut g| g.take())
+13336 ~             && r.rev >= p.loaded_rev {
+13337 |                 p.loaded_rev = r.rev;
+  ...
+13382 |                 dirty = true;
+13383 ~             }
+      |
+
+warning: this `if` statement can be collapsed
+     --> src\app.rs:13350:29
+      |
+13350 | / ...                   if let Some(names) = p.refs_map.get(&c.id) {
+13351 | | ...                       if !names.is_empty() {
+13352 | | ...                           c.refs = names.clone();
+13353 | | ...                       }
+13354 | | ...                   }
+      | |_______________________^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible
+_if
+help: collapse nested if block
+      |
+13350 ~                             if let Some(names) = p.refs_map.get(&c.id)
+13351 ~                                 && !names.is_empty() {
+13352 |                                     c.refs = names.clone();
+13353 ~                                 }
+      |
+
+warning: this `if` statement can be collapsed
+     --> src\app.rs:13371:25
+      |
+13371 | /                         if p.selected.is_empty() {
+13372 | |                             if let Some(first) = p.commits.first() {
+13373 | |                                 let id = first.id.clone();
+13374 | |                                 let ids: Vec<String> = p.commits.iter().map(|x| x.id.clone()).collect();
+...     |
+13378 | |                         }
+      | |_________________________^
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible
+_if
+help: collapse nested if block
+      |
+13371 ~                         if p.selected.is_empty()
+13372 ~                             && let Some(first) = p.commits.first() {
+13373 |                                 let id = first.id.clone();
+  ...
+13376 |                                 select = Some(id);
+13377 ~                             }
+      |
+
+warning: this function has too many arguments (8/7)
+   --> src\branches.rs:287:1
+    |
+287 | / pub fn build_popup_rows(
+288 | |     branches: &[Br],
+289 | |     recents: &[String],
+290 | |     query: &str,
+...   |
+295 | |     expanded: &HashMap<String, bool>,
+296 | | ) -> Vec<PopupRow> {
+    | |__________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_argu
+ments
+
+warning: this function has too many arguments (9/7)
+   --> src\branches.rs:442:1
+    |
+442 | / fn prefix_level<'a>(
+443 | |     out: &mut Vec<PopupRow>,
+444 | |     group: &'static str,
+445 | |     list: &[&'a Br],
+...   |
+451 | |     favorites: Option<&[String]>,
+452 | | ) {
+    | |_^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_argu
+ments
+
+warning: this `if` statement can be collapsed
+   --> src\branches.rs:465:9
+    |
+465 | /         if let Some(i) = rest.find('/') {
+466 | |             if i > 0 && i < rest.len() - 1 {
+467 | |                 let seg = &rest[..i];
+468 | |                 match folders.iter_mut().find(|(s, _)| s == seg) {
+...   |
+474 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+465 ~         if let Some(i) = rest.find('/')
+466 ~             && i > 0 && i < rest.len() - 1 {
+467 |                 let seg = &rest[..i];
+...
+472 |                 continue;
+473 ~             }
+    |
+
+warning: the borrowed expression implements the required traits
+   --> src\branches.rs:593:41
+    |
+593 |         let _ = std::fs::create_dir_all(&dir);
+    |                                         ^^^^ help: change this to: `dir`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_borr
+ows_for_generic_args
+    = note: `#[warn(clippy::needless_borrows_for_generic_args)]` on by default
+
+warning: you seem to want to iterate on a map's values
+   --> src\changes.rs:281:19
+    |
+281 |     for (_, l) in next.files.iter_mut() {
+    |                   ^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#for_kv_map
+    = note: `#[warn(clippy::for_kv_map)]` on by default
+help: use the corresponding method
+    |
+281 -     for (_, l) in next.files.iter_mut() {
+281 +     for l in next.files.values_mut() {
+    |
+
+warning: this `if` statement can be collapsed
+   --> src\changes.rs:994:5
+    |
+994 | /     if c.limit_body {
+995 | |         if let Some(idx) = lines[1..].iter().position(|l| l.chars().count() > c.body_limit) {
+996 | |             out.push(format!("Body line {} is longer than {} characters", idx + 2, c.body_limit));
+997 | |         }
+998 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+994 ~     if c.limit_body
+995 ~         && let Some(idx) = lines[1..].iter().position(|l| l.chars().count() > c.body_limit) {
+996 |             out.push(format!("Body line {} is longer than {} characters", idx + 2, c.body_limit));
+997 ~         }
+    |
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\commit.rs:368:41
+    |
+368 |             if n.children.is_empty() || collapsed.iter().any(|c| *c == n.key) {
+    |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `collapsed.contains(&n.k
+ey)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\commit.rs:1985:20
+     |
+1985 |     let selected = p.selected.iter().any(|x| *x == n.key);
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `p.selected.contains(&n.key)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\commit.rs:1986:21
+     |
+1986 |     let expanded = !p.collapsed.iter().any(|c| *c == n.key);
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `p.collapsed.contains(&n.key)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: unnecessary use of `clone` to create a slice from a reference
+    --> src\commit.rs:2023:33
+     |
+2023 |             toggle_inclusion(a, &[key.clone()]);
+     |                                 ^^^^^^^^^^^^^^ help: try: `std::slice::from_ref(&key)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#cloned_ref_t
+o_slice_refs
+     = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\commit.rs:2109:17
+     |
+2109 |             if !a.commit_panel.selected.iter().any(|x| *x == key3) {
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `a.commit_panel.selected.contains(
+&key3)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\commit.rs:2310:20
+     |
+2310 |                 && s.commit_panel.collapsed.iter().any(|c| *c == lead)
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `s.commit_panel.collapsed.cont
+ains(&lead)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+    --> src\commit.rs:2319:21
+     |
+2319 |                 && !s.commit_panel.collapsed.iter().any(|c| *c == lead)
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `s.commit_panel.collapsed.con
+tains(&lead)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_conta
+ins
+
+warning: explicit call to `.into_iter()` in function argument accepting `IntoIterator`
+    --> src\commit.rs:3195:19
+     |
+3195 |         .children(crate::conflict::banner_el(s, k, "commit").into_iter())
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: this parameter accepts any `IntoIterator`, so you don't need to call `.into_iter()`
+    --> C:\Users\heoo0124\.cargo\git\checkouts\rune-c9b805e9ed8a3730\fe9b5cf\crates\rune-el\src\el.rs:720:46
+     |
+ 720 |     pub fn children(mut self, children: impl IntoIterator<Item = El>) -> Self {
+     |                                              ^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#useless_conv
+ersion
+     = note: `#[warn(clippy::useless_conversion)]` on by default
+help: consider removing the `.into_iter()`
+     |
+3195 -         .children(crate::conflict::banner_el(s, k, "commit").into_iter())
+3195 +         .children(crate::conflict::banner_el(s, k, "commit"))
+     |
+
+warning: explicit call to `.into_iter()` in function argument accepting `IntoIterator`
+    --> src\commit.rs:3234:19
+     |
+3234 |         .children(crate::conflict::banner_el(s, k, "local").into_iter())
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: this parameter accepts any `IntoIterator`, so you don't need to call `.into_iter()`
+    --> C:\Users\heoo0124\.cargo\git\checkouts\rune-c9b805e9ed8a3730\fe9b5cf\crates\rune-el\src\el.rs:720:46
+     |
+ 720 |     pub fn children(mut self, children: impl IntoIterator<Item = El>) -> Self {
+     |                                              ^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#useless_conv
+ersion
+help: consider removing the `.into_iter()`
+     |
+3234 -         .children(crate::conflict::banner_el(s, k, "local").into_iter())
+3234 +         .children(crate::conflict::banner_el(s, k, "local"))
+     |
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\conflict.rs:527:6
+    |
+527 | ) -> Vec<((usize, usize), (usize, usize), (usize, usize))> {
+    |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexi
+ty
+
+warning: writing `&mut Vec` instead of `&mut [_]` involves a new object where a slice will do
+   --> src\conflict.rs:964:50
+    |
+964 | pub fn apply_plans(result: &mut String, changes: &mut Vec<Change>, plans: &[Plan]) -> bool {
+    |                                                  ^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#ptr_arg
+    = note: `#[warn(clippy::ptr_arg)]` on by default
+help: change this to
+    |
+964 - pub fn apply_plans(result: &mut String, changes: &mut Vec<Change>, plans: &[Plan]) -> bool {
+964 + pub fn apply_plans(result: &mut String, changes: &mut [Change], plans: &[Plan]) -> bool {
+    |
+
+warning: this `if` statement can be collapsed
+    --> src\conflict.rs:1426:17
+     |
+1426 | /                 if auto {
+1427 | |                     if apply_non_conflicting(&mut ed.result, &mut ed.changes, None) {
+1428 | |                         ed.decisions += 1;
+1429 | |                     }
+1430 | |                 }
+     | |_________________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1426 ~                 if auto
+1427 ~                     && apply_non_conflicting(&mut ed.result, &mut ed.changes, None) {
+1428 |                         ed.decisions += 1;
+1429 ~                     }
+     |
+
+warning: the borrowed expression implements the required traits
+    --> src\conflict.rs:1635:42
+     |
+1635 |                     notify::Action::runs(&notify::control_label(o, "abort"), banner_control_id(o, "abort")),
+     |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: change this to: `notify::contr
+ol_label(o, "abort")`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+rows_for_generic_args
+
+warning: the borrowed expression implements the required traits
+    --> src\conflict.rs:1639:42
+     |
+1639 |                     notify::Action::runs(&notify::control_label(o, "continue"), banner_control_id(o, "continue")
+),
+     |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: change this to: `notify::co
+ntrol_label(o, "continue")`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+rows_for_generic_args
+
+warning: the borrowed expression implements the required traits
+    --> src\conflict.rs:1640:42
+     |
+1640 |                     notify::Action::runs(&notify::control_label(o, "abort"), banner_control_id(o, "abort")),
+     |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: change this to: `notify::contr
+ol_label(o, "abort")`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+rows_for_generic_args
+
+warning: this function has too many arguments (8/7)
+    --> src\conflict.rs:2463:1
+     |
+2463 | / fn mt_button(
+2464 | |     _s: &App,
+2465 | |     _k: &Kit,
+2466 | |     key: &str,
+...    |
+2471 | |     action: &'static str,
+2472 | | ) -> El {
+     | |_______^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arg
+uments
+
+warning: this function has too many arguments (8/7)
+    --> src\conflict.rs:2499:1
+     |
+2499 | / fn mt_button_menu(
+2500 | |     _s: &App,
+2501 | |     _k: &Kit,
+2502 | |     _key: &str,
+...    |
+2507 | |     _action: &'static str,
+2508 | | ) -> El {
+     | |_______^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arg
+uments
+
+warning: method `from_str` can be confused for the standard trait method `std::str::FromStr::from_str`
+  --> src\diff.rs:82:5
+   |
+82 | /     pub fn from_str(s: &str) -> Option<IgnorePolicy> {
+83 | |         Some(match s {
+84 | |             "none" => IgnorePolicy::None,
+85 | |             "trim" => IgnorePolicy::Trim,
+...  |
+89 | |         })
+90 | |     }
+   | |_____^
+   |
+   = help: consider implementing the trait `std::str::FromStr` or choosing a less ambiguous method name
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#should_impleme
+nt_trait
+   = note: `#[warn(clippy::should_implement_trait)]` on by default
+
+warning: method `from_str` can be confused for the standard trait method `std::str::FromStr::from_str`
+   --> src\diff.rs:132:5
+    |
+132 | /     pub fn from_str(s: &str) -> Option<HighlightPolicy> {
+133 | |         Some(match s {
+134 | |             "words" => HighlightPolicy::Words,
+135 | |             "lines" => HighlightPolicy::Lines,
+...   |
+138 | |         })
+139 | |     }
+    | |_____^
+    |
+    = help: consider implementing the trait `std::str::FromStr` or choosing a less ambiguous method name
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#should_implem
+ent_trait
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\diff.rs:451:41
+    |
+451 | pub fn word_ranges(a: &str, b: &str) -> (Vec<(usize, usize)>, Vec<(usize, usize)>) {
+    |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexi
+ty
+
+error: equal expressions as operands to `==`
+   --> src\diff.rs:464:35
+    |
+464 |     let eq = |i: usize, j: usize| ta[i].0 == ta[i].0 && ta[i].2 == tb[j].2 && &a[ta[i].0..ta[i].1] == &b[tb[j].0.
+.tb[j].1];
+    |                                   ^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#eq_op
+    = note: `#[deny(clippy::eq_op)]` on by default
+
+warning: needlessly taken reference of both operands
+   --> src\diff.rs:464:79
+    |
+464 |     let eq = |i: usize, j: usize| ta[i].0 == ta[i].0 && ta[i].2 == tb[j].2 && &a[ta[i].0..ta[i].1] == &b[tb[j].0.
+.tb[j].1];
+    |                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#op_ref
+    = note: `#[warn(clippy::op_ref)]` on by default
+help: use the values directly
+    |
+464 -     let eq = |i: usize, j: usize| ta[i].0 == ta[i].0 && ta[i].2 == tb[j].2 && &a[ta[i].0..ta[i].1] == &b[tb[j].0.
+.tb[j].1];
+464 +     let eq = |i: usize, j: usize| ta[i].0 == ta[i].0 && ta[i].2 == tb[j].2 && a[ta[i].0..ta[i].1] == b[tb[j].0..t
+b[j].1];
+    |
+
+warning: this `if` statement can be collapsed
+   --> src\diff.rs:658:9
+    |
+658 | /         if let Some(&i) = pos_a.get(l) {
+659 | |             if anchors.last().is_none_or(|&(pi, _)| pi < i) {
+660 | |                 anchors.push((i, j));
+661 | |             }
+662 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+658 ~         if let Some(&i) = pos_a.get(l)
+659 ~             && anchors.last().is_none_or(|&(pi, _)| pi < i) {
+660 |                 anchors.push((i, j));
+661 ~             }
+    |
+
+warning: this function has too many arguments (8/7)
+    --> src\diff.rs:1025:1
+     |
+1025 | fn push_split_gap(out: &mut Vec<SplitRow>, m: &DiffModel, oa: usize, na: usize, ob: usize, _nb: usize, gap: usiz
+e, g: &Gap) {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arg
+uments
+
+warning: this `if` statement can be collapsed
+    --> src\diff.rs:1522:20
+     |
+1522 |               } else if let Some(p) = line.strip_prefix("--- ").and_then(|s| s.strip_prefix("a/")) {
+     |  ____________________^
+1523 | |                 if !p.ends_with("/dev/null") {
+1524 | |                     f.old_path = Some(p.to_string());
+1525 | |                 }
+1526 | |             }
+     | |_____________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1522 ~             } else if let Some(p) = line.strip_prefix("--- ").and_then(|s| s.strip_prefix("a/"))
+1523 ~                 && !p.ends_with("/dev/null") {
+1524 |                     f.old_path = Some(p.to_string());
+1525 ~                 }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\diff.rs:1534:20
+     |
+1534 |               } else if let Some(p) = line.strip_prefix("+++ ").and_then(|s| s.strip_prefix("b/")) {
+     |  ____________________^
+1535 | |                 if !p.ends_with("/dev/null") {
+1536 | |                     f.new_path = Some(p.to_string());
+1537 | |                 }
+1538 | |             }
+     | |_____________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1534 ~             } else if let Some(p) = line.strip_prefix("+++ ").and_then(|s| s.strip_prefix("b/"))
+1535 ~                 && !p.ends_with("/dev/null") {
+1536 |                     f.new_path = Some(p.to_string());
+1537 ~                 }
+     |
+
+warning: this `if` statement can be collapsed
+   --> src\editor.rs:317:9
+    |
+317 | /         if let Some(pane) = self.panes.get_mut(pane_id) {
+318 | |             if let Some(t) = pane.tabs.iter_mut().find(|t| t.id == tab_id) {
+319 | |                 t.preview = false;
+320 | |             }
+321 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+317 ~         if let Some(pane) = self.panes.get_mut(pane_id)
+318 ~             && let Some(t) = pane.tabs.iter_mut().find(|t| t.id == tab_id) {
+319 |                 t.preview = false;
+320 ~             }
+    |
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\editor.rs:344:16
+    |
+344 |             if ids.iter().any(|i| *i == t.id) {
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `ids.contains(&t.id)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\editor.rs:349:31
+    |
+349 |         pane.tabs.retain(|t| !ids.iter().any(|i| *i == t.id));
+    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `ids.contains(&t.id)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\editor.rs:350:30
+    |
+350 |         pane.mru.retain(|m| !ids.iter().any(|i| *i == *m));
+    |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `ids.contains(m)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\editor.rs:353:57
+    |
+353 |             let left = old[..at].iter().rev().find(|t| !ids.iter().any(|i| *i == t.id));
+    |                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `ids.contains(&
+t.id)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\editor.rs:354:56
+    |
+354 |             let right = old[at + 1..].iter().find(|t| !ids.iter().any(|i| *i == t.id));
+    |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `ids.contains(&t
+.id)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: the loop variable `depth` is used to index `own`
+   --> src\editor.rs:722:26
+    |
+722 |             for depth in 0..own.len() {
+    |                          ^^^^^^^^^^^^
+    |
+note: for this index operation
+   --> src\editor.rs:723:28
+    |
+723 |                 let seg = &own[depth];
+    |                            ^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_rang
+e_loop
+    = note: `#[warn(clippy::needless_range_loop)]` on by default
+help: consider using an iterator and `.enumerate()`
+    |
+722 -             for depth in 0..own.len() {
+722 +             for (depth, <item>) in own.iter().enumerate() {
+    |
+
+warning: called `.iter().copied().collect()` on a slice to create a `Vec`
+    --> src\editor.rs:1346:21
+     |
+1346 |                 dirs.iter().copied().collect()
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#iter_cloned_
+collect
+     = note: `#[warn(clippy::iter_cloned_collect)]` on by default
+help: calling `.to_vec()` is both faster and more readable
+     |
+1346 -                 dirs.iter().copied().collect()
+1346 +                 dirs.to_vec()
+     |
+
+warning: this `if` statement can be collapsed
+   --> src\github.rs:426:9
+    |
+426 | /         if let Some((owner, repo)) = parse_github_remote(url) {
+427 | |             if !out.iter().any(|o| o.owner.eq_ignore_ascii_case(&owner) && o.name.eq_ignore_ascii_case(&repo)) 
+{
+428 | |                 out.push(GhRemote { owner, name: repo, remote: name.clone(), url: url.clone() });
+429 | |             }
+430 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+426 ~         if let Some((owner, repo)) = parse_github_remote(url)
+427 ~             && !out.iter().any(|o| o.owner.eq_ignore_ascii_case(&owner) && o.name.eq_ignore_ascii_case(&repo)) {
+428 |                 out.push(GhRemote { owner, name: repo, remote: name.clone(), url: url.clone() });
+429 ~             }
+    |
+
+warning: casting to the same type is unnecessary (`i64` -> `i64`)
+   --> src\github.rs:523:20
+    |
+523 |     let mut days = days_from_civil(y, mo as u32, d as u32) as i64 * 86_400;
+    |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `days_from_civil(y, mo as u32, d as 
+u32)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary_c
+ast
+    = note: `#[warn(clippy::unnecessary_cast)]` on by default
+
+warning: this `impl` can be derived
+   --> src\github.rs:919:1
+    |
+919 | / impl Default for ReviewDiff {
+920 | |     fn default() -> Self {
+921 | |         Self { auto_mark_viewed: false }
+922 | |     }
+923 | | }
+    | |_^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#derivable_imp
+ls
+    = note: `#[warn(clippy::derivable_impls)]` on by default
+help: replace the manual implementation with a derive attribute
+    |
+915 + #[derive(Default)]
+916 | pub struct ReviewDiff {
+    |
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+    --> src\github.rs:1004:22
+     |
+1004 |     pub avail_inbox: Inbox<Result<(ide_github::GhAvailability, Vec<(String, String)>), String>>,
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complex
+ity
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\github.rs:1134:5
+     |
+1134 |     rec.repository = entry.get("repository").and_then(|x| x.as_str()).map(str::to_string);
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `github::Persist { repository: entry.get("repository").and_then(|x| x.as_
+str()).map(str::to_string), history: entry
+              .get("history")
+              .and_then(|x| x.as_array())
+              .map(|a| a.iter().filter_map(search_from_value).collect())
+              .unwrap_or_default() }` and removing relevant reassignments
+    --> src\github.rs:1133:5
+     |
+1133 |     let mut rec = Persist::default();
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: this `if` statement can be collapsed
+    --> src\github.rs:1116:9
+     |
+1116 | /         if let Ok(text) = std::fs::read_to_string(&file) {
+1117 | |             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+1118 | |                 if let Some(on) = v.get("reviewDiff").and_then(|d| d.get("autoMarkViewed")).and_then(|x| x.as_
+bool()) {
+1119 | |                     s.github_panel.review.auto_mark_viewed = on;
+...    |
+1122 | |         }
+     | |_________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1116 ~         if let Ok(text) = std::fs::read_to_string(&file)
+1117 ~             && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+1118 |                 if let Some(on) = v.get("reviewDiff").and_then(|d| d.get("autoMarkViewed")).and_then(|x| x.as_bo
+ol()) {
+1119 |                     s.github_panel.review.auto_mark_viewed = on;
+1120 |                 }
+1121 ~             }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\github.rs:1117:13
+     |
+1117 | /             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+1118 | |                 if let Some(on) = v.get("reviewDiff").and_then(|d| d.get("autoMarkViewed")).and_then(|x| x.as_
+bool()) {
+1119 | |                     s.github_panel.review.auto_mark_viewed = on;
+1120 | |                 }
+1121 | |             }
+     | |_____________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1117 ~             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text)
+1118 ~                 && let Some(on) = v.get("reviewDiff").and_then(|d| d.get("autoMarkViewed")).and_then(|x| x.as_bo
+ol()) {
+1119 |                     s.github_panel.review.auto_mark_viewed = on;
+1120 ~                 }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\github.rs:1831:9
+     |
+1831 | /         if let Some(b) = s.github_panel.busy.as_mut() {
+1832 | |             if last != b.line {
+1833 | |                 b.line = last;
+1834 | |                 dirty = true;
+1835 | |             }
+1836 | |         }
+     | |_________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1831 ~         if let Some(b) = s.github_panel.busy.as_mut()
+1832 ~             && last != b.line {
+1833 |                 b.line = last;
+1834 |                 dirty = true;
+1835 ~             }
+     |
+
+warning: this `if` statement can be collapsed
+    --> src\github.rs:2026:5
+     |
+2026 | /     if let Some(file) = s.evidence_url_file.clone() {
+2027 | |         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+2028 | |             use std::io::Write;
+2029 | |             let _ = writeln!(f, "{url}");
+2030 | |         }
+2031 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+2026 ~     if let Some(file) = s.evidence_url_file.clone()
+2027 ~         && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+2028 |             use std::io::Write;
+2029 |             let _ = writeln!(f, "{url}");
+2030 ~         }
+     |
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\github.rs:2119:5
+     |
+2119 |     q.range = Some(range.to_string());
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `ide_vcs::LogQuery { range: Some(range.to_string()), limit: 10_000, ..Def
+ault::default() }` and removing relevant reassignments
+    --> src\github.rs:2118:5
+     |
+2118 |     let mut q = ide_vcs::LogQuery::default();
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: this `if` has identical blocks
+    --> src\github.rs:2565:34
+     |
+2565 |                 .color(if i == 0 { t.fg_secondary } else { t.fg_secondary })
+     |                                  ^^^^^^^^^^^^^^^^^^
+     |
+note: same as this
+    --> src\github.rs:2565:58
+     |
+2565 |                 .color(if i == 0 { t.fg_secondary } else { t.fg_secondary })
+     |                                                          ^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#if_same_then
+_else
+
+warning: this `let...else` may be rewritten with the `?` operator
+    --> src\github.rs:3238:9
+     |
+3238 |         let Some(old) = old else { return None };
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace it with: `let old = old?;`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#question_mar
+k
+     = note: `#[warn(clippy::question_mark)]` on by default
+
+warning: this `if` statement can be collapsed
+    --> src\github.rs:4121:5
+     |
+4121 | /     if c.commit_index >= 0 {
+4122 | |         if let Some((id, subject)) = c.commits.get(c.commit_index as usize) {
+4123 | |             el = el.child(
+4124 | |                 row()
+...    |
+4135 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+4121 ~     if c.commit_index >= 0
+4122 ~         && let Some((id, subject)) = c.commits.get(c.commit_index as usize) {
+4123 |             el = el.child(
+ ...
+4133 |             );
+4134 ~         }
+     |
+
+warning: doc quote line without `>` marker
+  --> src\log.rs:33:5
+   |
+33 | /// NOTE).
+   |     ^
+   |
+   = help: if this not intended to be a quote at all, escape it with `\>`
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#doc_lazy_conti
+nuation
+help: add markers to start of line
+   |
+33 | /// > NOTE).
+   |     +
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\log.rs:333:24
+    |
+333 |     pub details_inbox: std::sync::Arc<std::sync::Mutex<Option<(String, Result<DetailsResult, String>)>>>,
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexi
+ty
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\log.rs:334:21
+    |
+334 |     pub seek_inbox: std::sync::Arc<std::sync::Mutex<Option<(String, Result<Option<Vec<ide_vcs::Commit>>, String>)
+>>>,
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexi
+ty
+
+warning: manual `Range::contains` implementation
+   --> src\log.rs:646:8
+    |
+646 |     if diff >= 0.0 && diff < 60_000.0 {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use: `(0.0..60_000.0).contains(&diff)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_range_
+contains
+    = note: `#[warn(clippy::manual_range_contains)]` on by default
+
+warning: manual `Range::contains` implementation
+   --> src\log.rs:649:8
+    |
+649 |     if diff >= 0.0 && diff < 60.0 * 60_000.0 {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use: `(0.0..60.0 * 60_000.0).contains(&diff)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_range_
+contains
+
+warning: this function has too many arguments (8/7)
+   --> src\log.rs:807:1
+    |
+807 | / pub fn key_move(
+808 | |     ids: &[String],
+809 | |     cursor: &mut usize,
+810 | |     sel: &mut Vec<String>,
+...   |
+815 | |     page: bool,
+816 | | ) {
+    | |_^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_argu
+ments
+
+warning: consider using `sort_by_key`
+   --> src\loggraph.rs:184:5
+    |
+184 |     heads.sort_by(|&a, &b| priority(a).cmp(&priority(b)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary_s
+ort_by
+    = note: `#[warn(clippy::unnecessary_sort_by)]` on by default
+help: try
+    |
+184 -     heads.sort_by(|&a, &b| priority(a).cmp(&priority(b)));
+184 +     heads.sort_by_key(|&a| priority(a));
+    |
+
+warning: the loop variable `i` is used to index `lanes`
+   --> src\loggraph.rs:283:18
+    |
+283 |         for i in 0..lanes.len() {
+    |                  ^^^^^^^^^^^^^^
+    |
+note: for this index operation
+   --> src\loggraph.rs:288:21
+    |
+288 |                     lanes[i] = None;
+    |                     ^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_rang
+e_loop
+help: consider using an iterator and `.enumerate()`
+    |
+283 -         for i in 0..lanes.len() {
+283 +         for (i, <item>) in lanes.iter_mut().enumerate() {
+    |
+
+warning: the loop variable `i` is used to index `lanes`
+   --> src\loggraph.rs:298:18
+    |
+298 |         for i in 0..lanes.len() {
+    |                  ^^^^^^^^^^^^^^
+    |
+note: for this index operation
+   --> src\loggraph.rs:299:30
+    |
+299 |             if let Some(l) = lanes[i].clone() {
+    |                              ^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_rang
+e_loop
+help: consider using an iterator and `.enumerate()`
+    |
+298 -         for i in 0..lanes.len() {
+298 +         for (i, <item>) in lanes.iter().enumerate() {
+    |
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\logview.rs:208:24
+    |
+208 |                     if p.branch_selected.iter().any(|k| *k == key) && !m.shift && !m.ctrl {
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `p.branch_selected.contains(&key)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: this `if` statement can be collapsed
+   --> src\logview.rs:771:13
+    |
+771 | /             if let Some(cur) = cur {
+772 | |                 if let Some(child) = log::find_child(&p.commits, &cur) {
+773 | |                     p.cursor = log::index_of(&ids, &child).unwrap_or(0);
+774 | |                     log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &child, false, false);
+775 | |                 }
+776 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+771 ~             if let Some(cur) = cur
+772 ~                 && let Some(child) = log::find_child(&p.commits, &cur) {
+773 |                     p.cursor = log::index_of(&ids, &child).unwrap_or(0);
+774 |                     log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &child, false, false);
+775 ~                 }
+    |
+
+warning: this `if` statement can be collapsed
+   --> src\logview.rs:781:13
+    |
+781 | /             if let Some(cur) = cur {
+782 | |                 if let Some(par) = log::find_parent(&p.commits, &cur) {
+783 | |                     p.cursor = log::index_of(&ids, &par).unwrap_or(0);
+784 | |                     log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &par, false, false);
+785 | |                 }
+786 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+781 ~             if let Some(cur) = cur
+782 ~                 && let Some(par) = log::find_parent(&p.commits, &cur) {
+783 |                     p.cursor = log::index_of(&ids, &par).unwrap_or(0);
+784 |                     log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &par, false, false);
+785 ~                 }
+    |
+
+warning: this `if` statement can be collapsed
+    --> src\logview.rs:1571:13
+     |
+1571 | /             if let Some(cur) = cur {
+1572 | |                 if let Some(child) = log::find_child(&p.commits, &cur) {
+1573 | |                     let ids: Vec<String> = p.commits.iter().map(|x| x.id.clone()).collect();
+1574 | |                     p.cursor = log::index_of(&ids, &child).unwrap_or(0);
+...    |
+1577 | |             }
+     | |_____________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1571 ~             if let Some(cur) = cur
+1572 ~                 && let Some(child) = log::find_child(&p.commits, &cur) {
+1573 |                     let ids: Vec<String> = p.commits.iter().map(|x| x.id.clone()).collect();
+1574 |                     p.cursor = log::index_of(&ids, &child).unwrap_or(0);
+1575 |                     log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &child, false, false);
+1576 ~                 }
+     |
+
+warning: calls to `push` immediately after creation
+   --> src\menu.rs:171:5
+    |
+171 | /     let mut out: Vec<MenuEntry> = Vec::new();
+172 | |     out.push(header_row("appearance", "Appearance"));
+...   |
+179 | |     out.push(option_toggle(s, "foldersFirst", "Sort Folders First", |o| o.folders_first, |o, v| o.folders_first
+ = v));
+180 | |     out.push(MenuEntry::Separator);
+    | |___________________________________^ help: consider using the `vec![]` macro: `let mut out: Vec<MenuEntry> = vec
+![..];`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#vec_init_then
+_push
+    = note: `#[warn(clippy::vec_init_then_push)]` on by default
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\menu.rs:325:24
+    |
+325 |         let selected = s.selected.iter().any(|k2| *k2 == n.key);
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `s.selected.contains(&n.key)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\menu.rs:326:24
+    |
+326 |         let expanded = s.expanded.iter().any(|e| *e == n.key);
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `s.expanded.contains(&n.key)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+   --> src\menu.rs:450:21
+    |
+450 |                 if !a.selected.iter().any(|k2| *k2 == key) {
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `a.selected.contains(&key)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_contai
+ns
+
+warning: calls to `push` immediately after creation
+   --> src\menu.rs:618:5
+    |
+618 | /     let mut items: Vec<MenuEntry> = Vec::new();
+...   |
+637 | |             .aria_disabled(non_root.is_empty()),
+638 | |     ));
+    | |_______^ help: consider using the `vec![]` macro: `let mut items: Vec<MenuEntry> = vec![..];`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#vec_init_then
+_push
+
+warning: calls to `push` immediately after creation
+    --> src\menu.rs:2058:5
+     |
+2058 | /     let mut ids: Vec<&'static str> = Vec::new();
+2059 | |     ids.push("new"); // submenu: project.newFile, project.newFolder (g04-43..45)
+2060 | |     ids.push("project.cut");
+2061 | |     ids.push("project.copy");
+2062 | |     ids.push("copyPath");
+2063 | |     ids.push("project.paste");
+     | |______________________________^ help: consider using the `vec![]` macro: `let mut ids: Vec<&'static str> = vec!
+[..];`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#vec_init_the
+n_push
+
+warning: called `.iter().copied().collect()` on a slice to create a `Vec`
+  --> src\menutable.rs:58:58
+   |
+58 |     let mut ids: Vec<&'static str> = actions::IMPLEMENTED.iter().copied().collect();
+   |                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#iter_cloned_co
+llect
+help: calling `.to_vec()` is both faster and more readable
+   |
+58 -     let mut ids: Vec<&'static str> = actions::IMPLEMENTED.iter().copied().collect();
+58 +     let mut ids: Vec<&'static str> = actions::IMPLEMENTED.to_vec();
+   |
+
+warning: this `if` statement can be collapsed
+    --> src\settings.rs:1162:9
+     |
+1162 | /         if let Some(e) = a.settings_dialog.fields.get_mut(&id) {
+1163 | |             if e.text != text {
+1164 | |                 *e = TextEdit::new(&text);
+1165 | |             }
+1166 | |         }
+     | |_________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1162 ~         if let Some(e) = a.settings_dialog.fields.get_mut(&id)
+1163 ~             && e.text != text {
+1164 |                 *e = TextEdit::new(&text);
+1165 ~             }
+     |
+
+warning: redundant closure
+    --> src\settings.rs:2899:44
+     |
+2899 |     toggle_line(kit, key, label, on, None, move |app| set(app))
+     |                                            ^^^^^^^^^^^^^^^^^^^ help: replace the closure with the function itsel
+f: `set`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#redundant_cl
+osure
+     = note: `#[warn(clippy::redundant_closure)]` on by default
+
+warning: the borrowed expression implements the required traits
+    --> src\settings.rs:2994:46
+     |
+2994 |             hint_line(kit, "set-git-detect", &format!("Auto-detected: {detect}")),
+     |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: change this to: `format!(
+"Auto-detected: {detect}")`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+rows_for_generic_args
+
+warning: useless use of `format!`
+   --> src\stash.rs:465:26
+    |
+465 |             .map_err(|e| format!("{e}"));
+    |                          ^^^^^^^^^^^^^^ help: consider using `.to_string()`: `e.to_string()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#useless_forma
+t
+    = note: `#[warn(clippy::useless_format)]` on by default
+
+warning: this `if` statement can be collapsed
+   --> src\tree.rs:557:9
+    |
+557 | /         if let Some((parent, kind)) = placeholder {
+558 | |             if parent == node.path {
+559 | |                 kids.insert(
+560 | |                     0,
+...   |
+576 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+557 ~         if let Some((parent, kind)) = placeholder
+558 ~             && parent == node.path {
+559 |                 kids.insert(
+...
+574 |                 );
+575 ~             }
+    |
+
+warning: this `if` statement can be collapsed
+    --> src\tree.rs:1054:9
+     |
+1054 | /         if let Some(next) = rows.get(lead + 1) {
+1055 | |             if parent_key(next).as_deref() == Some(key.as_str()) {
+1056 | |                 return Nav::Select(lead + 1);
+1057 | |             }
+1058 | |         }
+     | |_________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_
+if
+help: collapse nested if block
+     |
+1054 ~         if let Some(next) = rows.get(lead + 1)
+1055 ~             && parent_key(next).as_deref() == Some(key.as_str()) {
+1056 |                 return Nav::Select(lead + 1);
+1057 ~             }
+     |
+
+warning: the loop variable `i` is only used to index `rows`
+    --> src\tree.rs:1690:14
+     |
+1690 |     for i in last + 1..rows.len() {
+     |              ^^^^^^^^^^^^^^^^^^^^
+     |
+note: for this index operation
+    --> src\tree.rs:1692:25
+     |
+1692 |             return Some(rows[i].clone());
+     |                         ^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_ran
+ge_loop
+help: consider using an iterator
+     |
+1690 -     for i in last + 1..rows.len() {
+1690 +     for <item> in rows.iter().skip(last + 1) {
+     |
+
+warning: this `if` statement can be collapsed
+   --> src\worktree.rs:133:13
+    |
+133 | /             if let Some(m) = &main {
+134 | |                 if *m == path_key(&list.root) {
+135 | |                     groups[gi].root = list.root.clone();
+136 | |                 }
+137 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+133 ~             if let Some(m) = &main
+134 ~                 && *m == path_key(&list.root) {
+135 |                     groups[gi].root = list.root.clone();
+136 ~                 }
+    |
+
+warning: used consecutive `str::replace` call
+   --> src\worktree.rs:209:25
+    |
+209 |     let suffix = branch.replace('/', "-").replace('\\', "-");
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace with: `replace(['/', '\\'], "-")`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_s
+tr_replace
+    = note: `#[warn(clippy::collapsible_str_replace)]` on by default
+
+warning: this `if` statement can be collapsed
+   --> src\worktree.rs:873:9
+    |
+873 | /         if ok {
+874 | |             if let Some(b) = chained {
+875 | |                 crate::app::delete_branch_lane(s, &b);
+876 | |                 crate::app::refresh_branches(s);
+877 | |             }
+878 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_i
+f
+help: collapse nested if block
+    |
+873 ~         if ok
+874 ~             && let Some(b) = chained {
+875 |                 crate::app::delete_branch_lane(s, &b);
+876 |                 crate::app::refresh_branches(s);
+877 ~             }
+    |
+
+warning: `gitrune-desktop` (lib) generated 124 warnings
+error: could not compile `gitrune-desktop` (lib) due to 2 previous errors; 124 warnings emitted
+warning: build failed, waiting for other jobs to finish...
+warning: unnecessary use of `get(&key).is_none()`
+     --> src\app.rs:13747:27
+      |
+13747 |         assert!(app.diffs.get(&key).is_none(), "placeholder dropped");
+      |                 ----------^^^^^^^^^^^^^^^^^^^
+      |                 |
+      |                 help: replace it with: `!app.diffs.contains_key(&key)`
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary
+_get_then_check
+      = note: `#[warn(clippy::unnecessary_get_then_check)]` on by default
+
+warning: `format!` in `format!` args
+     --> src\app.rs:15179:19
+      |
+15179 |         let key = format!("unversioned:{}", format!("{}/untracked.txt", app.root_path));
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+      = help: or consider changing `format!` to `format_args!`
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#format_in_f
+ormat_args
+      = note: `#[warn(clippy::format_in_format_args)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+     --> src\app.rs:15184:44
+      |
+15184 |         commit::toggle_inclusion(&mut app, &[key.clone()]);
+      |                                            ^^^^^^^^^^^^^^ help: try: `std::slice::from_ref(&key)`
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#cloned_ref_
+to_slice_refs
+      = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: `format!` in `format!` args
+     --> src\app.rs:15222:19
+      |
+15222 |         let key = format!("changes:{}", format!("{}/src/main.rs", app.root_path));
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+      = help: or consider changing `format!` to `format_args!`
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#format_in_f
+ormat_args
+
+warning: `format!` in `format!` args
+     --> src\app.rs:15254:29
+      |
+15254 |         let untracked_key = format!("unversioned:{}", format!("{}/untracked.txt", app.root_path));
+      |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+      = help: or consider changing `format!` to `format_args!`
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#format_in_f
+ormat_args
+
+warning: equality checks against false can be replaced by a negation
+     --> src\app.rs:15692:51
+      |
+15692 |         app.docs.get_mut(&p).unwrap().read_only = app.engine.fs_set_writable(&abs, true).unwrap() == false;
+      |                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help
+: try: `!app.engine.fs_set_writable(&abs, true).unwrap()`
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#bool_compar
+ison
+      = note: `#[warn(clippy::bool_comparison)]` on by default
+
+warning: the borrowed expression implements the required traits
+     --> src\app.rs:16320:24
+      |
+16320 |         std::fs::write(&repo.join("a.txt"), "one\nON DISK2\n").unwrap();
+      |                        ^^^^^^^^^^^^^^^^^^^ help: change this to: `repo.join("a.txt")`
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bo
+rrows_for_generic_args
+      = note: `#[warn(clippy::needless_borrows_for_generic_args)]` on by default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+     --> src\app.rs:16660:9
+      |
+16660 |         st.recent_branches = vec!["topic".to_string()];
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+note: consider initializing the variable with `branches::ProjectStores { recent_branches: vec!["topic".to_string()], fa
+vorite_branches: Some(vec!["x".to_string()]), ..Default::default() }` and removing relevant reassignments
+     --> src\app.rs:16659:9
+      |
+16659 |         let mut st = crate::branches::ProjectStores::default();
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reass
+ign_with_default
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+     --> src\app.rs:16777:30
+      |
+16777 |         assert!(rt.presented(&actions[0]).unwrap().0[1] < y("branch-grp-recent"));
+      |                              ^^^^^^^^^^^ help: change this to: `actions[0]`
+      |
+      = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bo
+rrow
+
+warning: the borrowed expression implements the required traits
+   --> src\branches.rs:593:41
+    |
+593 |         let _ = std::fs::create_dir_all(&dir);
+    |                                         ^^^^ help: change this to: `dir`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_borr
+ows_for_generic_args
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+    --> src\changes.rs:1161:20
+     |
+1161 |         let cases: Vec<(&str, Option<ChangeKind>, Option<ChangeKind>, Option<GroupId>, VcsKind, &str)> = vec![
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complex
+ity
+
+warning: unnecessary use of `clone` to create a slice from a reference
+    --> src\changes.rs:1612:38
+     |
+1612 |         let targets = ignore_targets(&[unversioned.clone()], &[ROOT.to_string()], &status);
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^ help: try: `std::slice::from_ref(unversioned)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#cloned_ref_t
+o_slice_refs
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+    --> src\changes.rs:1649:20
+     |
+1649 |         let cases: &[(&str, Option<ChangeKind>, Option<ChangeKind>, &str, &str)] = &[
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complex
+ity
+
+warning: unnecessary use of `clone` to create a slice from a reference
+    --> src\commit.rs:2023:33
+     |
+2023 |             toggle_inclusion(a, &[key.clone()]);
+     |                                 ^^^^^^^^^^^^^^ help: try: `std::slice::from_ref(&key)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#cloned_ref_t
+o_slice_refs
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\dialogs.rs:2023:9
+     |
+2023 |         d.remotes = Some(RemotesForm { remotes: Vec::new(), selected: None });
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `dialogs::Store { remotes: Some(RemotesForm { remotes: Vec::new(), select
+ed: None }), remote_edit: Some(RemoteEditForm {
+                  editing: None,
+                  existing: vec![],
+                  name: TextEdit::default(),
+                  url: TextEdit::default(),
+              }), ..Default::default() }` and removing relevant reassignments
+    --> src\dialogs.rs:2022:9
+     |
+2022 |         let mut d = Store::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\dialogs.rs:2053:9
+     |
+2053 |         d.update = Some(UpdateForm { rebase: true, hide: true });
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `dialogs::Store { update: Some(UpdateForm { rebase: true, hide: true }), 
+upstream_from_update: true, reset_upstream: Some(("main".into(), "origin/main".into())), ..Default::default() }` and re
+moving relevant reassignments
+    --> src\dialogs.rs:2052:9
+     |
+2052 |         let mut d = Store::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\dialogs.rs:2067:9
+     |
+2067 |         d2.reset_upstream = Some(("main".into(), "origin/main".into()));
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `dialogs::Store { reset_upstream: Some(("main".into(), "origin/main".into
+())), ..Default::default() }` and removing relevant reassignments
+    --> src\dialogs.rs:2066:9
+     |
+2066 |         let mut d2 = Store::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: equality checks against false can be replaced by a negation
+    --> src\dialogs.rs:2059:17
+     |
+2059 |         assert!(d.upstream_from_update == false, "the parent link is cleared");
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `!d.upstream_from_update`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#bool_compari
+son
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\dialogs.rs:2077:9
+     |
+2077 |         d.delete_remote = Some("origin/feature".into());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `dialogs::Store { delete_remote: Some("origin/feature".into()), ..Default
+::default() }` and removing relevant reassignments
+    --> src\dialogs.rs:2076:9
+     |
+2076 |         let mut d = Store::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\diff.rs:1668:9
+     |
+1668 |         o.collapse = false;
+     |         ^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `diff::DiffViewOptions { collapse: false, ..Default::default() }` and rem
+oving relevant reassignments
+    --> src\diff.rs:1667:9
+     |
+1667 |         let mut o = DiffViewOptions::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\diff.rs:1710:9
+     |
+1710 |         o.ignore = IgnorePolicy::Whitespace;
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `diff::DiffViewOptions { ignore: IgnorePolicy::Whitespace, ..Default::def
+ault() }` and removing relevant reassignments
+    --> src\diff.rs:1709:9
+     |
+1709 |         let mut o = DiffViewOptions::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\diff.rs:2050:9
+     |
+2050 |         o.highlight = HighlightPolicy::None;
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `diff::DiffViewOptions { highlight: HighlightPolicy::None, ..Default::def
+ault() }` and removing relevant reassignments
+    --> src\diff.rs:2049:9
+     |
+2049 |         let mut o = DiffViewOptions::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\log.rs:1659:9
+     |
+1659 |         f.branches = vec!["main".into(), "feature".into()];
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `log::LogFilters { branches: vec!["main".into(), "feature".into()], autho
+rs: vec!["ME".into()], text: "  fix  ".into(), regex: true, paths: vec!["src/a.rs".into()], range: Some("@{u}..HEAD a..
+b".into()), date: Some(LogDate { label: "Last 7 Days".into(), after: Some(1000.0), before: None }), ..Default::default(
+) }` and removing relevant reassignments
+    --> src\log.rs:1658:9
+     |
+1658 |         let mut f = LogFilters::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\log.rs:1862:9
+     |
+1862 |         o.sort = "topo";
+     |         ^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `log::LogOptions { sort: "topo", show_hash: true, ..Default::default() }`
+ and removing relevant reassignments
+    --> src\log.rs:1861:9
+     |
+1861 |         let mut o = LogOptions::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\log.rs:1881:9
+     |
+1881 |         f.branches = vec!["main".into()];
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `log::LogFilters { branches: vec!["main".into()], text: "log".into(), dat
+e: Some(LogDate { label: "Last 7 Days".into(), after: Some(9.0), before: None }), ..Default::default() }` and removing 
+relevant reassignments
+    --> src\log.rs:1880:9
+     |
+1880 |         let mut f = LogFilters::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\log.rs:1979:9
+     |
+1979 |         f.paths = vec!["p".into()];
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `log::LogFilters { paths: vec!["p".into()], ..Default::default() }` and r
+emoving relevant reassignments
+    --> src\log.rs:1978:9
+     |
+1978 |         let mut f = LogFilters::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\log.rs:1996:9
+     |
+1996 |         f.text = "  feat ure  ".into();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `log::LogFilters { text: "  feat ure  ".into(), ..Default::default() }` a
+nd removing relevant reassignments
+    --> src\log.rs:1995:9
+     |
+1995 |         let mut f = LogFilters::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\log.rs:2022:9
+     |
+2022 |         f.paths = vec!["src/".into()];
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `log::LogFilters { paths: vec!["src/".into()], ..Default::default() }` an
+d removing relevant reassignments
+    --> src\log.rs:2021:9
+     |
+2021 |         let mut f = LogFilters::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\log.rs:2080:9
+     |
+2080 |         fp.path = Some("src/main.rs".into());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `log::LogFilters { path: Some("src/main.rs".into()), ..Default::default()
+ }` and removing relevant reassignments
+    --> src\log.rs:2079:9
+     |
+2079 |         let mut fp = LogFilters::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\log.rs:2090:9
+     |
+2090 |         fm.paths = vec!["src/".into()];
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `log::LogFilters { paths: vec!["src/".into()], ..Default::default() }` an
+d removing relevant reassignments
+    --> src\log.rs:2089:9
+     |
+2089 |         let mut fm = LogFilters::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> src\loggraph.rs:619:37
+    |
+619 |     fn matrix(rows: &[GraphRow]) -> Vec<(usize, Vec<(usize, usize)>, Vec<(usize, usize)>)> {
+    |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexi
+ty
+
+warning: equality checks against false can be replaced by a negation
+    --> src\menu.rs:2263:17
+     |
+2263 |         assert!(!ids.contains(&"diff.compareWith") == false);
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `ids.contains(&"diff.compareWith")`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#bool_compari
+son
+
+warning: useless use of `format!`
+    --> src\stash.rs:1706:9
+     |
+1706 |         assert_eq!(raw.trim(), format!("stash@{{0}}: On main: my stash"), "byte-proof vs git CLI");
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#useless_form
+at
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\tree.rs:1758:42
+     |
+1758 |         assert!(!is_visible(&git, &opts, &EMPTY_NAMES));
+     |                                          ^^^^^^^^^^^^ help: change this to: `EMPTY_NAMES`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\tree.rs:1759:45
+     |
+1759 |         assert!(!is_visible(&thumbs, &opts, &EMPTY_NAMES));
+     |                                             ^^^^^^^^^^^^ help: change this to: `EMPTY_NAMES`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\tree.rs:1760:41
+     |
+1760 |         assert!(is_visible(&dot, &opts, &EMPTY_NAMES));
+     |                                         ^^^^^^^^^^^^ help: change this to: `EMPTY_NAMES`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\tree.rs:1761:45
+     |
+1761 |         assert!(is_visible(&ignored, &opts, &EMPTY_NAMES));
+     |                                             ^^^^^^^^^^^^ help: change this to: `EMPTY_NAMES`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\tree.rs:1763:39
+     |
+1763 |         assert!(is_visible(&git, &on, &EMPTY_NAMES));
+     |                                       ^^^^^^^^^^^^ help: change this to: `EMPTY_NAMES`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\tree.rs:1765:45
+     |
+1765 |         assert!(!is_visible(&ignored, &off, &EMPTY_NAMES));
+     |                                             ^^^^^^^^^^^^ help: change this to: `EMPTY_NAMES`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+
+warning: used `assert_eq!` with a literal bool
+    --> src\tree.rs:1801:9
+     |
+1801 |         assert_eq!(model.by_key.contains_key(&src.key), true);
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#bool_assert_
+comparison
+     = note: `#[warn(clippy::bool_assert_comparison)]` on by default
+help: replace it with `assert!(..)`
+     |
+1801 -         assert_eq!(model.by_key.contains_key(&src.key), true);
+1801 +         assert!(model.by_key.contains_key(&src.key));
+     |
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+    --> src\tree.rs:1835:62
+     |
+1835 |         let model = build_model(root, "p", &listings, &opts, &EMPTY_NAMES, Some((root, NewKind::File)));
+     |                                                              ^^^^^^^^^^^^ help: change this to: `EMPTY_NAMES`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_bor
+row
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+    --> src\tree.rs:2148:9
+     |
+2148 |         o.show_hidden = true;
+     |         ^^^^^^^^^^^^^^^^^^^^^
+     |
+note: consider initializing the variable with `tree::TreeOptions { show_hidden: true, sort_by: SortBy::Modified, compac
+t: false, ..Default::default() }` and removing relevant reassignments
+    --> src\tree.rs:2147:9
+     |
+2147 |         let mut o = TreeOptions::default();
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#field_reassi
+gn_with_default
+
+warning: `gitrune-desktop` (lib test) generated 164 warnings (122 duplicates)
+error: could not compile `gitrune-desktop` (lib test) due to 2 previous errors; 164 warnings emitted

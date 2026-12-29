@@ -1,0 +1,81 @@
+{
+ "arms": {
+  "lv-off0": {
+   "committer_line": "Committed by heoo0124 <18826136729@163.com> 2026-12-29 11:26",
+   "detail_committer_key": "log-msg-committer",
+   "detail_subject": "fix(v5): hotfix-9 pending-job wake lane (rune at-rest drew no frames s",
+   "dt_strings_keyed_count": 1,
+   "log_col_date_first5": {
+    "0": {
+     "col-date": "Today 14:40",
+     "subject": "docs(v5): hotfix-10 evidence archive + lessons discipline items 15/16 placed in-section"
+    },
+    "1": {
+     "col-date": "Today 14:11",
+     "subject": "fix(v5): hotfix-10 log date buckets + HH:mm follow the system local zone (was UTC-rendered with a hardcoded +8h status clock; rune::LocalTime one-shot offset, _at injection seams, DST snapshot declared; 512 lib tests green)"
+    },
+    "2": {
+     "col-date": "Today 13:11",
+     "subject": "docs(v5): user journey re-run on RELEASE build -- 61/61 (first release-arm full journey; hf9 wake lane proven live: log adopts with zero input; release-build regression discipline executed; follow-ups -> hotfix-10)"
+    },
+    "3": {
+     "col-date": "Today 11:25",
+     "subject": "fix(v5): hotfix-9 pending-job wake lane (rune at-rest drew no frames so results landing after the last event were adopted only by input luck or the 60s notice tick -- release Log eternal Loading; keyed wake_at backoff 50ms->5s, cancelled on drain; live A/B 60s->1s; 509 lib tests green)"
+    },
+    "4": {
+     "col-date": "Today 08:08",
+     "subject": "feat(v5): hotfix-8 settings-effectiveness audit + 4 keys wired live (showToolWindowBadges sync gap fixed, showToolWindowBars gates stripes per corrected reference semantics, smallTreeIndents 20->12 at 3 sites, vcs.historyLimit paths-scoped page cap; 502 lib tests green, evidence archived)"
+    }
+   },
+   "log_rows_keyed": 291,
+   "on_line_unkeyed_text_child_of_log_msg_meta1": [
+    "on 2026-12-29 11:25"
+   ],
+   "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h11b\\lv-off0.tree.json",
+   "tree_bytes": 3715806,
+   "tree_sha256": "72a63ef9d279dedffdcb10d1d7e3993ce10469260a99352c1e3a492547b2d7be"
+  },
+  "lv-off28800": {
+   "committer_line": "Committed by heoo0124 <18826136729@163.com> 2026-12-29 19:26",
+   "detail_committer_key": "log-msg-committer",
+   "detail_subject": "fix(v5): hotfix-9 pending-job wake lane (rune at-rest drew no frames s",
+   "dt_strings_keyed_count": 1,
+   "log_col_date_first5": {
+    "0": {
+     "col-date": "Yesterday 22:40",
+     "subject": "docs(v5): hotfix-10 evidence archive + lessons discipline items 15/16 placed in-section"
+    },
+    "1": {
+     "col-date": "Yesterday 22:11",
+     "subject": "fix(v5): hotfix-10 log date buckets + HH:mm follow the system local zone (was UTC-rendered with a hardcoded +8h status clock; rune::LocalTime one-shot offset, _at injection seams, DST snapshot declared; 512 lib tests green)"
+    },
+    "2": {
+     "col-date": "Yesterday 21:11",
+     "subject": "docs(v5): user journey re-run on RELEASE build -- 61/61 (first release-arm full journey; hf9 wake lane proven live: log adopts with zero input; release-build regression discipline executed; follow-ups -> hotfix-10)"
+    },
+    "3": {
+     "col-date": "Yesterday 19:25",
+     "subject": "fix(v5): hotfix-9 pending-job wake lane (rune at-rest drew no frames so results landing after the last event were adopted only by input luck or the 60s notice tick -- release Log eternal Loading; keyed wake_at backoff 50ms->5s, cancelled on drain; live A/B 60s->1s; 509 lib tests green)"
+    },
+    "4": {
+     "col-date": "Yesterday 16:08",
+     "subject": "feat(v5): hotfix-8 settings-effectiveness audit + 4 keys wired live (showToolWindowBadges sync gap fixed, showToolWindowBars gates stripes per corrected reference semantics, smallTreeIndents 20->12 at 3 sites, vcs.historyLimit paths-scoped page cap; 502 lib tests green, evidence archived)"
+    }
+   },
+   "log_rows_keyed": 291,
+   "on_line_unkeyed_text_child_of_log_msg_meta1": [
+    "on 2026-12-29 19:25"
+   ],
+   "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h11b\\lv-off28800.tree.json",
+   "tree_bytes": 3715808,
+   "tree_sha256": "9af2a3573b5f4668fcf2a36568bd0b07ac4c2cf2cd7b241a9b8807fc08b535d8"
+  }
+ },
+ "commit_selected": "log-row-3 = 5d1b189 (author 1798543545 -> 2026-12-29 11:25:45Z, committer 1798543582 -> 11:26:22Z; author != committer so the committer line renders; git CLI --date=format-local reads 19:25 / 19:26)",
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_bytes": 141459456,
+ "exe_mtime": "2026-12-30 00:46:39",
+ "note": "raw 3.6MB trees stay in %TEMP%\\v5h11b\\ (reproducible dumps, house rule); this is the stage-trees-style verbatim key table both arms produced",
+ "repo": "E:\\AIProjects\\gitrune",
+ "round": "h11b (logview.rs local_string fold, 7th file)"
+}

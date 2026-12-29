@@ -1,0 +1,36 @@
+==== APPEND TO docs/v5-log.md (tail of file, after the hotfix-10 section) ====
+
+## Hotfix 2026-12-29-11 · 时区族残留清账（通知/历史/stash/PR 日期走本地）
+- 范围：hotfix-10 交件的「同类残留」派单清零——menu.rs history_time、notify.rs Store::time_label、stash.rs 控制台 time_of（原单里写的 stash.rs:171「mtime 标签」实为**控制台时钟**；Stash 面板日期列本就走 hf10 的 `time_detail→format_timestamp`，此轮只做活体回归）为 **硬编码 +8\*3600** 三处；github.rs pretty_date / model.rs relative_time 为 **绝对日历日走 UTC 日界** 两处。文件集：apps/desktop/src/{menu,notify,stash,github,model}.rs（+ 内联测试）；log.rs 仅两处 lead 预授权的家族基建（见 NOTE）。
+- 逐 site 判定（改 / 留，含参照引用）：
+  | site（HEAD 6bfdd6d → 现线号） | 判定 | 依据 |
+  | --- | --- | --- |
+  | menu.rs:1744→1747 `history_time` | **改**：`+8*3600` 硬编码删除，live 包装读 `log::local_offset_secs()`，日/钟两半复用 hf10 接缝 `log::local_day_at`+`clock_at`（新 seam `history_time_at(ms, off)`） | 参照 vcs/model.ts:116-122 formatDate/formatTime 即本地历法字段；同 hf10 根因 |
+  | notify.rs:585→586 `Store::time_label` | **改**：seam `time_label_at(ms, off)` 直接复用 `log::clock_at`（分钟地板同一实现，零重复数学），live 走机器偏移；旧 +8 断言原值转 28800 显式注入保留 | Notifications.tsx:20-23 `new Date(...).getHours()` 本地钟（原 D-3 偏差就此关闭） |
+  | stash.rs:171→170 `time_of`（+ :689→694 `line_label`） | **改**：seam `time_of_at(ms, off)` = `log::clock_at` 的 HH:MM + 同帧 `:SS`；live 走机器偏移；旧 08:00:00/09:02:03/11:00:00 钉值转 28800 注入原样保留 | GitLog.tsx 控制台 `toLocaleTimeString(undefined,{hour12:false})` 本地钟（同一 D-3 血统） |
+  | stash.rs Stash 面板日期列（`time_detail`） | **留（已是本地道）+ 活体回归**：本走 hf10 `log::format_timestamp`；evidence E3a 双偏移臂证明桶与钟都跟偏移值走 | dateFormat.ts:78-91（hf10 已修） |
+  | github.rs:568→582 `pretty_date`（+ :603→622 `row_date`） | **半改**：仅 ≥30 天「on {Mon D}」绝对日历日尾道改走 `log::local_day_at(ms, off)`；min/hour/day「ago」与 yesterday/N days ago 为 **elapsed-duration 道**（delta 算术，offset 不变）——**留 UTC 框架即正确**，未动 | prettyDate.ts:49-51 的 day(s) 是 24h 差分道；:19-27 尾道 getFullYear/toLocaleDateString 是**本地**字段 |
+  | model.rs:243→258 `relative_time` | **半改**：≥30 天绝对日期尾道走 `local_day_at`；「Nh/Nd ago」为 `Math.round(diff/…)` 差分道（RecentList.tsx:174-175）——**留（offset 不变）**；NOTE：`toLocaleDateString()` 的**区域序**（en-US M/D/YYYY）属形状问题，不在本家族（日界帧）范围，形状原样保留 | welcome RecentList.tsx:176 本地日 |
+- 修复模式：与 hf10 同构——纯函数 `_at(ms, offset_secs)` 注入接缝 + live 包装一次性读 `log::local_offset_secs()`；单测全部钉**显式偏移**（offset=0 = 旧 UTC 框架、28800 = 旧硬编码值原语义保留为用例），runner 换区不 flake。log.rs 两处最小基建（lead 预授权「若家族已有单源则复用不复制」）：新增共享日界 helper `local_day_at(ms, off)`（github/model 的日历日道与 format_timestamp_at 内部 day() 同一数学，禁止散点复制）；`clock_at` 小时半从 `/` 改 `div_euclid`——负 epoch 且在 (-1h,0) 帧内的瞬间原样打印 `00:MM`（应为 `23:MM`），由 menu 新负历缝用例暴露；ms≥0 全部现有道逐字节不变。
+- 测试转换清单（**零删除**，旧字面值全部转为 28800/0 显式注入用例）：notify `w8_time_label_is_hhmm_24h`（+UTC 锚 + live==seam@机器偏移）；stash `w9_console_time_format`（+UTC 锚 + live==seam）；github `pretty_date_buckets_are_the_reference_ones` / `pretty_date_within_the_same_year_drops_the_year`（改 `_at(…,0)`，旧值原样）；model `relative_time_buckets`（同）。新增 4 条 `_at` 缝测：menu `h11_history_time_follows_the_injected_offset`、notify `h11_time_label_at_wraps_across_utc_days`、github `h11_pretty_date_local_day_bucket_at_the_tail`（含「差分道在三种偏移下一字不变」负例）、model `h11_relative_time_local_day_tail`。512 → **516 passed / 0 failed**。
+- 取证（%TEMP%\v5h11，全部活臂显式设 `GITRUNE_TZ_OFFSET`，盒子所在区无关；debug 镜像 23:42:56；Popen+taskkill 仅自记 PID，用户窗 16636 未碰；每臂全新 GITRUNE_RECENTS_DIR；h11.py → results.json **23/23 PASS**）：
+
+  | 道（同一 ms / 同一操作） | OFF=0 | OFF=28800 | 判定 |
+  | --- | --- | --- | --- |
+  | E1 menu Local History 对话框行（Put Label 墙钟戳） | **2026-12-29 16:03** | **2026-12-30 00:04** | Δ=8h，日桶随帧翻（读偏移值，非硬编码 +8） |
+  | E2 notify 历史行（预置 notifications.json，固定 ms=2026-01-01T04:00:00Z，申报：D-2 持久化道） | **04:00** | **12:00** | 同一存储 ms，两渲染差整整 8h |
+  | E3a stash 面板日期列（git 钉 stash 戳 = 运行前 100min 的绝对 epoch） | **Today 14:24** | **Yesterday 22:24** | hf10 日期道活体回归：桶+钟皆随偏移，与 python 镜像计算逐字吻合 |
+  | E3b stash 控制台 Apply 行时钟（live op 的墙钟戳） | **16:05:09** | **00:05:25** | Δ=8h（time_of 残留清除） |
+
+  单元缝表：results-unit.json（8 测全绿 + 全量 516/0）——github/model 的「on {Mon D}」尾道以缝测表为准（真实 PR 抓取需 gh shim，沿用 docs/v5-evidence/hf3b/hf10 既有 gh 夹具口径，live 可选未加）。回归：归档 gap3（22 断言）在 hf11 debug 镜像复跑 **22/22**；hf3a 条纹套件 **55 断言**：原驱动 E4c 行按 hotfix-2 时代「write-only 回默认 60」旧预期首轮 1 FAIL（v5-log hf4 节已申报该预期被 hotfix-4 读回升级为 74），沿用 hf5/hf8 轮 hf4-aware 副本口径（仅改 OUT + E4c 预期 74=70+4）复跑 **55/55**。
+- NOTE（申报）：**elapsed-duration 道留在无偏移框架是正确的**——prettyDate 的 N minutes/hours/days ago 与 RecentList 的 Nh/Nd ago 都是 `now-ms` 差值算术，参考实现同样不碰时区；本轮只动**绝对日历日/墙钟渲染**。DST 语义沿用 hf10 的首用快照申报（本机 Asia/Shanghai 恒定 +08 与参照全等）。同类扫描收账：全 src 再 grep `+8*3600/28800` 只剩测试显式注入与 log.rs 夹具；**范围外残留报告（lead 定夺）**：logview.rs:1193 `local_string`（Log 详情「on …」/committer 行的 "YYYY-MM-DD HH:mm" stand-in，自称 local 实则 UTC 帧，`toLocaleString` 参照应本地）与 welcome RecentList 尾道的**区域形状**（M/D/YYYY vs 本端口 YYYY/M/DD）不在本单文件集。`cargo check --all-targets -j 2` **0 error / 0 warning**；clippy 本单行号区间零新 lint（clippy.txt 全文入档：既有红仍仅 app.rs:10929 / diff.rs:464 两行，与 hf10 同口径）；debug 23:42:56 mtime 在案；release canonical 仍被用户窗 16636 锁死 → 本轮未跑 `cargo build --release`（lead 换装时一并）。编辑全走 edit 工具；%APPDATA%\dev.gitrune.app 未触；真仓 git 写 0 条。
+- 交付文件（等 lead commit，逐文件 add）：apps/desktop/src/menu.rs、notify.rs、stash.rs、github.rs、model.rs、log.rs（两处最小基建 +15/−1，见上）；docs/v5-log.md（本节）；docs/v5-lessons.md §4 一行；docs/v5-evidence/hf11-timezone-leftovers/**（h11.py + h11unit.py + reg3a_h11.py + results.json 23 + results-unit.json 8+1 + h11-run{1,final}.log + unit-run.log + gap3-rerun.log(22/22)+gap3/results.json + hf3a-rerun.log(原 E4c 旧预期首轮)+hf3a-aware-rerun.log(55/55)+hf3a-rerun-results.json + cargo-check-final.txt + cargo-test-lib-final.txt + clippy.txt + build-debug.txt + 八臂 *.tree.json/*.script.json/*.err.txt + 四臂 snap png（lh/nt/spa/st 的 28800 臂））。终账：516 lib tests 全绿、check 0e/0w、gap3 22/22、hf3a-aware 55/55、活体 A/B 23/23。
+- 架构师独立复验：
+
+==== APPEND TO docs/v5-lessons.md (section §4, one line) ====
+
+- §4：时间/日期渲染统一走 `log::local_offset_secs()` 单源——散点 `+8*3600` 与「UTC 日界算绝对日期」都是同病：本机恰为 +8 时全绿、换区即错；纯函数一律 `_at(ms, offset)` 注入接缝、旧钉值转显式偏移用例（**不许删**），日历日共用 `local_day_at`，elapsed-duration 道保持无帧算术不动（hotfix-11 清账 menu/notify/stash 三处硬编码 + github/model 两处 UTC 日尾道）。
+
+==== FLAG TO LEAD (docs fix, not in this worker's file set) ====
+
+- docs/v5-log.md:504 证据目录名笔误：`docs/v5-evidence/hotfix-10-tz/**` 应为 `docs/v5-evidence/hf10-timezone/**`（归档实际目录，hf10 交件行）。

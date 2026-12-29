@@ -669,14 +669,28 @@ pub fn clock_of(ms: f64) -> String {
 }
 
 /// HH:mm at a fixed `offset_secs` east of UTC (pure; the injection seam for tests).
+/// hf11 NOTE: the hour half uses `div_euclid` — the old `/` truncated, so an instant in
+/// (-1 h, 0) at its frame (pre-epoch times under offset 0) printed `00:MM` for `23:MM`.
+/// All ms >= 0 lanes are byte-identical; found by menu.rs's new negative-epoch seam case.
 pub fn clock_at(ms: f64, offset_secs: i64) -> String {
     let mins = ((ms + offset_secs as f64 * 1000.0) / 60_000.0).floor() as i64;
-    format!("{:02}:{:02}", (mins / 60).rem_euclid(24), mins.rem_euclid(60))
+    format!("{:02}:{:02}", mins.div_euclid(60).rem_euclid(24), mins.rem_euclid(60))
 }
 
 /// Epoch ms shifted into the local day-bucket frame (cached offset).
 pub fn to_local_ms(ms: f64) -> f64 {
     ms + local_offset_secs() as f64 * 1000.0
+}
+
+/// Hotfix 11 (shared seam, lead-authorized minimal log.rs addition): the LOCAL calendar
+/// day index at a fixed `offset_secs` — floor((ms + offset) / DAY_MS). This is the ONE
+/// day-boundary helper the leftover absolute-date renderers use instead of their own
+/// `/ 86_400_000` UTC math: the reference buckets calendar days by LOCAL fields
+/// (`github/ui/prettyDate.ts:19-27` `getFullYear()`, welcome `RecentList.tsx:176`
+/// `toLocaleDateString()` — both local). Elapsed-duration lanes are untouched (offset-
+/// invariant), which is why this is days-only. Pure; the callers' `_at` seams pass it.
+pub fn local_day_at(ms: f64, offset_secs: i64) -> i64 {
+    ((ms + offset_secs as f64 * 1000.0) / DAY_MS).floor() as i64
 }
 
 /// One reference badge (logOptions.ts:137-182 RefLabel).

@@ -1,0 +1,26 @@
+[
+ {
+  "t": 1.8,
+  "type": "tap",
+  "key": "stripe-button-git",
+  "wait_s": 3.0
+ },
+ {
+  "t": 3.8,
+  "type": "tap",
+  "key": "git-tab-stashes",
+  "wait_s": 2.5
+ },
+ {
+  "t": 6.4,
+  "type": "tap",
+  "key": "stash-apply",
+  "wait_s": 2.5
+ },
+ {
+  "t": 9.4,
+  "type": "tap",
+  "key": "git-tab-console",
+  "wait_s": 2.5
+ }
+]

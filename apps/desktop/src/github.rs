@@ -565,7 +565,21 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 /// `prettyDate` (`ui/prettyDate.ts:34-53`): just now / 1 minute ago / N minutes ago / 1 hour ago /
 /// N hours ago / yesterday / N days ago / `on {Mon D}` (`on {Mon D, yyyy}` across a year
 /// boundary). `now_ms` is the caller's clock so the buckets stay testable.
+///
+/// Hotfix 11 split (per-site decision): the minute/hour/day arms are ELAPSED-DURATION math
+/// on `delta = now - ms` — offset-invariant, so they stay verbatim (and `yesterday` /
+/// `N days ago` are the reference's own 24 h-elapsed buckets, prettyDate.ts:49-51, NOT
+/// calendar days). Only the ≥30-day `on {Mon D}` tail reads an absolute CALENDAR day, and
+/// the reference resolves it with local getters (`getFullYear`, :21, `toLocaleDateString`,
+/// :22-26) while the old code floored UTC days. So the tail now buckets on
+/// `log::local_day_at(ms, offset)`; live wrappers use the single hf10 offset lane.
 pub fn pretty_date(date_ms: f64, now_ms: f64) -> String {
+    pretty_date_at(date_ms, now_ms, crate::log::local_offset_secs())
+}
+
+/// Offset-injected core (pure; the injection seam for tests — offset 0 = the UTC frame the
+/// pre-hotfix fixtures pin).
+pub fn pretty_date_at(date_ms: f64, now_ms: f64, offset_secs: i64) -> String {
     const MINUTE: f64 = 60_000.0;
     const HOUR: f64 = 60.0 * MINUTE;
     const DAY: f64 = 24.0 * HOUR;
@@ -588,8 +602,8 @@ pub fn pretty_date(date_ms: f64, now_ms: f64) -> String {
     if days < 30 {
         return format!("{days} days ago");
     }
-    let (y, m, d) = civil_from_days((date_ms / DAY).floor() as i64);
-    let (ny, _, _) = civil_from_days((now_ms / DAY).floor() as i64);
+    let (y, m, d) = civil_from_days(crate::log::local_day_at(date_ms, offset_secs));
+    let (ny, _, _) = civil_from_days(crate::log::local_day_at(now_ms, offset_secs));
     // `toLocaleDateString(undefined, {month:'short',day:'numeric'})` in the en locale, plus the
     // year when it differs (:20-27).
     if y == ny {
@@ -601,7 +615,12 @@ pub fn pretty_date(date_ms: f64, now_ms: f64) -> String {
 
 /// The row's date: `prettyDate(createdAt)` — empty for an unparseable stamp.
 pub fn row_date(created_at: &str, now_ms: f64) -> String {
-    parse_iso_ms(created_at).map_or_else(String::new, |ms| pretty_date(ms, now_ms))
+    row_date_at(created_at, now_ms, crate::log::local_offset_secs())
+}
+
+/// Offset-injected core (hf11 seam; the live panel path resolves the machine offset).
+pub fn row_date_at(created_at: &str, now_ms: f64, offset_secs: i64) -> String {
+    parse_iso_ms(created_at).map_or_else(String::new, |ms| pretty_date_at(ms, now_ms, offset_secs))
 }
 
 // ---------------------------------------------------------------------------
@@ -4863,30 +4882,58 @@ mod tests {
 
     #[test]
     fn pretty_date_buckets_are_the_reference_ones() {
-        // ui/prettyDate.ts:34-53.
+        // ui/prettyDate.ts:34-53. Hotfix 11: seam-injected at offset 0 = the UTC frame the
+        // pre-hotfix fixtures pin (the absolute-day tail would otherwise read the runner's
+        // own zone — lessons §4-16). The delta arms are offset-invariant by construction.
         let now = 1_767_225_600_000.0; // 2026-01-01T00:00:00Z
-        assert_eq!(pretty_date(now - 30_000.0, now), "just now");
-        assert_eq!(pretty_date(now - 60_000.0, now), "1 minute ago");
-        assert_eq!(pretty_date(now - 180_000.0, now), "3 minutes ago");
-        assert_eq!(pretty_date(now - 3_600_000.0, now), "1 hour ago");
-        assert_eq!(pretty_date(now - 3.0 * 3_600_000.0, now), "3 hours ago");
-        assert_eq!(pretty_date(now - 86_400_000.0, now), "yesterday");
-        assert_eq!(pretty_date(now - 3.0 * 86_400_000.0, now), "3 days ago");
-        assert_eq!(pretty_date(now - 29.0 * 86_400_000.0, now), "29 days ago");
+        assert_eq!(pretty_date_at(now - 30_000.0, now, 0), "just now");
+        assert_eq!(pretty_date_at(now - 60_000.0, now, 0), "1 minute ago");
+        assert_eq!(pretty_date_at(now - 180_000.0, now, 0), "3 minutes ago");
+        assert_eq!(pretty_date_at(now - 3_600_000.0, now, 0), "1 hour ago");
+        assert_eq!(pretty_date_at(now - 3.0 * 3_600_000.0, now, 0), "3 hours ago");
+        assert_eq!(pretty_date_at(now - 86_400_000.0, now, 0), "yesterday");
+        assert_eq!(pretty_date_at(now - 3.0 * 86_400_000.0, now, 0), "3 days ago");
+        assert_eq!(pretty_date_at(now - 29.0 * 86_400_000.0, now, 0), "29 days ago");
         // >= 30 days: "on {Mon D}", with the year across a year boundary.
-        assert_eq!(pretty_date(now - 40.0 * 86_400_000.0, now), "on Nov 22, 2025");
-        assert_eq!(pretty_date(now - 60.0 * 86_400_000.0, now), "on Nov 2, 2025");
+        assert_eq!(pretty_date_at(now - 40.0 * 86_400_000.0, now, 0), "on Nov 22, 2025");
+        assert_eq!(pretty_date_at(now - 60.0 * 86_400_000.0, now, 0), "on Nov 2, 2025");
         // A future stamp clamps to "just now" (Math.max(0, now - ms)).
-        assert_eq!(pretty_date(now + 10_000.0, now), "just now");
+        assert_eq!(pretty_date_at(now + 10_000.0, now, 0), "just now");
     }
 
     #[test]
     fn pretty_date_within_the_same_year_drops_the_year() {
         let now = parse_iso_ms("2026-12-26T00:00:00Z").unwrap();
         let same = parse_iso_ms("2026-06-01T00:00:00Z").unwrap();
-        assert_eq!(pretty_date(same, now), "on Jun 1");
+        assert_eq!(pretty_date_at(same, now, 0), "on Jun 1");
         let prev = parse_iso_ms("2025-12-01T00:00:00Z").unwrap();
-        assert_eq!(pretty_date(prev, now), "on Dec 1, 2025");
+        assert_eq!(pretty_date_at(prev, now, 0), "on Dec 1, 2025");
+    }
+
+    /// Hotfix 11: the ≥30-day absolute-calendar-day tail buckets on LOCAL days
+    /// (prettyDate.ts:21-26 getFullYear/toLocaleDateString), while the elapsed-delta arms
+    /// stay offset-invariant. The old UTC-frame fixtures pin offset 0 verbatim.
+    #[test]
+    fn h11_pretty_date_local_day_bucket_at_the_tail() {
+        // 2025-11-22T16:00:00Z: UTC day 22, +08:00 local day 23.
+        let date = parse_iso_ms("2025-11-22T16:00:00Z").unwrap();
+        let now = parse_iso_ms("2026-01-01T00:00:00Z").unwrap();
+        assert_eq!(pretty_date_at(date, now, 0), "on Nov 22, 2025", "UTC frame (pre-hotfix)");
+        assert_eq!(pretty_date_at(date, now, 28_800), "on Nov 23, 2025", "local +08:00 day");
+        // Year-boundary flip rides the same bucket: local +8 pushes 2025-12-31T20:00Z onto
+        // New Year's Day, matching now's local year — the bare form drops the year.
+        let late = parse_iso_ms("2025-12-31T20:00:00Z").unwrap();
+        let dnow = parse_iso_ms("2026-12-26T00:00:00Z").unwrap();
+        assert_eq!(pretty_date_at(late, dnow, 0), "on Dec 31, 2025");
+        assert_eq!(pretty_date_at(late, dnow, 28_800), "on Jan 1", "local year == now's");
+        // Delta arms unchanged by the offset (duration math, tz-invariant — left alone).
+        assert_eq!(pretty_date_at(now - 3.0 * 86_400_000.0, now, 28_800), "3 days ago");
+        assert_eq!(pretty_date_at(now - 86_400_000.0, now, -18_000), "yesterday");
+        // Live wrapper == seam at the machine offset; row_date carries it to the ISO lane.
+        let off = crate::log::local_offset_secs();
+        assert_eq!(pretty_date(date, now), pretty_date_at(date, now, off));
+        assert_eq!(row_date("2025-11-22T16:00:00Z", now), row_date_at("2025-11-22T16:00:00Z", now, off));
+        assert_eq!(row_date_at("nope", now, off), "", "unparseable stays empty");
     }
 
     #[test]

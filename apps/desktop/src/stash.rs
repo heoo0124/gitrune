@@ -164,15 +164,20 @@ pub fn now_ms() -> i64 {
 }
 
 /// The console pane's `HH:MM:SS` prefix (g12 [field]: `toLocaleTimeString(undefined,
-/// {hour12:false})`). The rune shell has no Intl — same fixed +08:00 basis as
-/// `notify::time_label` (deviation D-3); full 24-hour form, trailing space kept in the
-/// time span as the reference renders `14:03:22 `.
+/// {hour12:false})`). Hotfix 11: was the same hardcoded +08:00 basis as `notify::time_label`
+/// (old deviation D-3); now follows the machine zone through the single hf10 offset lane
+/// (`log::local_offset_secs`), with the seconds half reusing `log::clock_at`'s minute floor.
 pub fn time_of(ms: i64) -> String {
-    let secs = ms.div_euclid(1000) + 8 * 3600;
-    let h = secs.div_euclid(3600).rem_euclid(24);
-    let m = secs.div_euclid(60).rem_euclid(60);
-    let s = secs.rem_euclid(60);
-    format!("{h:02}:{m:02}:{s:02}")
+    time_of_at(ms, crate::log::local_offset_secs())
+}
+
+/// Offset-injected core (pure; the injection seam for tests — offset 0 = the UTC frame the
+/// old fixed-zone fixtures pin). Seconds come from the same epoch floor, so the `HH:MM`
+/// part is verbatim `log::clock_at` and only `:SS` is appended.
+pub fn time_of_at(ms: i64, offset_secs: i64) -> String {
+    let clock = crate::log::clock_at(ms as f64, offset_secs);
+    let secs = (ms + offset_secs * 1000).div_euclid(1000).rem_euclid(60);
+    format!("{clock}:{secs:02}")
 }
 
 /// `progressFraction` (model.ts:125-130): the FIRST `(\d{1,3})%` → 0..1, else None; a
@@ -687,7 +692,12 @@ fn console_line(k: &Kit, l: &Line) -> El {
 /// headless copy target (g12 [behavior]: the pane copies the SELECTION; the shell routes
 /// the line through the same status-info copy path as the log's Copy Revision, D-5).
 pub fn line_label(l: &Line) -> String {
-    if l.kind == Kind::Cmd { format!("{} {}", time_of(l.ms), l.text) } else { l.text.clone() }
+    line_label_at(l, crate::log::local_offset_secs())
+}
+
+/// Offset-injected core (hf11 seam; the live console path resolves the machine offset).
+pub fn line_label_at(l: &Line, offset_secs: i64) -> String {
+    if l.kind == Kind::Cmd { format!("{} {}", time_of_at(l.ms, offset_secs), l.text) } else { l.text.clone() }
 }
 
 /// g12 [style] / text contract, exposed for tests + coverage (tokens.css dark palette).
@@ -1436,19 +1446,29 @@ mod tests_w9 {
     }
 
     /// The `HH:MM:SS ` cmd-line prefix (24-hour, leading zeros, trailing space kept).
+    /// Hotfix 11: seam-injected offsets — the old +08:00 pins survive verbatim as the
+    /// explicit 28 800 cases; the live wrapper is checked against the seam at the machine
+    /// offset (never a literal zone value, lessons §4-16).
     #[test]
     fn w9_console_time_format() {
-        assert_eq!(time_of(0), "08:00:00"); // +08:00 basis (deviation D-3, like time_label)
-        assert_eq!(time_of(1 * 3600_000 + 2 * 60_000 + 3_000), "09:02:03");
+        assert_eq!(time_of_at(0, 28_800), "08:00:00"); // +08:00 basis (was D-3, now injected)
+        assert_eq!(time_of_at(3_600_000 + 2 * 60_000 + 3_000, 28_800), "09:02:03");
+        // UTC-frame anchor: the same instants read the raw UTC clock at offset 0.
+        assert_eq!(time_of_at(0, 0), "00:00:00");
+        assert_eq!(time_of_at(3_600_000 + 2 * 60_000 + 3_000, 0), "01:02:03");
         assert_eq!(
-            line_label(&Line { id: 1, ms: 3 * 3600_000, kind: Kind::Cmd, text: "Commit".into() }),
+            line_label_at(&Line { id: 1, ms: 10_800_000, kind: Kind::Cmd, text: "Commit".into() }, 28_800),
             "11:00:00 Commit"
         );
         assert_eq!(
-            line_label(&Line { id: 2, ms: 0, kind: Kind::Out, text: "raw".into() }),
+            line_label_at(&Line { id: 2, ms: 0, kind: Kind::Out, text: "raw".into() }, 28_800),
             "raw",
             "no time on out lines"
         );
+        let ms = 1_700_000_123_456;
+        let off = crate::log::local_offset_secs();
+        assert_eq!(time_of(ms), time_of_at(ms, off), "live == seam at the machine offset");
+        assert!(time_of(ms).len() == 8 && time_of(ms).as_bytes()[2] == b':', "HH:MM:SS: {}", time_of(ms));
     }
 
     /// `progressFraction` (model.ts:126-129).
