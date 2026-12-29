@@ -2226,11 +2226,11 @@ pub fn active_file(s: &App) -> Option<&str> {
     // useEditorRegistry.active.ctx.path); `active_doc` mirrors it on every tab change.
     active_path(s)
 }
-/// `HH:MM` at the reference machine's fixed +08:00 zone (V4 S6-1 convention).
+/// `HH:mm` on the machine's local wall clock (hotfix 10: the old hardcoded +08:00
+/// V4 S6-1 convention is gone — the zone now resolves once through
+/// `log::local_offset_secs`, the same source the log-date buckets use).
 pub fn clock_hhmm() -> String {
-    let secs = (epoch_ms() as i64) / 1000 + 8 * 3600;
-    let tod = secs.rem_euclid(86_400);
-    format!("{:02}:{:02}", tod / 3600, (tod % 3600) / 60)
+    log::clock_of(epoch_ms())
 }
 
 /// A display path: verbatim prefix stripped (lessons §4.2) and `/`-separated, like the
@@ -15711,8 +15711,10 @@ mod tests_w8 {
 
     #[test]
     fn w8_clock_format_is_hhmm_24h_padded() {
-        // app::clock_hhmm = HH:MM at the reference machine's +08:00 (V4 S6-1 convention;
-        // deviation D-1: the React product has no status-bar clock at all).
+        // Pure-format lane (kept verbatim): the +08 table below is self-contained math,
+        // NOT a call into clock_hhmm — hotfix 10 moved the LIVE function to the system
+        // zone via log::clock_of, so only the HH:MM SHAPE is asserted against it now
+        // (deviation D-1: the React product has no status-bar clock at all).
         let secs_cases: [(i64, &str); 6] = [
             (0, "08:00"),
             (5 * 3600, "13:00"),
@@ -15726,9 +15728,20 @@ mod tests_w8 {
             let shown = format!("{:02}:{:02}", tod / 3600, (tod % 3600) / 60);
             assert_eq!(shown, want, "epoch {secs}");
         }
-        // The real clock renders as HH:MM too.
+        // The real clock renders as HH:MM too (zone-dependent value, shape-checked).
         let now = clock_hhmm();
         assert!(now.len() == 5 && now.as_bytes()[2] == b':', "HH:MM: {now}");
+        // Hotfix 10 parity: the shell's local formatter must agree with the engine's own
+        // OS-zone calendar math (rune::LocalTime → GetDynamicTimeZoneInformation).
+        // Cross-checked at rune's offset for the same instant, so DST boxes pass too.
+        let ms = 1_700_000_123_456i64;
+        let lt = rune::LocalTime::at(ms);
+        assert_eq!(
+            log::clock_at(ms as f64, i64::from(lt.offset)),
+            format!("{:02}:{:02}", lt.hour, lt.minute),
+            "clock_at vs rune::LocalTime"
+        );
+        assert_eq!(log::clock_of(ms as f64), log::clock_at(ms as f64, log::local_offset_secs()));
     }
 
     #[test]

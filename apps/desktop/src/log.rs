@@ -66,17 +66,25 @@ pub const DATE_OPTIONS: [(&str, f64); 4] =
 
 /// `dateRangeLabel` (logStore.ts:151-161): both bounds "YYYY-MM-DD – YYYY-MM-DD"
 /// (end = To minus 1 day), after-only "after YYYY-MM-DD", before-only "until …".
+/// The reference's `day()` reads LOCAL calendar fields (`getFullYear` etc.), so
+/// hotfix 10 shifts the boundary instants into the local frame too (the custom
+/// "Select…" range chips are built from the local wall clock).
 pub fn date_range_label(after: Option<f64>, before: Option<f64>) -> String {
+    date_range_label_at(after, before, local_offset_secs())
+}
+
+/// Offset-injected core (offset 0 = the UTC frame the w7 fixtures pin).
+pub fn date_range_label_at(after: Option<f64>, before: Option<f64>, offset_secs: i64) -> String {
     match (after, before) {
-        (Some(a), Some(b)) => format!("{} – {}", iso_day(a), iso_day(b - DAY_MS)),
-        (Some(a), None) => format!("after {}", iso_day(a)),
-        (None, Some(b)) => format!("until {}", iso_day(b - DAY_MS)),
+        (Some(a), Some(b)) => format!("{} – {}", iso_day_at(a, offset_secs), iso_day_at(b - DAY_MS, offset_secs)),
+        (Some(a), None) => format!("after {}", iso_day_at(a, offset_secs)),
+        (None, Some(b)) => format!("until {}", iso_day_at(b - DAY_MS, offset_secs)),
         (None, None) => String::new(),
     }
 }
 
-fn iso_day(ms: f64) -> String {
-    let (y, m, d) = civil_from_days((ms / DAY_MS).floor() as i64);
+fn iso_day_at(ms: f64, offset_secs: i64) -> String {
+    let (y, m, d) = civil_from_days(((ms + offset_secs as f64 * 1000.0) / DAY_MS).floor() as i64);
     format!("{y:04}-{m:02}-{d:02}")
 }
 
@@ -584,10 +592,56 @@ pub fn layout_graph(commits: &[ide_vcs::Commit], opts: &LogOptions, keep: &HashS
     loggraph::straighten_lane_changes(&loggraph::compact_lanes(&laid))
 }
 
-/// `formatTimestamp` pretty mode (dateFormat.ts:78-91), fixed clock:
-/// <1min "Moments ago"; <60min "{N} min ago"; same day "Today HH:mm"; previous day
-/// "Yesterday HH:mm"; older = formatDay "dd.MM.yyyy" (the default pattern).
+/// Hotfix 10 (journey-rel follow-up): the system's local UTC offset in SECONDS,
+/// resolved once per process. The reference buckets Today/Yesterday by LOCAL day and
+/// renders a local HH:mm (dateFormat.ts:78-91 `toDateString()` + `getHours()`); the
+/// shell pre-fix bucketed UTC days and printed a UTC clock (a 19:44-local commit read
+/// "Today 11:44" on this UTC+8 box) while the W8 status clock hardcoded +08:00
+/// (app.rs) — each half-wrong.
+///
+/// Dependency decision: no new crate. A raw `extern "system" GetTimeZoneInformation`
+/// block was written first but is impossible here — `src/lib.rs:18` carries
+/// `#![forbid(unsafe_code)]` (not in this hotfix's file set), and the `windows` crate
+/// family in the lock reaches us only through rune-win32, too heavy for one call.
+/// Instead the already-linked engine facade exposes `rune::LocalTime`
+/// (rune-core/src/time/local.rs): plain-Rust calendar math over the OS zone,
+/// `GetDynamicTimeZoneInformation` + `SystemTimeToTzSpecificLocalTimeEx` on Windows
+/// (safe, per-instant DST), `localtime_r` on Unix. So the shell uses the SAME syscall
+/// surface the toolkit paints frames with.
+///
+/// Resolution order: `GITRUNE_TZ_OFFSET` (seconds east of UTC; harness hook, same
+/// lineage as GITRUNE_RECENTS_DIR) → `rune::LocalTime::at(now).offset` → 0 (UTC, NOTE)
+/// if the OS has no answer. NO hardcoded zone fallback.
+/// NOTE (declared): the offset is a FIRST-USE snapshot (OnceLock, i.e. boot) applied to
+/// every instant; DST rule changes made while the app runs, and per-commit historical
+/// DST for commits within an hour of a local midnight on a transition day, are not
+/// re-resolved. Fixed-offset zones (this box: Asia/Shanghai, +08:00 year-round) agree
+/// with the reference exactly.
+pub fn local_offset_secs() -> i64 {
+    static CACHE: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *CACHE.get_or_init(|| {
+        if let Ok(v) = std::env::var("GITRUNE_TZ_OFFSET")
+            && let Ok(secs) = v.trim().parse::<i64>()
+            && (-14 * 3600..=14 * 3600).contains(&secs)
+        {
+            return secs;
+        }
+        rune::LocalTime::at(crate::stash::now_ms()).offset as i64
+    })
+}
+
+/// `formatTimestamp` pretty mode (dateFormat.ts:78-91):
+/// <1min "Moments ago"; <60min "{N} min ago"; same LOCAL day "Today HH:mm"; previous
+/// LOCAL day "Yesterday HH:mm"; older = formatDay "dd.MM.yyyy" (the default pattern).
+/// Hotfix 10: day buckets AND the clock run on local wall time (epoch + offset), the
+/// reference frame — the delta lanes are offset-invariant so they stay untouched.
 pub fn format_timestamp(ms: f64, now_ms: f64) -> String {
+    format_timestamp_at(ms, now_ms, local_offset_secs())
+}
+
+/// Offset-injected core (tests pass fixed zones; offset 0 = the pre-hotfix UTC frame
+/// the w7 evidence fixtures pin).
+pub fn format_timestamp_at(ms: f64, now_ms: f64, offset_secs: i64) -> String {
     let diff = now_ms - ms;
     if diff >= 0.0 && diff < 60_000.0 {
         return "Moments ago".into();
@@ -595,23 +649,34 @@ pub fn format_timestamp(ms: f64, now_ms: f64) -> String {
     if diff >= 0.0 && diff < 60.0 * 60_000.0 {
         return format!("{} min ago", (diff / 60_000.0).floor() as i64);
     }
-    let day = |x: f64| (x / DAY_MS).floor() as i64;
+    let off = offset_secs as f64 * 1000.0;
+    let day = |x: f64| ((x + off) / DAY_MS).floor() as i64;
     if day(ms) == day(now_ms) {
-        return format!("Today {}", clock_of(ms));
+        return format!("Today {}", clock_at(ms, offset_secs));
     }
     if day(ms) == day(now_ms - DAY_MS) {
-        return format!("Yesterday {}", clock_of(ms));
+        return format!("Yesterday {}", clock_at(ms, offset_secs));
     }
     let (y, m, d) = civil_from_days(day(ms));
     format!("{d:02}.{m:02}.{y:04}")
 }
 
-/// 24-hour HH:mm (dateFormat.ts:62-67 — Intl 2-digit hour/minute under the default
-/// locale resolves to the local "HH:mm"; the shell formats commit epochs in UTC,
-/// NOTE: the evidence repos pin UTC commit dates so both agree).
+/// 24-hour HH:mm on the machine's local wall clock (dateFormat.ts:62-67 — the product
+/// Intl clock renders local "HH:mm"; hotfix 10 replaced the old fixed-UTC frame, which
+/// only agreed with the reference while the evidence repos pinned UTC commit dates).
 pub fn clock_of(ms: f64) -> String {
-    let mins = (ms / 60_000.0).floor() as i64;
+    clock_at(ms, local_offset_secs())
+}
+
+/// HH:mm at a fixed `offset_secs` east of UTC (pure; the injection seam for tests).
+pub fn clock_at(ms: f64, offset_secs: i64) -> String {
+    let mins = ((ms + offset_secs as f64 * 1000.0) / 60_000.0).floor() as i64;
     format!("{:02}:{:02}", (mins / 60).rem_euclid(24), mins.rem_euclid(60))
+}
+
+/// Epoch ms shifted into the local day-bucket frame (cached offset).
+pub fn to_local_ms(ms: f64) -> f64 {
+    ms + local_offset_secs() as f64 * 1000.0
 }
 
 /// One reference badge (logOptions.ts:137-182 RefLabel).
@@ -1427,27 +1492,103 @@ mod tests {
 
     #[test]
     fn w7_relative_date_buckets_fixed_clock() {
-        assert_eq!(format_timestamp(1000.0, 1000.0 + 30_000.0), "Moments ago");
-        assert_eq!(format_timestamp(1000.0, 1000.0 + 5.0 * 60_000.0), "5 min ago");
-        assert_eq!(format_timestamp(0.0, 59.0 * 60_000.0), "59 min ago");
+        // Hotfix 10: injected offset 0 keeps the pre-fix UTC lane these evidence
+        // fixtures pin (they author commits at UTC stamps), so the expectations —
+        // and the bucketing GRAMMAR — are unchanged; only the live path moved to
+        // the machine's local zone via local_offset_secs().
+        assert_eq!(format_timestamp_at(1000.0, 1000.0 + 30_000.0, 0), "Moments ago");
+        assert_eq!(format_timestamp_at(1000.0, 1000.0 + 5.0 * 60_000.0, 0), "5 min ago");
+        assert_eq!(format_timestamp_at(0.0, 59.0 * 60_000.0, 0), "59 min ago");
         // Today 07:24 (V4 miss #1's exact shape; evidence commits pin UTC dates).
         let day_start = 1_700_000_000_000.0_f64;
         let day_start = (day_start / DAY_MS).floor() * DAY_MS;
         assert_eq!(
-            format_timestamp(day_start + (7.0 * 60.0 + 24.0) * 60_000.0, day_start + 20.0 * 3_600_000.0),
+            format_timestamp_at(day_start + (7.0 * 60.0 + 24.0) * 60_000.0, day_start + 20.0 * 3_600_000.0, 0),
             "Today 07:24"
         );
-        assert_eq!(format_timestamp(day_start - DAY_MS + 60_000.0, day_start + 60_000.0), "Yesterday 00:01");
-        let old = format_timestamp(day_start - 20.0 * DAY_MS, day_start);
+        assert_eq!(format_timestamp_at(day_start - DAY_MS + 60_000.0, day_start + 60_000.0, 0), "Yesterday 00:01");
+        let old = format_timestamp_at(day_start - 20.0 * DAY_MS, day_start, 0);
         assert_eq!(old.len(), 10, "dd.MM.yyyy: {old}");
         assert_eq!(&old[2..3], ".");
     }
 
     #[test]
     fn w7_clock_and_iso_days() {
-        assert_eq!(clock_of(7.0 * 3_600_000.0 + 24.0 * 60_000.0), "07:24");
-        assert_eq!(clock_of(DAY_MS - 60_000.0), "23:59");
-        assert_eq!(iso_day(0.0), "1970-01-01");
+        assert_eq!(clock_at(7.0 * 3_600_000.0 + 24.0 * 60_000.0, 0), "07:24");
+        assert_eq!(clock_at(DAY_MS - 60_000.0, 0), "23:59");
+        assert_eq!(iso_day_at(0.0, 0), "1970-01-01");
+        // Hotfix 10: same instant, local frame (+08:00) — 01.01 instead of 31.12.
+        assert_eq!(clock_at(0.0, 8 * 3600), "08:00");
+        assert_eq!(iso_day_at(-1.0, 8 * 3600), "1970-01-01");
+        assert_eq!(iso_day_at(-1.0, 0), "1969-12-31");
+    }
+
+    #[test]
+    fn h10_local_zone_buckets_and_clock() {
+        // The reference frame (dateFormat.ts:78-91): local day + local HH:mm.
+        // A 19:44 LOCAL commit, 20:50 LOCAL same day (66 min delta — past the
+        // "min ago" lane), on a +08:00 box. The epoch UTC reading is 11:44,
+        // exactly what the pre-fix shell rendered (journey: "Today 11:44").
+        let day_start = 1_700_000_000_000.0_f64;
+        let day_start = (day_start / DAY_MS).floor() * DAY_MS;
+        let off = 8 * 3600;
+        let commit = day_start + (11.0 * 3_600_000.0 + 44.0 * 60_000.0); // 11:44Z = 19:44+08
+        let now = day_start + (12.0 * 3_600_000.0 + 50.0 * 60_000.0); // 12:50Z = 20:50+08
+        assert_eq!(format_timestamp_at(commit, now, off), "Today 19:44");
+        assert_eq!(format_timestamp_at(commit, now, 0), "Today 11:44"); // old lane still reachable
+        // Local day-boundary flip: 23:30 LOCAL commit vs 00:40 LOCAL next day (70 min)
+        // — SAME UTC day (15:30Z vs 16:40Z), so the pre-fix UTC frame said "Today 15:30".
+        let commit2 = day_start + (15.0 * 3_600_000.0 + 30.0 * 60_000.0);
+        let now2 = day_start + (16.0 * 3_600_000.0 + 40.0 * 60_000.0);
+        assert_eq!(format_timestamp_at(commit2, now2, off), "Yesterday 23:30");
+        assert_eq!(format_timestamp_at(commit2, now2, 0), "Today 15:30");
+        // Negative zone: -05:00 box, 04:30Z commit / 06:10Z now → local 23:30 day-1 vs 01:10.
+        let commit3 = day_start + (4.0 * 3_600_000.0 + 30.0 * 60_000.0);
+        let now3 = day_start + (6.0 * 3_600_000.0 + 10.0 * 60_000.0);
+        assert_eq!(format_timestamp_at(commit3, now3, -5 * 3600), "Yesterday 23:30");
+        assert_eq!(format_timestamp_at(commit3, now3, 0), "Today 04:30");
+        // Delta lanes are offset-invariant.
+        assert_eq!(format_timestamp_at(commit2, commit2 + 30_000.0, 14 * 3600), "Moments ago");
+        assert_eq!(format_timestamp_at(commit2, commit2 + 25.0 * 60_000.0, -12 * 3600), "25 min ago");
+    }
+
+    #[test]
+    fn h10_clock_at_wraps_across_utc_days() {
+        assert_eq!(clock_at(0.0, 8 * 3600), "08:00");
+        assert_eq!(clock_at(0.0, -2 * 3600), "22:00"); // previous UTC day, still 22:00
+        assert_eq!(clock_at(DAY_MS - 1.0, 61 * 60), "01:00"); // offset > 1h across midnight
+        // Older-than-Yesterday bucket uses the LOCAL civil day: 1969-12-31 23:59:59.999Z
+        // is 1970-01-01 07:59 at +08:00 → dd.MM.yyyy must flip to the next local day.
+        let epoch_minus_1ms = -1.0;
+        let now_far = 40.0 * 365.0 * DAY_MS;
+        assert_eq!(format_timestamp_at(epoch_minus_1ms, now_far, 8 * 3600), "01.01.1970");
+        assert_eq!(format_timestamp_at(epoch_minus_1ms, now_far, 0), "31.12.1969");
+    }
+
+    #[test]
+    fn h10_live_offset_is_sane_and_cached() {
+        let a = local_offset_secs();
+        let b = local_offset_secs();
+        assert_eq!(a, b, "OnceLock cache stable");
+        assert!((-14 * 3600..=14 * 3600).contains(&a), "zone offset {a} out of ±14h");
+        assert_eq!(a % 60, 0, "whole-minute zone");
+        // The live clock agrees with the injected pure function on the same instant.
+        let ms = 1_700_000_000_000.0;
+        assert_eq!(clock_of(ms), clock_at(ms, a));
+        assert_eq!(to_local_ms(ms), ms + a as f64 * 1000.0);
+        // OS-parity: unless the harness hook pins the value, the resolved offset IS
+        // rune::LocalTime's (GetDynamicTimeZoneInformation) — and the shell's minute
+        // math matches rune's calendar math at a FIXED instant under rune's own offset,
+        // so the assertion also holds on a DST box mid-run.
+        if std::env::var("GITRUNE_TZ_OFFSET").is_err() {
+            let now = crate::stash::now_ms();
+            assert_eq!(a, i64::from(rune::LocalTime::at(now).offset), "offset == OS source");
+        }
+        let ms2 = 1_700_000_123_456i64;
+        let lt = rune::LocalTime::at(ms2);
+        let shown = clock_at(ms2 as f64, i64::from(lt.offset));
+        let (hh, mm) = shown.split_once(':').unwrap();
+        assert_eq!((hh.parse::<u32>().unwrap(), mm.parse::<u32>().unwrap()), (lt.hour, lt.minute));
     }
 
     #[test]
@@ -1462,10 +1603,16 @@ mod tests {
                 - 1;
             days as f64 * DAY_MS
         };
-        assert_eq!(date_range_label(Some(day("2024-01-01")), Some(day("2024-01-11"))), "2024-01-01 – 2024-01-10");
-        assert_eq!(date_range_label(Some(day("2024-01-01")), None), "after 2024-01-01");
-        assert_eq!(date_range_label(None, Some(day("2024-01-06"))), "until 2024-01-05");
-        assert_eq!(date_range_label(None, None), "");
+        // Hotfix 10: injected offset 0 pins the UTC frame these w7 fixtures use
+        // (the live lane now shifts into the local day frame via date_range_label).
+        assert_eq!(date_range_label_at(Some(day("2024-01-01")), Some(day("2024-01-11")), 0), "2024-01-01 – 2024-01-10");
+        assert_eq!(date_range_label_at(Some(day("2024-01-01")), None, 0), "after 2024-01-01");
+        assert_eq!(date_range_label_at(None, Some(day("2024-01-06")), 0), "until 2024-01-05");
+        assert_eq!(date_range_label_at(None, None, 0), "");
+        // Local frame: a bound 1 ms before UTC midnight lands on the NEXT local day
+        // at +08:00 (the reference's getFullYear/getMonth/getDate read local fields).
+        assert_eq!(date_range_label_at(Some(-1.0), None, 8 * 3600), "after 1970-01-01");
+        assert_eq!(date_range_label_at(Some(-1.0), None, 0), "after 1969-12-31");
     }
 
     #[test]

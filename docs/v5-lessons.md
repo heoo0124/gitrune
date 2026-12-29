@@ -55,6 +55,7 @@
 12. **Windows 版 cua（桌面自动化）= 只能观察**（2026-12-24 19:25 实测推翻上一条"可作补充截图"的说法）：运行时无 `launchApp`/`screenshot`/`listWindows`（`getCapabilities().methods` 是跨平台清单，不可信）；`getApp().getWindows()` 返回的窗口对象只有元数据（`windowId/appName/title/bounds/isOnScreen/onCurrentSpace`）；app 级无障碍报 `Application-level accessibility is not supported on current platform; observe a window instead`。⇒ **新 app 侧证据一律用 rune 自带 `--snap` + `--tree`**（栈修复后 rc=0、出 2400×1600 真图，且确定性、不被遮挡/锁屏影响）；**参照（Tauri）侧证据 = `main` 源码（`src/` 字段集、`locales/text/{en,zh}.json` 文案、`platform/keymaps/` 键位、`styles/tokens.css` 配色）+ 用户提供的实机截图**；不要指望用 cua 截参照窗口。
 13. **数据隔离**：Rune 壳自己的目录是 `%APPDATA%\dev.gitrune.rune\`，**绝不共用参照的 `dev.gitrune.app`**（V3 因共用被用户判为缺陷）。所有运行/测试一律带 `GITRUNE_RECENTS_DIR=<临时目录>`，事后核对参照 `recent.json` 的 mtime 未变。
 14. **git**：本机 `2.38.1.windows.1`；`git rev-parse --short` 一次只能接一个 rev。
+- §4：时区类断言必须钉本地——日期桶/时分的行为证据要用**本机墙钟对拍**（python now(tz=本地)），不能拿 UTC 钉死的 fixture 自证；纯函数把 offset 做成参数（偏移注入），live 路径只解析一次系统时区（rune::LocalTime），并申报快照-DST 语义（hotfix-10：UTC 桶 + 硬编码 +8 两处各错一半，journey 真仓 19:44→Today 11:44 才暴露）。
 
 ## 5. `main` vs `rune-v4` 到底差什么（决定 V5 能复用啥）
 - 差异面实测：`git diff --stat main rune-v4` = **70 files, +29490/−81**，其中 **`crates/` 与 `src-tauri/` 零差异**，其余全在 `apps/desktop`（48 文件，V4 的 Rune 壳）+ docs。⇒ **从 main 起不丢 git 引擎**，丢的只是 V4 那套壳代码。
