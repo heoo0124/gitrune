@@ -1,0 +1,30 @@
+[rc=0] a1
+PASS a1 rc==0  0
+PASS a1 gap-left present  [280.0, 40.0, 6.0, 820.0]
+PASS a1 gap-left h >= 700 (was 1.0)  [280.0, 40.0, 6.0, 820.0]
+PASS a1 gap-left w == 6 (thickness kept)  [280.0, 40.0, 6.0, 820.0]
+PASS a1 toolwindow-project w ~ 240 (default)  [40.0, 40.0, 240.0, 820.0]
+PASS a1 mid point [283,450] inside gap-left  [280.0, 40.0, 6.0, 820.0]
+PASS a1 a11y splitter role  splitter
+[rc=0] a2
+PASS a2 rc==0  0
+PASS a2 gap-bottom present after git tap  [286.0, 574.0, 1114.0, 6.0]
+PASS a2 gap-bottom w >= 1000 (was 1.0)  [286.0, 574.0, 1114.0, 6.0]
+PASS a2 gap-bottom h == 6 (thickness kept)  [286.0, 574.0, 1114.0, 6.0]
+PASS a2 toolwindow-git present  [286.0, 580.0, 1114.0, 280.0]
+[rc=0] b1
+PASS b1 rc==0  0
+PASS b1 mid-line drag -> toolwindow-project w 240->360 (was no-op)  [40.0, 40.0, 360.0, 820.0]
+PASS b1 layout.*.json exists  C:\Users\heoo0124\AppData\Local\Temp\v5h10\gap3\rec-b1\layout.C__Users_heoo0124_AppData_Local_Temp_v5demo_shop.json
+PASS b1 persisted left=360  {'bottom': 280.0, 'left': 360.0, 'right': 300.0}
+[rc=0] b2
+PASS b2 cross-process rerun rc==0 + file still left=360  {'bottom': 280.0, 'left': 360.0, 'right': 300.0}
+[rc=0] c1
+PASS c1 rc==0  0
+PASS c1 bottom mid drag dy=-80 -> git h 280.0 -> ~+80  before=280.0 after=360.0 at [700.0,577.0]
+PASS c1 bottom size persisted ~360  {'bottom': 360.0, 'left': 240.0, 'right': 300.0}
+[rc=0] d1
+PASS d1 key-based gap-left drag (center) 240->300  [40.0, 40.0, 300.0, 820.0]
+[rc=0] d2
+PASS d2 old top-zone point drag still works 240->290  [40.0, 40.0, 290.0, 820.0]
+TOTAL 22 checks, 0 FAIL

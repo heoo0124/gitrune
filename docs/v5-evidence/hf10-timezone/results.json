@@ -1,0 +1,151 @@
+{
+ "hotfix": "2026-12-29-10",
+ "abi": {
+  "before": {
+   "exe": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\before.exe",
+   "mtime": "2026-12-29 19:02:44"
+  },
+  "after": {
+   "exe": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\rel.exe",
+   "mtime": "2026-12-29 21:59:06"
+  }
+ },
+ "builds": {
+  "debug": {
+   "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+   "mtime": "2026-12-29 21:52:05"
+  },
+  "release": {
+   "canonical": {
+    "exe": "E:\\rust-target\\release\\gitrune-desktop.exe",
+    "mtime": "2026-12-29 19:02:44",
+    "note": "locked by user window pid 21796 -> cargo could not replace it"
+   },
+   "fresh_link": {
+    "exe": "E:\\rust-target\\release\\build\\gitrune-desktop\\40c2730be8486558\\out\\gitrune_desktop.exe",
+    "mtime": "2026-12-29 21:59:06",
+    "copied_to": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\rel.exe"
+   }
+  }
+ },
+ "machine_local": {
+  "now": "22:01",
+  "anchor": "20:21",
+  "tz_assumed": "+08:00"
+ },
+ "ab_table": {
+  "row0": {
+   "before": "Moments ago",
+   "after": "Moments ago"
+  },
+  "row1": {
+   "before": "Today 12:21",
+   "after": "Today 20:21"
+  },
+  "status_clock": {
+   "before": "22:01",
+   "after": "22:02"
+  }
+ },
+ "repo": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\repo",
+ "pids": [
+  18104,
+  7848
+ ],
+ "user_pids_untouched": [
+  21796
+ ],
+ "git_final": {
+  "oneline": "3bace52 h10 now commit\ncced718 h10 anchor commit\n",
+  "porcelain": ""
+ },
+ "checks": [
+  {
+   "check": "S1 demo repo seeded: 2 commits, subjects as designed",
+   "pass": true,
+   "detail": "['h10 now commit', 'h10 anchor commit', '']"
+  },
+  {
+   "check": "S2 porcelain clean after seeding (gitrune/ excluded)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "S3 anchor commit authored 100 min back (forces the Today HH:mm lane)",
+   "pass": true,
+   "detail": "delta=6000s (now=1798552915 anchor=1798546915)"
+  },
+  {
+   "check": "before rc=0 (log tab adopted rows)",
+   "pass": true,
+   "detail": "(0, 2)"
+  },
+  {
+   "check": "after rc=0 (log tab adopted rows)",
+   "pass": true,
+   "detail": "(0, 2)"
+  },
+  {
+   "check": "A/B row-0 after: 'Moments ago' or 'N min ago' (delta lanes are offset-invariant)",
+   "pass": true,
+   "detail": "Moments ago"
+  },
+  {
+   "check": "A/B row-0 before == after (delta lane unchanged by the fix)",
+   "pass": true,
+   "detail": "('Moments ago', 'Moments ago')"
+  },
+  {
+   "check": "A/B row-1 after reads TODAY bucket with LOCAL hh:mm == python now(tz=+08) -100min +/-1",
+   "pass": true,
+   "detail": "('Today 20:21', 'local=20:21')"
+  },
+  {
+   "check": "A/B row-1 before shows the BUG: UTC hour (local-8) in the Today bucket",
+   "pass": true,
+   "detail": "('Today 12:21', 'local=20:21 expected_utc=20:21')"
+  },
+  {
+   "check": "A/B table: before != after on the same repo (8h shift proven live)",
+   "pass": true,
+   "detail": "{'before_row1': 'Today 12:21', 'after_row1': 'Today 20:21', 'before_row0': 'Moments ago', 'after_row0': 'Moments ago'}"
+  },
+  {
+   "check": "E2 before status-clock remains local HH:mm",
+   "pass": true,
+   "detail": "('22:01', 'python_local=22:01')"
+  },
+  {
+   "check": "E2 after status-clock remains local HH:mm",
+   "pass": true,
+   "detail": "('22:02', 'python_local=22:01')"
+  },
+  {
+   "check": "E2 status-clock still renders on the after arm and stays local (no +8h jump)",
+   "pass": true,
+   "detail": "{'before': '22:01', 'after': '22:02', 'python_local': '22:01'}"
+  },
+  {
+   "check": "E3 after-arm log subjects verbatim (rows intact)",
+   "pass": true,
+   "detail": "['h10 now commit', 'h10 anchor commit']"
+  },
+  {
+   "check": "GX no panics across both arms",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "check": "GX user pid 21796 never in our Popen/taskkill list",
+   "pass": true,
+   "detail": "[18104, 7848]"
+  },
+  {
+   "check": "GX repo unchanged by the runs (still 2 commits, clean)",
+   "pass": true,
+   "detail": "('2', '')"
+  }
+ ],
+ "pass": 17,
+ "total": 17
+}

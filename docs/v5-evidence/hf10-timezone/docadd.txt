@@ -1,0 +1,21 @@
+==== APPEND TO docs/v5-log.md (tail of file, after the 终验复跑 section) ====
+
+## Hotfix 2026-12-29-10 · 日期桶与时分改走系统本地时区（含 DST 申报）
+- 现象（journey-rel 复核实测）：本机 UTC+8，19:44 本地提交的 Log 日期列渲染 **Today 11:44**——小时整整少 8。参照 product（src/platform/dateFormat.ts:78-91）按**本地日**分 Today/Yesterday 并渲染**本地** HH:mm（`toDateString()` + `getHours()`），参照无此偏差。
+- 根因（两处各错一半）：①log.rs `format_timestamp` 的 day() 与 `clock_of` 全程走 epoch（UTC 日界 + UTC 时分），原 NOTE 以「证据仓钉 UTC」自洽——但真仓提交带本机 +08 偏移，一上真仓即错位；②W8 状态栏时钟 app.rs `clock_hhmm` 另一路**硬编码 +8*3600**（V4 S6-1 约定）：机器恰为 +8 时看似正确，换时区即错，且与时分渲染根因不同源。两处各自错一半，合起来把「本地」这件事做成了巧合。
+- 修复（apps/desktop/src/{log,app}.rs +175/−28，含测试；树内其余文件零改动）：log.rs 新增 `local_offset_secs()`（OnceLock 一次解析：`GITRUNE_TZ_OFFSET`（秒，harness hook，与 GITRUNE_RECENTS_DIR 同血统，±14h 界内）→ `rune::LocalTime::at(now).offset` → OS 无解落 0(UTC, NOTE)，**无硬编码区兜底**）；`format_timestamp → format_timestamp_at(ms, now, offset)`、`clock_of → clock_at(ms, offset)`、`date_range_label → date_range_label_at`（参照 dateRangeLabel 的 getFullYear/getMonth/getDate 同样是本地日）+ `to_local_ms`，偏移注入式纯函数，w7 既有断言原语义经 offset=0 显式钉回；app.rs `clock_hhmm` 去 +8 硬编码，改走 `log::clock_of(epoch_ms())`（1 行，与日志列同源）。依赖决策：先写 kernel32 `GetTimeZoneInformation` 裸 extern——被 lib.rs:18 `#![forbid(unsafe_code)]` 判死（该文件不在本单文件集），且 Cargo.lock 的 windows crate 族仅经 rune-win32 进入、为一个调用加直接依赖过重；改用已链接的 `rune::LocalTime`（rune-core/src/time/local.rs：Windows 下 GetDynamicTimeZoneInformation + SystemTimeToTzSpecificLocalTimeEx，**逐瞬间 DST**、安全、零新依赖）。
+- 取证（%TEMP%\v5h10，同一演示仓跑两镜像，唯一变量=二进制；Popen+taskkill 仅己 PID，用户窗 21796 未碰；git 写 0 条）：**A/B 表 17/17 PASS**（h10.py / results.json）：
+
+  | 断言 | before.exe（release 19:02:44 镜像） | rel.exe（release 21:59:06 新链） |
+  | --- | --- | --- |
+  | row-1 锚点（本地 20:21，100min 前，Today 桶） | **Today 12:21**（= UTC 小时，bug 坐实） | **Today 20:21**（= python now(tz=+08)−100min） |
+  | row-0 即刻提交 | Moments ago | Moments ago（差分道偏移不变，修复不误伤） |
+  | 状态栏时钟 | 22:01（本地，硬编码恰对） | 22:02（本地，改走 syscall 后语义不变） |
+
+  追加：**TZ hook 5/5**（h10b.py / results-hook.json）——同一 exe `GITRUNE_TZ_OFFSET=0` 原样复现 Today 12:2x（证明驱动桶的是**值**不是路径）、`-18000`→Today 07:2x、`50400`→Today 02:2x，debug 镜像（21:52:05）默认道 Today 20:2x；**回归**：归档 gap3 套件在 rel.exe 复跑 **22/22**（钉固定时钟的单元道与活体 dump 不受桶移动影响），w7 日期四测原绿。
+- NOTE（申报）：偏移取**首次使用快照**（OnceLock）施加于所有瞬间——运行中改时区/DST 规则、及切换日午夜前后一小时内提交的历史 DST 归属，不按提交日重解析（rune::LocalTime 本身逐瞬间，需要时可低成本改）；本机 Asia/Shanghai 恒定 +08 与参照全等。**同类残留（本单文件集外，lead 派单）**：menu.rs:1744 history_time、notify.rs:585 store 时间标签、stash.rs:171 mtime 标签仍 +8 硬编码，github.rs:568 pretty_date / model.rs:243 relative_time 的绝对日期道走 UTC 日——同病同方（各改走 log::clock_at/to_local_ms 一行）。纪律：release 镜像被用户窗锁死，`cargo build --release` 只在最后拷贝步 os error 5 失败，新链产物自 build/…/out 取证运行（canonical 未动）；编辑全走 edit/python-utf8；%APPDATA%\dev.gitrune.app 未触。
+- 交付文件（等 lead commit，逐文件 add）：apps/desktop/src/log.rs、apps/desktop/src/app.rs；docs/v5-log.md（本节）；docs/v5-lessons.md §4 一行；docs/v5-evidence/hotfix-10-tz/**（h10.py + h10b.py + results.json 17 + results-hook.json 5 + run logs + *.tree.json + cargo-test-lib-final.txt + cargo-check-final.txt + clippy2.txt + build-{debug,release}2.txt + before.exe/rel.exe 指纹 55257E75…/60BA1381…）。终账：`cargo test --lib -j 2` **512 passed / 0 failed**（509+3 条 h10_*）、`cargo check --all-targets -j 2` 0 error 0 warning、debug 21:52:05 / release 新链 21:59:06 双 mtime 在案。
+
+==== APPEND TO docs/v5-lessons.md (section §4, one line) ====
+
+- §4：时区类断言必须钉本地——日期桶/时分的行为证据要用**本机墙钟对拍**（python now(tz=本地)），不能拿 UTC 钉死的 fixture 自证；纯函数把 offset 做成参数（偏移注入），live 路径只解析一次系统时区（rune::LocalTime），并申报快照-DST 语义（hotfix-10：UTC 桶 + 硬编码 +8 两处各错一半，journey 真仓 19:44→Today 11:44 才暴露）。

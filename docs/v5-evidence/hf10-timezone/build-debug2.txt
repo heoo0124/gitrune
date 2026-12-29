@@ -1,0 +1,2 @@
+   Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 46.08s

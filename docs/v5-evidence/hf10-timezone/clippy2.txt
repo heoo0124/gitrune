@@ -1,0 +1,129 @@
+    Checking gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+src\worktree.rs:1502:1: warning: empty line after doc comment
+src\app.rs:245:23: warning: very complex type used. Consider factoring parts into `type` definitions
+src\app.rs:399:23: warning: very complex type used. Consider factoring parts into `type` definitions
+src\app.rs:420:21: warning: very complex type used. Consider factoring parts into `type` definitions
+src\app.rs:776:17: warning: field assignment outside of initializer for an instance created with Default::default()
+src\app.rs:1051:17: warning: this `if` statement can be collapsed
+src\app.rs:1282:49: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `dirty.contains(&t.input.key)`
+src\app.rs:1289:50: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `ro.contains(&t.input.key)`
+src\app.rs:1521:9: warning: this `if` statement can be collapsed
+src\app.rs:1635:13: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `next.contains(&dir)`
+src\app.rs:1884:9: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `s.expanded.contains(&s.root_path)`
+src\app.rs:1897:5: warning: this `if` statement can be collapsed
+src\app.rs:1943:9: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `s.expanded.contains(&parent)`
+src\app.rs:2815:91: warning: this expression creates a reference which is immediately dereferenced by the compiler: help: change this to: `done`
+src\app.rs:2993:5: warning: doc list item without indentation
+src\app.rs:2999:9: warning: this `if` statement can be collapsed
+src\app.rs:3047:5: warning: this `if` statement can be collapsed
+src\app.rs:3082:5: warning: this `if` statement can be collapsed
+src\app.rs:3092:12: warning: this `if` statement can be collapsed
+src\app.rs:3111:5: warning: this `if` statement can be collapsed
+src\app.rs:3635:51: warning: this expression creates a reference which is immediately dereferenced by the compiler: help: change this to: `upstream`
+src\app.rs:4260:5: warning: this `if` statement can be collapsed
+src\app.rs:4296:5: warning: this `if` statement can be collapsed
+src\app.rs:4314:5: warning: this `if` statement can be collapsed
+src\app.rs:8107:45: warning: this `if` has identical blocks
+src\app.rs:8935:32: warning: deref which would be done by auto-deref: help: try: `slot`
+src\app.rs:8936:38: warning: deref which would be done by auto-deref: help: try: `slot`
+src\app.rs:9335:32: warning: deref which would be done by auto-deref: help: try: `slot`
+src\app.rs:9336:38: warning: deref which would be done by auto-deref: help: try: `slot`
+src\app.rs:10152:5: warning: this `if` statement can be collapsed
+src\app.rs:10294:5: warning: this `if` statement can be collapsed
+src\app.rs:10593:40: warning: this expression creates a reference which is immediately dereferenced by the compiler: help: change this to: `tree::name_of(&p)`
+src\app.rs:10628:65: warning: this expression creates a reference which is immediately dereferenced by the compiler: help: change this to: `tree::name_of(&p.path)`
+src\app.rs:10665:49: warning: this `if` has identical blocks
+src\app.rs:10929:28: error: this comparison involving the minimum or maximum element for this type contains a case that is always true or always false
+src\app.rs:11628:5: warning: this `if` statement can be collapsed
+src\app.rs:11897:5: warning: this `if` statement can be collapsed
+src\app.rs:11909:30: warning: unnecessary use of `to_path_buf`: help: use: `s.engine.config_dir()`
+src\app.rs:12232:1: warning: this function has too many arguments (8/7)
+src\app.rs:12771:5: warning: unnecessary closure used with `bool::then`
+src\app.rs:13335:9: warning: this `if` statement can be collapsed
+src\app.rs:13350:29: warning: this `if` statement can be collapsed
+src\app.rs:13371:25: warning: this `if` statement can be collapsed
+src\branches.rs:287:1: warning: this function has too many arguments (8/7)
+src\branches.rs:442:1: warning: this function has too many arguments (9/7)
+src\branches.rs:465:9: warning: this `if` statement can be collapsed
+src\branches.rs:593:41: warning: the borrowed expression implements the required traits: help: change this to: `dir`
+src\changes.rs:281:19: warning: you seem to want to iterate on a map's values
+src\changes.rs:994:5: warning: this `if` statement can be collapsed
+src\commit.rs:368:41: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `collapsed.contains(&n.key)`
+src\commit.rs:1985:20: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `p.selected.contains(&n.key)`
+src\commit.rs:1986:21: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `p.collapsed.contains(&n.key)`
+src\commit.rs:2023:33: warning: unnecessary use of `clone` to create a slice from a reference: help: try: `std::slice::from_ref(&key)`
+src\commit.rs:2109:17: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `a.commit_panel.selected.contains(&key3)`
+src\commit.rs:2310:20: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `s.commit_panel.collapsed.contains(&lead)`
+src\commit.rs:2319:21: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `s.commit_panel.collapsed.contains(&lead)`
+src\commit.rs:3195:19: warning: explicit call to `.into_iter()` in function argument accepting `IntoIterator`
+src\commit.rs:3234:19: warning: explicit call to `.into_iter()` in function argument accepting `IntoIterator`
+src\conflict.rs:527:6: warning: very complex type used. Consider factoring parts into `type` definitions
+src\conflict.rs:964:50: warning: writing `&mut Vec` instead of `&mut [_]` involves a new object where a slice will do
+src\conflict.rs:1426:17: warning: this `if` statement can be collapsed
+src\conflict.rs:1635:42: warning: the borrowed expression implements the required traits: help: change this to: `notify::control_label(o, "abort")`
+src\conflict.rs:1639:42: warning: the borrowed expression implements the required traits: help: change this to: `notify::control_label(o, "continue")`
+src\conflict.rs:1640:42: warning: the borrowed expression implements the required traits: help: change this to: `notify::control_label(o, "abort")`
+src\conflict.rs:2463:1: warning: this function has too many arguments (8/7)
+src\conflict.rs:2499:1: warning: this function has too many arguments (8/7)
+src\diff.rs:82:5: warning: method `from_str` can be confused for the standard trait method `std::str::FromStr::from_str`
+src\diff.rs:132:5: warning: method `from_str` can be confused for the standard trait method `std::str::FromStr::from_str`
+src\diff.rs:451:41: warning: very complex type used. Consider factoring parts into `type` definitions
+src\diff.rs:464:35: error: equal expressions as operands to `==`
+src\diff.rs:464:79: warning: needlessly taken reference of both operands
+src\diff.rs:658:9: warning: this `if` statement can be collapsed
+src\diff.rs:1025:1: warning: this function has too many arguments (8/7)
+src\diff.rs:1522:20: warning: this `if` statement can be collapsed
+src\diff.rs:1534:20: warning: this `if` statement can be collapsed
+src\editor.rs:317:9: warning: this `if` statement can be collapsed
+src\editor.rs:344:16: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `ids.contains(&t.id)`
+src\editor.rs:349:31: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `ids.contains(&t.id)`
+src\editor.rs:350:30: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `ids.contains(m)`
+src\editor.rs:353:57: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `ids.contains(&t.id)`
+src\editor.rs:354:56: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `ids.contains(&t.id)`
+src\editor.rs:722:26: warning: the loop variable `depth` is used to index `own`
+src\editor.rs:1346:21: warning: called `.iter().copied().collect()` on a slice to create a `Vec`
+src\github.rs:426:9: warning: this `if` statement can be collapsed
+src\github.rs:523:20: warning: casting to the same type is unnecessary (`i64` -> `i64`): help: try: `days_from_civil(y, mo as u32, d as u32)`
+src\github.rs:900:1: warning: this `impl` can be derived
+src\github.rs:985:22: warning: very complex type used. Consider factoring parts into `type` definitions
+src\github.rs:1115:5: warning: field assignment outside of initializer for an instance created with Default::default()
+src\github.rs:1097:9: warning: this `if` statement can be collapsed
+src\github.rs:1098:13: warning: this `if` statement can be collapsed
+src\github.rs:1812:9: warning: this `if` statement can be collapsed
+src\github.rs:2007:5: warning: this `if` statement can be collapsed
+src\github.rs:2100:5: warning: field assignment outside of initializer for an instance created with Default::default()
+src\github.rs:2546:34: warning: this `if` has identical blocks
+src\github.rs:3219:9: warning: this `let...else` may be rewritten with the `?` operator: help: replace it with: `let old = old?;`
+src\github.rs:4102:5: warning: this `if` statement can be collapsed
+src\log.rs:33:5: warning: doc quote line without `>` marker
+src\log.rs:333:24: warning: very complex type used. Consider factoring parts into `type` definitions
+src\log.rs:334:21: warning: very complex type used. Consider factoring parts into `type` definitions
+src\log.rs:646:8: warning: manual `Range::contains` implementation: help: use: `(0.0..60_000.0).contains(&diff)`
+src\log.rs:649:8: warning: manual `Range::contains` implementation: help: use: `(0.0..60.0 * 60_000.0).contains(&diff)`
+src\log.rs:793:1: warning: this function has too many arguments (8/7)
+src\loggraph.rs:184:5: warning: consider using `sort_by_key`
+src\loggraph.rs:283:18: warning: the loop variable `i` is used to index `lanes`
+src\loggraph.rs:298:18: warning: the loop variable `i` is used to index `lanes`
+src\logview.rs:208:24: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `p.branch_selected.contains(&key)`
+src\logview.rs:771:13: warning: this `if` statement can be collapsed
+src\logview.rs:781:13: warning: this `if` statement can be collapsed
+src\logview.rs:1571:13: warning: this `if` statement can be collapsed
+src\menu.rs:171:5: warning: calls to `push` immediately after creation: help: consider using the `vec![]` macro: `let mut out: Vec<MenuEntry> = vec![..];`
+src\menu.rs:325:24: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `s.selected.contains(&n.key)`
+src\menu.rs:326:24: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `s.expanded.contains(&n.key)`
+src\menu.rs:450:21: warning: using `contains()` instead of `iter().any()` is more efficient: help: try: `a.selected.contains(&key)`
+src\menu.rs:618:5: warning: calls to `push` immediately after creation: help: consider using the `vec![]` macro: `let mut items: Vec<MenuEntry> = vec![..];`
+src\menu.rs:2052:5: warning: calls to `push` immediately after creation: help: consider using the `vec![]` macro: `let mut ids: Vec<&'static str> = vec![..];`
+src\menutable.rs:58:58: warning: called `.iter().copied().collect()` on a slice to create a `Vec`
+src\settings.rs:1162:9: warning: this `if` statement can be collapsed
+src\settings.rs:2899:44: warning: redundant closure: help: replace the closure with the function itself: `set`
+src\settings.rs:2994:46: warning: the borrowed expression implements the required traits: help: change this to: `format!("Auto-detected: {detect}")`
+src\stash.rs:460:26: warning: useless use of `format!`: help: consider using `.to_string()`: `e.to_string()`
+src\tree.rs:557:9: warning: this `if` statement can be collapsed
+src\tree.rs:1054:9: warning: this `if` statement can be collapsed
+src\tree.rs:1690:14: warning: the loop variable `i` is only used to index `rows`
+src\worktree.rs:133:13: warning: this `if` statement can be collapsed
+src\worktree.rs:209:25: warning: used consecutive `str::replace` call: help: replace with: `replace(['/', '\\'], "-")`
+src\worktree.rs:873:9: warning: this `if` statement can be collapsed
+warning: `gitrune-desktop` (lib) generated 124 warnings
+error: could not compile `gitrune-desktop` (lib) due to 2 previous errors; 124 warnings emitted

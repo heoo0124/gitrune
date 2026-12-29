@@ -1,0 +1,109 @@
+{
+ "_rebuild": "python tzab.py (next to this file) launches rel.exe against E:/AIProjects/gitrune with an isolated GITRUNE_RECENTS_DIR; bucket VALUES shift with the wall clock on rerun, the invariant is 'Today bucket == local hour'",
+ "_source_bytes": 3414036,
+ "_source_note": "the 3.4MB raw tree stays in %TEMP% - a rebuildable dump, excluded from the archive under the same no-blobs rule as the exe images; this file is its stage-trees-style excerpt",
+ "_source_sha256": "b9bf508a04804ce64bc4d25f8cc929f20bdb8b0a179b9292b88b1bcca5df937f",
+ "_source_tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10lead\\tzdef.tree.json",
+ "_wall_now_local": "2026-12-29 22:07 +08 (printed by tzab.py at run time)",
+ "_what": "pruned digest of the architect's INDEPENDENT re-verification dump on the REAL repo: E:/AIProjects/gitrune opened in the FIXED release image (rel.exe = release 2026-12-29 21:59:06, sha256 60BA13811461A7A8...), --fps 240, tree dump at virtual t=16s. Every log-col-date-* row kept verbatim; subject/author families truncated to the first rows (full tree is rebuildable, _rebuild).",
+ "author_first_rows": {
+  "0": "heoo0124",
+  "1": "heoo0124",
+  "10": "heoo0124",
+  "11": "heoo0124",
+  "2": "heoo0124",
+  "3": "heoo0124",
+  "4": "heoo0124",
+  "5": "heoo0124",
+  "6": "heoo0124",
+  "7": "heoo0124",
+  "8": "heoo0124",
+  "9": "heoo0124"
+ },
+ "bucket_counts": {
+  "Today": 7,
+  "Yesterday": 5,
+  "dd.mm.yyyy": 276,
+  "delta-lane": 1
+ },
+ "date_col_first_rows": {
+  "0": "55 min ago",
+  "1": "Today 19:25",
+  "10": "Yesterday 19:30",
+  "11": "Yesterday 14:04",
+  "12": "Yesterday 12:22",
+  "13": "27.12.2026",
+  "14": "27.12.2026",
+  "15": "26.12.2026",
+  "16": "26.12.2026",
+  "17": "26.12.2026",
+  "18": "26.12.2026",
+  "19": "26.12.2026",
+  "2": "Today 16:08",
+  "20": "26.12.2026",
+  "21": "26.12.2026",
+  "22": "26.12.2026",
+  "23": "25.12.2026",
+  "3": "Today 13:27",
+  "4": "Today 09:24",
+  "5": "Today 02:36",
+  "6": "Today 02:12",
+  "7": "Today 00:31",
+  "8": "Yesterday 23:19",
+  "9": "Yesterday 21:20"
+ },
+ "delta_rows": [
+  "55 min ago"
+ ],
+ "fps": 240,
+ "git_author_local_crosscheck": "git -C E:/AIProjects/gitrune log --date=format-local --pretty='%ad %h' at 5a8a2ce reads 19:25 5a8a2ce / 21:11 0b5e2a2(docs) / 19:25 5d1b189 ... - the Today bucket rows above (19:25, 16:08, 13:27, 09:24, 02:36, 02:12, 00:31) and the first Yesterday row (23:19) match those commit author times verbatim, i.e. 8/8; note the live list predates the 22:11 hf10 commit landing",
+ "n_elements": 2344,
+ "n_log_rows": 289,
+ "status_clock": "22:07",
+ "subject_first_rows": {
+  "0": "docs(v5): user journey re-run on RELEASE build -- 61/61 (first release-arm full journey; hf9 wake lane proven live: log adopts with zero input; release-build regression discipline executed; follow-ups -> hotfix-10)",
+  "1": "fix(v5): hotfix-9 pending-job wake lane (rune at-rest drew no frames so results landing after the last event were adopted only by input luck or the 60s notice tick -- release Log eternal Loading; keyed wake_at backoff 50ms->5s, cancelled on drain; live A/B 60s->1s; 509 lib tests green)",
+  "10": "fix(v5): tool-window splitter handles span their full length axis (6x1px hit area made draggable mid-line; h_full/w_full + 3 layout-probe tests, 450 lib tests green)",
+  "11": "docs(v5): lessons section 10 addendum -- forensics taskkill must target own PID only (user-window kill incident), two benign startup/toast log lines documented",
+  "2": "feat(v5): hotfix-8 settings-effectiveness audit + 4 keys wired live (showToolWindowBadges sync gap fixed, showToolWindowBars gates stripes per corrected reference semantics, smallTreeIndents 20->12 at 3 sites, vcs.historyLimit paths-scoped page cap; 502 lib tests green, evidence archived)",
+  "3": "fix(v5): hotfix-7 changes-tree row anatomy (chevron column first per Tree.tsx:727 + '/'-joined details) + status-bar encoding/EOL/indent now pointer-reachable with real-rect popups (mouse->disk CRLF proven; reference parity: Local tab has no checkboxes per CommitView.tsx:512; 496 lib tests green, evidence archived)",
+  "4": "fix(v5): hotfix-6 closes dialog deviations D-24/D-72/D-73 (Escape topmost chain on conflicts card; reset-to-remote cancel returns to Update card; delete remote branch/held-worktree/N-repos now gated by verbatim confirm cards -- pre-fix balloon delete proved to remove refs silently; 491 lib tests green, evidence archived)",
+  "5": "docs(v5): archive hotfix evidence into repo (docs/v5-evidence, 5 suites + drivers + pngs; %TEMP% cleanup destroyed v5final/v5w4-w13 -- loss register + new discipline: archive finals at lead-verify time)",
+  "6": "feat(v5): hotfix-5 tool-window options menu gains Resize submenu (4 rows = W12 chord lane; fixes pre-existing silent no-op where resize chords wrote only the store the frame never reads; 484 lib tests green, D-82)",
+  "7": "feat(v5): hotfix-4 tool-window layout restores on project open (read-back + reference-parity sanitize; collapsed sides and stripe widths persist across restart; closes hotfix-2 b2 + 3a E4c PARTs; 481 lib tests green)",
+  "8": "feat(v5): hotfix-3b branches popup reference-shaped (search row + Recent/Local/Remote/Tags groups, prefix folders, favorites star, recents store 20/display 5, gear options persisted; dead branch_query now wired; 474 lib tests green)",
+  "9": "feat(v5): hotfix-3a named stripe mode wired (settings toggle was persisted-never-read; labels+44-96 widths+right-click Show Tool Window Names+edge drag) + splitter double-click collapse/restore (D-76 beyond-reference; 456 lib tests green)"
+ },
+ "today_rows": [
+  "Today 19:25",
+  "Today 16:08",
+  "Today 13:27",
+  "Today 09:24",
+  "Today 02:36",
+  "Today 02:12",
+  "Today 00:31"
+ ],
+ "truncation": {
+  "kept": {
+   "author": 12,
+   "date": 24,
+   "subject": 12
+  },
+  "log-col-author_total": 289,
+  "log-col-date_total": 289,
+  "log-subject_total": 289,
+  "n_log_row_keys_total": 289
+ },
+ "verdict": "tzab.py VERDICT: HF10 OK real-repo (wall-clock buckets) - every Today row's hour is within +/-1h of the local wall hour; under the OLD UTC render these rows read 11:2x/08:0x/...",
+ "viewport": [
+  1440.0,
+  900.0
+ ],
+ "yesterday_rows": [
+  "Yesterday 23:19",
+  "Yesterday 21:20",
+  "Yesterday 19:30",
+  "Yesterday 14:04",
+  "Yesterday 12:22"
+ ]
+}

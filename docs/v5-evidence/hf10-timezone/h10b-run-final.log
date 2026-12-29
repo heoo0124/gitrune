@@ -1,0 +1,11 @@
+anchor local=20:23 (1223 min of day)
+== htz0 rc=0 env={'GITRUNE_TZ_OFFSET': '0'}
+PASS HOOK tz0 TZ_OFFSET=0 -> 'Today 12:23' (offset 0 reproduces the PRE-FIX UTC render on the FIXED exe)  | ('Today 12:23', 'want Today 12:23')
+== htz-5h rc=0 env={'GITRUNE_TZ_OFFSET': '-18000'}
+PASS HOOK tz-5h TZ_OFFSET=-18000 -> 'Today 07:23' (-05:00 box: 12:01Z -> 07:01 same local day)  | ('Today 07:23', 'want Today 07:23')
+== htz14h rc=0 env={'GITRUNE_TZ_OFFSET': '50400'}
+PASS HOOK tz14h TZ_OFFSET=50400 -> 'Today 02:23' (+14:00 box: 12:01Z -> 02:01 next UTC-shifted day; now 13:4xZ -> 03:4x same day -> Today)  | ('Today 02:23', 'want Today 02:23')
+== hdbg rc=0 env={}
+PASS DBG debug exe (21:52 image) default zone: Today == local hour  | ('Today 20:23', 'local=20:23')
+PASS DBG debug exe status-clock local HH:mm  | 22:03
+SUMMARY hook: 5/5 PIDS=[23780, 7160, 23176, 22800]

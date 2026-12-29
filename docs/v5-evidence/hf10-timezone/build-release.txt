@@ -1,0 +1,5 @@
+   Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+error: failed to remove file `E:\rust-target\release\gitrune-desktop.exe`
+
+Caused by:
+  拒绝访问。 (os error 5)

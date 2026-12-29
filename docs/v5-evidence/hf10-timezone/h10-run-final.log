@@ -1,0 +1,24 @@
+seed: subjects=['h10 now commit', 'h10 anchor commit', ''] porcelain='' anchor_local=20:21 now_local=22:01
+PASS S1 demo repo seeded: 2 commits, subjects as designed  | ['h10 now commit', 'h10 anchor commit', '']
+PASS S2 porcelain clean after seeding (gitrune/ excluded)  | 
+PASS S3 anchor commit authored 100 min back (forces the Today HH:mm lane)  | delta=6000s (now=1798552915 anchor=1798546915)
+== before rc=0 wall=2.4s
+PASS before rc=0 (log tab adopted rows)  | (0, 2)
+before dates: ['Moments ago', 'Today 12:21']
+== after rc=0 wall=3.7s
+PASS after rc=0 (log tab adopted rows)  | (0, 2)
+after dates: ['Moments ago', 'Today 20:21']
+PASS A/B row-0 after: 'Moments ago' or 'N min ago' (delta lanes are offset-invariant)  | Moments ago
+PASS A/B row-0 before == after (delta lane unchanged by the fix)  | ('Moments ago', 'Moments ago')
+PASS A/B row-1 after reads TODAY bucket with LOCAL hh:mm == python now(tz=+08) -100min +/-1  | ('Today 20:21', 'local=20:21')
+PASS A/B row-1 before shows the BUG: UTC hour (local-8) in the Today bucket  | ('Today 12:21', 'local=20:21 expected_utc=20:21')
+PASS A/B table: before != after on the same repo (8h shift proven live)  | {'before_row1': 'Today 12:21', 'after_row1': 'Today 20:21', 'before_row0': 'Moments ago', 'after_row0': 'Moments ago'}
+PASS E2 before status-clock remains local HH:mm  | ('22:01', 'python_local=22:01')
+PASS E2 after status-clock remains local HH:mm  | ('22:02', 'python_local=22:01')
+PASS E2 status-clock still renders on the after arm and stays local (no +8h jump)  | {'before': '22:01', 'after': '22:02', 'python_local': '22:01'}
+PASS E3 after-arm log subjects verbatim (rows intact)  | ['h10 now commit', 'h10 anchor commit']
+PASS GX no panics across both arms  | []
+PASS GX user pid 21796 never in our Popen/taskkill list  | [18104, 7848]
+PASS GX repo unchanged by the runs (still 2 commits, clean)  | ('2', '')
+SUMMARY: 17/17  PIDS=[18104, 7848]
+A/B: row1 before='Today 12:21' after='Today 20:21' | row0 before='Moments ago' after='Moments ago' | clock '22:01'/'22:02'

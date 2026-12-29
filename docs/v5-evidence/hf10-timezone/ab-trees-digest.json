@@ -1,0 +1,89 @@
+{
+ "_excluded_raw": "the two raw dumps (374KB each) are rebuildable by `python h10.py` against the two exe images kept in %TEMP%, so they stay out of the archive (blob budget). NOTE a rerun re-seeds the repo, so hh:mm values shift with the wall clock - the invariant is before = local-8h (UTC hour), after = local hour.",
+ "_verdict": "results.json 17/17 PASS on these two arms: row-1 'Today 12:21' (before, bug) -> 'Today 20:21' (after, = python now(tz=+08) - 100min); row-0 'Moments ago' identical on both arms (delta lane is offset-invariant); status-clock stays local HH:mm on both (22:01 / 22:02).",
+ "_what": "A/B dumps of the seeded demo repo (%TEMP%\\v5h10\\repo, anchor commit authored 100 min back) - same repo, same script, same --tree-at; the only variable is the binary. stage-trees-style digest: every key carrying text on the log rows, verbatim.",
+ "after": {
+  "_raw_source": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\after.tree.json",
+  "_raw_source_bytes": 374111,
+  "_raw_source_sha256": "8fbb1f1c24a42987c19c51a5b47e4c4e208ee56df87fe7b699ff94d14908c5de",
+  "date_cells": {
+   "log-col-date-0": "Moments ago",
+   "log-col-date-1": "Today 20:21"
+  },
+  "label": "rel.exe = release 2026-12-29 21:59:06 fresh link, sha256 60BA13811461A7A8... (POST-FIX)",
+  "n_elements": 277,
+  "n_log_rows": 2,
+  "other_log_texts": {
+   "log-branch-current-2": "current",
+   "log-branch-label-0": "HEAD (Current Branch)",
+   "log-branch-label-1": "Local",
+   "log-branch-label-2": "main",
+   "log-branch-label-3": "Remote",
+   "log-branch-label-4": "Tags",
+   "log-chip-branch-label": "Branch",
+   "log-chip-date-label": "Date",
+   "log-chip-paths-label": "Paths",
+   "log-chip-user-label": "User",
+   "log-file-0-label": "b.txt",
+   "log-files-added": "+1",
+   "log-files-count": "1 file",
+   "log-files-removed": "−0",
+   "log-msg-branches": "Containing branches: main",
+   "log-msg-signature": "Signature: Unsigned",
+   "log-msg-subject": "h10 now commit",
+   "log-subject-0": "h10 now commit",
+   "log-subject-1": "h10 anchor commit"
+  },
+  "status_clock": "22:02",
+  "subject_cells": {
+   "log-subject-0": "h10 now commit",
+   "log-subject-1": "h10 anchor commit"
+  },
+  "viewport": [
+   1440.0,
+   900.0
+  ]
+ },
+ "before": {
+  "_raw_source": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\before.tree.json",
+  "_raw_source_bytes": 374111,
+  "_raw_source_sha256": "caaa72dfe33f99840896ad07f088f24ff802bf25ba47ab58d1200ee668902d15",
+  "date_cells": {
+   "log-col-date-0": "Moments ago",
+   "log-col-date-1": "Today 12:21"
+  },
+  "label": "before.exe = release 2026-12-29 19:02:44 image, sha256 55257E7561339985... (PRE-FIX)",
+  "n_elements": 277,
+  "n_log_rows": 2,
+  "other_log_texts": {
+   "log-branch-current-2": "current",
+   "log-branch-label-0": "HEAD (Current Branch)",
+   "log-branch-label-1": "Local",
+   "log-branch-label-2": "main",
+   "log-branch-label-3": "Remote",
+   "log-branch-label-4": "Tags",
+   "log-chip-branch-label": "Branch",
+   "log-chip-date-label": "Date",
+   "log-chip-paths-label": "Paths",
+   "log-chip-user-label": "User",
+   "log-file-0-label": "b.txt",
+   "log-files-added": "+1",
+   "log-files-count": "1 file",
+   "log-files-removed": "−0",
+   "log-msg-branches": "Containing branches: main",
+   "log-msg-signature": "Signature: Unsigned",
+   "log-msg-subject": "h10 now commit",
+   "log-subject-0": "h10 now commit",
+   "log-subject-1": "h10 anchor commit"
+  },
+  "status_clock": "22:01",
+  "subject_cells": {
+   "log-subject-0": "h10 now commit",
+   "log-subject-1": "h10 anchor commit"
+  },
+  "viewport": [
+   1440.0,
+   900.0
+  ]
+ }
+}

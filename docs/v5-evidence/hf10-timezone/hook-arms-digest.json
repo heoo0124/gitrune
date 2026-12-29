@@ -1,0 +1,99 @@
+{
+ "_note": "GITRUNE_TZ_OFFSET variant arms driven by h10b.py on the FIXED rel.exe (plus one debug-image arm). The four raw *.tree.json dumps (4x374KB) are rebuildable images of the same seeded repo and stay in %TEMP%\\v5h10 - verdicts in results-hook.json, run output in h10b-run*.log",
+ "hdbg": {
+  "_raw_source": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\hdbg.tree.json",
+  "_raw_source_bytes": 374111,
+  "date_cells": {
+   "log-col-date-0": "Moments ago",
+   "log-col-date-1": "Today 20:23"
+  },
+  "n_elements": 277,
+  "script": [
+   {
+    "key": "stripe-button-git",
+    "t": 2.6,
+    "type": "tap",
+    "wait_s": 2.4
+   },
+   {
+    "key": "git-tab-log",
+    "t": 6.4,
+    "type": "tap",
+    "wait_s": 4.0
+   }
+  ],
+  "status_clock": "22:03"
+ },
+ "htz-5h": {
+  "_raw_source": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\htz-5h.tree.json",
+  "_raw_source_bytes": 374111,
+  "date_cells": {
+   "log-col-date-0": "Moments ago",
+   "log-col-date-1": "Today 07:23"
+  },
+  "n_elements": 277,
+  "script": [
+   {
+    "key": "stripe-button-git",
+    "t": 2.6,
+    "type": "tap",
+    "wait_s": 2.4
+   },
+   {
+    "key": "git-tab-log",
+    "t": 6.4,
+    "type": "tap",
+    "wait_s": 4.0
+   }
+  ],
+  "status_clock": "09:03"
+ },
+ "htz0": {
+  "_raw_source": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\htz0.tree.json",
+  "_raw_source_bytes": 374111,
+  "date_cells": {
+   "log-col-date-0": "Moments ago",
+   "log-col-date-1": "Today 12:23"
+  },
+  "n_elements": 277,
+  "script": [
+   {
+    "key": "stripe-button-git",
+    "t": 2.6,
+    "type": "tap",
+    "wait_s": 2.4
+   },
+   {
+    "key": "git-tab-log",
+    "t": 6.4,
+    "type": "tap",
+    "wait_s": 4.0
+   }
+  ],
+  "status_clock": "14:03"
+ },
+ "htz14h": {
+  "_raw_source": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h10\\htz14h.tree.json",
+  "_raw_source_bytes": 374111,
+  "date_cells": {
+   "log-col-date-0": "Moments ago",
+   "log-col-date-1": "Today 02:23"
+  },
+  "n_elements": 277,
+  "script": [
+   {
+    "key": "stripe-button-git",
+    "t": 2.6,
+    "type": "tap",
+    "wait_s": 2.4
+   },
+   {
+    "key": "git-tab-log",
+    "t": 6.4,
+    "type": "tap",
+    "wait_s": 4.0
+   }
+  ],
+  "status_clock": "04:03"
+ }
+}
