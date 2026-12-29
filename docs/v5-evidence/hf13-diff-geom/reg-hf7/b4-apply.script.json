@@ -1,0 +1,31 @@
+[
+ {
+  "t": 1.9,
+  "type": "double-click",
+  "x": 160.0,
+  "y": 212.0,
+  "wait_s": 1.8
+ },
+ {
+  "t": 3.9,
+  "type": "tap",
+  "x": 1338.56,
+  "y": 883.0,
+  "wait_s": 1.4,
+  "note": "status-indent"
+ },
+ {
+  "t": 5.7,
+  "type": "tap",
+  "x": 1275.15,
+  "y": 734.0,
+  "wait_s": 1.4,
+  "note": "2 spaces"
+ },
+ {
+  "t": 7.5,
+  "type": "key",
+  "name": "Escape",
+  "wait_s": 1.3
+ }
+]

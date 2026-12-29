@@ -228,6 +228,12 @@ pub const COLLAPSE_MIN_SIZE: usize = 6;
 pub const EXPAND_STEP: usize = 20;
 
 /// The divider between the split panes (behaviour 81: a 30px divider carries the apply arrows).
+/// `.cm-diffDivider { width: 30px; border-left/right: 1px }` (DiffEditor.module.css:233-241;
+/// box-sizing:border-box, global.css:14). Hotfix-13 (AUDIT.md row 2): pre-fix this constant was
+/// MODEL-ONLY — `split_layout` fed its own tests while the VIEW painted the panes flush, so the
+/// rendered divider measured 0. The view's split rows now mount a `diff_divider_cell` of this
+/// width between the halves (empty band + 1px side rules; the kit's apply-arrow lane stays
+/// deferred, as the divider's svg overlay has no shell analogue yet).
 pub const DIVIDER_W: f32 = 30.0;
 
 // ---------------------------------------------------------------------------

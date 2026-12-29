@@ -1,0 +1,263 @@
+{
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-30 03:48:10",
+ "pids": [
+  880,
+  3184,
+  20328,
+  24360,
+  15988,
+  20276,
+  10316,
+  15112,
+  5564,
+  21832,
+  6456,
+  14144,
+  5924,
+  19072,
+  24540,
+  8940
+ ],
+ "user_pids_untouched": [
+  12384,
+  12428,
+  20240,
+  24384
+ ],
+ "repo": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5demo\\shop-h7",
+ "ab_checks": [
+  {
+   "name": "A0 git window mounted (local tab tree)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "A1 flat rows: labels are BARE filenames (no '\\' no '/'), all 3 changed files present",
+   "ok": true,
+   "detail": "['main.rs', 'newcomer.txt', 'notes.txt']"
+  },
+  {
+   "name": "A1 flat detail column: SEPARATE element, '/'-joined rel dir, never a backslash",
+   "ok": true,
+   "detail": "[(1, 'src'), (3, 'src/nested/deep')]"
+  },
+  {
+   "name": "A1 Local tab: leaf chevron-slot mounted on every file row (Tree.tsx:727-740 always-on .chevron span)",
+   "ok": true,
+   "detail": "{'pads': [1, 3, 4], 'files': 3}"
+  },
+  {
+   "name": "A1 Local tab: NO inclusion checkbox (VERBATIM reference parity CommitView.tsx:512 `checkboxes = mode !== \"local\"`; g07 gap-data idx12 'Local Changes tab has checkboxes=false')",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "A2 Commit window tree mounted",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "A2 file row anatomy [chevron slot][check][icon][label][detail] real rects, x-ordered",
+   "ok": true,
+   "detail": "{'pad': [64.0, 166.0, 16.0, 24.0], 'check': [84.0, 171.0, 14.0, 14.0], 'icon': [102.0, 170.0, 16.0, 16.0], 'label': [122.0, 168.0, 41.17, 20.0], 'detail': [167.17, 172.0, 13.58, 12.0]}"
+  },
+  {
+   "name": "A2 leaf chevron slot mounted in Commit mode too (shared alignment lane)",
+   "ok": true,
+   "detail": "[64.0, 166.0, 16.0, 24.0]"
+  },
+  {
+   "name": "A2 checkbox role=check-box aria 'Include main.rs in commit' + checked",
+   "ok": true,
+   "detail": "('Include main.rs in commit', ['checked'])"
+  },
+  {
+   "name": "A2 row label BARE + detail 'src' as a SEPARATE element to its right (no backslash join)",
+   "ok": true,
+   "detail": "('main.rs', 'src', [122.0, 168.0, 41.17, 20.0], [167.17, 172.0, 13.58, 12.0])"
+  },
+  {
+   "name": "A2 Commit mode mounts the inclusion checkbox on EVERY row (groups+dirs+files)",
+   "ok": true,
+   "detail": "6"
+  },
+  {
+   "name": "A2 unversioned group unchecked by default, its leaf rows present after Expand All",
+   "ok": true,
+   "detail": "(2, 4, ['unchecked'])"
+  },
+  {
+   "name": "A3 tap GROUP checkbox cascades inclusion to its path-keyed leaves",
+   "ok": true,
+   "detail": "[(4, 'newcomer.txt', ['checked']), (5, 'notes.txt', ['checked'])]"
+  },
+  {
+   "name": "A3 sibling group (Changes/main.rs) untouched by the cascade",
+   "ok": true,
+   "detail": "['checked']"
+  },
+  {
+   "name": "A3 disk untouched by inclusion toggles: porcelain + diff byte-identical",
+   "ok": true,
+   "detail": "{'porcelain_same': True, 'diff_same': True}"
+  },
+  {
+   "name": "A3 inclusion is app-side until commit (index/stage NOT written)",
+   "ok": true,
+   "detail": " M src/main.rs | ?? .gitrune/ | ?? notes.txt | ?? src/nested/deep/ | "
+  },
+  {
+   "name": "A3 parent group aggregate flips to MIXED when one path-keyed leaf is excluded",
+   "ok": true,
+   "detail": "(['mixed'], 'Unversioned Files mixed')"
+  },
+  {
+   "name": "A3 leaf flips to unchecked while its sibling stays checked",
+   "ok": true,
+   "detail": "(['unchecked'], ['checked'])"
+  },
+  {
+   "name": "A3 row aria names carry the state (journey j06 format '<name> unchecked')",
+   "ok": true,
+   "detail": "newcomer.txt unchecked"
+  },
+  {
+   "name": "A4 View Options popup mounted with Directory row at a real rect",
+   "ok": true,
+   "detail": "[302.0, 150.0, 216.0, 28.0]"
+  },
+  {
+   "name": "A4 groupByDir ON: nested dir rows render (leaf 'newcomer.txt' under the new src/nested/deep chain)",
+   "ok": true,
+   "detail": "[(0, 'Changes'), (1, 'src'), (2, 'main.rs'), (3, 'Unversioned Files'), (4, '.gitrune'), (5, '.gitignore'), (6, 'src/nested/deep'), (7, 'newcomer.txt'), (8, 'notes.txt')]"
+  },
+  {
+   "name": "A4 nested file leaves are STILL bare names (no '/' no '\\' in any label)",
+   "ok": true,
+   "detail": "[(2, 'main.rs'), (7, 'newcomer.txt'), (8, 'notes.txt')]"
+  },
+  {
+   "name": "A4 a compacted '/'-joined dir label appears for the single-child chain OR plain nested dirs",
+   "ok": true,
+   "detail": "{'joined': [(6, 'src/nested/deep')], 'plain': [(1, 'src')]}"
+  },
+  {
+   "name": "A4 toggle persisted to commit-panel.json groupByDir=true",
+   "ok": true,
+   "detail": "{'author': '', 'commitDiffPreview': False, 'diffPreview': True, 'groupByDir': True, 'groupByStaging': False, 'history': [], 'runHooks': True, 'signOff': False}"
+  },
+  {
+   "name": "B0 project tree lists README.md + eoltarget.txt (coords captured)",
+   "ok": true,
+   "detail": "{'readme': 5, 'rd': [160.0, 212.0], 'eo': [160.0, 164.0]}"
+  },
+  {
+   "name": "B1 editor tab mounted (active_meta Some)",
+   "ok": true,
+   "detail": "['editor-tab-tab2', 'editor-tab-label-tab2', 'editor-tab-close-tab2']"
+  },
+  {
+   "name": "B1 status-encoding/eol/indent PRESENT with real rects inside the bar",
+   "ok": true,
+   "detail": "{'status-encoding': [1266.95, 873.0, 41.02, 20.0], 'status-eol': [1240.39, 873.0, 22.55, 20.0], 'status-indent': [1311.97, 873.0, 53.18, 20.0]}"
+  },
+  {
+   "name": "B1 widgets sit at the bar RIGHT (x > window-mid)",
+   "ok": true,
+   "detail": "{'status-encoding': [1266.95, 873.0, 41.02, 20.0], 'status-eol': [1240.39, 873.0, 22.55, 20.0], 'status-indent': [1311.97, 873.0, 53.18, 20.0]}"
+  },
+  {
+   "name": "B1 labels verbatim UTF-8 / LF / 4 spaces",
+   "ok": true,
+   "detail": "['UTF-8', 'LF', '4 spaces']"
+  },
+  {
+   "name": "B5 status bar has NO branch chip (reference parity); branch lives in toolbar",
+   "ok": true,
+   "detail": "{'bar_hits': [], 'branch-widget': [166.7, 5.0, 90.32, 30.0]}"
+  },
+  {
+   "name": "B2 tap opens the File encoding popup with real rects (pre-fix: anchor-suppressed, nothing drawn)",
+   "ok": true,
+   "detail": "{'surface': [1087.97, 774.0, 220.0, 93.0], 'reload': [1089.97, 776.0, 216.0, 28.0]}"
+  },
+  {
+   "name": "B2 current UTF-8 marked = bar label; list EXCLUDES the current encoding",
+   "ok": true,
+   "detail": "False"
+  },
+  {
+   "name": "B2 second level mounts encoding rows with real rects (windows-1252 among them)",
+   "ok": true,
+   "detail": "{'w1252': [931.97, 718.0, 156.0, 28.0], 'n': 12}"
+  },
+  {
+   "name": "B2 tap Windows-1252 row -> bar label re-decodes",
+   "ok": true,
+   "detail": "windows-1252"
+  },
+  {
+   "name": "B2 pure-ASCII file bytes on disk UNTOUCHED (W8 g03b parity)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "B2 Escape closed the encoding popup",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "B3 tap opens Line-separator list LF/CRLF/CR w/ real rects + LF radio checked",
+   "ok": true,
+   "detail": "{'LF': [1004.95, 781.0, 256.0, 28.0], 'CRLF': [1004.95, 809.0, 256.0, 28.0], 'CR': [1004.95, 837.0, 256.0, 28.0]}"
+  },
+  {
+   "name": "B3 disk BEFORE = LF only",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "B3 tap CRLF -> bar label CRLF",
+   "ok": true,
+   "detail": "CRLF"
+  },
+  {
+   "name": "B3 file RE-SAVED with real CRLF bytes on disk",
+   "ok": true,
+   "detail": "b'one\\r\\ntwo\\r\\nthree\\r\\n'"
+  },
+  {
+   "name": "B3 Escape closed the eol menu",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "B3 reopen decodes CRLF: bar shows CRLF again",
+   "ok": true,
+   "detail": "CRLF"
+  },
+  {
+   "name": "B4 tap opens Indentation rows 2/4/8 + tab with real rects",
+   "ok": true,
+   "detail": "{2: [1187.15, 720.0, 176.0, 28.0], 4: [1187.15, 748.0, 176.0, 28.0], 8: [1187.15, 776.0, 176.0, 28.0]}"
+  },
+  {
+   "name": "B4 current 4 spaces radio checked",
+   "ok": true,
+   "detail": "['focused', 'checked']"
+  },
+  {
+   "name": "B4 pick 2 spaces -> label '2 spaces'",
+   "ok": true,
+   "detail": "2 spaces"
+  },
+  {
+   "name": "B4 Escape closed the indent popup",
+   "ok": true,
+   "detail": "None"
+  }
+ ],
+ "pass": 46,
+ "total": 46
+}

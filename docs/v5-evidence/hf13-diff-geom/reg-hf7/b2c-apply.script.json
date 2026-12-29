@@ -1,0 +1,45 @@
+[
+ {
+  "t": 1.9,
+  "type": "double-click",
+  "x": 160.0,
+  "y": 212.0,
+  "wait_s": 1.8
+ },
+ {
+  "t": 3.9,
+  "type": "tap",
+  "x": 1287.46,
+  "y": 883.0,
+  "wait_s": 1.4,
+  "note": "status-encoding"
+ },
+ {
+  "t": 5.5,
+  "type": "move",
+  "key": "encoding-menu-reload",
+  "wait_s": 1.2
+ },
+ {
+  "t": 6.9,
+  "type": "tap",
+  "x": 1197.97,
+  "y": 790.0,
+  "wait_s": 1.6,
+  "note": "reload"
+ },
+ {
+  "t": 8.7,
+  "type": "tap",
+  "x": 1009.97,
+  "y": 732.0,
+  "wait_s": 1.4,
+  "note": "windows-1252"
+ },
+ {
+  "t": 10.3,
+  "type": "key",
+  "name": "Escape",
+  "wait_s": 1.3
+ }
+]

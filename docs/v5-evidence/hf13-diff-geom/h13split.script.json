@@ -1,0 +1,14 @@
+[
+ {
+  "t": 1.6,
+  "type": "tap",
+  "key": "stripe-button-commit",
+  "wait_s": 2.0
+ },
+ {
+  "t": 4.0,
+  "type": "double-click",
+  "key": "commit-label-1",
+  "wait_s": 4.5
+ }
+]

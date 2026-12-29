@@ -1,0 +1,30 @@
+[
+ {
+  "t": 1.6,
+  "type": "tap",
+  "key": "stripe-button-commit",
+  "wait_s": 1.8
+ },
+ {
+  "t": 3.6,
+  "type": "tap",
+  "key": "tw-commit-tool-expand",
+  "wait_s": 1.4
+ },
+ {
+  "t": 5.0,
+  "type": "tap",
+  "x": 71.0,
+  "y": 202.0,
+  "wait_s": 1.4,
+  "note": "check-Unversioned"
+ },
+ {
+  "t": 6.6,
+  "type": "tap",
+  "x": 89.04,
+  "y": 250.0,
+  "wait_s": 1.6,
+  "note": "check-newcomer.txt"
+ }
+]

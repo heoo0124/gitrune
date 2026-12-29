@@ -1,0 +1,1944 @@
+﻿Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:3463:
+     }
+ }
+ 
+[31m-
+[0m /// Arms the next done-task removal (tasks.ts:54 `DONE_LINGER_MS`).
+ pub fn arm_task_wake(s: &mut App) {
+     if s.tasks.list.iter().any(|t| t.done) && s.task_due.is_none() {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:3960:
+     let n = name.to_string();
+     spawn_git_notice(s, &format!("Delete branch {n}"), move |e, _on| {
+         let deleted = e.vcs_delete_branch_info(&n)?;
+[31m-        let mut actions = vec![notify::Action {
+[0m[31m-            label: "Restore".into(),
+[0m[31m-            run: notify::ActionRun::RestoreBranch(deleted.clone()),
+[0m[31m-        }];
+[0m[32m+        let mut actions =
+[0m[32m+            vec![notify::Action { label: "Restore".into(), run: notify::ActionRun::RestoreBranch(deleted.clone()) }];
+[0m         if deleted.unmerged {
+             actions.push(notify::Action::runs("View Commits", "vcs.showLog"));
+         }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:7895:
+     }
+     if let Some(err) = &s.branches_error {
+         let label = format!("Cannot read branches: {err}");
+[31m-        let err_el =
+[0m[31m-            text(label.clone()).key("branch-error").font(k.ty.small).color(t.fg_faint).pl(12.0).label(label);
+[0m[32m+        let err_el = text(label.clone()).key("branch-error").font(k.ty.small).color(t.fg_faint).pl(12.0).label(label);
+[0m         body = body.child(err_el);
+     }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:7956:
+         panel = panel.child(branch_options_rows(s, k));
+     }
+     panel = panel.child(
+[31m-        col()
+[0m[31m-            .key("branches-listwrap")
+[0m[31m-            .w_full()
+[0m[31m-            .max_h(440.0)
+[0m[31m-            .scroll(ScrollSpec::default())
+[0m[31m-            .pt(4.0)
+[0m[31m-            .pb(4.0)
+[0m[31m-            .child(body),
+[0m[32m+        col().key("branches-listwrap").w_full().max_h(440.0).scroll(ScrollSpec::default()).pt(4.0).pb(4.0).child(body),
+[0m     );
+     let menu = push_entries(
+         Menu::new("branches-popup")
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:8019:
+                 .fill(if active { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+                 .child(action_label(k, t, prows));
+             let item = match model::shortcut_label(&id) {
+[31m-                Some(h) => item
+[0m[31m-                    .grow(1.0)
+[0m[31m-                    .child(
+[0m[31m-                        text(h.to_string())
+[0m[31m-                            .key(format!("branch-action-keys-{id}"))
+[0m[31m-                            .font(k.ty.small)
+[0m[31m-                            .color(t.fg_subtle)
+[0m[31m-                            .label(h.to_string()),
+[0m[31m-                    ),
+[0m[32m+                Some(h) => item.grow(1.0).child(
+[0m[32m+                    text(h.to_string())
+[0m[32m+                        .key(format!("branch-action-keys-{id}"))
+[0m[32m+                        .font(k.ty.small)
+[0m[32m+                        .color(t.fg_subtle)
+[0m[32m+                        .label(h.to_string()),
+[0m[32m+                ),
+[0m                 None => item,
+             };
+             let action = id.clone();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:8060:
+             if prows.depth > 0 {
+                 el = el.child(glyph(&fileicons::FOLDER, 14.0).color(t.fg_subtle));
+             }
+[31m-            el.child(branch_label_text(k, prows, t.fg_secondary, false))
+[0m[31m-                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+[0m[32m+            el.child(branch_label_text(k, prows, t.fg_secondary, false)).on_press(
+[0m[32m+                move |a: &mut App, _tx: &mut rune::Tx| {
+[0m                     // BranchWidget.tsx:392-393: while searching the group rows are inert
+                     // (every group is force-open; a collapse would be a lie). Otherwise
+                     // setOpen(key, !prows.expanded): flip the EFFECTIVE state.
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:8068:
+                     if a.branch_query.text.trim().is_empty() {
+                         a.branch_expanded.insert(key.clone(), !was);
+                     }
+[31m-                })
+[0m[32m+                },
+[0m[32m+            )
+[0m         }
+         Kind::Branch => {
+             let name = prows.name.clone().unwrap_or_default();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:8104:
+             let nm = name.clone();
+             let base = base.child(
+                 glyph(icon, 14.0)
+[31m-                    .color(if prows.current { t.accent } else if fav { t.accent } else { t.fg_subtle })
+[0m[32m+                    .color(if prows.current {
+[0m[32m+                        t.accent
+[0m[32m+                    } else if fav {
+[0m[32m+                        t.accent
+[0m[32m+                    } else {
+[0m[32m+                        t.fg_subtle
+[0m[32m+                    })
+[0m                     .key(format!("branch-star-{rk}"))
+                     .role(if is_current { "img" } else { "button" })
+                     .label(if is_current {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:8316:
+ /// Indices of the selectable (non-section) rows — the reference's `firstSelectable` /
+ /// `listNavigate` domain (BranchWidget.tsx:363-364, List.tsx:56-63).
+ fn branch_selectable(rows: &[crate::branches::PopupRow]) -> Vec<usize> {
+[31m-    rows.iter()
+[0m[31m-        .enumerate()
+[0m[31m-        .filter(|(_, r)| r.kind != crate::branches::PopupRowKind::Section)
+[0m[31m-        .map(|(i, _)| i)
+[0m[31m-        .collect()
+[0m[32m+    rows.iter().enumerate().filter(|(_, r)| r.kind != crate::branches::PopupRowKind::Section).map(|(i, _)| i).collect()
+[0m }
+ 
+ /// The action row's label (`BranchRowView` :843 HighlightedText of `tx(a.label)`).
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:8871:
+         .justify_center()
+         .cursor(rune::Cursor::ResizeColumn)
+         .tab_index(0)
+[31m-        .child(
+[0m[31m-            col()
+[0m[31m-                .key(format!("stripe-handle-{side}-marker"))
+[0m[31m-                .w(2.0)
+[0m[31m-                .h(24.0)
+[0m[31m-                .shrink()
+[0m[31m-                .fill(t.border),
+[0m[31m-        )
+[0m[32m+        .child(col().key(format!("stripe-handle-{side}-marker")).w(2.0).h(24.0).shrink().fill(t.border))
+[0m         .on_drag(move |a: &mut App, d: &mut rune::Drag, _tx| {
+             let named = stripe_side_names(a, side_static);
+             let width = stripe_width(a, side_static);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:8958:
+         }),
+     ));
+     let items = vec![
+[31m-        MenuEntry::item(
+[0m[31m-            MenuItem::new("Hide").key(format!("stripe-menu-{id}-hide")).on_select(move |a: &mut App| {
+[0m[31m-                // removeFromStripe (store.ts:438-442): hide + stripeButtons[id] = false.
+[0m[31m-                a.tw.hide(tw.id);
+[0m[31m-                a.tw.stripe_buttons.insert(tw.id.to_string(), false);
+[0m[31m-                a.stripe_menu.close();
+[0m[31m-                save_tw_layout(a);
+[0m[31m-            }),
+[0m[31m-        ),
+[0m[32m+        MenuEntry::item(MenuItem::new("Hide").key(format!("stripe-menu-{id}-hide")).on_select(move |a: &mut App| {
+[0m[32m+            // removeFromStripe (store.ts:438-442): hide + stripeButtons[id] = false.
+[0m[32m+            a.tw.hide(tw.id);
+[0m[32m+            a.tw.stripe_buttons.insert(tw.id.to_string(), false);
+[0m[32m+            a.stripe_menu.close();
+[0m[32m+            save_tw_layout(a);
+[0m[32m+        })),
+[0m         MenuEntry::Separator,
+[31m-        MenuEntry::item(
+[0m[31m-            MenuItem::new("Move To").key(format!("stripe-menu-{id}-move")).submenu_entries(move_items),
+[0m[31m-        ),
+[0m[32m+        MenuEntry::item(MenuItem::new("Move To").key(format!("stripe-menu-{id}-move")).submenu_entries(move_items)),
+[0m         MenuEntry::Separator,
+         MenuEntry::item(
+[31m-            MenuItem::new("Show Tool Window Names")
+[0m[31m-                .key(format!("stripe-menu-{id}-names"))
+[0m[31m-                .checked(show)
+[0m[31m-                .on_select(move |a: &mut App| {
+[0m[32m+            MenuItem::new("Show Tool Window Names").key(format!("stripe-menu-{id}-names")).checked(show).on_select(
+[0m[32m+                move |a: &mut App| {
+[0m                     // :133-136: resetStripeNames() (no per-side override survives the menu)
+                     // + setShowToolWindowNames(!showNames) through the settings store.
+                     a.stripe_drag = None;
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:8983:
+                     a.stripe_drag_names = None;
+                     set_setting(a, "appearance.showToolWindowNames", serde_json::json!(!stripe_names_on(a)));
+                     a.stripe_menu.close();
+[31m-                }),
+[0m[32m+                },
+[0m[32m+            ),
+[0m         ),
+     ];
+     push_entries(
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:10803:
+         .radius(4.0)
+         .hover(t.bg_toolbar_hover)
+         .child(text(cur.title.clone()).font(k.ty.ui).color(t.fg_secondary).label(cur.title.clone()).truncate())
+[31m-        .child(row().key("status-tasks-bar").w(statusw::TASK_BAR_W).h(4.0).shrink().radius(2.0).fill(t.bg_input).child(
+[0m[31m-            row().key("status-tasks-bar-fill").w(statusw::TASK_BAR_W * frac).h(4.0).shrink().radius(2.0).fill(t.accent),
+[0m[31m-        ));
+[0m[32m+        .child(
+[0m[32m+            row().key("status-tasks-bar").w(statusw::TASK_BAR_W).h(4.0).shrink().radius(2.0).fill(t.bg_input).child(
+[0m[32m+                row()
+[0m[32m+                    .key("status-tasks-bar-fill")
+[0m[32m+                    .w(statusw::TASK_BAR_W * frac)
+[0m[32m+                    .h(4.0)
+[0m[32m+                    .shrink()
+[0m[32m+                    .radius(2.0)
+[0m[32m+                    .fill(t.accent),
+[0m[32m+            ),
+[0m[32m+        );
+[0m     let btn = if more > 0 {
+         btn.child(
+             text(format!("+{more}"))
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:14478:
+         let before = app.tw.collapsed.len();
+         toggle_gap_side(&mut app, "left");
+         assert_eq!(app.tw.collapsed.len(), before, "no-op");
+[31m-        assert!(app.status_info.as_ref().is_some_and(|(m, _)| m.contains("Nothing to collapse")), "{:?}", app.status_info);
+[0m[32m+        assert!(
+[0m[32m+            app.status_info.as_ref().is_some_and(|(m, _)| m.contains("Nothing to collapse")),
+[0m[32m+            "{:?}",
+[0m[32m+            app.status_info
+[0m[32m+        );
+[0m     }
+ 
+     // --- Hotfix-4: the layout read-back lane (load_tw_layout) --------------------------------
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:14715:
+         assert!(decos.get(&format!("{root}/src")).is_none(), "OFF: no descendant propagation");
+         app.settings.vcs.show_dirty_directories = true;
+         let decos_on = tree_decorations(&app);
+[31m-        assert_eq!(decos_on.get(&format!("{root}/src")).map(|d| d.kind), Some(tree::VcsKind::Modified), "ON: folder inherits the file colour");
+[0m[32m+        assert_eq!(
+[0m[32m+            decos_on.get(&format!("{root}/src")).map(|d| d.kind),
+[0m[32m+            Some(tree::VcsKind::Modified),
+[0m[32m+            "ON: folder inherits the file colour"
+[0m[32m+        );
+[0m         // The git-reported untracked/ignored FOLDER entry (a `dir/` status row, model.ts:71-72)
+         // is its OWN entry, not propagation — unaffected by the gate either way (below, target).
+         // showExcluded=false hides the gitignored dir from the visible rows (g04-18/33).
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:16673:
+         checkout_branch(&mut app, "topic");
+         w12_wait(&mut app);
+         let stores = crate::branches::load_stores(&dir, &root);
+[31m-        assert_eq!(stores.recent_branches, vec!["topic".to_string(), "main".to_string()], "new then previous (branchOps.ts:154-156 order)");
+[0m[32m+        assert_eq!(
+[0m[32m+            stores.recent_branches,
+[0m[32m+            vec!["topic".to_string(), "main".to_string()],
+[0m[32m+            "new then previous (branchOps.ts:154-156 order)"
+[0m[32m+        );
+[0m         // checkout of the SAME branch keeps the list deduped / re-fronted
+         checkout_branch(&mut app, "main");
+         w12_wait(&mut app);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:16740:
+         let dir = app.engine.config_dir().to_path_buf();
+         let root = app.root_path.clone();
+         let on_disk = crate::branches::load_stores(&dir, &root).favorite_branches.clone().unwrap_or_default();
+[31m-        assert!(on_disk.contains(&"topic".to_string()) && on_disk.contains(&"main".to_string()), "first edit seeds the shown defaults: {on_disk:?}");
+[0m[32m+        assert!(
+[0m[32m+            on_disk.contains(&"topic".to_string()) && on_disk.contains(&"main".to_string()),
+[0m[32m+            "first edit seeds the shown defaults: {on_disk:?}"
+[0m[32m+        );
+[0m         // Fresh process reads the same list back (dispatch re-loads on open).
+         let mut app2 = App::new(dir);
+         app2.root_path = root.clone();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:16769:
+             cx.with_kit(&s.theme, |cx| {
+                 let k = cx.kit();
+                 let mut layer: Vec<El> = Vec::new();
+[31m-                let base = col().key("popup-host").w(1440.0).h(900.0).child(row().key("popup-bar").child(
+[0m[31m-                    branches_popup(s, &k, row().key("branch-widget").w(80.0).h(30.0), &mut layer),
+[0m[31m-                ));
+[0m[32m+                let base =
+[0m[32m+                    col().key("popup-host").w(1440.0).h(900.0).child(row().key("popup-bar").child(branches_popup(
+[0m[32m+                        s,
+[0m[32m+                        &k,
+[0m[32m+                        row().key("branch-widget").w(80.0).h(30.0),
+[0m[32m+                        &mut layer,
+[0m[32m+                    )));
+[0m                 root(base, layer)
+             })
+         }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:16782:
+         std::mem::forget(tmpd);
+         app.root_path = "C:/fake/shop".into();
+         app.branches = vec![
+[31m-            ide_vcs::Branch { name: "main".into(), remote: false, current: true, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+[0m[31m-            ide_vcs::Branch { name: "feat/ui".into(), remote: false, current: false, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+[0m[31m-            ide_vcs::Branch { name: "origin/main".into(), remote: true, current: false, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+[0m[32m+            ide_vcs::Branch {
+[0m[32m+                name: "main".into(),
+[0m[32m+                remote: false,
+[0m[32m+                current: true,
+[0m[32m+                upstream: None,
+[0m[32m+                ahead: 0,
+[0m[32m+                behind: 0,
+[0m[32m+                last_commit_ms: 0.0,
+[0m[32m+                commit: String::new(),
+[0m[32m+            },
+[0m[32m+            ide_vcs::Branch {
+[0m[32m+                name: "feat/ui".into(),
+[0m[32m+                remote: false,
+[0m[32m+                current: false,
+[0m[32m+                upstream: None,
+[0m[32m+                ahead: 0,
+[0m[32m+                behind: 0,
+[0m[32m+                last_commit_ms: 0.0,
+[0m[32m+                commit: String::new(),
+[0m[32m+            },
+[0m[32m+            ide_vcs::Branch {
+[0m[32m+                name: "origin/main".into(),
+[0m[32m+                remote: true,
+[0m[32m+                current: false,
+[0m[32m+                upstream: None,
+[0m[32m+                ahead: 0,
+[0m[32m+                behind: 0,
+[0m[32m+                last_commit_ms: 0.0,
+[0m[32m+                commit: String::new(),
+[0m[32m+            },
+[0m         ];
+         app.branch_recents = vec!["feat/ui".to_string()];
+         app.branch_tags = vec!["v1.0".to_string(), "v2.0".to_string()];
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:16820:
+         assert!(rt.presented("branch-tag-v2.0").is_none(), "Tags collapsed: its rows absent");
+         // gear + fetch present; gear toggling opens the options block (checked rows verbatim)
+         assert!(rt.presented("branch-gear").is_some() && rt.presented("branch-fetch").is_some());
+[31m-        let actions = ["branch-action-vcs.update", "branch-action-vcs.commit", "branch-action-vcs.push", "branch-action-vcs.newBranch", "branch-action-vcs.checkoutRevision"];
+[0m[32m+        let actions = [
+[0m[32m+            "branch-action-vcs.update",
+[0m[32m+            "branch-action-vcs.commit",
+[0m[32m+            "branch-action-vcs.push",
+[0m[32m+            "branch-action-vcs.newBranch",
+[0m[32m+            "branch-action-vcs.checkoutRevision",
+[0m[32m+        ];
+[0m         for a in actions {
+             assert!(rt.presented(a).is_some(), "action row {a}");
+         }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:17107:
+     }
+ }
+ 
+[31m-
+[0m[31m-
+[0m // ===========================================================================
+ // Metrics-conformance audit (docs/v5-evidence/metrics-audit): the three
+ // trivial-safe one-constant fixes the audit certified, each pinned here on the
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\app.rs:17116:
+ // ===========================================================================
+ #[cfg(test)]
+ mod tests_metrics_audit {
+[31m-    use super::*;
+[0m     use super::tests::w3_repo;
+[32m+    use super::*;
+[0m 
+     /// Two tabs open in the active pane on a real repo (w3_repo lane).
+     fn tabs_probe(tag: &str) -> rune::Runtime<App> {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:133:
+ 
+ /// `toggleFavoriteBranch` (`branchOps.ts:709-726`): the FIRST edit seeds the base from the
+ /// defaults currently shown (main/master among `branches`), then toggles `name`.
+[31m-pub fn toggle_favorite(
+[0m[31m-    stored: Option<&[String]>,
+[0m[31m-    branches: &[Br],
+[0m[31m-    name: &str,
+[0m[31m-) -> Vec<String> {
+[0m[32m+pub fn toggle_favorite(stored: Option<&[String]>, branches: &[Br], name: &str) -> Vec<String> {
+[0m     let base: Vec<String> = match stored {
+         Some(list) => list.to_vec(),
+         None => branches.iter().filter(|b| is_favorite_branch(b, None)).map(|b| b.name.clone()).collect(),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:328:
+     }
+ 
+     let mut tree: Vec<PopupRow> = Vec::new();
+[31m-    let push_group = |group: &'static str,
+[0m[31m-                          label: &str,
+[0m[31m-                          list: &[Br],
+[0m[31m-                          by_default: bool,
+[0m[31m-                          tree: &mut Vec<PopupRow>| {
+[0m[32m+    let push_group = |group: &'static str, label: &str, list: &[Br], by_default: bool, tree: &mut Vec<PopupRow>| {
+[0m         let items: Vec<&Br> = list.iter().filter(|b| matches(&b.name)).collect();
+         if items.is_empty() {
+             return;
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:580:
+ /// Merge one project's stores back into the blob (atomic temp+rename, `log.rs:1365` lane).
+ pub fn save_stores(dir: &Path, root: &str, stores: &ProjectStores) {
+     let file = stores_file(dir);
+[31m-    let mut body: serde_json::Value =
+[0m[31m-        std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| serde_json::json!({}));
+[0m[32m+    let mut body: serde_json::Value = std::fs::read_to_string(&file)
+[0m[32m+        .ok()
+[0m[32m+        .and_then(|s| serde_json::from_str(&s).ok())
+[0m[32m+        .unwrap_or_else(|| serde_json::json!({}));
+[0m     let entry = serde_json::to_value(stores).unwrap_or_default();
+     if !body.is_object() {
+         body = serde_json::json!({});
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:649:
+         assert_eq!(list.len(), RECENT_STORE_CAP);
+         assert_eq!(list[0], "b24");
+         // display slice: MAX_RECENT = 5 (branches.ts:187)
+[31m-        let local = brs(&[("b24", false), ("b23", false), ("b22", false), ("b21", false), ("b20", false), ("b19", false)]);
+[0m[32m+        let local =
+[0m[32m+            brs(&[("b24", false), ("b23", false), ("b22", false), ("b21", false), ("b20", false), ("b19", false)]);
+[0m         let shown = recent_local(&local, &list);
+         assert_eq!(shown.len(), MAX_RECENT);
+         assert_eq!(shown[0].name, "b24");
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:690:
+         let all = current(brs(&["zeta", "main", "dev", "alpha", "release"].map_slice()), "zeta");
+         let fav = Some(vec!["dev".to_string()]);
+         let sorted = sort_local(&all, fav.as_deref());
+[31m-        assert_eq!(sorted.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), vec!["zeta", "dev", "alpha", "main", "release"]);
+[0m[32m+        assert_eq!(
+[0m[32m+            sorted.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(),
+[0m[32m+            vec!["zeta", "dev", "alpha", "main", "release"]
+[0m[32m+        );
+[0m         // remote list drops origin/HEAD (branches.ts:170)
+         let rem = sort_remote(&brs(&[("origin/HEAD", true), ("origin/b", true), ("origin/a", true)]), None);
+         assert_eq!(rem.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), vec!["origin/a", "origin/b"]);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:752:
+     #[test]
+     fn no_recent_local_opens_and_collapse_persists() {
+         let all = current(brs(&[("main", false), ("dev", false)]), "main");
+[31m-        let rows = build_popup_rows(&all, &[], "", &POPUP_ACTIONS, None, &[], &PopupOptions::default(), &HashMap::new());
+[0m[32m+        let rows =
+[0m[32m+            build_popup_rows(&all, &[], "", &POPUP_ACTIONS, None, &[], &PopupOptions::default(), &HashMap::new());
+[0m         let local = rows.iter().find(|r| r.key == "group:local").unwrap();
+         assert!(local.expanded, "Local opens by default when Recent is empty (branches.ts:268)");
+         // current first, then favorites (main is a DEFAULT favorite but ALSO current → rank 0)
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:759:
+[31m-        assert_eq!(rows.iter().filter(|r| r.kind == PopupRowKind::Branch).map(|r| r.label.as_str()).collect::<Vec<_>>(), vec!["main", "dev"]);
+[0m[32m+        assert_eq!(
+[0m[32m+            rows.iter().filter(|r| r.kind == PopupRowKind::Branch).map(|r| r.label.as_str()).collect::<Vec<_>>(),
+[0m[32m+            vec!["main", "dev"]
+[0m[32m+        );
+[0m         // user collapse sticks via the expanded map (withExpanded lane)
+         let exp = with_expanded(&HashMap::new(), "group:local", false);
+         let rows2 = build_popup_rows(&all, &[], "", &POPUP_ACTIONS, None, &[], &PopupOptions::default(), &exp);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:765:
+ 
+     #[test]
+     fn prefix_folders_build_and_expand() {
+[31m-        let all = current(brs(&[("main", false), ("feat/login", false), ("feat/ui", false), ("fix/crash", false)]), "main");
+[0m[32m+        let all =
+[0m[32m+            current(brs(&[("main", false), ("feat/login", false), ("feat/ui", false), ("fix/crash", false)]), "main");
+[0m         let rows = build_popup_rows(&all, &[], "", &[], None, &[], &PopupOptions::default(), &HashMap::new());
+         // feat before fix (folder name order), children collapsed until opened — but the
+         // FOLDER holding current would auto-open; none holds main. depth-1 folders.
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:782:
+         // groupByPrefix OFF: plain leaves with full names (branches.ts:84-85)
+         let off = PopupOptions { group_by_prefix: false, show_recent: true, show_tags: true };
+         let rows3 = build_popup_rows(&all, &[], "", &[], None, &[], &off, &HashMap::new());
+[31m-        let names: Vec<&str> = rows3.iter().filter(|r| r.kind == PopupRowKind::Branch).map(|r| r.label.as_str()).collect();
+[0m[32m+        let names: Vec<&str> =
+[0m[32m+            rows3.iter().filter(|r| r.kind == PopupRowKind::Branch).map(|r| r.label.as_str()).collect();
+[0m         assert_eq!(names, vec!["main", "feat/login", "feat/ui", "fix/crash"]);
+     }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\branches.rs:789:
+     #[test]
+     fn query_forces_groups_open_drops_recent_and_fuzzies() {
+[31m-        let all = current(
+[0m[31m-            brs(&[("main", false), ("dev", false), ("origin/dev", true)]),
+[0m[31m-            "main",
+[0m[31m-        );
+[0m[32m+        let all = current(brs(&[("main", false), ("dev", false), ("origin/dev", true)]), "main");
+[0m         let recents = vec!["dev".to_string()];
+[31m-        let rows = build_popup_rows(&all, &recents, "dev", &POPUP_ACTIONS, None, &[], &PopupOptions::default(), &HashMap::new());
+[0m[32m+        let rows = build_popup_rows(
+[0m[32m+            &all,
+[0m[32m+            &recents,
+[0m[32m+            "dev",
+[0m[32m+            &POPUP_ACTIONS,
+[0m[32m+            None,
+[0m[32m+            &[],
+[0m[32m+            &PopupOptions::default(),
+[0m[32m+            &HashMap::new(),
+[0m[32m+        );
+[0m         // Recent group dropped while searching (branches.ts:266); dev appears once, under Local.
+         assert!(!rows.iter().any(|r| r.key == "group:recent"));
+[31m-        let branch_keys: Vec<&str> = rows.iter().filter(|r| r.kind == PopupRowKind::Branch).map(|r| r.key.as_str()).collect();
+[0m[32m+        let branch_keys: Vec<&str> =
+[0m[32m+            rows.iter().filter(|r| r.kind == PopupRowKind::Branch).map(|r| r.key.as_str()).collect();
+[0m         // Remote also opens under a query and its origin/dev matches "dev".
+         assert_eq!(branch_keys, vec!["local:dev", "remote:origin/dev"]);
+         // every surviving group is open with a query (branches.ts:218)
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:140:
+ pub fn initial_check(fs: &FileStatus) -> CheckState {
+     match group_of(fs) {
+         Some(GroupId::Changes) => {
+[31m-            if is_partially_staged(fs) { CheckState::Staged } else { CheckState::All }
+[0m[32m+            if is_partially_staged(fs) {
+[0m[32m+                CheckState::Staged
+[0m[32m+            } else {
+[0m[32m+                CheckState::All
+[0m[32m+            }
+[0m         }
+         _ => CheckState::None,
+     }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:175:
+             partial = true;
+         }
+     }
+[31m-    Aggregate { checked: on > 0 && on == files.len() && !partial, indeterminate: (on > 0 && on < files.len()) || partial, on }
+[0m[32m+    Aggregate {
+[0m[32m+        checked: on > 0 && on == files.len() && !partial,
+[0m[32m+        indeterminate: (on > 0 && on < files.len()) || partial,
+[0m[32m+        on,
+[0m[32m+    }
+[0m }
+ 
+ /// `toggledCheck` (changes.ts:428-430): anything included → none; none → all.
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:190:
+ /// files start over, left-out ones keep their override.
+ pub fn remaining_checks(checks: &HashMap<String, CheckState>, committed: &[FileStatus]) -> HashMap<String, CheckState> {
+     let done: HashSet<String> = committed.iter().map(|f| strip_slash(&fpath(f)).to_string()).collect();
+[31m-    checks
+[0m[31m-        .iter()
+[0m[31m-        .filter(|(p, _)| !done.contains(strip_slash(p)))
+[0m[31m-        .map(|(p, c)| (p.clone(), *c))
+[0m[31m-        .collect()
+[0m[32m+    checks.iter().filter(|(p, _)| !done.contains(strip_slash(p))).map(|(p, c)| (p.clone(), *c)).collect()
+[0m }
+ 
+ // ---------------------------------------------------------------------------
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:242:
+         i += 1;
+     };
+     let mut next = state.clone();
+[31m-    next.lists.push(ide_vcs::Changelist { id: id.clone(), name: name.trim().to_string(), comment: comment.to_string() });
+[0m[32m+    next.lists.push(ide_vcs::Changelist {
+[0m[32m+        id: id.clone(),
+[0m[32m+        name: name.trim().to_string(),
+[0m[32m+        comment: comment.to_string(),
+[0m[32m+    });
+[0m     if make_active {
+         next.active = id.clone();
+     }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:302:
+ /// `syncAssignments` (changelists.ts:39-58): pins newly changed files to the active list,
+ /// forgets assignments of files that stopped being changed (unless `keep_gone`). `None`
+ /// when nothing changed. Keys are project-relative paths with `/` separators.
+[31m-pub fn sync_assignments(state: &ChangelistState, changed: &HashSet<String>, keep_gone: bool) -> Option<ChangelistState> {
+[0m[32m+pub fn sync_assignments(
+[0m[32m+    state: &ChangelistState,
+[0m[32m+    changed: &HashSet<String>,
+[0m[32m+    keep_gone: bool,
+[0m[32m+) -> Option<ChangelistState> {
+[0m     let mut files: BTreeMap<String, String> = BTreeMap::new();
+     let mut dirty = false;
+     for (rel, id) in &state.files {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:352:
+ 
+ /// `checksForList` (changelists.ts:129-141): checks that include exactly list `id`
+ /// (Commit… on a change list, changelistsUi.tsx:182-186).
+[31m-pub fn checks_for_list(status: &[FileStatus], root: &str, state: &ChangelistState, id: &str) -> HashMap<String, CheckState> {
+[0m[32m+pub fn checks_for_list(
+[0m[32m+    status: &[FileStatus],
+[0m[32m+    root: &str,
+[0m[32m+    state: &ChangelistState,
+[0m[32m+    id: &str,
+[0m[32m+) -> HashMap<String, CheckState> {
+[0m     let mut out = HashMap::new();
+     for f in status {
+         if group_of(f) != Some(GroupId::Changes) {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:560:
+         fs.sort_by(|a, b| cmp_names(base_name(&fpath(&status[*a])), base_name(&fpath(&status[*b]))));
+         fs.iter().map(|&i| file_node(i, status, root, group, &scope, true, changelist.as_deref())).collect()
+     };
+[31m-    ChangeNode { key, ty: NodeType::Group, label, group, children, files, kind: None, path: None, detail, changelist, active }
+[0m[32m+    ChangeNode {
+[0m[32m+        key,
+[0m[32m+        ty: NodeType::Group,
+[0m[32m+        label,
+[0m[32m+        group,
+[0m[32m+        children,
+[0m[32m+        files,
+[0m[32m+        kind: None,
+[0m[32m+        path: None,
+[0m[32m+        detail,
+[0m[32m+        changelist,
+[0m[32m+        active,
+[0m[32m+    }
+[0m }
+ 
+ /// `dirNodes` (changes.ts:124-153): dirs first (BTreeMap order = sorted), compact chains of
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:669:
+     let detail = match &fs.renamed_from {
+         None if flat && !dir.is_empty() => Some(dir),
+         None => None,
+[31m-        Some(from) => Some(if flat && !dir.is_empty() {
+[0m[31m-            format!("{dir} \u{b7} from {from}")
+[0m[31m-        } else {
+[0m[31m-            format!("from {from}")
+[0m[31m-        }),
+[0m[32m+        Some(from) => {
+[0m[32m+            Some(if flat && !dir.is_empty() { format!("{dir} \u{b7} from {from}") } else { format!("from {from}") })
+[0m[32m+        }
+[0m     };
+     ChangeNode {
+         key: format!("{scope}:{path}"),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:814:
+     let roots: HashSet<String> = repos.iter().map(|r| strip_slash(r).to_string()).collect();
+     let mut out: Vec<String> = Vec::new();
+     let mut seen: HashSet<String> = HashSet::new();
+[31m-    fn add(n: &ChangeNode, roots: &HashSet<String>, status: &[FileStatus], out: &mut Vec<String>, seen: &mut HashSet<String>) {
+[0m[32m+    fn add(
+[0m[32m+        n: &ChangeNode,
+[0m[32m+        roots: &HashSet<String>,
+[0m[32m+        status: &[FileStatus],
+[0m[32m+        out: &mut Vec<String>,
+[0m[32m+        seen: &mut HashSet<String>,
+[0m[32m+    ) {
+[0m         let untracked: Vec<usize> =
+             n.files.iter().copied().filter(|&i| status[i].unstaged == Some(ChangeKind::Untracked)).collect();
+         if untracked.is_empty() {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1038:
+ /// The Rollback dialog body (changeOps.tsx:244-246): singular/plural formats verbatim.
+ pub fn rollback_message(selected: usize, total: usize) -> String {
+     let noun = if total == 1 { "file" } else { "files" };
+[31m-    format!("{selected} of {total} {noun} will be reverted to their last committed state. Uncommitted changes are lost.")
+[0m[32m+    format!(
+[0m[32m+        "{selected} of {total} {noun} will be reverted to their last committed state. Uncommitted changes are lost."
+[0m[32m+    )
+[0m }
+ 
+ /// `messageAfterCommit` (commitStore.ts:199-201): the committed message STAYS in the field
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1055:
+ /// The `Delete Changelist` confirm message (changelistsUi.tsx:161-173): singular/plural.
+ pub fn delete_changelist_message(name: &str, count: usize, active_name: &str) -> String {
+     if count == 1 {
+[31m-        format!("Changelist '{name}' contains {count} change. It will be moved to '{active_name}'. Delete the changelist?")
+[0m[32m+        format!(
+[0m[32m+            "Changelist '{name}' contains {count} change. It will be moved to '{active_name}'. Delete the changelist?"
+[0m[32m+        )
+[0m     } else {
+[31m-        format!("Changelist '{name}' contains {count} changes. They will be moved to '{active_name}'. Delete the changelist?")
+[0m[32m+        format!(
+[0m[32m+            "Changelist '{name}' contains {count} changes. They will be moved to '{active_name}'. Delete the changelist?"
+[0m[32m+        )
+[0m     }
+ }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1164:
+             // unstaged modified (M in worktree)
+             ("b.txt", None, Some(ChangeKind::Modified), Some(GroupId::Changes), VcsKind::Modified, "vcs-modified"),
+             // both sides (partially staged)
+[31m-            ("c.txt", Some(ChangeKind::Modified), Some(ChangeKind::Modified), Some(GroupId::Changes), VcsKind::Modified, "vcs-modified"),
+[0m[32m+            (
+[0m[32m+                "c.txt",
+[0m[32m+                Some(ChangeKind::Modified),
+[0m[32m+                Some(ChangeKind::Modified),
+[0m[32m+                Some(GroupId::Changes),
+[0m[32m+                VcsKind::Modified,
+[0m[32m+                "vcs-modified",
+[0m[32m+            ),
+[0m             // staged added (A)
+             ("d.txt", Some(ChangeKind::Added), None, Some(GroupId::Changes), VcsKind::Added, "vcs-added"),
+             // staged added + working edits stay green (model.ts:16)
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1171:
+[31m-            ("e.txt", Some(ChangeKind::Added), Some(ChangeKind::Modified), Some(GroupId::Changes), VcsKind::Added, "vcs-added"),
+[0m[32m+            (
+[0m[32m+                "e.txt",
+[0m[32m+                Some(ChangeKind::Added),
+[0m[32m+                Some(ChangeKind::Modified),
+[0m[32m+                Some(GroupId::Changes),
+[0m[32m+                VcsKind::Added,
+[0m[32m+                "vcs-added",
+[0m[32m+            ),
+[0m             // staged deleted (D)
+             ("f.txt", Some(ChangeKind::Deleted), None, Some(GroupId::Changes), VcsKind::Deleted, "vcs-deleted"),
+             // unstaged deleted
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1176:
+             // staged renamed (R) with source
+             ("h.txt", Some(ChangeKind::Renamed), None, Some(GroupId::Changes), VcsKind::Renamed, "vcs-modified"),
+             // untracked (??) → Unversioned Files, opt-in
+[31m-            ("i.txt", None, Some(ChangeKind::Untracked), Some(GroupId::Unversioned), VcsKind::Untracked, "vcs-untracked"),
+[0m[32m+            (
+[0m[32m+                "i.txt",
+[0m[32m+                None,
+[0m[32m+                Some(ChangeKind::Untracked),
+[0m[32m+                Some(GroupId::Unversioned),
+[0m[32m+                VcsKind::Untracked,
+[0m[32m+                "vcs-untracked",
+[0m[32m+            ),
+[0m             // ignored (!!) → no group (hidden from the change tree)
+             ("j.txt", None, Some(ChangeKind::Ignored), None, VcsKind::Ignored, "vcs-ignored"),
+             // conflicted (UU)
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1183:
+[31m-            ("k.txt", Some(ChangeKind::Conflicted), Some(ChangeKind::Conflicted), Some(GroupId::Conflicts), VcsKind::Conflicted, "vcs-conflict"),
+[0m[32m+            (
+[0m[32m+                "k.txt",
+[0m[32m+                Some(ChangeKind::Conflicted),
+[0m[32m+                Some(ChangeKind::Conflicted),
+[0m[32m+                Some(GroupId::Conflicts),
+[0m[32m+                VcsKind::Conflicted,
+[0m[32m+                "vcs-conflict",
+[0m[32m+            ),
+[0m         ];
+         for (path, staged, unstaged, group, kind, token) in cases {
+             let f = fs(path, staged, unstaged);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1286:
+     fn w5_inclusion_toggles() {
+         let status = vec![
+             fs(&format!("{ROOT}/a.txt"), Some(ChangeKind::Modified), Some(ChangeKind::Modified)), // partial
+[31m-            fs(&format!("{ROOT}/b.txt"), Some(ChangeKind::Modified), None),                        // staged
+[0m[31m-            fs(&format!("{ROOT}/u.txt"), None, Some(ChangeKind::Untracked)),                       // opt-in
+[0m[32m+            fs(&format!("{ROOT}/b.txt"), Some(ChangeKind::Modified), None),                       // staged
+[0m[32m+            fs(&format!("{ROOT}/u.txt"), None, Some(ChangeKind::Untracked)),                      // opt-in
+[0m         ];
+         let mut checks = HashMap::new();
+         // defaults: partial = "staged" (mixed badge), staged-only = all, untracked = none
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1389:
+         assert_eq!(st.active, DEFAULT_LIST_ID, "not active unless asked");
+         // validation strings verbatim (changelists.ts:62-64)
+         assert_eq!(validate_list_name(&st, "  ", None).as_deref(), Some("Name must not be empty"));
+[31m-        assert_eq!(validate_list_name(&st, "feature", None).as_deref(), Some("A changelist named 'feature' already exists"));
+[0m[32m+        assert_eq!(
+[0m[32m+            validate_list_name(&st, "feature", None).as_deref(),
+[0m[32m+            Some("A changelist named 'feature' already exists")
+[0m[32m+        );
+[0m         assert_eq!(validate_list_name(&st, "Feature", Some(&id)), None, "self-exempt in Edit");
+         // move files + list groups
+         let moved = move_files(&st, &["src/a.txt".to_string()], &id);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1432:
+         let key = fpath(&fs(&format!("{ROOT}/assigned.txt"), Some(ChangeKind::Modified), None));
+         assert_eq!(defaults.get(&key), Some(&CheckState::None), "non-active list stays out");
+         // checksForList = exactly that list (changelists.ts:129-141)
+[31m-        let checks = checks_for_list(
+[0m[31m-            &[fs(&format!("{ROOT}/src/a.txt"), Some(ChangeKind::Modified), None)],
+[0m[31m-            ROOT,
+[0m[31m-            &moved,
+[0m[31m-            &id,
+[0m[31m-        );
+[0m[32m+        let checks =
+[0m[32m+            checks_for_list(&[fs(&format!("{ROOT}/src/a.txt"), Some(ChangeKind::Modified), None)], ROOT, &moved, &id);
+[0m         assert_eq!(checks.values().next(), Some(&CheckState::All));
+         // Delete: never the active list; its files move to the active (changelists.ts:93-100)
+         let after_delete = remove_list(&moved, &id);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1498:
+         assert!(can_commit(0, false, true, false));
+         // press matrix
+         assert_eq!(commit_block(0, false, false, false, "msg", false), CommitBlock::NothingIncluded);
+[31m-        assert_eq!(commit_block(2, false, false, false, "   ", false), CommitBlock::EmptyMessage, "button STAYS enabled");
+[0m[32m+        assert_eq!(
+[0m[32m+            commit_block(2, false, false, false, "   ", false),
+[0m[32m+            CommitBlock::EmptyMessage,
+[0m[32m+            "button STAYS enabled"
+[0m[32m+        );
+[0m         assert_eq!(commit_block(2, true, false, false, "", false), CommitBlock::Ready, "amend allows empty");
+         assert_eq!(commit_block(2, false, false, false, "msg", true), CommitBlock::Conflicts);
+         // an empty message blocks a merge conclusion too: changeOps.tsx:31 checks the
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1690:
+         // set_active_list ignores unknown ids.
+         assert_eq!(set_active_list(&after, "nope").active, id);
+         // sync_assignments: an assignment pointing at a DELETED list is dropped (repair).
+[31m-        let broken = ChangelistState {
+[0m[31m-            files: [("x.txt".to_string(), other.clone())].into_iter().collect(),
+[0m[31m-            ..after.clone()
+[0m[31m-        };
+[0m[32m+        let broken =
+[0m[32m+            ChangelistState { files: [("x.txt".to_string(), other.clone())].into_iter().collect(), ..after.clone() };
+[0m         let mut live = HashSet::new();
+         live.insert("x.txt".to_string());
+         let synced = sync_assignments(&broken, &live, false).unwrap();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\changes.rs:1773:
+         let src = &changes.children.iter().find(|n| n.label.starts_with("src")).unwrap();
+         assert_eq!(src.label, "src/main/kotlin");
+         // The chain BREAKS at kotlin (two dir children): util stays its own row, App.kt too.
+[31m-        assert_eq!(src.children.len(), 2, "2-child break: {:?}", src.children.iter().map(|c| &c.label).collect::<Vec<_>>());
+[0m[32m+        assert_eq!(
+[0m[32m+            src.children.len(),
+[0m[32m+            2,
+[0m[32m+            "2-child break: {:?}",
+[0m[32m+            src.children.iter().map(|c| &c.label).collect::<Vec<_>>()
+[0m[32m+        );
+[0m         let util = &src.children.iter().find(|n| n.label == "util").unwrap();
+         assert_eq!(util.children[0].label, "Helper.kt");
+         assert_eq!(src.children.iter().find(|n| n.ty == NodeType::File).unwrap().label, "App.kt");
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\dialogs.rs:609:
+ /// `deleteHoldingWorktree`'s finder (branchOps.ts:290-300): the non-main worktree checked
+ /// out to `name`, unless it contains this window's project (the reference skips, letting
+ /// git's own message speak). Pure over the worktree list — unit-testable.
+[31m-pub fn holding_worktree_of(worktrees: &[(bool, String, Option<String>)], name: &str, project_root: &str) -> Option<String> {
+[0m[32m+pub fn holding_worktree_of(
+[0m[32m+    worktrees: &[(bool, String, Option<String>)],
+[0m[32m+    name: &str,
+[0m[32m+    project_root: &str,
+[0m[32m+) -> Option<String> {
+[0m     worktrees.iter().find_map(|(main, path, branch)| {
+         let held = branch.as_deref()? == name;
+         if !held || *main || crate::worktree::worktree_contains_project(path, project_root) {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\dialogs.rs:1494:
+                 .items_center()
+                 .child(icon(&icons::WARNING, 16.0).color(t.warning))
+                 .child(
+[31m-                    text("Delete Remote Branch")
+[0m[31m-                        .font(k.ty.ui_medium)
+[0m[31m-                        .color(t.fg_strong)
+[0m[31m-                        .label("Delete Remote Branch"),
+[0m[32m+                    text("Delete Remote Branch").font(k.ty.ui_medium).color(t.fg_strong).label("Delete Remote Branch"),
+[0m                 ),
+             text(message.clone()).key("delremote-message").font(k.ty.ui).color(t.fg_strong).label(message),
+         ];
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\dialogs.rs:1513:
+                 .build(k)
+                 .key("delremote-cancel"),
+         ];
+[31m-        layer.push(dialog_card("delete-remote-dialog", "Delete Remote Branch", 460.0, body, footer, k, |a: &mut App| {
+[0m[31m-            a.dialogs.delete_remote = None
+[0m[31m-        }));
+[0m[32m+        layer.push(dialog_card(
+[0m[32m+            "delete-remote-dialog",
+[0m[32m+            "Delete Remote Branch",
+[0m[32m+            460.0,
+[0m[32m+            body,
+[0m[32m+            footer,
+[0m[32m+            k,
+[0m[32m+            |a: &mut App| a.dialogs.delete_remote = None,
+[0m[32m+        ));
+[0m     }
+     // D-73 #2: the holding-worktree confirm (branchOps.ts:301-306), verbatim two-line
+     // message; OK chains the proven delete lane after the worktree removal.
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:334:
+     /// matches kit `DiffLabel::UnchangedLines` English, labels.rs:185-186).
+     pub fn label(&self) -> String {
+         let n = self.hidden();
+[31m-        if n == 1 {
+[0m[31m-            "1 unchanged line".to_string()
+[0m[31m-        } else {
+[0m[31m-            format!("{n} unchanged lines")
+[0m[31m-        }
+[0m[32m+        if n == 1 { "1 unchanged line".to_string() } else { format!("{n} unchanged lines") }
+[0m     }
+     /// The expand button name (kit labels.rs:191-192): `Show N more lines below` for the
+     /// remaining hidden lines.
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:411:
+     }
+     // IDEOGRAPHIC (text.ts:26/36) BEFORE the alphabetic test: Han is \p{Alphabetic} yet still
+     // splits per character in the reference.
+[31m-    if matches!(c, '\u{3005}'..='\u{3007}' | '\u{3021}'..='\u{3029}' | '\u{3038}'..='\u{303b}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}') {
+[0m[32m+    if matches!(c, '\u{3005}'..='\u{3007}' | '\u{3021}'..='\u{3029}' | '\u{3038}'..='\u{303b}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}')
+[0m[32m+    {
+[0m         return true;
+     }
+     if !c.is_alphabetic() {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:467:
+         return (vec![(0, a.len())], vec![(0, b.len())]);
+     }
+     // Classic LCS table on token classes + text.
+[31m-    let eq = |i: usize, j: usize| ta[i].0 == ta[i].0 && ta[i].2 == tb[j].2 && &a[ta[i].0..ta[i].1] == &b[tb[j].0..tb[j].1];
+[0m[32m+    let eq =
+[0m[32m+        |i: usize, j: usize| ta[i].0 == ta[i].0 && ta[i].2 == tb[j].2 && &a[ta[i].0..ta[i].1] == &b[tb[j].0..tb[j].1];
+[0m     let mut dp = vec![vec![0u32; m + 1]; n + 1];
+     for i in (0..n).rev() {
+         for j in (0..m).rev() {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:474:
+[31m-            dp[i][j] =
+[0m[31m-                if eq(i, j) { dp[i + 1][j + 1] + 1 } else { dp[i + 1][j].max(dp[i][j + 1]) };
+[0m[32m+            dp[i][j] = if eq(i, j) { dp[i + 1][j + 1] + 1 } else { dp[i + 1][j].max(dp[i][j + 1]) };
+[0m         }
+     }
+     let mut changed_a: Vec<(usize, usize)> = Vec::new();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:564:
+ fn trim_ws_chunks(chunks: &mut Vec<Chunk>, old: &[String], new: &[String]) {
+     for ch in chunks.iter_mut() {
+         loop {
+[31m-            let head_ok = ch.from_a < ch.to_a
+[0m[31m-                && ch.from_b < ch.to_b
+[0m[31m-                && ws_only(&old[ch.from_a])
+[0m[31m-                && ws_only(&new[ch.from_b]);
+[0m[32m+            let head_ok =
+[0m[32m+                ch.from_a < ch.to_a && ch.from_b < ch.to_b && ws_only(&old[ch.from_a]) && ws_only(&new[ch.from_b]);
+[0m             if !head_ok {
+                 break;
+             }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:653:
+         .iter()
+         .enumerate()
+         .filter(|(_, l)| {
+[31m-            count_a.get(*l).copied().unwrap_or(0) == 1
+[0m[31m-                && count_b.get(*l).copied().unwrap_or(0) == 1
+[0m[31m-                && !l.is_empty()
+[0m[32m+            count_a.get(*l).copied().unwrap_or(0) == 1 && count_b.get(*l).copied().unwrap_or(0) == 1 && !l.is_empty()
+[0m         })
+         .map(|(i, l)| (l, i))
+         .collect();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:686:
+         let mut dp = vec![vec![0u32; m + 1]; n + 1];
+         for i in (0..n).rev() {
+             for j in (0..m).rev() {
+[31m-                dp[i][j] =
+[0m[31m-                    if a[i] == b[j] { dp[i + 1][j + 1] + 1 } else { dp[i + 1][j].max(dp[i][j + 1]) };
+[0m[32m+                dp[i][j] = if a[i] == b[j] { dp[i + 1][j + 1] + 1 } else { dp[i + 1][j].max(dp[i][j + 1]) };
+[0m             }
+         }
+         let (mut i, mut j) = (0usize, 0usize);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:748:
+         let mut lines: Vec<DiffLine> = Vec::new();
+         // Removed lines first, then added — the unified view's order (DiffMode::Unified:
+         // “removed lines above the added lines that replace them”).
+[31m-        let del: Vec<usize> =
+[0m[31m-            (start..i).filter(|&x| ops[x] == Op::Del).scan(from_a, |s, _| {
+[0m[32m+        let del: Vec<usize> = (start..i)
+[0m[32m+            .filter(|&x| ops[x] == Op::Del)
+[0m[32m+            .scan(from_a, |s, _| {
+[0m                 let v = *s;
+                 *s += 1;
+                 Some(v)
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:756:
+[31m-            }).collect();
+[0m[31m-        let ins: Vec<usize> =
+[0m[31m-            (start..i).filter(|&x| ops[x] == Op::Ins).scan(from_b, |s, _| {
+[0m[32m+            })
+[0m[32m+            .collect();
+[0m[32m+        let ins: Vec<usize> = (start..i)
+[0m[32m+            .filter(|&x| ops[x] == Op::Ins)
+[0m[32m+            .scan(from_b, |s, _| {
+[0m                 let v = *s;
+                 *s += 1;
+                 Some(v)
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:762:
+[31m-            }).collect();
+[0m[32m+            })
+[0m[32m+            .collect();
+[0m         for &la in &del {
+             lines.push(DiffLine {
+                 kind: LineKind::Removed,
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1028:
+     }
+ }
+ 
+[31m-fn push_split_gap(out: &mut Vec<SplitRow>, m: &DiffModel, oa: usize, na: usize, ob: usize, _nb: usize, gap: usize, g: &Gap) {
+[0m[32m+fn push_split_gap(
+[0m[32m+    out: &mut Vec<SplitRow>,
+[0m[32m+    m: &DiffModel,
+[0m[32m+    oa: usize,
+[0m[32m+    na: usize,
+[0m[32m+    ob: usize,
+[0m[32m+    _nb: usize,
+[0m[32m+    gap: usize,
+[0m[32m+    g: &Gap,
+[0m[32m+) {
+[0m     let run = na - oa;
+     if run == 0 {
+         return;
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1085:
+     }
+     push(&mut gaps, oa, old_len, ob, new_len, chunks.len());
+     let _ = collapse; // geometry is always kept; the renderer consults opts.collapse (expand state
+[31m-                      // lives on the gaps, so toggling collapse does not lose revealed ranges)
+[0m[32m+    // lives on the gaps, so toggling collapse does not lose revealed ranges)
+[0m     gaps
+ }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1162:
+     if cr {
+         parts.push("CR");
+     }
+[31m-    if parts.is_empty() {
+[0m[31m-        "LF".to_string()
+[0m[31m-    } else {
+[0m[31m-        parts.join(" / ")
+[0m[31m-    }
+[0m[32m+    if parts.is_empty() { "LF".to_string() } else { parts.join(" / ") }
+[0m }
+ 
+ /// `liveSideText` (diffInput.ts:246-248): reconstruct a normalized text with its separator.
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1269:
+             ),
+             _ => {
+                 let l = match kind {
+[31m-                    Some("untracked") | Some("added") => DiffSide::Text { text: String::new(), label: "(does not exist)".into() },
+[0m[32m+                    Some("untracked") | Some("added") => {
+[0m[32m+                        DiffSide::Text { text: String::new(), label: "(does not exist)".into() }
+[0m[32m+                    }
+[0m                     _ => match renamed_from {
+                         Some(from) => DiffSide::Rev {
+                             rev: "HEAD".into(),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1457:
+ 
+ impl Step {
+     pub fn hint(dir: i8) -> &'static str {
+[31m-        if dir > 0 {
+[0m[31m-            "Press again to go to the next file"
+[0m[31m-        } else {
+[0m[31m-            "Press again to go to the previous file"
+[0m[31m-        }
+[0m[32m+        if dir > 0 { "Press again to go to the next file" } else { "Press again to go to the previous file" }
+[0m     }
+ }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1521:
+             continue;
+         }
+         if line.starts_with("---") {
+[31m-            let f = cur.get_or_insert_with(|| PatchFile { old_path: None, new_path: None, binary: false, hunks: Vec::new() });
+[0m[32m+            let f = cur.get_or_insert_with(|| PatchFile {
+[0m[32m+                old_path: None,
+[0m[32m+                new_path: None,
+[0m[32m+                binary: false,
+[0m[32m+                hunks: Vec::new(),
+[0m[32m+            });
+[0m             if line.trim_end() == "--- /dev/null" {
+                 // Added file: no old side (clear the path the `diff --git` header guessed).
+                 f.old_path = None;
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1533:
+             continue;
+         }
+         if line.starts_with("+++") {
+[31m-            let f = cur.get_or_insert_with(|| PatchFile { old_path: None, new_path: None, binary: false, hunks: Vec::new() });
+[0m[32m+            let f = cur.get_or_insert_with(|| PatchFile {
+[0m[32m+                old_path: None,
+[0m[32m+                new_path: None,
+[0m[32m+                binary: false,
+[0m[32m+                hunks: Vec::new(),
+[0m[32m+            });
+[0m             if line.trim_end() == "+++ /dev/null" {
+                 // Deleted file: no new side.
+                 f.new_path = None;
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1567:
+             let (ns, nc) = parts.next().map(parse_end).unwrap_or((1, 0));
+             old_n = if oc == 0 { os + 1 } else { os };
+             new_n = if nc == 0 { ns + 1 } else { ns };
+[31m-            let f = cur.get_or_insert_with(|| PatchFile { old_path: None, new_path: None, binary: false, hunks: Vec::new() });
+[0m[31m-            f.hunks.push(PatchHunk { old_start: os, old_count: oc, new_start: ns, new_count: nc, section: section.to_string(), lines: Vec::new() });
+[0m[32m+            let f = cur.get_or_insert_with(|| PatchFile {
+[0m[32m+                old_path: None,
+[0m[32m+                new_path: None,
+[0m[32m+                binary: false,
+[0m[32m+                hunks: Vec::new(),
+[0m[32m+            });
+[0m[32m+            f.hunks.push(PatchHunk {
+[0m[32m+                old_start: os,
+[0m[32m+                old_count: oc,
+[0m[32m+                new_start: ns,
+[0m[32m+                new_count: nc,
+[0m[32m+                section: section.to_string(),
+[0m[32m+                lines: Vec::new(),
+[0m[32m+            });
+[0m             continue;
+         }
+         if line.starts_with("\\ No newline") {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1580:
+         let Some(f) = cur.as_mut() else { continue };
+         let Some(h) = f.hunks.last_mut() else { continue };
+         if let Some(t) = line.strip_prefix('+') {
+[31m-            h.lines.push(DiffLine { kind: LineKind::Added, old: None, new: Some(new_n), text: t.to_string(), ranges: Vec::new() });
+[0m[32m+            h.lines.push(DiffLine {
+[0m[32m+                kind: LineKind::Added,
+[0m[32m+                old: None,
+[0m[32m+                new: Some(new_n),
+[0m[32m+                text: t.to_string(),
+[0m[32m+                ranges: Vec::new(),
+[0m[32m+            });
+[0m             new_n += 1;
+         } else if let Some(t) = line.strip_prefix('-') {
+[31m-            h.lines.push(DiffLine { kind: LineKind::Removed, old: Some(old_n), new: None, text: t.to_string(), ranges: Vec::new() });
+[0m[32m+            h.lines.push(DiffLine {
+[0m[32m+                kind: LineKind::Removed,
+[0m[32m+                old: Some(old_n),
+[0m[32m+                new: None,
+[0m[32m+                text: t.to_string(),
+[0m[32m+                ranges: Vec::new(),
+[0m[32m+            });
+[0m             old_n += 1;
+         } else if let Some(t) = line.strip_prefix(' ') {
+[31m-            h.lines.push(DiffLine { kind: LineKind::Context, old: Some(old_n), new: Some(new_n), text: t.to_string(), ranges: Vec::new() });
+[0m[32m+            h.lines.push(DiffLine {
+[0m[32m+                kind: LineKind::Context,
+[0m[32m+                old: Some(old_n),
+[0m[32m+                new: Some(new_n),
+[0m[32m+                text: t.to_string(),
+[0m[32m+                ranges: Vec::new(),
+[0m[32m+            });
+[0m             old_n += 1;
+             new_n += 1;
+         } else if line.is_empty() {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1593:
+             // A context line that was empty in the file (" " minus the marker).
+[31m-            h.lines.push(DiffLine { kind: LineKind::Context, old: Some(old_n), new: Some(new_n), text: String::new(), ranges: Vec::new() });
+[0m[32m+            h.lines.push(DiffLine {
+[0m[32m+                kind: LineKind::Context,
+[0m[32m+                old: Some(old_n),
+[0m[32m+                new: Some(new_n),
+[0m[32m+                text: String::new(),
+[0m[32m+                ranges: Vec::new(),
+[0m[32m+            });
+[0m             old_n += 1;
+             new_n += 1;
+         }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1646:
+ 
+ /// `-a` / `-a,b` the way patches write them.
+ fn range(start: u32, count: u32) -> String {
+[31m-    if count <= 1 {
+[0m[31m-        format!("{start}")
+[0m[31m-    } else {
+[0m[31m-        format!("{start},{count}")
+[0m[31m-    }
+[0m[32m+    if count <= 1 { format!("{start}") } else { format!("{start},{count}") }
+[0m }
+ 
+ // ---------------------------------------------------------------------------
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1687:
+         let opts = DiffViewOptions { collapse: false, ..Default::default() };
+         let m1 = DiffModel::build(&text(&["x\none"]), &text(&["x\ntwo"]), opts);
+         assert_eq!(m1.counter_text(None), "1 difference");
+[31m-        let m2 = DiffModel::build(&text(&["x\n1\n2\n3\n4\n5\n6\n7\n8\nold\nz"]), &text(&["x\n1\n2\n3\n4\n5\n6\n7\n8\nnew\nz"]), opts);
+[0m[32m+        let m2 = DiffModel::build(
+[0m[32m+            &text(&["x\n1\n2\n3\n4\n5\n6\n7\n8\nold\nz"]),
+[0m[32m+            &text(&["x\n1\n2\n3\n4\n5\n6\n7\n8\nnew\nz"]),
+[0m[32m+            opts,
+[0m[32m+        );
+[0m         assert_eq!(m2.count(), 1);
+         assert_eq!(m2.counter_text(None), "1 difference");
+[31m-        let m3 = DiffModel::build(&text(&["0a", "1", "2", "3", "4", "5", "6", "7", "8", "old", "z"]), &text(&["0b", "1", "2", "3", "4", "5", "6", "7", "8", "new", "z"]), opts);
+[0m[32m+        let m3 = DiffModel::build(
+[0m[32m+            &text(&["0a", "1", "2", "3", "4", "5", "6", "7", "8", "old", "z"]),
+[0m[32m+            &text(&["0b", "1", "2", "3", "4", "5", "6", "7", "8", "new", "z"]),
+[0m[32m+            opts,
+[0m[32m+        );
+[0m         assert_eq!(m3.count(), 2);
+         let caret = m3.chunks[1].from_b;
+         assert_eq!(m3.counter_text(Some(caret)), format!("2 of {} differences", m3.count()));
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1778:
+             .chain(std::iter::once("B"))
+             .collect();
+         let short = DiffModel::build(&text(&old), &text(&new), DiffViewOptions::default());
+[31m-        assert_eq!(short.rows().iter().filter(|r| matches!(r, Row::GapRow { .. })).count(), 0, "5 unchanged lines stay expanded");
+[0m[31m-        let old2: Vec<&str> = std::iter::once("x")
+[0m[31m-            .chain(std::iter::repeat_n("k", 8))
+[0m[31m-            .chain(std::iter::once("y"))
+[0m[31m-            .collect();
+[0m[31m-        let new2: Vec<&str> = std::iter::once("X")
+[0m[31m-            .chain(std::iter::repeat_n("k", 8))
+[0m[31m-            .chain(std::iter::once("Y"))
+[0m[31m-            .collect();
+[0m[32m+        assert_eq!(
+[0m[32m+            short.rows().iter().filter(|r| matches!(r, Row::GapRow { .. })).count(),
+[0m[32m+            0,
+[0m[32m+            "5 unchanged lines stay expanded"
+[0m[32m+        );
+[0m[32m+        let old2: Vec<&str> =
+[0m[32m+            std::iter::once("x").chain(std::iter::repeat_n("k", 8)).chain(std::iter::once("y")).collect();
+[0m[32m+        let new2: Vec<&str> =
+[0m[32m+            std::iter::once("X").chain(std::iter::repeat_n("k", 8)).chain(std::iter::once("Y")).collect();
+[0m         let m = DiffModel::build(&text(&old2), &text(&new2), DiffViewOptions::default());
+         let rows = m.rows();
+         let gaps: Vec<&Row> = rows.iter().filter(|r| matches!(r, Row::GapRow { .. })).collect();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\diff.rs:1965:
+         assert_eq!(side_label(&DiffSide::Rev { rev: "HEAD".into(), path: None, label: None }), "HEAD");
+         assert_eq!(side_label(&DiffSide::Rev { rev: ":0".into(), path: None, label: None }), "Staged (index)");
+         assert_eq!(
+[31m-            side_label(&DiffSide::Rev { rev: "0123456789012345678901234567890123456789".into(), path: None, label: None }),
+[0m[32m+            side_label(&DiffSide::Rev {
+[0m[32m+                rev: "0123456789012345678901234567890123456789".into(),
+[0m[32m+                path: None,
+[0m[32m+                label: None
+[0m[32m+            }),
+[0m             "01234567"
+         );
+         assert_eq!(side_label(&DiffSide::Rev { rev: "v1.0".into(), path: None, label: None }), "v1.0");
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\fileicons.rs:820:
+ };
+ 
+ /// Every glyph by the reference icon name (`file-ts`, `folder-source`, …).
+[31m-pub fn by_name() -> & 'static HashMap<&'static str, &'static Icon> {
+[0m[32m+pub fn by_name() -> &'static HashMap<&'static str, &'static Icon> {
+[0m     static MAP: std::sync::OnceLock<HashMap<&'static str, &'static Icon>> = std::sync::OnceLock::new();
+     MAP.get_or_init(|| {
+         let mut m: HashMap<&'static str, &'static Icon> = HashMap::new();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\fileicons.rs:946:
+ 
+ /// How many glyphs are vendored (coverage reporting).
+ pub const COUNT: usize = 115;
+[31m-
+[0m 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\log.rs:489:
+ /// (workflowSettings.ts:158), so the cap clamps up to 1 — the panel still shows rows.
+ pub fn page_cap(filters: &LogFilters, page: u32, vcs: &ide_core::settings::VcsSettings) -> u32 {
+     let scoped = filters.path.is_some() || !filters.paths.is_empty();
+[31m-    if scoped && vcs.limit_history {
+[0m[31m-        page.min(vcs.history_limit.max(1))
+[0m[31m-    } else {
+[0m[31m-        page
+[0m[31m-    }
+[0m[32m+    if scoped && vcs.limit_history { page.min(vcs.history_limit.max(1)) } else { page }
+[0m }
+ 
+ /// The `vcs_log` page query the panel runs (logStore.ts:895-927, single repo).
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\log.rs:1677:
+         assert!(matches!(q.order, ide_vcs::LogOrder::Date));
+         assert!(q.summary_only && q.limit == PAGE && q.seek.is_none());
+         // Topo is the engine's default and the shell's "topo" mapping.
+[31m-        let q = build_query(&LogFilters::default(), &LogOptions { sort: "topo", ..Default::default() }, None, &ide_core::settings::VcsSettings::default());
+[0m[32m+        let q = build_query(
+[0m[32m+            &LogFilters::default(),
+[0m[32m+            &LogOptions { sort: "topo", ..Default::default() },
+[0m[32m+            None,
+[0m[32m+            &ide_core::settings::VcsSettings::default(),
+[0m[32m+        );
+[0m         assert!(matches!(q.order, ide_vcs::LogOrder::Topo));
+     }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\log.rs:1997:
+         let q = build_query(&f, &LogOptions::default(), None, &ide_core::settings::VcsSettings::default());
+         assert_eq!(q.text.as_deref(), Some("feat ure"), "trimmed, inner spaces kept");
+         f.text = "   ".into();
+[31m-        assert_eq!(build_query(&f, &LogOptions::default(), None, &ide_core::settings::VcsSettings::default()).text, None, "blank text = no filter");
+[0m[32m+        assert_eq!(
+[0m[32m+            build_query(&f, &LogOptions::default(), None, &ide_core::settings::VcsSettings::default()).text,
+[0m[32m+            None,
+[0m[32m+            "blank text = no filter"
+[0m[32m+        );
+[0m         f.text = "Fix".into();
+         f.regex = true;
+         f.match_case = true;
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:180:
+             format!("5{}", c.id)
+         }
+     };
+[31m-    let mut heads: Vec<usize> = (0..commits.len()).filter(|&i| children[i].is_empty() || !commits[i].refs.is_empty()).collect();
+[0m[32m+    let mut heads: Vec<usize> =
+[0m[32m+        (0..commits.len()).filter(|&i| children[i].is_empty() || !commits[i].refs.is_empty()).collect();
+[0m     heads.sort_by(|&a, &b| priority(a).cmp(&priority(b)));
+     let mut layout = vec![0usize; commits.len()];
+     let mut owners = vec![String::new(); commits.len()];
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:191:
+         }
+         let c = &commits[head];
+         // The head's owning ref: its best-ranked non-HEAD ref, else HEAD, else its id.
+[31m-        let mut non_head: Vec<(String, String)> = c
+[0m[31m-            .refs
+[0m[31m-            .iter()
+[0m[31m-            .filter(|r| **r != "HEAD")
+[0m[31m-            .map(|r| (ref_rank(c, r), r.clone()))
+[0m[31m-            .collect();
+[0m[32m+        let mut non_head: Vec<(String, String)> =
+[0m[32m+            c.refs.iter().filter(|r| **r != "HEAD").map(|r| (ref_rank(c, r), r.clone())).collect();
+[0m         non_head.sort();
+         let owner = match non_head.first() {
+             Some((_, r)) => r.clone(),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:261:
+     let mut rows: Vec<GraphRow> = Vec::with_capacity(commits.len());
+ 
+     for c in commits {
+[31m-        let matching: Vec<usize> = lanes.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.id == c.id)).map(|(i, _)| i).collect();
+[0m[32m+        let matching: Vec<usize> = lanes
+[0m[32m+            .iter()
+[0m[32m+            .enumerate()
+[0m[32m+            .filter(|(_, l)| l.as_ref().is_some_and(|l| l.id == c.id))
+[0m[32m+            .map(|(i, _)| i)
+[0m[32m+            .collect();
+[0m         let lane: usize;
+         let color: usize;
+         if !matching.is_empty() {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:273:
+             } else {
+                 first_free(&lanes)
+             };
+[31m-            lane = if lanes.get(preferred).map(|l| l.is_none()).unwrap_or(true) { preferred } else { first_free(&lanes) };
+[0m[32m+            lane =
+[0m[32m+                if lanes.get(preferred).map(|l| l.is_none()).unwrap_or(true) { preferred } else { first_free(&lanes) };
+[0m             color = stable_color(&c.id, next_color);
+             next_color += 1;
+         }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:283:
+         for i in 0..lanes.len() {
+             if let Some(l) = lanes[i].clone() {
+                 let to = if l.id == c.id { lane } else { i };
+[31m-                up.push(GraphSegment { edge: edge_id(&l), kind: l.kind, from: i, to, color: l.color, dashed: l.dashed, arrow: None, target_row: None, from_x: None, to_x: None });
+[0m[32m+                up.push(GraphSegment {
+[0m[32m+                    edge: edge_id(&l),
+[0m[32m+                    kind: l.kind,
+[0m[32m+                    from: i,
+[0m[32m+                    to,
+[0m[32m+                    color: l.color,
+[0m[32m+                    dashed: l.dashed,
+[0m[32m+                    arrow: None,
+[0m[32m+                    target_row: None,
+[0m[32m+                    from_x: None,
+[0m[32m+                    to_x: None,
+[0m[32m+                });
+[0m                 if l.id == c.id {
+                     lanes[i] = None;
+                 }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:297:
+         let mut down: Vec<GraphSegment> = Vec::new();
+         for i in 0..lanes.len() {
+             if let Some(l) = lanes[i].clone() {
+[31m-                down.push(GraphSegment { edge: edge_id(&l), kind: l.kind, from: i, to: i, color: l.color, dashed: l.dashed, arrow: None, target_row: None, from_x: None, to_x: None });
+[0m[32m+                down.push(GraphSegment {
+[0m[32m+                    edge: edge_id(&l),
+[0m[32m+                    kind: l.kind,
+[0m[32m+                    from: i,
+[0m[32m+                    to: i,
+[0m[32m+                    color: l.color,
+[0m[32m+                    dashed: l.dashed,
+[0m[32m+                    arrow: None,
+[0m[32m+                    target_row: None,
+[0m[32m+                    from_x: None,
+[0m[32m+                    to_x: None,
+[0m[32m+                });
+[0m             }
+         }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:308:
+                 _ if dashed => EdgeKind::Filtered,
+                 _ => EdgeKind::Normal,
+             };
+[31m-            let kind = if !positions.contains_key(p.as_str()) && kind != EdgeKind::Shallow { EdgeKind::Unloaded } else { kind };
+[0m[32m+            let kind = if !positions.contains_key(p.as_str()) && kind != EdgeKind::Shallow {
+[0m[32m+                EdgeKind::Unloaded
+[0m[32m+            } else {
+[0m[32m+                kind
+[0m[32m+            };
+[0m             let info = (p.clone(), Some(c.id.clone()), kind);
+             if kind == EdgeKind::Shallow {
+                 down.push(GraphSegment {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:330:
+             if k == 0 {
+                 let lane0 = Lane { id: info.0.clone(), color, dashed, source: info.1.clone(), kind: info.2 };
+                 lanes[lane] = Some(lane0.clone());
+[31m-                down.push(GraphSegment { edge: edge_id(&lane0), kind: info.2, from: lane, to: lane, color, dashed, arrow: None, target_row: None, from_x: None, to_x: None });
+[0m[32m+                down.push(GraphSegment {
+[0m[32m+                    edge: edge_id(&lane0),
+[0m[32m+                    kind: info.2,
+[0m[32m+                    from: lane,
+[0m[32m+                    to: lane,
+[0m[32m+                    color,
+[0m[32m+                    dashed,
+[0m[32m+                    arrow: None,
+[0m[32m+                    target_row: None,
+[0m[32m+                    from_x: None,
+[0m[32m+                    to_x: None,
+[0m[32m+                });
+[0m                 continue;
+             }
+             let existing = lanes.iter().position(|l| l.as_ref().is_some_and(|l| l.id == *p));
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:337:
+             match existing {
+                 Some(e) => {
+                     let col = lanes[e].as_ref().map(|l| l.color).unwrap_or(color);
+[31m-                    down.push(GraphSegment { edge: format!("{}\0{p}", lanes[e].as_ref().and_then(|l| l.source.clone()).unwrap_or_default()), kind, from: lane, to: e, color: col, dashed, arrow: None, target_row: None, from_x: None, to_x: None });
+[0m[32m+                    down.push(GraphSegment {
+[0m[32m+                        edge: format!("{}\0{p}", lanes[e].as_ref().and_then(|l| l.source.clone()).unwrap_or_default()),
+[0m[32m+                        kind,
+[0m[32m+                        from: lane,
+[0m[32m+                        to: e,
+[0m[32m+                        color: col,
+[0m[32m+                        dashed,
+[0m[32m+                        arrow: None,
+[0m[32m+                        target_row: None,
+[0m[32m+                        from_x: None,
+[0m[32m+                        to_x: None,
+[0m[32m+                    });
+[0m                 }
+                 None => {
+                     let slot = first_free(&lanes);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:347:
+                         lanes.resize(slot + 1, None);
+                     }
+                     lanes[slot] = Some(Lane { id: p.clone(), color: col, dashed, source: Some(c.id.clone()), kind });
+[31m-                    down.push(GraphSegment { edge: format!("{}\0{p}", c.id), kind, from: lane, to: slot, color: col, dashed, arrow: None, target_row: None, from_x: None, to_x: None });
+[0m[32m+                    down.push(GraphSegment {
+[0m[32m+                        edge: format!("{}\0{p}", c.id),
+[0m[32m+                        kind,
+[0m[32m+                        from: lane,
+[0m[32m+                        to: slot,
+[0m[32m+                        color: col,
+[0m[32m+                        dashed,
+[0m[32m+                        arrow: None,
+[0m[32m+                        target_row: None,
+[0m[32m+                        from_x: None,
+[0m[32m+                        to_x: None,
+[0m[32m+                    });
+[0m                 }
+             }
+         }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:374:
+ /// parent, one child, no refs and not in `keep`; the links that jumped hidden
+ /// commits become dashed/collapsed edges. `only` (when set) restricts which commits
+ /// may hide at all — the reference's manual-fragment mode.
+[31m-pub fn collapse_linear(commits: &[GraphCommit], keep: &HashSet<String>, only: Option<&HashSet<String>>) -> (Vec<GraphCommit>, Vec<GraphCommit>) {
+[0m[32m+pub fn collapse_linear(
+[0m[32m+    commits: &[GraphCommit],
+[0m[32m+    keep: &HashSet<String>,
+[0m[32m+    only: Option<&HashSet<String>>,
+[0m[32m+) -> (Vec<GraphCommit>, Vec<GraphCommit>) {
+[0m     let mut by_id: HashMap<&str, &GraphCommit> = HashMap::new();
+     for c in commits {
+         by_id.insert(c.id.as_str(), c);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:404:
+         for (i, p0) in c.parents.iter().enumerate() {
+             let mut cur = p0.clone();
+             let mut skipped = c.dashed.get(i).copied().unwrap_or(false);
+[31m-            let mut kind = c.edge_types.get(i).copied().unwrap_or(if skipped { EdgeKind::Filtered } else { EdgeKind::Normal });
+[0m[32m+            let mut kind =
+[0m[32m+                c.edge_types.get(i).copied().unwrap_or(if skipped { EdgeKind::Filtered } else { EdgeKind::Normal });
+[0m             let mut next = by_id.get(cur.as_str()).copied();
+             let mut guard = 0;
+             while let Some(n) = next {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:428:
+             }
+         }
+         visible.push(c.clone());
+[31m-        graph.push(GraphCommit { id: c.id.clone(), parents, dashed, refs: c.refs.clone(), remote_names: c.remote_names.clone(), edge_types });
+[0m[32m+        graph.push(GraphCommit {
+[0m[32m+            id: c.id.clone(),
+[0m[32m+            parents,
+[0m[32m+            dashed,
+[0m[32m+            refs: c.refs.clone(),
+[0m[32m+            remote_names: c.remote_names.clone(),
+[0m[32m+            edge_types,
+[0m[32m+        });
+[0m     }
+     (visible, graph)
+ }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:478:
+     // One pass over the rows, following every lane's current run at once.
+     let mut runs: HashMap<usize, i64> = HashMap::new();
+     for r in 0..=rows.len() as i64 {
+[31m-        let through: HashSet<usize> = if r < rows.len() as i64 { passing_lanes(&rows[r as usize]) } else { HashSet::new() };
+[0m[32m+        let through: HashSet<usize> =
+[0m[32m+            if r < rows.len() as i64 { passing_lanes(&rows[r as usize]) } else { HashSet::new() };
+[0m         let done: Vec<usize> = runs.iter().filter(|(lane, _)| !through.contains(lane)).map(|(l, _)| *l).collect();
+         for lane in done {
+             let start = runs.remove(&lane).unwrap();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:543:
+ /// segment that changes lane and the neighbouring row's vertical continuation
+ /// meet at the midpoint between the two lanes. Only the drawn positions change.
+ pub fn straighten_lane_changes(rows: &[GraphRow]) -> Vec<GraphRow> {
+[31m-    let mut out: Vec<GraphRow> = rows.iter().map(|r| GraphRow { up: r.up.clone(), down: r.down.clone(), ..r.clone() }).collect();
+[0m[32m+    let mut out: Vec<GraphRow> =
+[0m[32m+        rows.iter().map(|r| GraphRow { up: r.up.clone(), down: r.down.clone(), ..r.clone() }).collect();
+[0m     let vertical = |s: &GraphSegment, lane: usize| s.from == lane && s.to == lane && s.arrow.is_none();
+[31m-    let shared = |list: &[GraphSegment], lane: usize, end_to: bool| list.iter().filter(|x| (if end_to { x.to } else { x.from }) == lane).count() > 1;
+[0m[32m+    let shared = |list: &[GraphSegment], lane: usize, end_to: bool| {
+[0m[32m+        list.iter().filter(|x| (if end_to { x.to } else { x.from }) == lane).count() > 1
+[0m[32m+    };
+[0m     for r in 0..out.len() {
+         // Leaving the node towards another lane: continues straight in the next row.
+         if r + 1 < out.len() {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:569:
+                 if s.from == s.to || s.arrow.is_some() || shared(&out[r - 1].down, s.from, false) {
+                     continue;
+                 }
+[31m-                let j = out[r - 1].down.iter().position(|d| vertical(d, s.from) && d.edge == s.edge && d.to_x.is_none());
+[0m[32m+                let j =
+[0m[32m+                    out[r - 1].down.iter().position(|d| vertical(d, s.from) && d.edge == s.edge && d.to_x.is_none());
+[0m                 if let Some(j) = j {
+                     let mid = (s.from as f32 + s.to as f32) / 2.0;
+                     out[r].up[i].from_x = Some(mid);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:617:
+ 
+     /// Lane matrix per row: (lane, [(up.from→up.to), (down.from→down.to)]).
+     fn matrix(rows: &[GraphRow]) -> Vec<(usize, Vec<(usize, usize)>, Vec<(usize, usize)>)> {
+[31m-        rows.iter().map(|r| (r.lane, r.up.iter().map(|s| (s.from, s.to)).collect(), r.down.iter().map(|s| (s.from, s.to)).collect())).collect()
+[0m[32m+        rows.iter()
+[0m[32m+            .map(|r| {
+[0m[32m+                (r.lane, r.up.iter().map(|s| (s.from, s.to)).collect(), r.down.iter().map(|s| (s.from, s.to)).collect())
+[0m[32m+            })
+[0m[32m+            .collect()
+[0m     }
+ 
+     #[test]
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:624:
+     fn linear_history_stays_in_lane_zero() {
+         let rows = compute_graph(&[c("c", &["b"]), c("b", &["a"]), c("a", &[])], empty_graph_state()).0;
+[31m-        assert_eq!(matrix(&rows), vec![
+[0m[31m-            (0, vec![], vec![(0, 0)]),
+[0m[31m-            (0, vec![(0, 0)], vec![(0, 0)]),
+[0m[31m-            (0, vec![(0, 0)], vec![]),
+[0m[31m-        ]);
+[0m[32m+        assert_eq!(
+[0m[32m+            matrix(&rows),
+[0m[32m+            vec![(0, vec![], vec![(0, 0)]), (0, vec![(0, 0)], vec![(0, 0)]), (0, vec![(0, 0)], vec![]),]
+[0m[32m+        );
+[0m         assert_eq!(rows[0].width, 1);
+     }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:634:
+     #[test]
+     fn merge_fork_and_converge_lane_matrix() {
+         // m = b + f, both on a — the reference test graph.ts fixture.
+[31m-        let rows = compute_graph(&[c("m", &["b", "f"]), c("f", &["a"]), c("b", &["a"]), c("a", &[])], empty_graph_state()).0;
+[0m[32m+        let rows =
+[0m[32m+            compute_graph(&[c("m", &["b", "f"]), c("f", &["a"]), c("b", &["a"]), c("a", &[])], empty_graph_state()).0;
+[0m         assert_eq!(
+             matrix(&rows),
+             vec![
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:659:
+ 
+     #[test]
+     fn octopus_merge_uses_three_lanes() {
+[31m-        let rows = compute_graph(&[c("m", &["a", "b", "cc"]), c("cc", &[]), c("b", &[]), c("a", &[])], empty_graph_state()).0;
+[0m[32m+        let rows =
+[0m[32m+            compute_graph(&[c("m", &["a", "b", "cc"]), c("cc", &[]), c("b", &[]), c("a", &[])], empty_graph_state()).0;
+[0m         // Node lane 0; parents open lanes 0 (continues), 1 and 2.
+         assert_eq!(rows[0].down.iter().map(|s| s.to).collect::<Vec<_>>(), vec![0, 1, 2]);
+         assert_eq!(rows[0].width, 3);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:767:
+     fn compact_lanes_close_gaps_after_merge_finishes() {
+         // m→(b,f); f→q; b/q are leaves: q keeps raw lane 1 while lane 0 dies with b —
+         // compaction must PACK q's row into slot 0.
+[31m-        let raw = compute_graph(&[c("m", &["b", "f"]), c("f", &["q"]), c("b", &[]), c("q", &[])], empty_graph_state()).0;
+[0m[32m+        let raw =
+[0m[32m+            compute_graph(&[c("m", &["b", "f"]), c("f", &["q"]), c("b", &[]), c("q", &[])], empty_graph_state()).0;
+[0m         assert_eq!(raw[3].lane, 1);
+         let rows = compact_lanes(&raw);
+         assert_eq!(rows[0].lane, 0);
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\loggraph.rs:778:
+ 
+     #[test]
+     fn straighten_meets_at_midpoint() {
+[31m-        let rows = straighten_lane_changes(&compute_graph(&[c("m", &["b", "f"]), c("f", &["a"]), c("b", &["a"]), c("a", &[])], empty_graph_state()).0);
+[0m[32m+        let rows = straighten_lane_changes(
+[0m[32m+            &compute_graph(&[c("m", &["b", "f"]), c("f", &["a"]), c("b", &["a"]), c("a", &[])], empty_graph_state()).0,
+[0m[32m+        );
+[0m         // The elbow sits halfway between the lanes: (0 + 1)/2 = 0.5 shared by the
+         // crossing down edge of row 0 (m → f) and f's vertical up continuation.
+         let d = rows[0].down.iter().find(|s| s.to_x.is_some()).expect("crossing edge straightened");
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\menu.rs:1998:
+         }
+         "vcs.compareWithBranch" => {
+             s.tree_menu.close();
+[31m-            crate::app::notify(s, "Action \u{201c}vcs.compareWithBranch\u{201d} is not wired yet \u{2014} W14 owns the compare dialog (vcs_diff_revisions exists)");
+[0m[32m+            crate::app::notify(
+[0m[32m+                s,
+[0m[32m+                "Action \u{201c}vcs.compareWithBranch\u{201d} is not wired yet \u{2014} W14 owns the compare dialog (vcs_diff_revisions exists)",
+[0m[32m+            );
+[0m             true
+         }
+         "diff.compareDirectories" | "diff.compareFiles" | "diff.compareWith" => {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\model.rs:1500:
+         // maximized: the {anchor,id} shape to_json writes; anything else = not maximized.
+         // The anchor is re-resolved through `Anchor::from_key` so the map key stays 'static.
+         if let Some(m) = obj.get("maximized").and_then(|x| x.as_object())
+[31m-            && let (Some(a), Some(id)) = (m.get("anchor").and_then(|x| x.as_str()), m.get("id").and_then(|x| x.as_str()))
+[0m[32m+            && let (Some(a), Some(id)) =
+[0m[32m+                (m.get("anchor").and_then(|x| x.as_str()), m.get("id").and_then(|x| x.as_str()))
+[0m             && let Some(anchor) = Anchor::from_key(a)
+             && tool_window(id).is_some()
+         {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\model.rs:1534:
+             for (name, x) in cs {
+                 let Some(anchor) = Anchor::from_key(name) else { continue };
+                 if let Some(px) = x.as_f64().filter(|v| v.is_finite())
+[31m-                    // A stashed size below the side's splitter floor would restore a
+[0m[31m-                    // narrower-than-possible side; clamp up like toggle_gap_side does live.
+[0m[32m+                // A stashed size below the side's splitter floor would restore a
+[0m[32m+                // narrower-than-possible side; clamp up like toggle_gap_side does live.
+[0m                 {
+                     let px = (px as f32).round().max(anchor.min_size());
+                     if s.collapsed.contains_key(anchor.key()) {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\model.rs:1596:
+     /// Records a drag/keyboard width for one side and returns the stored (clamped) value.
+     pub fn set(&mut self, side: &str, raw: f32) -> f32 {
+         let v = Self::sanitize(raw);
+[31m-        if side == "right" { self.right = v } else { self.left = v }
+[0m[32m+        if side == "right" {
+[0m[32m+            self.right = v
+[0m[32m+        } else {
+[0m[32m+            self.left = v
+[0m[32m+        }
+[0m         v
+     }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\model.rs:1608:
+     pub fn resolve(named: f32, raw: f32, icons: f32) -> (bool, f32, f32) {
+         let lo = icons.min(toolwindows::STRIPE_MIN);
+         let px = raw.clamp(lo, toolwindows::STRIPE_MAX).round();
+[31m-        if px < toolwindows::STRIPE_MIN {
+[0m[31m-            (false, px, Self::sanitize(named))
+[0m[31m-        } else {
+[0m[31m-            (true, px, Self::sanitize(px))
+[0m[31m-        }
+[0m[32m+        if px < toolwindows::STRIPE_MIN { (false, px, Self::sanitize(named)) } else { (true, px, Self::sanitize(px)) }
+[0m     }
+ }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\model.rs:1833:
+         assert_eq!(relative_time_at(now - 3_600_000.0 * 2.0, now, 0).as_deref(), Some("2h ago"));
+         assert_eq!(relative_time_at(now - 86_400_000.0 * 5.0, now, 0).as_deref(), Some("5d ago"));
+         assert_eq!(relative_time_at(0.0, now, 0), None);
+[31m-        assert_eq!(relative_time(now, now).as_deref(), relative_time_at(now, now, crate::log::local_offset_secs()).as_deref());
+[0m[32m+        assert_eq!(
+[0m[32m+            relative_time(now, now).as_deref(),
+[0m[32m+            relative_time_at(now, now, crate::log::local_offset_secs()).as_deref()
+[0m[32m+        );
+[0m     }
+ 
+     /// hf11: the absolute-date tail follows the injected zone (RecentList.tsx:176
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\notify.rs:1111:
+ /// `deleteHoldingWorktree` confirm #1 (branchOps.ts:301-306): title "Delete Branch",
+ /// ok "Delete" (danger), message spans two lines (worktree path line break).
+ pub fn branch_held_worktree_message(name: &str, path: &str) -> String {
+[31m-    format!("Branch '{name}' is checked out in the worktree at {path}.\nDelete the worktree and the branch? Its folder is deleted.")
+[0m[32m+    format!(
+[0m[32m+        "Branch '{name}' is checked out in the worktree at {path}.\nDelete the worktree and the branch? Its folder is deleted."
+[0m[32m+    )
+[0m }
+ 
+ /// `deleteInRepos` N-repositories confirm (branchOps.ts:670-675): title "Delete Branch",
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\notify.rs:2018:
+             delete_in_repos_message("topic", 3),
+             "Delete branch 'topic' in 3 repositories? Unmerged commits are discarded."
+         );
+[31m-        assert_eq!(delete_in_repos_message("topic", 1), "Delete branch 'topic' in 1 repositories? Unmerged commits are discarded.");
+[0m[32m+        assert_eq!(
+[0m[32m+            delete_in_repos_message("topic", 1),
+[0m[32m+            "Delete branch 'topic' in 1 repositories? Unmerged commits are discarded."
+[0m[32m+        );
+[0m     }
+ }
+ 
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\settings.rs:4317:
+ 
+     #[test]
+     fn w13fix_every_group_key_inert() {
+[31m-        let groups: Vec<String> = flatten(&build_tree(&pages()))
+[0m[31m-            .into_iter()
+[0m[31m-            .filter(|n| n.page.is_none())
+[0m[31m-            .map(|n| n.key.clone())
+[0m[31m-            .collect();
+[0m[32m+        let groups: Vec<String> =
+[0m[32m+            flatten(&build_tree(&pages())).into_iter().filter(|n| n.page.is_none()).map(|n| n.key.clone()).collect();
+[0m         assert!(!groups.is_empty(), "the tree does synthesize group folders");
+         for g in &groups {
+             let mut d = SettingsDialog::default();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:366:
+     if name.is_empty() {
+         return dir.to_string();
+     }
+[31m-    if dir.ends_with('/') {
+[0m[31m-        format!("{dir}{name}")
+[0m[31m-    } else {
+[0m[31m-        format!("{dir}/{name}")
+[0m[31m-    }
+[0m[32m+    if dir.ends_with('/') { format!("{dir}{name}") } else { format!("{dir}/{name}") }
+[0m }
+ 
+ pub fn is_same_or_inside(path: &str, ancestor: &str) -> bool {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:378:
+ }
+ 
+ pub fn is_inside(path: &str, ancestor: &str) -> bool {
+[31m-    path != ancestor && (path.starts_with(&format!("{ancestor}/")) || ancestor.ends_with('/') && path.starts_with(ancestor))
+[0m[32m+    path != ancestor
+[0m[32m+        && (path.starts_with(&format!("{ancestor}/")) || ancestor.ends_with('/') && path.starts_with(ancestor))
+[0m }
+ 
+ /// `relativeTo` (paths.ts:25-28): `""` for the root itself; unchanged when outside.
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:386:
+     if path == root {
+         return String::new();
+     }
+[31m-    if is_inside(path, root) {
+[0m[31m-        path[root.len() + 1..].to_string()
+[0m[31m-    } else {
+[0m[31m-        path.to_string()
+[0m[31m-    }
+[0m[32m+    if is_inside(path, root) { path[root.len() + 1..].to_string() } else { path.to_string() }
+[0m }
+ 
+ // ---------------------------------------------------------------------------
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:523:
+                 names.push(only.name.clone());
+             }
+         }
+[31m-        let label = if names.len() > 1 {
+[0m[31m-            names.join(chain_separator(root_path, &entry.path))
+[0m[31m-        } else {
+[0m[31m-            entry.name.clone()
+[0m[31m-        };
+[0m[32m+        let label =
+[0m[32m+            if names.len() > 1 { names.join(chain_separator(root_path, &entry.path)) } else { entry.name.clone() };
+[0m         Node {
+             key: entry.path.clone(),
+             path: end.path.clone(),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:908:
+         if *seg == "." || *seg == ".." {
+             return NameCheck { error: Some(format!("'{seg}' is not a valid name")), warning: None };
+         }
+[31m-        if windows
+[0m[31m-            && (seg.contains(WINDOWS_INVALID)
+[0m[31m-                || WINDOWS_RESERVED.iter().any(|re| re.is_match(seg)))
+[0m[31m-        {
+[0m[32m+        if windows && (seg.contains(WINDOWS_INVALID) || WINDOWS_RESERVED.iter().any(|re| re.is_match(seg))) {
+[0m             return NameCheck { error: Some(format!("'{seg}' is not a valid file name")), warning: None };
+         }
+         if seg.chars().count() > 255 {
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1000:
+     let test = |i: usize| crate::model::fuzzy_match(&labels[i], query).is_some();
+     let start: i64 = match from {
+         Some(f) => f as i64,
+[31m-        None => if dir >= 0 { 0 } else { n as i64 - 1 },
+[0m[32m+        None => {
+[0m[32m+            if dir >= 0 {
+[0m[32m+                0
+[0m[32m+            } else {
+[0m[32m+                n as i64 - 1
+[0m[32m+            }
+[0m[32m+        }
+[0m     };
+     let steps = n as i64 + if inclusive { 0 } else { 1 };
+     let mut s = if inclusive { 0 } else { 1 };
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1093:
+ 
+ /// Home / End: first / last visible row (Tree.tsx:545-552).
+ pub fn nav_edge(len: usize, first: bool) -> Option<usize> {
+[31m-    if len == 0 {
+[0m[31m-        None
+[0m[31m-    } else {
+[0m[31m-        Some(if first { 0 } else { len - 1 })
+[0m[31m-    }
+[0m[32m+    if len == 0 { None } else { Some(if first { 0 } else { len - 1 }) }
+[0m }
+ 
+ /// PageUp / PageDown: `min(len-1, max(0, lead) + pageSize)` / `max(0, lead - pageSize)`
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1140:
+     ("file-cmake", "cmakelists.txt cmakecache.txt"),
+     ("file-perl", "makefile.pl build.pl cpanfile"),
+     ("file-git", ".gitattributes .gitmodules .gitconfig .git-blame-ignore-revs .mailmap"),
+[31m-    ("file-ignored", ".gitignore .gitignore_global .dockerignore .npmignore .prettierignore .eslintignore .stylelintignore .hgignore .ignore .rgignore .fdignore .helmignore .vscodeignore .gcloudignore .slugignore .cfignore .bzrignore .containerignore"),
+[0m[31m-    ("file-config", ".editorconfig justfile procfile .npmrc .nvmrc .yarnrc .node-version .python-version .ruby-version .tool-versions .browserslistrc .pypirc .flake8 .pylintrc pylintrc setup.cfg tox.ini pytest.ini mypy.ini .coveragerc .hgrc hgrc credentials .jshintrc .gemrc .clang-format .clang-tidy .clangd .watchmanconfig .arcconfig"),
+[0m[32m+    (
+[0m[32m+        "file-ignored",
+[0m[32m+        ".gitignore .gitignore_global .dockerignore .npmignore .prettierignore .eslintignore .stylelintignore .hgignore .ignore .rgignore .fdignore .helmignore .vscodeignore .gcloudignore .slugignore .cfignore .bzrignore .containerignore",
+[0m[32m+    ),
+[0m[32m+    (
+[0m[32m+        "file-config",
+[0m[32m+        ".editorconfig justfile procfile .npmrc .nvmrc .yarnrc .node-version .python-version .ruby-version .tool-versions .browserslistrc .pypirc .flake8 .pylintrc pylintrc setup.cfg tox.ini pytest.ini mypy.ini .coveragerc .hgrc hgrc credentials .jshintrc .gemrc .clang-format .clang-tidy .clangd .watchmanconfig .arcconfig",
+[0m[32m+    ),
+[0m     ("file-npm", "package.json"),
+[31m-    ("file-lock", "package-lock.json npm-shrinkwrap.json pnpm-lock.yaml bun.lockb deno.lock go.sum go.work.sum package.resolved"),
+[0m[32m+    (
+[0m[32m+        "file-lock",
+[0m[32m+        "package-lock.json npm-shrinkwrap.json pnpm-lock.yaml bun.lockb deno.lock go.sum go.work.sum package.resolved",
+[0m[32m+    ),
+[0m     ("file-cargo", "cargo.toml"),
+     ("file-cargo-lock", "cargo.lock"),
+     ("file-gomod", "go.mod"),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1151:
+     ("file-pyproject", "pyproject.toml"),
+     ("file-pipenv", "pipfile"),
+     ("file-python", "sconstruct sconscript"),
+[31m-    ("file-ruby", "gemfile rakefile podfile vagrantfile brewfile guardfile fastfile appfile capfile dangerfile steepfile .irbrc .pryrc"),
+[0m[31m-    ("file-shell", ".bashrc .bash_profile .bash_login .bash_logout .bash_aliases .profile .zshrc .zshenv .zprofile .zlogin .zlogout .kshrc pkgbuild apkbuild .envrc"),
+[0m[32m+    (
+[0m[32m+        "file-ruby",
+[0m[32m+        "gemfile rakefile podfile vagrantfile brewfile guardfile fastfile appfile capfile dangerfile steepfile .irbrc .pryrc",
+[0m[32m+    ),
+[0m[32m+    (
+[0m[32m+        "file-shell",
+[0m[32m+        ".bashrc .bash_profile .bash_login .bash_logout .bash_aliases .profile .zshrc .zshenv .zprofile .zlogin .zlogout .kshrc pkgbuild apkbuild .envrc",
+[0m[32m+    ),
+[0m     ("file-dotenv", ".flaskenv"),
+     ("file-gradle", "gradlew"),
+     ("file-maven", "pom.xml mvnw"),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1197:
+     ("file-svelte", "svelte"),
+     ("file-jsp", "jsp jspx jspf jsph tag tagf tagx"),
+     ("file-astro", "astro"),
+[31m-    ("file-json", "json jsonc json5 jsonl ndjson geojson topojson webmanifest har avsc code-workspace code-snippets map"),
+[0m[32m+    (
+[0m[32m+        "file-json",
+[0m[32m+        "json jsonc json5 jsonl ndjson geojson topojson webmanifest har avsc code-workspace code-snippets map",
+[0m[32m+    ),
+[0m     ("file-md", "md mdx markdown mdown mkd mkdn mdwn ronn workbook"),
+     ("file-rst", "rst"),
+     ("file-yaml", "yaml yml"),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1211:
+     ("file-less", "less"),
+     ("file-sass", "sass"),
+     ("file-scss", "scss"),
+[31m-    ("file-xml", "xml xsl xslt plist csproj fsproj vbproj props targets nuspec xaml axaml resx wsdl fxml iml jnlp rss atom xliff xlf storyboard xib tld pom"),
+[0m[32m+    (
+[0m[32m+        "file-xml",
+[0m[32m+        "xml xsl xslt plist csproj fsproj vbproj props targets nuspec xaml axaml resx wsdl fxml iml jnlp rss atom xliff xlf storyboard xib tld pom",
+[0m[32m+    ),
+[0m     ("file-xsd", "xsd"),
+     ("file-shell", "sh bash zsh ksh ash dash bats fish command"),
+     ("file-powershell", "ps1 psm1 psd1 pssc psrc"),
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1623:
+     match &nodes[i] {
+         RNode::StartAnchor => pos == 0 && match_one(nodes, i + 1, t, pos),
+         RNode::EndAnchor => pos == t.len() && match_one(nodes, i + 1, t, pos),
+[31m-        RNode::Alt(alts) => {
+[0m[31m-            alts.iter().any(|alt| seq_ends(alt, t, pos).iter().any(|e| match_one(nodes, i + 1, t, *e)))
+[0m[31m-        }
+[0m[32m+        RNode::Alt(alts) => alts.iter().any(|alt| seq_ends(alt, t, pos).iter().any(|e| match_one(nodes, i + 1, t, *e))),
+[0m         RNode::Repeat(inner, min, max) => {
+             let maxn = max.unwrap_or(t.len() + 1);
+             // Instance-by-instance frontier: a quantified group grows over alternative ends, a
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1708:
+ 
+     fn entry(root: &str, rel: &str, dir: bool, ignored: bool) -> Entry {
+         let path = if rel.is_empty() { root.to_string() } else { format!("{root}/{rel}") };
+[31m-        Entry {
+[0m[31m-            name: name_of(&path).to_string(),
+[0m[31m-            path,
+[0m[31m-            dir,
+[0m[31m-            symlink: false,
+[0m[31m-            ignored,
+[0m[31m-            excluded: false,
+[0m[31m-            mtime_ms: 0.0,
+[0m[31m-        }
+[0m[32m+        Entry { name: name_of(&path).to_string(), path, dir, symlink: false, ignored, excluded: false, mtime_ms: 0.0 }
+[0m     }
+ 
+     #[test]
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1778:
+         listings.insert(format!("{root}/src"), vec![entry(root, "src/main", true, false)]);
+         listings.insert(format!("{root}/src/main"), vec![entry(root, "src/main/kotlin", true, false)]);
+         listings.insert(format!("{root}/src/main/kotlin"), vec![entry(root, "src/main/kotlin/com", true, false)]);
+[31m-        listings.insert(format!("{root}/src/main/kotlin/com"), vec![
+[0m[31m-            entry(root, "src/main/kotlin/com/acme", true, false),
+[0m[31m-            entry(root, "src/main/kotlin/com/x.txt", false, false),
+[0m[31m-        ]);
+[0m[32m+        listings.insert(
+[0m[32m+            format!("{root}/src/main/kotlin/com"),
+[0m[32m+            vec![
+[0m[32m+                entry(root, "src/main/kotlin/com/acme", true, false),
+[0m[32m+                entry(root, "src/main/kotlin/com/x.txt", false, false),
+[0m[32m+            ],
+[0m[32m+        );
+[0m         let opts = TreeOptions::default();
+         let model = build_model(root, "p", &listings, &opts, EMPTY_NAMES, None);
+         let kids = model.children.get(root).unwrap();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1791:
+         // the SOURCE_ROOT arm (main/kotlin) ends the chain (model.ts:148,208).
+         assert_eq!(src.label, "src/main/kotlin");
+         assert_eq!(src.path, format!("{root}/src/main/kotlin"));
+[31m-        assert_eq!(src.chain, vec![format!("{root}/src"), format!("{root}/src/main"), format!("{root}/src/main/kotlin")]);
+[0m[32m+        assert_eq!(
+[0m[32m+            src.chain,
+[0m[32m+            vec![format!("{root}/src"), format!("{root}/src/main"), format!("{root}/src/main/kotlin")]
+[0m[32m+        );
+[0m         // Under the chain tail, `com` is its own row (two visible children break the chain).
+         let com = &model.children.get(&src.key).unwrap()[0];
+         assert_eq!(com.label, "com");
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1810:
+         listings.insert(format!("{root}/src/main"), vec![entry(root, "src/main/java", true, false)]);
+         listings.insert(format!("{root}/src/main/java"), vec![entry(root, "src/main/java/com", true, false)]);
+         listings.insert(format!("{root}/src/main/java/com"), vec![entry(root, "src/main/java/com/acme", true, false)]);
+[31m-        listings.insert(format!("{root}/src/main/java/com/acme"), vec![
+[0m[31m-            entry(root, "src/main/java/com/acme/App.java", false, false),
+[0m[31m-        ]);
+[0m[32m+        listings.insert(
+[0m[32m+            format!("{root}/src/main/java/com/acme"),
+[0m[32m+            vec![entry(root, "src/main/java/com/acme/App.java", false, false)],
+[0m[32m+        );
+[0m         let opts = TreeOptions::default();
+         let model = build_model(root, "p", &listings, &opts, EMPTY_NAMES, None);
+         // src -?main -?java merge into ONE row (the SOURCE_ROOT arm breaks after java is
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1860:
+         let (rows3, _) = visible_rows(&model, &[]);
+         assert_eq!(rows3, vec![root.to_string()]);
+         // keyOfPath holds every loaded path: the exact node wins (model.ts:569-575).
+[31m-        assert_eq!(node_key_for(&model, &format!("{root}/d/inner.txt")).as_deref(), Some(format!("{root}/d/inner.txt").as_str()));
+[0m[32m+        assert_eq!(
+[0m[32m+            node_key_for(&model, &format!("{root}/d/inner.txt")).as_deref(),
+[0m[32m+            Some(format!("{root}/d/inner.txt").as_str())
+[0m[32m+        );
+[0m         // A path never loaded resolves to its closest shown ancestor.
+         assert_eq!(node_key_for(&model, &format!("{root}/missing/deep.txt")).as_deref(), Some(root));
+     }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1867:
+ 
+     fn status(path: &str, staged: Option<ChangeKind>, unstaged: Option<ChangeKind>) -> FileStatus {
+[31m-        FileStatus {
+[0m[31m-            path: path.into(),
+[0m[31m-            rel_path: path.to_string(),
+[0m[31m-            staged,
+[0m[31m-            unstaged,
+[0m[31m-            renamed_from: None,
+[0m[31m-        }
+[0m[32m+        FileStatus { path: path.into(), rel_path: path.to_string(), staged, unstaged, renamed_from: None }
+[0m     }
+ 
+     #[test]
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1920:
+         // Ignored rows fade and never propagate.
+         let ig = decos.get(&format!("{root}/skip/x.txt")).unwrap();
+         assert!(ig.faded && ig.kind == VcsKind::Ignored);
+[31m-        assert!(decos.get(&format!("{root}/skip")).is_none() || decos.get(&format!("{root}/skip")).unwrap().kind != VcsKind::Ignored);
+[0m[32m+        assert!(
+[0m[32m+            decos.get(&format!("{root}/skip")).is_none()
+[0m[32m+                || decos.get(&format!("{root}/skip")).unwrap().kind != VcsKind::Ignored
+[0m[32m+        );
+[0m         // Untracked propagates.
+         assert_eq!(decos.get(&format!("{root}/b")).unwrap().kind, VcsKind::Untracked);
+     }
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1935:
+         let off = decos(false);
+         assert_eq!(off.get(&format!("{root}/a/mod.txt")).unwrap().kind, VcsKind::Modified, "own file row unaffected");
+         assert_eq!(off.get(&format!("{root}/brand")).unwrap().kind, VcsKind::Untracked, "dir/ entry row itself");
+[31m-        assert_eq!(off.get(&format!("{root}/brand/inner.java")).unwrap().kind, VcsKind::Untracked, "subtree arm survives");
+[0m[32m+        assert_eq!(
+[0m[32m+            off.get(&format!("{root}/brand/inner.java")).unwrap().kind,
+[0m[32m+            VcsKind::Untracked,
+[0m[32m+            "subtree arm survives"
+[0m[32m+        );
+[0m         assert!(off.get(&format!("{root}/a")).is_none(), "no descendant propagation for changed files");
+         assert!(off.get(&format!("{root}/b")).is_none(), "same for folder-of-untracked-file");
+         // ON re-opens both arms (the hf8 before/after pair).
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1956:
+             validate_name("con.txt", &sibs, true, None, true, true).error.as_deref(),
+             Some("'con.txt' is not a valid file name")
+         );
+[31m-        assert_eq!(validate_name("a/b", &sibs, false, None, true, true).error.as_deref(), Some("Name cannot contain '/'"));
+[0m         assert_eq!(
+[32m+            validate_name("a/b", &sibs, false, None, true, true).error.as_deref(),
+[0m[32m+            Some("Name cannot contain '/'")
+[0m[32m+        );
+[0m[32m+        assert_eq!(
+[0m             validate_name("TAKEN.TXT", &sibs, true, None, true, true).error.as_deref(),
+             Some("'TAKEN.TXT' already exists")
+         );
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1964:
+         // Renaming to itself passes; nested creates are allowed for New.
+         assert_eq!(validate_name("taken.txt", &sibs, true, Some("taken.txt"), true, true).error, None);
+         assert_eq!(validate_name("a/b/c.txt", &sibs, true, None, true, true).error, None);
+[31m-        assert_eq!(validate_name(" x ", &sibs, true, None, true, true).warning.as_deref(), Some("Name has leading or trailing spaces"));
+[0m[31m-        assert_eq!(validate_name("..", &sibs, true, None, true, true).error.as_deref(), Some("'..' is not a valid name"));
+[0m[32m+        assert_eq!(
+[0m[32m+            validate_name(" x ", &sibs, true, None, true, true).warning.as_deref(),
+[0m[32m+            Some("Name has leading or trailing spaces")
+[0m[32m+        );
+[0m[32m+        assert_eq!(
+[0m[32m+            validate_name("..", &sibs, true, None, true, true).error.as_deref(),
+[0m[32m+            Some("'..' is not a valid name")
+[0m[32m+        );
+[0m     }
+ 
+     #[test]
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:1978:
+ 
+     #[test]
+     fn typeahead_matches_fuzzily_and_wraps() {
+[31m-        let labels: Vec<String> = ["README.md", "src", "settings.rs", "engine.rs"].iter().map(|s| s.to_string()).collect();
+[0m[32m+        let labels: Vec<String> =
+[0m[32m+            ["README.md", "src", "settings.rs", "engine.rs"].iter().map(|s| s.to_string()).collect();
+[0m         // Speed search scans forward from the lead, inclusive (Tree.tsx:492 findMatch(lead, 1,
+         // true, q)): from row 0, "en" first fuzzy-hits settings.rs (e…n), matching the reference.
+         let hit = find_match(&labels, Some(0), 1, "en", true, true).unwrap();
+Diff in \\?\E:\AIProjects\gitrune\apps\desktop\src\tree.rs:2161:
+     }
+ 
+     #[test]
+[31m-    fn delete_dialog_texts_and_next_selection() {        assert_eq!(delete_question(&["src".into()], true), "Delete 'src' and its contents?");
+[0m[32m+    fn delete_dialog_texts_and_next_selection() {
+[0m[32m+        assert_eq!(delete_question(&["src".into()], true), "Delete 'src' and its contents?");
+[0m         assert_eq!(delete_question(&["a.txt".into()], false), "Delete 'a.txt'?");
+         assert_eq!(delete_question(&["a".into(), "b".into()], false), "Delete 2 items?");
+         let rows = vec!["x".to_string(), "y".to_string(), "z".to_string()];

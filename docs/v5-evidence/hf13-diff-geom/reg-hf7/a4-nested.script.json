@@ -1,0 +1,28 @@
+[
+ {
+  "t": 1.6,
+  "type": "tap",
+  "key": "stripe-button-git",
+  "wait_s": 1.8
+ },
+ {
+  "t": 3.6,
+  "type": "tap",
+  "key": "tw-commit-tool-local-view",
+  "wait_s": 1.4
+ },
+ {
+  "t": 5.2,
+  "type": "tap",
+  "x": 410.0,
+  "y": 164.0,
+  "wait_s": 1.6,
+  "note": "Directory"
+ },
+ {
+  "t": 6.8,
+  "type": "tap",
+  "key": "tw-commit-tool-local-expand",
+  "wait_s": 1.6
+ }
+]

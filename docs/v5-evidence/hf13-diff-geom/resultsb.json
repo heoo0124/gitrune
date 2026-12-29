@@ -1,0 +1,59 @@
+{
+ "rows": [
+  {
+   "check": "band h == GAP_H 22",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "fold band constant"
+  },
+  {
+   "check": "band gutter w == 30",
+   "expect": 30.0,
+   "got": 30.0,
+   "ok": true,
+   "cite": "css:233-236"
+  },
+  {
+   "check": "gutter x continuous",
+   "expect": 828.0,
+   "got": 828.0,
+   "ok": true,
+   "cite": "rows vs fold lane"
+  },
+  {
+   "check": "band label counts 34",
+   "expect": "34 unchanged lines",
+   "got": "34 unchanged lines",
+   "ok": true,
+   "cite": "40-run minus 3+3 margins"
+  },
+  {
+   "check": "expand-20: +20 divider rows",
+   "expect": 31,
+   "got": 31,
+   "ok": true,
+   "cite": "one -div per split row; step reveals 20 (diff.rs EXPAND_STEP)"
+  },
+  {
+   "check": "expand-20: band counts down",
+   "expect": "14 unchanged lines",
+   "got": "14 unchanged lines",
+   "ok": true,
+   "cite": "34 hidden minus 20"
+  },
+  {
+   "check": "rows stay 22-pitch after expand",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "ROW_H ruling holds"
+  }
+ ],
+ "pass": 7,
+ "total": 7,
+ "pids": [
+  21908,
+  14144
+ ]
+}

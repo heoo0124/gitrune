@@ -11713,13 +11713,23 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
 // diffOptions.ts. Self-rendered hunks (decision + evidence: docs/v5-log.md W6).
 // ---------------------------------------------------------------------------
 
-/// Row metrics: CodeMirror line rows (`--fs-small` 12px × lh 1.4 → ~17px), the label band
-/// `--h-row` 24px (DiffEditor.module.css:54), the `.cm-changeGutter` stripe 3px (cm.ts:390),
-/// both number gutters `minWidth 32` (cm.ts:342).
+/// Row metrics: the label band `--h-row` 24px (DiffEditor.module.css:54), the `.cm-changeGutter`
+/// stripe 3px (cm.ts:390), both number gutters `minWidth 32` (cm.ts:342).
+/// Hotfix-13 geometry ruling (AUDIT.md rows 2/3/8):
+/// - ROW_H 17→22. The reference renders diff code lines at `--lh-code` 22px (cm.ts:326 scroller
+///   lineHeight; tokens.css:251). The old 17 was a V6-era "12px × lh 1.4 ≈ 17" guess never declared
+///   as a deviation (nothing in D-1..D-82 / the hotfix sections — audit row 8), so parity with the
+///   reference beats the undeclared compactness. Ratified by the lead; NOT filed as D-83.
+/// - TOOL_H 30→40: `.toolbar { height: var(--h-header) }` (DiffEditor.module.css:13; tokens.css:259;
+///   g10 idx0). The 24px buttons in the 40px band stay centered via `items_center` — the dump keys
+///   pinned at W6 remeasure, no other toolbar arithmetic changes.
+/// - DIVIDER_W 30 now renders between the split halves (was model-only, audit row 2).
 mod diff_metrics {
-    pub const ROW_H: f32 = 17.0;
+    /// `--lh-code` 22 (tokens.css:251 via cm.ts:326) — the code-row pitch (hotfix-13, AUDIT row 8).
+    pub const ROW_H: f32 = 22.0;
     pub const LABEL_H: f32 = 24.0;
-    pub const TOOL_H: f32 = 30.0;
+    /// `--h-header` 40 (tokens.css:259, DiffEditor.module.css:13) — hotfix-13, AUDIT row 3.
+    pub const TOOL_H: f32 = 40.0;
     pub const GAP_H: f32 = 22.0;
     pub const NUM_W: f32 = 44.0;
     pub const STRIPE_W: f32 = 3.0;
@@ -12676,9 +12686,14 @@ fn diff_body(s: &App, k: &Kit, model: &diff::DiffModel, key: &str, prefix: &str,
         .on_key(move |a: &mut App, ev: &KeyEvent, _tx: &mut rune::Tx| diff_key(a, ev, &key_s));
     let cur_chunk = caret_chunk(model, caret);
     if s.diff_opts.mode == diff::DiffMode::Split {
+        // Hotfix-13 (AUDIT.md row 2): every split band carries the 30px divider column between the
+        // halves — `diff::DIVIDER_W` (behaviour 81) finally has a renderer. The reference's
+        // `.cm-diffDivider` holds the change-band svg + apply arrows (diffScroll.ts:177, CSS:242-283);
+        // the shell paints the band empty with its 1px side rules (arrows stay the declared
+        // W6 NOTE), so the x geometry — not the arrows — is what `split_layout` guarantees.
         for (i, r) in model.rows_split().iter().enumerate() {
             if let Some(gap) = r.gap {
-                body = body.child(diff_gap_row(k, model, key, format!("{prefix}-gap-{gap}"), gap));
+                body = body.child(diff_gap_row(k, model, key, format!("{prefix}-gap-{gap}"), gap, true));
                 continue;
             }
             let cells = row()
@@ -12700,13 +12715,14 @@ fn diff_body(s: &App, k: &Kit, model: &diff::DiffModel, key: &str, prefix: &str,
                 }
                 diff::Cell::Blank => col().key(format!("{prefix}-r{i}-R-blank")).grow(1.0).min_w(0.0),
             };
-            body = body.child(cells.child(left).child(right));
+            let dv = diff_divider_cell(format!("{prefix}-r{i}-div"), diff_metrics::ROW_H);
+            body = body.child(cells.child(left).child(dv).child(right));
         }
     } else {
         for (i, r) in model.rows().iter().enumerate() {
             match r {
                 diff::Row::GapRow { gap } => {
-                    body = body.child(diff_gap_row(k, model, key, format!("{prefix}-gap-{gap}"), *gap))
+                    body = body.child(diff_gap_row(k, model, key, format!("{prefix}-gap-{gap}"), *gap, false))
                 }
                 diff::Row::Line(l) => {
                     body = body.child(diff_line_row(k, format!("{prefix}-l{i}"), l, in_chunk(model, l, cur_chunk)))
@@ -12730,26 +12746,47 @@ fn in_chunk(model: &diff::DiffModel, l: &diff::DiffLine, cur: Option<usize>) -> 
 
 /// The collapsed-unchanged widget (`.cm-collapsedLines`, cm.ts:393-400 + the g10 widget item):
 /// `N unchanged lines` band, click reveals a step in BOTH panes' coordinates (behaviour 76).
-fn diff_gap_row(k: &Kit, model: &diff::DiffModel, key: &str, egkey: String, gap: usize) -> El {
+/// `split` (hotfix-13, AUDIT.md row 2): in split mode the band carries the 30px divider column at
+/// its split_layout x, so the gutter reads as one continuous band through the fold — the reference
+/// renders each pane's fold placeholder beside `.cm-diffDivider` (diffScroll.ts:177-192). The
+/// clickable band keeps the model's shared row key; the divider cell is keyed `-div` for probes.
+fn diff_gap_row(k: &Kit, model: &diff::DiffModel, key: &str, egkey: String, gap: usize, split: bool) -> El {
     let t = theme::tokens();
     let g = &model.gaps[gap];
     let label = g.label();
     let expand = g.expand_label();
     let key_s = key.to_string();
-    row()
-        .key(egkey)
-        .role("button")
-        .label(label.clone())
-        .help(expand)
-        .h(diff_metrics::GAP_H)
-        .shrink()
-        .w_full()
-        .items_center()
-        .pl(diff_metrics::NUM_W + 10.0)
-        .fill(t.bg_elev)
-        .hover(t.bg_toolbar_hover)
-        .on_press(move |a: &mut App, _tx: &mut rune::Tx| diff_expand(a, &key_s, gap))
-        .child(text(label).font(k.ty.small).color(t.fg_subtle).label("unchanged lines"))
+    let band = |bk: String, bl: String, help: String, ks: String| {
+        row()
+            .key(bk)
+            .role("button")
+            .label(bl.clone())
+            .help(help)
+            .grow(1.0)
+            .min_w(0.0)
+            .items_center()
+            .pl(diff_metrics::NUM_W + 10.0)
+            .fill(t.bg_elev)
+            .hover(t.bg_toolbar_hover)
+            .on_press(move |a: &mut App, _tx: &mut rune::Tx| diff_expand(a, &ks, gap))
+            .child(text(bl).font(k.ty.small).color(t.fg_subtle).label("unchanged lines"))
+    };
+    // The OUTER row keeps the band key (`-gap-{n}`: what step/dump probes address); the clickable
+    // halves get suffixes so no two mounted elements share a key.
+    let mut r = row().key(egkey.clone()).h(diff_metrics::GAP_H).shrink().w_full();
+    if split {
+        // Left pane's share, the divider column, then the right pane's share. The collapsed run
+        // belongs to BOTH panes at equal length here (unchanged context maps 1:1), so the fold
+        // splits half/half around the gutter; the reference's band SVG simply spans the gutter
+        // between the two fold placeholders.
+        r = r
+            .child(band(format!("{egkey}-L"), label.clone(), expand.clone(), key_s.clone()))
+            .child(diff_divider_cell(format!("{egkey}-div"), diff_metrics::GAP_H))
+            .child(band(format!("{egkey}-R"), label, expand, key_s));
+    } else {
+        r = r.child(band(format!("{egkey}-band"), label, expand, key_s));
+    }
+    r
 }
 
 /// One expander click (the W5 expander state mutation through the model).
@@ -12793,6 +12830,17 @@ fn diff_line_row(k: &Kit, key: String, l: &diff::DiffLine, current: bool) -> El 
         .child(diff_num(k, t, nold, l.old.map(|n| n.to_string()).unwrap_or_default()))
         .child(diff_num(k, t, nnew, l.new.map(|n| n.to_string()).unwrap_or_default()))
         .child(diff_text(k, l, word_bg(t, l.kind)))
+}
+
+/// The split divider column (AUDIT.md row 2, hotfix-13): `.cm-diffDivider`
+/// (DiffEditor.module.css:233-241) — 30px (`diff::DIVIDER_W`, behaviour 81), `--bg-app` fill with
+/// 1px `--border` rules on both sides (the kit draws borders INSIDE the box, global.css:14
+/// border-box parity: paint.rs:340-343 "taking no layout space"), so the column's outer width
+/// stays 30 and the halves get `split_layout`'s (w−30)/2 each. The reference's band svg + apply
+/// arrows (css:242-283) have no shell analogue yet — the declared W6 arrows NOTE stands.
+fn diff_divider_cell(key: String, h: f32) -> El {
+    let t = theme::tokens();
+    row().key(key).w(diff::DIVIDER_W).h(h).shrink().fill(t.bg_app).border_sides([0.0, 1.0, 0.0, 1.0], t.border)
 }
 
 /// One split half row (own number column only).
@@ -13526,7 +13574,7 @@ mod tests {
     /// W6: a fresh repo with a committed baseline + a multi-hunk working change + a
     /// whitespace-only change + a unicode file (autocrlf=false recorded IN the repo, lessons §4.4
     /// / §W5-1).
-    fn w6_repo(tag: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
+    pub(crate) fn w6_repo(tag: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
         let tmp = tempfile::tempdir().unwrap();
         let recents = tmp.path().join(format!("recents-{tag}"));
         let repo = tmp.path().join("repo");
@@ -13564,7 +13612,7 @@ mod tests {
         (tmp, app, repo)
     }
 
-    fn w6_display(app: &App, rel: &str) -> String {
+    pub(crate) fn w6_display(app: &App, rel: &str) -> String {
         format!("{}/{}", app.root_path.replace('\\', "/"), rel)
     }
 
@@ -17139,5 +17187,144 @@ mod tests_metrics_audit {
         rt.frame(1.0 / 60.0);
         let (card, _) = rt.presented("new-branch-card").expect("card mounted");
         assert_eq!(card[2], 420.0, "New Branch card width = prompt dialog 420");
+    }
+}
+
+// ===========================================================================
+// Hotfix-13 · diff geometry bundle (AUDIT.md defects #2 #3 #8): the split
+// divider band renders, the toolbar lands on --h-header 40, code rows on
+// --lh-code 22. Same real-Runtime lane as the ma tests (Runtime::new + frame
+// + presented rects), so every pin is a LAID-OUT fact, not a constant echo.
+// ===========================================================================
+#[cfg(test)]
+mod tests_hf13 {
+    use super::tests::{w6_display, w6_repo};
+    use super::*;
+
+    /// A real Runtime showing w6's a.txt diff as an ACTIVE tab in `mode` (split = DiffViewOptions
+    /// default), with the model injected synchronously (the W6 fixture: two chunks + a folded
+    /// 13-line middle run, so `-gap-1` is the collapse band). Frames never drain the loader inbox
+    /// (view-only lane), so the injected model is what lays out. MODE IS SET BEFORE Runtime::new:
+    /// a bare state poke between frames does not dirty the retained tree (hf13 debug run: after
+    /// flipping diff_opts.mode the split keys stayed, the unified ones never mounted).
+    fn hf13_probe(tag: &str, mode: diff::DiffMode) -> (rune::Runtime<App>, String) {
+        let (t, mut app, _repo) = w6_repo(tag);
+        let path = w6_display(&app, "a.txt");
+        open_diff_for_path(&mut app, &path, None);
+        let key = app.tabs.active_tab().expect("diff tab opened").input.key.clone();
+        let data = app.diff_data.get(&key).cloned().expect("input stored");
+        let left = diff_side_text(&mut app, &data, &data.left).unwrap();
+        let right = diff_side_text(&mut app, &data, &data.right).unwrap();
+        app.diff_opts.mode = mode;
+        let m = diff::DiffModel::build(&left, &right, app.diff_opts);
+        assert_eq!(m.count(), 2, "fixture: two chunks");
+        app.diffs.insert(key.clone(), m);
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        (rt, key)
+    }
+
+    /// Fix #3 (AUDIT row 3, DiffEditor.module.css:13 = --h-header tokens.css:259): pre-fix TOOL_H
+    /// was 30 (app.rs diff_metrics, V6-era). The 24px buttons (diff_button .h(24.0)) sit centered
+    /// in the 40 band: (40-24)/2 = 8 top/bottom inset.
+    #[test]
+    fn hf13_diff_toolbar_band_is_40() {
+        let (rt, _k) = hf13_probe("h13tb", diff::DiffMode::Split);
+        let (tb, _) = rt.presented("editor-host-tab-toolbar").expect("toolbar mounted");
+        assert_eq!(tb[3], 40.0, "toolbar height = --h-header 40 (DiffEditor.module.css:13)");
+        assert_eq!(diff_metrics::TOOL_H, 40.0, "the constant the band reads");
+        let (b0, _) = rt.presented("editor-host-tab-prev").expect("first tool button");
+        assert_eq!(b0[3], 24.0, "buttons stay 24 (DiffEditor.module.css .toolbar button lane)");
+        assert_eq!(b0[1] - tb[1], 8.0, "vertical centering: (40-24)/2 inset from the band top");
+    }
+
+    /// Fix #8 (AUDIT row 8 → RULING 22): the reference renders diff code lines at --lh-code 22px
+    /// (cm.ts:326 via tokens.css:251). ROW_H 17 was never declared (no D-nn entry); 22 restores
+    /// parity. Two adjacent nold labels (rows l0/l1 of the unified list) pitch by 22.
+    #[test]
+    fn hf13_row_pitch_is_lh_code_22() {
+        assert_eq!(diff_metrics::ROW_H, 22.0, "--lh-code (tokens.css:251, cm.ts:326) — AUDIT row 8 ruling");
+        let (rt, _k) = hf13_probe("h13row", diff::DiffMode::Unified);
+        // Unified: both-side number columns (-l{i}-nold) are the row keys.
+        let (y0, _) = rt.presented("editor-host-tab-l0-nold").expect("row 0 number");
+        let (y1, _) = rt.presented("editor-host-tab-l1-nold").expect("row 1 number");
+        let (r0, _) = rt.presented("editor-host-tab-l0").expect("row 0");
+        assert_eq!(r0[3], 22.0, "row rect = ROW_H 22 (was 17, undeclared V6 compactness)");
+        assert_eq!(y1[1] - y0[1], 22.0, "adjacent line-number dy = the declared pitch");
+    }
+
+    #[test]
+    fn hf13_split_divider_band_renders() {
+        let (rt, _k) = hf13_probe("h13dv", diff::DiffMode::Split);
+        let (l0, _) = rt.presented("editor-host-tab-r0-L").expect("left half row 0");
+        let (dv, _) = rt.presented("editor-host-tab-r0-div").expect("divider cell row 0");
+        let (r0, _) = rt.presented("editor-host-tab-r0-R").expect("right half row 0");
+        assert_eq!(dv[2], diff::DIVIDER_W, "divider column = 30 (css width, border-box: rules inside)");
+        assert_eq!(dv[0], l0[0] + l0[2], "divider abuts the left pane");
+        assert_eq!(r0[0], dv[0] + dv[2], "divider abuts the right pane");
+        let (rrow, _) = rt.presented("editor-host-tab-r0").expect("row 0 band");
+        // The band sits at the model's split_layout x: pane = (bandW - 30)/2 (probed against the
+        // laid-out row width so a scrollbar lane on `body` can't skew the arithmetic). Device
+        // rounding may shave ±1px off a half when the band is odd; the CONTRACT pinned here is
+        // halves equal to ±1, halves sum to bandW−30 exactly, gutter dead-centre in its lane.
+        let bandw = l0[2] + dv[2] + r0[2];
+        assert_eq!(bandw, rrow[2], "columns sum to the row band");
+        let (pane, _lx, dx, rx) = diff::split_layout(bandw);
+        let half_ok = (l0[2] - pane).abs() <= 1.0 && (r0[2] - pane).abs() <= 1.0;
+        assert!(half_ok, "halves = (w-30)/2 ±1: {l0:?} {r0:?} pane {pane}");
+        assert_eq!(l0[2] + r0[2], bandw - diff::DIVIDER_W, "halves + 30 fill the band");
+        assert!((dv[0] - rrow[0] - dx).abs() <= 1.0, "divider x = split_layout's divider lane");
+        assert!((r0[0] - rrow[0] - rx).abs() <= 1.0, "right pane x = split_layout's right lane");
+        // Rows carry the divider at the row height (h == ROW_H).
+        assert_eq!(dv[3], diff_metrics::ROW_H, "divider cell spans the row");
+        let rows = rt.state.diffs.get(&_k).map(|m| m.rows_split().len()).unwrap_or(0);
+        assert!(rows > 3, "fixture paints split rows, got {rows}");
+    }
+
+    #[test]
+    fn hf13_collapse_band_carries_divider_and_expand_works() {
+        let (mut rt, key) = hf13_probe("h13gap", diff::DiffMode::Split);
+        // The fixture folds the run BETWEEN the two chunks = gap index 1 (gap 0 is a 2-line run,
+        // under COLLAPSE_MIN_SIZE 6, so it never renders a band).
+        let (g0, _) = rt.presented("editor-host-tab-gap-1").expect("fold band");
+        let (gdv, _) = rt.presented("editor-host-tab-gap-1-div").expect("divider through the band");
+        let (gl, _) = rt.presented("editor-host-tab-gap-1-L").expect("left fold half");
+        let (gr, _) = rt.presented("editor-host-tab-gap-1-R").expect("right fold half");
+        let (dv, _) = rt.presented("editor-host-tab-r0-div").expect("divider of row 0");
+        assert_eq!(g0[3], diff_metrics::GAP_H, "fold band height stays the GAP_H constant");
+        assert_eq!(gdv[2], diff::DIVIDER_W, "band's gutter column = 30");
+        assert_eq!(gdv[0], dv[0], "gutter x continuous through code rows and folds");
+        assert_eq!(gl[0] + gl[2], gdv[0], "fold halves wrap the gutter (split_layout lane)");
+        assert_eq!(gr[0], gdv[0] + gdv[2], "right fold half abuts the gutter");
+        // Expand 20 works (behaviour 76): revealed count + fewer hidden after one press. The model
+        // fold arithmetic is LINE-count based (COLLAPSE_MARGIN/MIN_SIZE, EXPAND_STEP in diff.rs —
+        // never divided by ROW_H), so the 17→22 ruling cannot skew it; the band just moves down.
+        let before = rt.state.diffs[&key].gaps[1].hidden();
+        assert!(before > 0, "fixture folds the middle run: {before} hidden");
+        diff_expand(&mut rt.state, &key, 1);
+        rt.frame(1.0 / 60.0);
+        let after = rt.state.diffs[&key].gaps[1].hidden();
+        assert!(after < before, "expand reveals a step ({before} -> {after})");
+        assert_eq!(diff::EXPAND_STEP, 20, "the kit's step (diff.rs EXPAND_STEP)");
+    }
+
+    /// Viewport-math invariant (AUDIT row 8 "viewport line counts / scroll-to-line"): the shell
+    /// scrolls by KEY (`diff_scroll_to` → tx.scroll_into_view_in, app.rs diff_apply_scroll), not by
+    /// pixel arithmetic — a ROW_H change moves rects, never targets. The dump-side counterpart:
+    /// step 1 arms the first chunk's row key and it resolves under the new pitch.
+    #[test]
+    fn hf13_scroll_target_is_key_based_under_new_pitch() {
+        let (mut rt, key) = hf13_probe("h13scr", diff::DiffMode::Unified);
+        diff_step(&mut rt.state, &key, 1);
+        let target = rt.state.diff_scroll_to.take();
+        let (_tk, suffix) = target.expect("step arms a scroll target");
+        assert!(suffix.starts_with("-l"), "unified row-key lane: {suffix}");
+        // The target key exists in the laid-out tree: the row under the caret lands in view by
+        // identity (no pixel division anywhere between step and apply — grep: diff_apply_scroll).
+        let row_key = format!("editor-host-tab{suffix}");
+        let (rr, _) = rt.presented(&row_key).unwrap_or_else(|| panic!("{row_key} mounted"));
+        assert_eq!(rr[3], diff_metrics::ROW_H, "the scroll lands on a 22px row");
     }
 }

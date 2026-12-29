@@ -542,3 +542,53 @@
 - 排名剩余缺陷（未修，triage 队列）：diff 分隔条 30 未画/toolbar 30vs40/行高 17vs22（W6 旧账需裁定或 D-83）、log 行 pl −8、tab band −2、按钮 24vs28（kit h-button 决策）、卡片圆角 8vs10（hf6 族）+ minors 清单见 AUDIT.md。follow-up 三部曲：diff 几何包 / 带状常量包 / chrome 统一包。
 - 附带账：v5-log:143 的"bar 34 vs 30 NOTE"已过时（CSS 即 calc(30+4)），审计澄清不改账。
 - 架构师独立复验（02:5x）：519/519 重跑（3 条 ma_* 含跨日气球线/new-branch 宽）；oracle 与 ledger 抽行核（stripe 裁定、tokens 行号）合格；3 修正各一常量一测，diff 逐行读毕。
+
+## Hotfix 2026-12-30-13 · diff 几何三连（分隔条 30 / 工具带 40 / 行高 22 裁定）
+
+**背景** metrics-audit（docs/v5-evidence/metrics-audit/AUDIT.md，107 项台账）遗留的 diff 面三缺陷
+#2/#3/#8 一包落地。规格 = 参考端 DiffEditor.module.css + tokens.css，每格 cite 在表内。
+HEAD 基线 76a73d9（519 lib 全绿），本包后 **524/0**。零 git 写（lead 合入）。
+
+**ROW_H 裁定（22，不是 D-83）**：参考端 diff 代码行按 `--lh-code` 22px 渲染（cm.ts:326
+`.cm-scroller lineHeight` → tokens.css:251；g10 rows；audit row 8 Δ=−5）。我方 V6 时代的 17
+（“12px × lh 1.4 ≈ 17”）从未在 D-1..D-82 / 热修任何章节申报为偏差 —— **无声明的紧凑度不敌对等性**，
+lead 裁定 ROW_H 17→22（parity beats compactness absent declaration）。修法取「消除偏差」而非
+「登记 D-83 保留 17」。折叠带 GAP_H=22 与 `--lh-code` 同值，原样保留。ROW_H 消费点全量排查：
+模型折叠算术是行数制（COLLAPSE_MARGIN/MIN_SIZE/EXPAND_STEP，diff.rs，无像素除法）、滚动定位是
+键控（diff_scroll_to → scroll_into_view_in，无像素算术）、翻页 page_rows 属 tree ROW_H=24 不相干
+→ **无需任何换算/repin，位置自动跟随**。
+
+| 缺陷（AUDIT row） | 修正 | 落点 | 锚定 |
+|---|---|---|---|
+| #2 分隔条缺失（row 2，Δ=−30） | 视图渲染 30px 分隔列 `diff_divider_cell`（w=diff::DIVIDER_W、bg-app、左右 1px --border；css:233-241 border-box，kit border 不占布局 paint.rs:340-343 → 外框恰 30）：插在 split 每条代码行 L/R 之间（`-r{i}-div`），并贯穿折叠带（`-gap-{n}-L/-div/-R`，gutter x 连续）；参考端 band svg + 应用箭头（css:242-283）无 shell 对应物 → W6 箭头 NOTE 维持申报 | app.rs diff_body split 环、diff_gap_row(+split 参)、新函数 | 测试 hf13_split_divider_band_renders（w==30、贴 L、贴 R、列宽和==带宽 1114、pane==(w−30)/2、split_layout dx/rx 轨、h==ROW_H）；live h13split：divider **30.0** @x828−30、abuts 0.0/0.0、sum 1114=1114、pane 542=(1114−30)/2 |
+| #3 工具带 30→40（row 3，Δ=−10） | diff_metrics::TOOL_H 30→40（--h-header tokens.css:259 / css:13；g10 idx0）。24px 按钮居中不变：inset (40−24)/2=8 | app.rs diff_metrics | 测试 hf13_diff_toolbar_band_is_40（band==40、btn==24、顶隙==8）；live h13split/h13uni toolbar h **40.0** |
+| #8 行高 17→22（row 8，Δ=−5） | ROW_H 17→22（裁定见上） | app.rs diff_metrics | 测试 hf13_row_pitch_is_lh_code_22（行 h==22、两相邻 nold dy==22）+ hf13_collapse_band…（GAP_H 带==22、gutter 贯穿、展开20仍对）+ hf13_scroll_target…（键控目标命中 22px 行）；live：row h/pitch **22.0**×2、unified nold dy **22.0**×2 |
+
+**repin 清单**：**零改**。全仓 grep 证实既有测试无 17/30/flush 的 rect 钉值
+（w6_split_layout_rects / diff::w6_split_layout_widths 本按 DIVIDER_W=30 建模，视图补齐后模型-视图
+一致反而更强；ma 三测试不相干；journey_rel.py 只查键在否）。新增键仅存在于新测试/新 dump：
+`-r{i}-div`、`-gap-{n}-div/-L/-R`；unified 折叠外层键 `-gap-{n}` 保留（可点子带 `-gap-{n}-band`，
+split 时左右 `-L/-R`）。
+
+**证据（docs/v5-evidence/hf13-diff-geom/，运行副本 %TEMP%\v5h13\）**：debug 镜 03:48:10 全链：
+- h13.py（shop-h7 活体，vm1 r3 链 stripe-commit→dbl commit-label-1）→ results.json **15/15**：
+  split toolbar 40 / labels 24 / row h 22 / pitch dy 22 / divider w 30 / divider h 22 / L 贴合 0 /
+  R 贴合 0 / 列宽和==带宽 1114 / pane 542==(1114−30)/2 / unified toolbar 40 / row 22 / nold pitch 22 /
+  两 nold dy 22 / unified 无 divider 单元；
+- h13b.py（repo-h13 播种 40 行中段未变带 → hidden 34>20；活体折叠三连）→ resultsb.json **7/7**：
+  band h 22 / 带内 gutter 30 / gutter x 连续 828=828 / label “34 unchanged lines” / 点击后
+  **divider 行数 +20**（11→31）/ label 倒数 “14 unchanged lines” / 展开后行距仍 22；
+- 回归：hf7 驱动副本（OUT→reg-hf7，HF7_EXE 03:48:10）changes/status 全量 **46/46 FAIL 0**
+  （reg-hf7.log）；
+- 门：`cargo test --lib` **524 passed / 0 failed**（519 基线 + 5 新；tail 在 cargo-test-lib-final.txt）；
+  `cargo check --all-targets` **0 error / 0 warning**；`cargo build` mtime **2026-12-30 03:48:10**
+  （141,463,552 B）。fmt NOTE：HEAD 本非 rustfmt-clean（app.rs 22 个存量 hunk 与他文件），hf13
+  新增代码零新 hunk（cargo-fmt2.txt 对照 12840/17204/17278 已消）；
+- 编辑全程 edit 工具；无 git 写；用户窗口未触；自设 PID taskkill。
+
+**交付文件**（等 lead commit）：apps/desktop/src/app.rs（diff_metrics 常量+注释、split 环插列、
+diff_gap_row +split、diff_divider_cell 新函数、w6_repo/w6_display pub(crate)、mod tests_hf13 5 测）、
+apps/desktop/src/diff.rs（DIVIDER_W 文档注释，模型行为零变）、docs/v5-evidence/hf13-diff-geom/**
+（h13.py/h13b.py/results×2/logs/tree.json×4/cargo×4）、docs/v5-log.md（本节）。
+
+- 架构师独立复验（04:0x）：`cargo test --lib -j 2` **524 passed / 0 failed** 原样（tests_hf13 5 条 26 断言真 Runtime 探针；w6 旧 suite 零改动即通过——grep 证明从未有测钉 17/30/flush）；自建活窗三点独立核（重编 03:48 exe，%TEMP%\v5h13lead\）：分隔带 12 行 w=30.0、`editor-host-tab-toolbar` h=**40.0**、split 两列 542+542 于 1114 带（差恰 30）、行距 dy=**22.0** 均匀。ROW_H 裁定核批：17 系 V6 期未申报猜测，按 --lh-code 22 归位（消灭偏差而非登记 D-83）；消费者扫描（折叠按行数/滚动按键基/分页属树 24）零重钉成立。retained-tree lesson（mode 须在 Runtime::new 前设）入档。

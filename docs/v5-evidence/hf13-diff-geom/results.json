@@ -1,0 +1,111 @@
+{
+ "rows": [
+  {
+   "check": "split: toolbar h",
+   "expect": 40.0,
+   "got": 40.0,
+   "ok": true,
+   "cite": "css:13/tokens:259"
+  },
+  {
+   "check": "split: labels h",
+   "expect": 24.0,
+   "got": 24.0,
+   "ok": true,
+   "cite": "css:51-54"
+  },
+  {
+   "check": "split: row h",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "cm.ts:326 --lh-code tokens:251"
+  },
+  {
+   "check": "split: row pitch dy",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "same"
+  },
+  {
+   "check": "split: divider w",
+   "expect": 30.0,
+   "got": 30.0,
+   "ok": true,
+   "cite": "css:233-236 width:30"
+  },
+  {
+   "check": "split: divider h == row",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "row band"
+  },
+  {
+   "check": "split: L abuts divider",
+   "expect": 0.0,
+   "got": 0.0,
+   "ok": true,
+   "cite": "flush right of L"
+  },
+  {
+   "check": "split: divider abuts R",
+   "expect": 0.0,
+   "got": 0.0,
+   "ok": true,
+   "cite": "flush left of R"
+  },
+  {
+   "check": "split: widths sum == band",
+   "expect": 1114.0,
+   "got": 1114.0,
+   "ok": true,
+   "cite": "no overflow/gap"
+  },
+  {
+   "check": "split: pane == (w-30)/2",
+   "expect": 542.0,
+   "got": 542.0,
+   "ok": true,
+   "cite": "split_layout contract"
+  },
+  {
+   "check": "unified: toolbar h",
+   "expect": 40.0,
+   "got": 40.0,
+   "ok": true,
+   "cite": "css:13"
+  },
+  {
+   "check": "unified: row h",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "cm.ts:326"
+  },
+  {
+   "check": "unified: nold pitch",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "row pitch 22"
+  },
+  {
+   "check": "unified: two nold dy",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "adjacent number labels"
+  },
+  {
+   "check": "unified: no divider cell",
+   "expect": null,
+   "got": null,
+   "ok": true,
+   "cite": "mode==Unified branch"
+  }
+ ],
+ "pass": 15,
+ "total": 15
+}

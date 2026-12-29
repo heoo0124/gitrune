@@ -1,0 +1,65 @@
+﻿seed:  M src/main.rs | ?? notes.txt | ?? src/nested/deep/ | 
+[rc=0] a0-git
+PASS A0 git window mounted (local tab tree)  0
+PASS A1 flat rows: labels are BARE filenames (no '\' no '/'), all 3 changed files present  ['main.rs', 'newcomer.txt', 'notes.txt']
+PASS A1 flat detail column: SEPARATE element, '/'-joined rel dir, never a backslash  [(1, 'src'), (3, 'src/nested/deep')]
+PASS A1 Local tab: leaf chevron-slot mounted on every file row (Tree.tsx:727-740 always-on .chevron span)  {'pads': [1, 3, 4], 'files': 3}
+PASS A1 Local tab: NO inclusion checkbox (VERBATIM reference parity CommitView.tsx:512 `checkboxes = mode !== "local"`; g07 gap-data idx12 'Local Changes tab has checkboxes=false')  []
+[rc=0] a2-commit
+PASS A2 Commit window tree mounted  0
+PASS A2 file row anatomy [chevron slot][check][icon][label][detail] real rects, x-ordered  {'pad': [64.0, 166.0, 16.0, 24.0], 'check': [84.0, 171.0, 14.0, 14.0], 'icon': [102.0, 170.0, 16.0, 16.0], 'label': [122.0, 168.0, 41.17, 20.0], 'detail': [167.17, 172.0, 13.58, 12.0]}
+PASS A2 leaf chevron slot mounted in Commit mode too (shared alignment lane)  [64.0, 166.0, 16.0, 24.0]
+PASS A2 checkbox role=check-box aria 'Include main.rs in commit' + checked  ('Include main.rs in commit', ['checked'])
+PASS A2 row label BARE + detail 'src' as a SEPARATE element to its right (no backslash join)  ('main.rs', 'src', [122.0, 168.0, 41.17, 20.0], [167.17, 172.0, 13.58, 12.0])
+PASS A2 Commit mode mounts the inclusion checkbox on EVERY row (groups+dirs+files)  6
+PASS A2 unversioned group unchecked by default, its leaf rows present after Expand All  (2, 4, ['unchecked'])
+[rc=0] a3-cascade
+PASS A3 tap GROUP checkbox cascades inclusion to its path-keyed leaves  [(4, 'newcomer.txt', ['checked']), (5, 'notes.txt', ['checked'])]
+PASS A3 sibling group (Changes/main.rs) untouched by the cascade  ['checked']
+PASS A3 disk untouched by inclusion toggles: porcelain + diff byte-identical  {'porcelain_same': True, 'diff_same': True}
+PASS A3 inclusion is app-side until commit (index/stage NOT written)   M src/main.rs | ?? .gitrune/ | ?? notes.txt | ?? src/nested/deep/ | 
+[rc=0] a3-mixed
+PASS A3 parent group aggregate flips to MIXED when one path-keyed leaf is excluded  (['mixed'], 'Unversioned Files mixed')
+PASS A3 leaf flips to unchecked while its sibling stays checked  (['unchecked'], ['checked'])
+PASS A3 row aria names carry the state (journey j06 format '<name> unchecked')  newcomer.txt unchecked
+[rc=0] a4-view
+PASS A4 View Options popup mounted with Directory row at a real rect  [302.0, 150.0, 216.0, 28.0]
+[rc=0] a4-nested
+PASS A4 groupByDir ON: nested dir rows render (leaf 'newcomer.txt' under the new src/nested/deep chain)  [(0, 'Changes'), (1, 'src'), (2, 'main.rs'), (3, 'Unversioned Files'), (4, '.gitrune'), (5, '.gitignore'), (6, 'src/nested/deep'), (7, 'newcomer.txt'), (8, 'notes.txt')]
+PASS A4 nested file leaves are STILL bare names (no '/' no '\' in any label)  [(2, 'main.rs'), (7, 'newcomer.txt'), (8, 'notes.txt')]
+PASS A4 a compacted '/'-joined dir label appears for the single-child chain OR plain nested dirs  {'joined': [(6, 'src/nested/deep')], 'plain': [(1, 'src')]}
+PASS A4 toggle persisted to commit-panel.json groupByDir=true  {'author': '', 'commitDiffPreview': False, 'diffPreview': True, 'groupByDir': True, 'groupByStaging': False, 'history': [], 'runHooks': True, 'signOff': False}
+[rc=0] b0-proj
+PASS B0 project tree lists README.md + eoltarget.txt (coords captured)  {'readme': 5, 'rd': [160.0, 212.0], 'eo': [160.0, 164.0]}
+[rc=0] b1-open
+PASS B1 editor tab mounted (active_meta Some)  ['editor-tab-tab2', 'editor-tab-label-tab2', 'editor-tab-close-tab2']
+PASS B1 status-encoding/eol/indent PRESENT with real rects inside the bar  {'status-encoding': [1266.95, 873.0, 41.02, 20.0], 'status-eol': [1240.39, 873.0, 22.55, 20.0], 'status-indent': [1311.97, 873.0, 53.18, 20.0]}
+PASS B1 widgets sit at the bar RIGHT (x > window-mid)  {'status-encoding': [1266.95, 873.0, 41.02, 20.0], 'status-eol': [1240.39, 873.0, 22.55, 20.0], 'status-indent': [1311.97, 873.0, 53.18, 20.0]}
+PASS B1 labels verbatim UTF-8 / LF / 4 spaces  ['UTF-8', 'LF', '4 spaces']
+PASS B5 status bar has NO branch chip (reference parity); branch lives in toolbar  {'bar_hits': [], 'branch-widget': [166.7, 5.0, 90.32, 30.0]}
+[rc=0] b2-menu
+PASS B2 tap opens the File encoding popup with real rects (pre-fix: anchor-suppressed, nothing drawn)  {'surface': [1087.97, 774.0, 220.0, 93.0], 'reload': [1089.97, 776.0, 216.0, 28.0]}
+PASS B2 current UTF-8 marked = bar label; list EXCLUDES the current encoding  False
+[rc=0] b2b-sub
+PASS B2 second level mounts encoding rows with real rects (windows-1252 among them)  {'w1252': [931.97, 718.0, 156.0, 28.0], 'n': 12}
+[rc=0] b2c-apply
+PASS B2 tap Windows-1252 row -> bar label re-decodes  windows-1252
+PASS B2 pure-ASCII file bytes on disk UNTOUCHED (W8 g03b parity)  None
+PASS B2 Escape closed the encoding popup  None
+[rc=0] b3-eol
+PASS B3 tap opens Line-separator list LF/CRLF/CR w/ real rects + LF radio checked  {'LF': [1004.95, 781.0, 256.0, 28.0], 'CRLF': [1004.95, 809.0, 256.0, 28.0], 'CR': [1004.95, 837.0, 256.0, 28.0]}
+PASS B3 disk BEFORE = LF only  None
+[rc=0] b3-crlf
+PASS B3 tap CRLF -> bar label CRLF  CRLF
+PASS B3 file RE-SAVED with real CRLF bytes on disk  b'one\r\ntwo\r\nthree\r\n'
+PASS B3 Escape closed the eol menu  None
+[rc=0] b3-reopen
+PASS B3 reopen decodes CRLF: bar shows CRLF again  CRLF
+[rc=0] b4-menu
+PASS B4 tap opens Indentation rows 2/4/8 + tab with real rects  {2: [1187.15, 720.0, 176.0, 28.0], 4: [1187.15, 748.0, 176.0, 28.0], 8: [1187.15, 776.0, 176.0, 28.0]}
+PASS B4 current 4 spaces radio checked  ['focused', 'checked']
+[rc=0] b4-apply
+PASS B4 pick 2 spaces -> label '2 spaces'  2 spaces
+PASS B4 Escape closed the indent popup  None
+TOTAL 46 checks, 0 FAIL
+ALL DONE
