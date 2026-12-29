@@ -1,0 +1,10 @@
+{
+ "tag": "wake-old-jiggle-deep",
+ "exe": "gitrune-old.exe",
+ "repo": "deep-h8",
+ "adopt_s": 12.02,
+ "jiggle_at": 12.0,
+ "jiggled": false,
+ "watch_s": 30.0,
+ "rc": 1
+}

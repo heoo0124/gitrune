@@ -486,6 +486,13 @@ pub struct App {
     /// Next balloon-fade check (epoch ms) so an idle window still polls (rune: no frame
     /// without a wake; the countdown is IDEA's, the scheduling is the shell's).
     pub notice_next_due: Option<f64>,
+    /// hf9: next pending-job self-poll deadline (logical seconds) while `async_work_pending`
+    /// holds — the wake that adopts background engine results when the window is otherwise at
+    /// rest (arm_job_wake / main.rs's `Tx::wake_at_key` lane). `None` = idle, no frames.
+    pub job_next_due: Option<f64>,
+    /// hf9: start of the CURRENT continuous pending run (logical s); drives the backoff ladder
+    /// in `job_wake_delay_at` so a never-decrementing counter can't cost 20 wakes/s forever.
+    pub job_wake_since: Option<f64>,
     /// The fade DEADLINE of each ballooning item, in LOGICAL seconds, plus its pause
     /// bookkeeping (`remaining.current`, Notifications.tsx:68,79): seeded from
     /// `balloonTimeout` when the item enters; IDEA's smart pause (the clock runs only
@@ -798,6 +805,8 @@ impl App {
             read_only_prompt: None,
             git_cancel: Arc::new(Mutex::new(None)),
             notice_next_due: None,
+            job_next_due: None,
+            job_wake_since: None,
             notice_fade: BTreeMap::new(),
             notice_last_ms: 0.0,
             window_active: true,
@@ -3350,6 +3359,110 @@ pub fn arm_notice_wake(s: &mut App) {
     s.notice_next_due =
         due.iter().cloned().min_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)).map(|left| now + left);
 }
+
+// hf9 (2026-12-29-9): SELF-WAKE FOR BACKGROUND JOBS.
+//
+// A rune window at rest draws NO frames: a frame (and therefore `AppSpec::poll`, and therefore
+// every inbox adoption in `poll_all`) comes from user input, an animation, or a wake the app
+// armed through `Tx::wake_at*`. Before hf9 the shell armed exactly one deadline -
+// `App::notice_next_due`, i.e. balloon fades / status-info / done-task / external-write / the
+// 60-second clock-minute fallback (`arm_notice_wake` above). NOTHING was armed for "a git or gh
+// job is running", and the worker threads only write into a `Mutex<Option<_>>` inbox (no `Tx`
+// exists off the UI thread). So a job that completed while the window was at rest was adopted
+// only when the user next moved the mouse or pressed a key - or up to 60 s later at the minute
+// tick. The Log tab showed this as the P1 "never loads": the page query is pure background work
+// with no animation left running, so `log-row-*` appeared late or never, while the lanes that
+// DID adopt (branch popup rows, stripe badges) were adopted by the frame their own click or a
+// notice timer produced.
+//
+// Fix (shell-side only, `crates/ide-vcs` untouched): while a job is in flight, arm one short
+// periodic wake on rune's keyed-wake lane (`Tx::wake_at_key`, the same mechanism
+// `rune::lazy::LazyEffect::WakeAt` uses, so repeated polls coalesce in place instead of piling
+// up deadlines). When the last job lands, the next poll sees nothing pending and cancels it, so
+// an idle window goes back to drawing zero frames. 50 ms is 3 frames at 60 Hz: the user cannot
+// see the latency, and the poll it buys is microseconds (every lane returns early on an empty
+// inbox).
+
+/// The self-poll interval armed while background jobs are in flight (seconds).
+pub const JOB_WAKE_S: f64 = 0.05;
+
+/// hf9: a worker that PANICS between `fetch_add` and `fetch_sub` would hold `git_pending` (and
+/// with it the self-poll) forever. Instead of a hard stop that would bring back the original
+/// bug, the burst backs off with its age: 50 ms for the first 2 min of one continuous pending
+/// run, 1 s up to 10 min, 5 s beyond. A real slow fetch is still adopted within one backoff
+/// step of finishing; a stuck counter costs ~0.2 wakes/s — the same order as the minute tick
+/// every release already pays — and never blocks the UI thread.
+pub const JOB_WAKE_BACKOFF_S: f64 = 120.0;
+pub const JOB_WAKE_BACKOFF2_S: f64 = 600.0;
+pub const JOB_WAKE_SLOW_S: f64 = 1.0;
+pub const JOB_WAKE_IDLE_S: f64 = 5.0;
+
+/// The single wake key the pending-job self-poll is armed under (runtime-local, hf9).
+pub const JOB_WAKE_KEY: rune::WakeKey = rune::WakeKey::new(0x6866_3900_0000_0001);
+
+/// Is any async engine job still in flight, or is its outcome still unadopted?
+///
+/// `git_pending` is the authoritative counter every spawn site bumps (`spawn_git*`, the Log
+/// page/details/seek jobs, diff, commit, stash, worktree, conflict, github) and decrements AFTER
+/// writing its inbox, so "0" proves every in-flight worker has already published. The Welcome
+/// clone worker is the one lane outside that counter - it carries its own `busy` flag, cleared by
+/// `clone_poll` when the inbox is adopted.
+pub fn async_work_pending(s: &App) -> bool {
+    s.git_pending.load(Ordering::SeqCst) > 0 || s.clone.busy
+}
+
+/// The next wake delay the pending-job self-poll wants (`Some`) or `None` when idle (pure, so
+/// the unit lane can assert the whole rule without a `Tx`). `since` is the start of the current
+/// continuous pending run (`None` = idle).
+pub fn job_wake_delay_at(now: f64, since: Option<f64>, pending: bool) -> Option<f64> {
+    if !pending {
+        return None;
+    }
+    let age = since.map_or(0.0, |t| now - t);
+    Some(if age < JOB_WAKE_BACKOFF_S {
+        JOB_WAKE_S
+    } else if age < JOB_WAKE_BACKOFF2_S {
+        JOB_WAKE_SLOW_S
+    } else {
+        JOB_WAKE_IDLE_S
+    })
+}
+
+/// The pending-flag view of `job_wake_delay_at` (unit lane + callers).
+pub fn job_wake_delay(s: &App) -> Option<f64> {
+    job_wake_delay_at(s.clock_now, s.job_wake_since, async_work_pending(s))
+}
+
+/// Stamps `App::job_next_due` from `job_wake_delay` on the logical clock; `arm_wakes` (the
+/// poll closure in main.rs) arms/cancels the keyed wake from it (arm-then-read: no second copy
+/// of the rule). Returns the armed delay for tests + evidence.
+pub fn arm_job_wake(s: &mut App) -> Option<f64> {
+    if !async_work_pending(s) {
+        s.job_wake_since = None;
+        s.job_next_due = None;
+        return None;
+    }
+    let since = *s.job_wake_since.get_or_insert(s.clock_now);
+    let delay = job_wake_delay_at(s.clock_now, Some(since), true);
+    s.job_next_due = delay.map(|d| s.clock_now + d);
+    delay
+}
+
+/// THE wake lane, shared by main.rs's `AppSpec::poll` closure and the unit runtime test:
+/// notification deadlines through `Tx::wake_at`, the pending-job self-poll through the keyed
+/// lane (armed while `arm_job_wake` says something is outstanding, cancelled once it drains —
+/// rune then draws zero frames again, its at-rest contract).
+pub fn arm_wakes(s: &mut App, tx: &mut rune::Tx) {
+    if let Some(due) = s.notice_next_due {
+        tx.wake_at(due);
+    }
+    if arm_job_wake(s).is_some() {
+        tx.wake_at_key(JOB_WAKE_KEY, s.job_next_due.unwrap());
+    } else {
+        tx.cancel_wake(JOB_WAKE_KEY);
+    }
+}
+
 
 /// Arms the next done-task removal (tasks.ts:54 `DONE_LINGER_MS`).
 pub fn arm_task_wake(s: &mut App) {
@@ -16779,3 +16892,155 @@ mod tests_w12 {
         assert_eq!(v["sizes"]["bottom"].as_f64(), Some(model::toolwindows::SIZE_MAX as f64));
     }
 }
+
+/// hf9 (2026-12-29-9): the pending-job self-wake lane. A rune window at rest draws no frames,
+/// so "is a frame armed while an engine job is in flight" is the whole product bug; these are
+/// the unit lane for it (the release-window A/B in docs/v5-evidence/hf9-release-wake/ is the
+/// runtime proof).
+#[cfg(test)]
+mod tests_hf9 {
+    use super::*;
+
+    fn idle_app() -> App {
+        App::new(std::env::temp_dir().join("gitrune-hf9-unit"))
+    }
+
+    #[test]
+    fn hf9_idle_app_arms_no_job_wake() {
+        // No jobs in flight ⇒ nothing armed ⇒ the window keeps drawing zero frames at rest
+        // (the perf-log invariant rune's own loop reports; the fix must not become a timer).
+        let mut app = idle_app();
+        app.clock_now = 5.0;
+        assert!(!async_work_pending(&app), "a fresh app has no outstanding jobs");
+        assert_eq!(job_wake_delay(&app), None);
+        assert_eq!(arm_job_wake(&mut app), None);
+        assert_eq!(app.job_next_due, None, "idle clears the deadline");
+    }
+
+    #[test]
+    fn hf9_pending_job_arms_one_short_wake() {
+        // A spawned job (the counter every spawn site bumps) arms the self-poll, and the delay
+        // is the coarse-poll constant, not a per-frame spin.
+        let mut app = idle_app();
+        app.clock_now = 5.0;
+        app.git_pending.fetch_add(1, Ordering::SeqCst);
+        assert!(async_work_pending(&app));
+        assert_eq!(job_wake_delay(&app), Some(JOB_WAKE_S));
+        assert_eq!(arm_job_wake(&mut app), Some(JOB_WAKE_S));
+        assert_eq!(app.job_next_due, Some(5.0 + JOB_WAKE_S), "armed on the LOGICAL clock");
+        // Re-arming on every poll REPLACES the deadline (main.rs uses one WakeKey), so a long
+        // job costs one wake per interval, never a stack of them.
+        app.clock_now = 5.05;
+        assert_eq!(arm_job_wake(&mut app), Some(JOB_WAKE_S));
+        assert_eq!(app.job_next_due, Some(5.1));
+    }
+
+    #[test]
+    fn hf9_clone_lane_alone_still_wakes() {
+        // The Welcome clone worker is outside `git_pending` (it carries its own busy flag), so
+        // its completion must be adopted without user input too.
+        let mut app = idle_app();
+        app.clock_now = 0.0;
+        app.clone.busy = true;
+        assert!(async_work_pending(&app), "a running clone counts as pending work");
+        assert_eq!(arm_job_wake(&mut app), Some(JOB_WAKE_S));
+        app.clone.busy = false;
+        assert_eq!(arm_job_wake(&mut app), None, "adopted clone disarms again");
+    }
+
+    #[test]
+    fn hf9_wake_disarms_when_the_last_job_lands() {
+        // The drain side: pending 1 -> 0 clears the deadline in the SAME poll that adopts the
+        // inbox, so an idle window returns to zero frames (no permanent 20 Hz repaint).
+        let mut app = idle_app();
+        app.clock_now = 10.0;
+        let pending = app.git_pending.clone();
+        let inbox = app.git_inbox.clone();
+        pending.fetch_add(1, Ordering::SeqCst);
+        assert!(arm_job_wake(&mut app).is_some());
+        // The worker publishes BEFORE decrementing (documented invariant of every spawn site).
+        *inbox.lock().unwrap() = Some(("Fetch".to_string(), Ok(())));
+        pending.fetch_sub(1, Ordering::SeqCst);
+        assert!(!async_work_pending(&app));
+        assert_eq!(arm_job_wake(&mut app), None);
+        assert_eq!(app.job_next_due, None);
+    }
+
+    #[test]
+    fn hf9_unpoisoned_lock_rule_is_documented() {
+        // A worker that PANICS after taking the inbox lock would poison it; `git_pending` would
+        // then never reach 0 and the self-poll would spin forever. Guard the rule the lane
+        // depends on: the pending counter only clears through the arms that lock with `ok()`
+        // (every spawn site writes `if let Ok(mut g) = inbox.lock()`), and a poisoned mutex must
+        // not be able to hold the counter: assert the counter alone is authoritative.
+        let mut app = idle_app();
+        app.clock_now = 1.0;
+        app.git_pending.store(0, Ordering::SeqCst);
+        *app.git_inbox.lock().unwrap() = Some(("X".to_string(), Ok(())));
+        // An undrained inbox with no outstanding job does NOT keep frames alive (poll_all
+        // drains it on the wake the notification lane already owns; the counter is the signal).
+        assert!(!async_work_pending(&app));
+        assert_eq!(job_wake_delay(&app), None);
+    }
+
+    #[test]
+    fn hf9_backoff_ladder_bounds_a_stuck_counter() {
+        // job_wake_delay_at is the pure rule: 50 ms for two minutes of one continuous pending
+        // run, 1 s until ten, 5 s beyond — a never-decrementing counter (worker panic between
+        // fetch_add and fetch_sub) can never cost 20 wakes/s forever, while a live job is still
+        // adopted within one step of finishing.
+        assert_eq!(job_wake_delay_at(0.0, None, false), None, "idle arms nothing");
+        assert_eq!(job_wake_delay_at(0.0, None, true), Some(JOB_WAKE_S));
+        assert_eq!(job_wake_delay_at(JOB_WAKE_BACKOFF_S - 1.0, Some(0.0), true), Some(JOB_WAKE_S));
+        assert_eq!(job_wake_delay_at(JOB_WAKE_BACKOFF_S + 1.0, Some(0.0), true), Some(JOB_WAKE_SLOW_S));
+        assert_eq!(job_wake_delay_at(JOB_WAKE_BACKOFF2_S + 1.0, Some(0.0), true), Some(JOB_WAKE_IDLE_S));
+        // The stamping side: age resets when the run ends (pending false clears `since`).
+        let mut app = idle_app();
+        app.clock_now = 0.0;
+        app.git_pending.fetch_add(1, Ordering::SeqCst);
+        assert_eq!(arm_job_wake(&mut app), Some(JOB_WAKE_S));
+        app.clock_now = 300.0;
+        assert_eq!(arm_job_wake(&mut app), Some(JOB_WAKE_SLOW_S), "aged run backs off");
+        app.git_pending.fetch_sub(1, Ordering::SeqCst);
+        assert_eq!(arm_job_wake(&mut app), None);
+        assert_eq!(app.job_wake_since, None, "the run ended; a new job starts fresh at 50 ms");
+        app.clock_now = 301.0;
+        app.git_pending.fetch_add(1, Ordering::SeqCst);
+        assert_eq!(arm_job_wake(&mut app), Some(JOB_WAKE_S), "fresh run = fast wake again");
+    }
+
+    #[test]
+    fn hf9_runtime_arms_a_wake_while_a_job_is_pending() {
+        // The wiring proof on the REAL rune runtime: with a job outstanding the arm lane
+        // (`arm_wakes`, the function main.rs's poll closure calls) leaves the runtime with a
+        // next-wake deadline ~one poll interval out, i.e. a resting window WILL get a frame and
+        // adopt the inbox. After the drain the wake is cancelled: `wake_deadline` None again,
+        // rune's zero-frames-at-rest contract restored. (`Runtime::update` queues the Tx, so the
+        // deadline materialises on the next frame — same as production, where the arm runs
+        // INSIDE the frame's poll.)
+        let app = idle_app();
+        app.git_pending.fetch_add(1, Ordering::SeqCst);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0); // mount the view once (frame 0)
+        rt.update(|s: &mut App, tx: &mut rune::Tx| {
+            s.clock_now = 0.0;
+            s.notice_next_due = None;
+            arm_wakes(s, tx);
+        });
+        rt.frame(1.0 / 60.0); // the frame that consumes the queued wake request
+        let armed = rt.wake_deadline();
+        assert!(armed.is_some(), "a pending job arms a wake (pre-hf9: nothing was armed)");
+        assert!(armed.unwrap() <= 0.12, "armed within one backoff step of the clock: {armed:?}");
+        // Drain exactly like the workers do: publish, then zero the counter, then re-arm.
+        rt.update(|s: &mut App, tx: &mut rune::Tx| {
+            *s.git_inbox.lock().unwrap() = Some(("Fetch".to_string(), Ok(())));
+            s.git_pending.store(0, Ordering::SeqCst);
+            s.notice_next_due = None;
+            arm_wakes(s, tx);
+        });
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.wake_deadline(), None, "drained: the keyed wake is cancelled, rest draws nothing");
+    }
+}
+
+

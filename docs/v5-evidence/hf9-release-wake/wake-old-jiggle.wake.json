@@ -1,0 +1,10 @@
+{
+ "tag": "wake-old-jiggle",
+ "exe": "gitrune-old.exe",
+ "repo": "shop-h7",
+ "adopt_s": 0.66,
+ "jiggle_at": 12.0,
+ "jiggled": false,
+ "watch_s": 30.0,
+ "rc": 1
+}

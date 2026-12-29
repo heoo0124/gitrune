@@ -1,0 +1,10 @@
+{
+ "tag": "wake-new-real-final",
+ "exe": "gitrune-new.exe",
+ "repo": "gitrune",
+ "adopt_s": 0.89,
+ "jiggle_at": null,
+ "jiggled": false,
+ "watch_s": 25.0,
+ "rc": 1
+}

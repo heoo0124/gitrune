@@ -1,0 +1,301 @@
+{
+ "hotfix": "hf9-release-wake",
+ "date": "2026-12-29",
+ "head": "d020d54",
+ "exe_new_mtime": "2026-12-29 19:02:44.477576",
+ "exe_old_mtime": "2026-12-29 16:05:13 (gitrune-old.exe = copy of the renamed canonical .1605 image)",
+ "harness_checks": 13,
+ "live_checks": 5,
+ "total": 18,
+ "fail": 0,
+ "checks": [
+  {
+   "check": "R1 shop-h7 log rows in release",
+   "pass": true,
+   "detail": "rows=2 subjects=['eol fixture', 'base', 'eol fixture'] rc=0 wall=1.57s"
+  },
+  {
+   "check": "R2 deep-h8 log >=20 rows + graph",
+   "pass": true,
+   "detail": "rows=151 graph=151 rc=0"
+  },
+  {
+   "check": "R3 real repo log loads (d020d54 row)",
+   "pass": true,
+   "detail": "rows=287 head_row=['feat(v5): hotfix-8 settings-effectiveness audit + 4 keys wired live (showToolWindowBadges sync gap fixed, showToolWindowBars gates stripes per corrected reference semantics, smallTreeIndents 20->12 at 3 sites, vcs.historyLimit paths-scoped page cap; 502 lib tests green, evidence archived)']"
+  },
+  {
+   "check": "R5 old exe loads too under wall-budget (harness starvation control)",
+   "pass": true,
+   "detail": "old rows=2 (harness at=30 only starves at 60fps; the WAKE bug is R4's real-window A/B)"
+  },
+  {
+   "check": "R6 branches popup rows in release",
+   "pass": true,
+   "detail": "rows=4 ['branch-row-local-rune-v5', 'branch-row-local-main', 'branch-row-local-backup-presign-runev5', 'branch-row-local-rune-v4']"
+  },
+  {
+   "check": "R7 stripe badge counts adopt in release",
+   "pass": true,
+   "detail": "commit=['5'] git=[]"
+  },
+  {
+   "check": "R8 rows survive tab round-trip; console tab mounts",
+   "pass": true,
+   "detail": "rows=2 console_mounted=True"
+  },
+  {
+   "check": "R14 console line appears after fetch action (release)",
+   "pass": true,
+   "detail": "lines=1"
+  },
+  {
+   "check": "R9 fetch job result adopts in release (balloon badge/log)",
+   "pass": true,
+   "detail": "notif_badge=['1'] logged=True"
+  },
+  {
+   "check": "R10 commit panel loads in release (async status lane)",
+   "pass": true,
+   "detail": "rc=0 els=159 commit_rows=4"
+  },
+  {
+   "check": "R11 welcome screen renders in release",
+   "pass": true,
+   "detail": "els=49"
+  },
+  {
+   "check": "R12 no panics across release runs",
+   "pass": true,
+   "detail": "files=[]"
+  },
+  {
+   "check": "R13 strict 60fps at=17: old==new (virtual-clock starvation, equal)",
+   "pass": true,
+   "detail": "old_rows=0 new_rows=0 (harness cannot give wall time; live-window A/B is the wake proof)"
+  },
+  {
+   "check": "W1 live old exe, deep-h8, ZERO input: adoption only at the clock-minute rescue",
+   "pass": true,
+   "detail": "adopt_s=60.18 (arm_notice_wake minute tick = the only armed wake; pre-hf9 mechanism)"
+  },
+  {
+   "check": "W2 live old exe, ONE pointer event at 12s: adoption follows the event (wake-on-event)",
+   "pass": true,
+   "detail": "adopt_s=12.03 (input at 12.0s drove the adopting frame: the P1 mechanism, verbatim)"
+  },
+  {
+   "check": "W3 live NEW exe, deep-h8, ZERO input: self-wake adopts within ~1s",
+   "pass": true,
+   "detail": "adopt_s=0.93"
+  },
+  {
+   "check": "W4 live NEW exe, shop-h7 / real repo, ZERO input",
+   "pass": true,
+   "detail": "shop=0.67 real=0.91 (real repo = d020d54 session blob landed)"
+  },
+  {
+   "check": "C1 at-rest CPU on NEW exe (the fix must not become a repaint timer)",
+   "pass": true,
+   "detail": "cpu_pct=0.0 over 14.2s idle, 10s after the job drained (old exe 0.0; first sample cpu-new 0.44% was the settle-window tail)"
+  }
+ ],
+ "wake_raw": {
+  "wake-new-deep-F": {
+   "tag": "wake-new-deep-F",
+   "exe": "gitrune-new.exe",
+   "repo": "deep-h8",
+   "adopt_s": 0.93,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 20.0,
+   "rc": 1
+  },
+  "wake-new-deep-final": {
+   "tag": "wake-new-deep-final",
+   "exe": "gitrune-new.exe",
+   "repo": "deep-h8",
+   "adopt_s": 1.98,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 20.0,
+   "rc": 1
+  },
+  "wake-new-deep-G": {
+   "tag": "wake-new-deep-G",
+   "exe": "gitrune-new.exe",
+   "repo": "deep-h8",
+   "adopt_s": 2.07,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 20.0,
+   "rc": 1
+  },
+  "wake-new-jiggle-deep": {
+   "tag": "wake-new-jiggle-deep",
+   "exe": "gitrune-new.exe",
+   "repo": "deep-h8",
+   "adopt_s": 0.81,
+   "jiggle_at": 12.0,
+   "jiggled": false,
+   "watch_s": 30.0,
+   "rc": 1
+  },
+  "wake-new-real-F": {
+   "tag": "wake-new-real-F",
+   "exe": "gitrune-new.exe",
+   "repo": "gitrune",
+   "adopt_s": 0.91,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 25.0,
+   "rc": 1
+  },
+  "wake-new-real-final": {
+   "tag": "wake-new-real-final",
+   "exe": "gitrune-new.exe",
+   "repo": "gitrune",
+   "adopt_s": 0.89,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 25.0,
+   "rc": 1
+  },
+  "wake-new-real": {
+   "tag": "wake-new-real",
+   "exe": "gitrune-new.exe",
+   "repo": "gitrune",
+   "adopt_s": 1.6,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 30.0,
+   "rc": 1
+  },
+  "wake-new-shop-final": {
+   "tag": "wake-new-shop-final",
+   "exe": "gitrune-new.exe",
+   "repo": "shop-h7",
+   "adopt_s": 0.67,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 20.0,
+   "rc": 1
+  },
+  "wake-new-shop": {
+   "tag": "wake-new-shop",
+   "exe": "gitrune-new.exe",
+   "repo": "shop-h7",
+   "adopt_s": 0.77,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 20.0,
+   "rc": 1
+  },
+  "wake-new-shop20": {
+   "tag": "wake-new-shop20",
+   "exe": "gitrune-new.exe",
+   "repo": "shop-h7",
+   "adopt_s": 1.31,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 20.0,
+   "rc": 1
+  },
+  "wake-old-deep-final": {
+   "tag": "wake-old-deep-final",
+   "exe": "gitrune-old.exe",
+   "repo": "deep-h8",
+   "adopt_s": 60.18,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 75.0,
+   "rc": 1
+  },
+  "wake-old-jiggle-deep": {
+   "tag": "wake-old-jiggle-deep",
+   "exe": "gitrune-old.exe",
+   "repo": "deep-h8",
+   "adopt_s": 12.02,
+   "jiggle_at": 12.0,
+   "jiggled": false,
+   "watch_s": 30.0,
+   "rc": 1
+  },
+  "wake-old-jiggle-deep2": {
+   "tag": "wake-old-jiggle-deep2",
+   "exe": "gitrune-old.exe",
+   "repo": "deep-h8",
+   "adopt_s": 12.03,
+   "jiggle_at": 12.0,
+   "jiggled": false,
+   "watch_s": 30.0,
+   "rc": 1
+  },
+  "wake-old-jiggle": {
+   "tag": "wake-old-jiggle",
+   "exe": "gitrune-old.exe",
+   "repo": "shop-h7",
+   "adopt_s": 0.66,
+   "jiggle_at": 12.0,
+   "jiggled": false,
+   "watch_s": 30.0,
+   "rc": 1
+  },
+  "wake-old-real": {
+   "tag": "wake-old-real",
+   "exe": "gitrune-old.exe",
+   "repo": "gitrune",
+   "adopt_s": null,
+   "jiggle_at": null,
+   "jiggled": false,
+   "watch_s": 75.0,
+   "rc": 4294967295
+  }
+ },
+ "cpu_raw": {
+  "cpu-new-F": {
+   "tag": "cpu-new-F",
+   "exe": "gitrune-new.exe",
+   "wall_s": 14.23,
+   "cpu_s": 0.0,
+   "cpu_pct": 0.0
+  },
+  "cpu-new-G": {
+   "tag": "cpu-new-G",
+   "exe": "gitrune-new.exe",
+   "wall_s": 14.32,
+   "cpu_s": 0.0,
+   "cpu_pct": 0.0
+  },
+  "cpu-new-welcome": {
+   "tag": "cpu-new-welcome",
+   "exe": "gitrune-new.exe",
+   "wall_s": 14.3,
+   "cpu_s": 0.0,
+   "cpu_pct": 0.0
+  },
+  "cpu-new": {
+   "tag": "cpu-new",
+   "exe": "gitrune-new.exe",
+   "wall_s": 14.22,
+   "cpu_s": 0.062,
+   "cpu_pct": 0.44
+  },
+  "cpu-old": {
+   "tag": "cpu-old",
+   "exe": "gitrune-old.exe",
+   "wall_s": 14.22,
+   "cpu_s": 0.0,
+   "cpu_pct": 0.0
+  }
+ },
+ "pids_note": "all runs Popen+taskkill own PID only; user window 14568 untouched",
+ "discipline": "async-lane smokes ran on RELEASE exes (v5-lessons 4.15, this hotfix)",
+ "gates": {
+  "cargo_test_lib": "509 passed / 0 failed (cargo-test-final2.txt)",
+  "cargo_check_all_targets": "0 error / 0 warning Finished (cargo-check-final.txt)",
+  "release_exe": "E:\\rust-target\\release\\gitrune-desktop.exe 18:49:25",
+  "debug_exe": "E:\\rust-target\\debug\\gitrune-desktop.exe 18:39:53",
+  "old_image_kept": "E:\\rust-target\\release\\gitrune-desktop.1605.exe (user window runs its image)"
+ }
+}

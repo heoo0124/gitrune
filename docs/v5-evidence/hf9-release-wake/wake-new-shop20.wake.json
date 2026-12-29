@@ -1,0 +1,10 @@
+{
+ "tag": "wake-new-shop20",
+ "exe": "gitrune-new.exe",
+ "repo": "shop-h7",
+ "adopt_s": 1.31,
+ "jiggle_at": null,
+ "jiggled": false,
+ "watch_s": 20.0,
+ "rc": 1
+}

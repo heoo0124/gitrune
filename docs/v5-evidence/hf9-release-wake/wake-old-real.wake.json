@@ -1,0 +1,10 @@
+{
+ "tag": "wake-old-real",
+ "exe": "gitrune-old.exe",
+ "repo": "gitrune",
+ "adopt_s": null,
+ "jiggle_at": null,
+ "jiggled": false,
+ "watch_s": 75.0,
+ "rc": 4294967295
+}

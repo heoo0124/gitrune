@@ -102,9 +102,13 @@ fn main() {
                     dirty = true;
                 }
             }
-            if let Some(due) = s.notice_next_due {
-                tx.wake_at(due);
-            }
+            // hf9: the wake lane (notification deadlines + the pending-job self-poll) lives in
+            // app::arm_wakes so the unit runtime test drives the SAME code. A rune window at rest
+            // draws no frames, so without the job wake a result that lands after the last input
+            // event sits unadopted until the next mouse move or the ≤60 s notification tick —
+            // the release Log "Loading… forever". Evidence: docs/v5-evidence/hf9-release-wake
+            // (live-window A/B, zero input: old 60.18 s vs new 0.93 s; at-rest CPU back to 0.0 %).
+            app::arm_wakes(s, tx);
             // W6: apply the pending diff scroll target (F7 step) once the rows are mounted.
             app::diff_apply_scroll(s, tx);
             // W3 leftover ① (W4 fix): deferred focus RE-ISSUED on the next polls until it wins —

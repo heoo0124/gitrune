@@ -1,0 +1,10 @@
+{
+ "tag": "wake-new-deep-final",
+ "exe": "gitrune-new.exe",
+ "repo": "deep-h8",
+ "adopt_s": 1.98,
+ "jiggle_at": null,
+ "jiggled": false,
+ "watch_s": 20.0,
+ "rc": 1
+}

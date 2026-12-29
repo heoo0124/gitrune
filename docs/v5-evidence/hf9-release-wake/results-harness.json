@@ -1,0 +1,67 @@
+[
+ {
+  "check": "R1 shop-h7 log rows in release",
+  "pass": true,
+  "detail": "rows=2 subjects=['eol fixture', 'base', 'eol fixture'] rc=0 wall=1.57s"
+ },
+ {
+  "check": "R2 deep-h8 log >=20 rows + graph",
+  "pass": true,
+  "detail": "rows=151 graph=151 rc=0"
+ },
+ {
+  "check": "R3 real repo log loads (d020d54 row)",
+  "pass": true,
+  "detail": "rows=287 head_row=['feat(v5): hotfix-8 settings-effectiveness audit + 4 keys wired live (showToolWindowBadges sync gap fixed, showToolWindowBars gates stripes per corrected reference semantics, smallTreeIndents 20->12 at 3 sites, vcs.historyLimit paths-scoped page cap; 502 lib tests green, evidence archived)']"
+ },
+ {
+  "check": "R5 old exe loads too under wall-budget (harness starvation control)",
+  "pass": true,
+  "detail": "old rows=2 (harness at=30 only starves at 60fps; the WAKE bug is R4's real-window A/B)"
+ },
+ {
+  "check": "R6 branches popup rows in release",
+  "pass": true,
+  "detail": "rows=4 ['branch-row-local-rune-v5', 'branch-row-local-main', 'branch-row-local-backup-presign-runev5', 'branch-row-local-rune-v4']"
+ },
+ {
+  "check": "R7 stripe badge counts adopt in release",
+  "pass": true,
+  "detail": "commit=['5'] git=[]"
+ },
+ {
+  "check": "R8 rows survive tab round-trip; console tab mounts",
+  "pass": true,
+  "detail": "rows=2 console_mounted=True"
+ },
+ {
+  "check": "R14 console line appears after fetch action (release)",
+  "pass": true,
+  "detail": "lines=1"
+ },
+ {
+  "check": "R9 fetch job result adopts in release (balloon badge/log)",
+  "pass": true,
+  "detail": "notif_badge=['1'] logged=True"
+ },
+ {
+  "check": "R10 commit panel loads in release (async status lane)",
+  "pass": true,
+  "detail": "rc=0 els=159 commit_rows=4"
+ },
+ {
+  "check": "R11 welcome screen renders in release",
+  "pass": true,
+  "detail": "els=49"
+ },
+ {
+  "check": "R12 no panics across release runs",
+  "pass": true,
+  "detail": "files=[]"
+ },
+ {
+  "check": "R13 strict 60fps at=17: old==new (virtual-clock starvation, equal)",
+  "pass": true,
+  "detail": "old_rows=0 new_rows=0 (harness cannot give wall time; live-window A/B is the wake proof)"
+ }
+]
