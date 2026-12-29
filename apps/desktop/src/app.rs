@@ -475,6 +475,9 @@ pub struct App {
     pub nav_stack: Vec<(String, String)>,
     /// The crumb the open popup started from (the back step returns to it).
     pub nav_crumb_path: Option<String>,
+    /// Hotfix-7: the crumb's press point — the nav popup's anchor (kit `Menu::at`), which the
+    /// single `{key}-trigger` cannot carry because any crumb may open it.
+    pub nav_popup_at: Option<(f32, f32)>,
     pub nav_children: Vec<(String, bool)>,
     /// The read-only confirm dialog (fileAttributes.ts:39-42).
     pub read_only_prompt: Option<ReadOnlyPrompt>,
@@ -790,6 +793,7 @@ impl App {
             nav_pending: None,
             nav_stack: Vec::new(),
             nav_crumb_path: None,
+            nav_popup_at: None,
             nav_children: Vec::new(),
             read_only_prompt: None,
             git_cancel: Arc::new(Mutex::new(None)),
@@ -6582,6 +6586,15 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
                 s.commit_panel.rev += 1;
                 return true;
             }
+            // Hotfix-7: the status-bar popups (eol / encoding / indent / tasks / breadcrumbs
+            // / the widgets menu) close on Escape deterministically through this lane. The
+            // reference closes any open menu on Escape (Menu.tsx owns the key while its
+            // surface has focus); the kit's own dismiss needs the surface to hold focus, and
+            // these overlays are opened from the BAR (the bar keeps focus), so the capture arm
+            // runs the close here. The submenu state resets with the menu (enc_sub).
+            if close_bar_popups(s) {
+                return true;
+            }
             return false;
         }
         _ => {}
@@ -10139,6 +10152,29 @@ pub fn nav_load(s: &mut App) {
         .collect();
 }
 
+/// Hotfix-7: Escape closes the status-bar popups (eol / encoding / indent / tasks /
+/// breadcrumbs / the right-click widgets menu) through the app key-capture lane, and resets
+/// the encoding submenu pointer with it. True when something closed.
+pub fn close_bar_popups(s: &mut App) -> bool {
+    let bar_open = s.eol_menu.is_open()
+        || s.enc_menu.is_open()
+        || s.indent_menu.is_open()
+        || s.tasks_menu.is_open()
+        || s.nav_popup.is_open()
+        || s.widgets_menu.is_open();
+    if !bar_open {
+        return false;
+    }
+    s.eol_menu.close();
+    s.enc_menu.close();
+    s.indent_menu.close();
+    s.tasks_menu.close();
+    s.nav_popup.close();
+    s.widgets_menu.close();
+    s.enc_sub = None;
+    true
+}
+
 /// `editor.caret` (StatusItems.tsx:195-211): hidden with no editor status; opens the
 /// Go-to-Line dialog (fire-and-open, no aria-expanded).
 fn caret_widget(s: &App, k: &Kit) -> Option<El> {
@@ -10190,22 +10226,31 @@ fn eol_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
             ))
         })
         .collect();
-    push_entries(
-        Menu::new("eol-menu")
-            .label("Line separator")
-            .open_state(&s.eol_menu, |a: &mut App| &mut a.eol_menu)
-            .placement(Placement::TopEnd)
-            .min_width(260.0),
-        entries,
-    )
-    .build_overlay(k, layer);
-    let mut btn =
-        status_button(k, "status-eol", eol, "Line Separator", |a: &mut App, _tx: &mut rune::Tx| a.eol_menu.open());
+    // Hotfix-7: the menu must MOUNT ITS TRIGGER (kit `Menu::build`, rune menu/mod.rs:790-795)
+    // so `resolve_anchor` (menu/wiring.rs:122-155) has a `{key}-trigger` rect to hang the
+    // surface on. `build_overlay` alone with no trigger/`.at()` anchors to a key that is never
+    // mounted: the open state flips, the scrim covers the window, and EVERY row lays out at
+    // rect [0,0,0,0] — the pointer "did nothing" the user reported (the W8 forensics routed
+    // these menus by keyboard, so the dead pointer path never showed up). The kit wires the
+    // press itself (trigger_el -> wire_trigger + compose_toggle): aria-haspopup=menu +
+    // aria-expanded land on the button, exactly as StatusItems.tsx:222-224 declares.
+    let mut btn = status_trigger_button(k, "status-eol", eol, "Line Separator");
     if ro {
         // disabled: the click is inert and the a11y state says so (BarButton disabled).
         btn = btn.aria_disabled(true).aria_disabled_pressable(false);
     }
-    Some(btn)
+    Some(
+        push_entries(
+            Menu::new("eol-menu")
+                .label("Line separator")
+                .trigger(btn)
+                .open_state(&s.eol_menu, |a: &mut App| &mut a.eol_menu)
+                .placement(Placement::TopEnd)
+                .min_width(260.0),
+            entries,
+        )
+        .build(k, layer),
+    )
 }
 
 /// `editor.encoding` (:266-322): label = the DISPLAY name of the current encoding; the menu
@@ -10261,18 +10306,19 @@ fn encoding_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
             },
         )),
     ];
-    push_entries(
-        Menu::new("encoding-menu")
-            .label("File encoding")
-            .open_state(&s.enc_menu, |a: &mut App| &mut a.enc_menu)
-            .placement(Placement::TopEnd)
-            .min_width(220.0),
-        entries,
+    // Same hotfix-7 anchor fix as eol_widget: the trigger must be mounted by the menu.
+    Some(
+        push_entries(
+            Menu::new("encoding-menu")
+                .label("File encoding")
+                .trigger(status_trigger_button(k, "status-encoding", &enc, "File Encoding"))
+                .open_state(&s.enc_menu, |a: &mut App| &mut a.enc_menu)
+                .placement(Placement::TopEnd)
+                .min_width(220.0),
+            entries,
+        )
+        .build(k, layer),
     )
-    .build_overlay(k, layer);
-    Some(status_button(k, "status-encoding", &enc, "File Encoding", |a: &mut App, _tx: &mut rune::Tx| {
-        a.enc_menu.open()
-    }))
 }
 
 /// `EncodingStatus.apply` (:271-284): `setEncoding(doc, encoding, reload)`; a reload keeps
@@ -10334,18 +10380,19 @@ fn indent_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
             dispatch(a, "file.settings", &mut NoOps);
         },
     )));
-    push_entries(
-        Menu::new("indent-menu")
-            .label("Indentation")
-            .open_state(&s.indent_menu, |a: &mut App| &mut a.indent_menu)
-            .placement(Placement::TopEnd)
-            .min_width(180.0),
-        entries,
+    // Same hotfix-7 anchor fix (see eol_widget): the trigger must be mounted by the menu.
+    Some(
+        push_entries(
+            Menu::new("indent-menu")
+                .label("Indentation")
+                .trigger(status_trigger_button(k, "status-indent", &indent, "Indentation"))
+                .open_state(&s.indent_menu, |a: &mut App| &mut a.indent_menu)
+                .placement(Placement::TopEnd)
+                .min_width(180.0),
+            entries,
+        )
+        .build(k, layer),
     )
-    .build_overlay(k, layer);
-    Some(status_button(k, "status-indent", &indent, "Indentation", |a: &mut App, _tx: &mut rune::Tx| {
-        a.indent_menu.open()
-    }))
 }
 
 /// `editor.readOnly` (:375-391): the RIGHTMOST widget; icon-only (lock/unlock, 14px),
@@ -10432,6 +10479,10 @@ pub fn answer_read_only(s: &mut App, ok: bool) {
 /// BarButton with a chevron separator, tooltip = the relative path, clicking opens the
 /// segment's children popup (NavBarPopup.tsx:225-326). The shell lists directory children
 /// through `fs_read_dir` (symbols need an outline the shell has no engine for, NOTE).
+/// Hotfix-7: the popup anchors at the crumb's PRESS POINT (`.at(x,y)`, the W4 lesson at
+/// `tab_menu_at` below: an overlay without a mounted trigger or an explicit point never
+/// lays out) — which crumb opened it is per-run state, so a single `{key}-trigger` cannot
+/// carry it.
 fn breadcrumb_nav(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     let path = active_path(s)?.to_string();
     let name = project_name(s).unwrap_or_default();
@@ -10467,11 +10518,15 @@ fn breadcrumb_nav(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
                         .label(c.label.clone())
                         .truncate(),
                 )
-                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+                .on_press(move |a: &mut App, tx: &mut rune::Tx| {
                     a.nav_popup_seg = idx;
                     a.nav_stack.clear();
                     a.nav_crumb_path = crumb_path.clone();
                     a.nav_pending = crumb_path.clone();
+                    // Anchor where the crumb was pressed (fallback = a fixed band above the
+                    // bar; the kit clamps the popup into the window either way).
+                    a.nav_popup_at =
+                        tx.press_point().map(|p| (p.x, (p.y - statusw::BUTTON_H).max(0.0))).or(Some((12.0, 830.0)));
                     a.nav_popup.open();
                 }),
         );
@@ -10540,6 +10595,11 @@ fn breadcrumb_nav(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         .open_state(&s.nav_popup, |a: &mut App| &mut a.nav_popup)
         .placement(Placement::TopStart)
         .min_width(220.0);
+    // Point-anchor it (hotfix-7): without a trigger or `.at` the surface anchors to a key
+    // that never mounts and lays out at rect [0,0,0,0].
+    if let Some((x, y)) = s.nav_popup_at {
+        menu = menu.at(x, y);
+    }
     if children.is_empty() {
         menu = menu.item(MenuItem::new("Nothing here").key("nav-empty").aria_disabled(true));
     }
@@ -10572,15 +10632,8 @@ fn task_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
             }),
         ));
     }
-    push_entries(
-        Menu::new("tasks-popup")
-            .label("Background tasks")
-            .open_state(&s.tasks_menu, |a: &mut App| &mut a.tasks_menu)
-            .placement(Placement::TopEnd)
-            .min_width(statusw::TASK_LIST_W),
-        entries,
-    )
-    .build_overlay(k, layer);
+    // Hotfix-7: trigger-mounted menu (see eol_widget's note) — the task button carries the
+    // popup; the kit's compose_toggle runs the open/close on press.
     let frac = cur.fraction.unwrap_or(0.0).clamp(0.0, 1.0) as f32;
     let btn = row()
         .key("status-tasks")
@@ -10598,8 +10651,7 @@ fn task_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         .child(text(cur.title.clone()).font(k.ty.ui).color(t.fg_secondary).label(cur.title.clone()).truncate())
         .child(row().key("status-tasks-bar").w(statusw::TASK_BAR_W).h(4.0).shrink().radius(2.0).fill(t.bg_input).child(
             row().key("status-tasks-bar-fill").w(statusw::TASK_BAR_W * frac).h(4.0).shrink().radius(2.0).fill(t.accent),
-        ))
-        .on_press(|a: &mut App, _tx: &mut rune::Tx| a.tasks_menu.toggle());
+        ));
     let btn = if more > 0 {
         btn.child(
             text(format!("+{more}"))
@@ -10611,7 +10663,18 @@ fn task_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     } else {
         btn
     };
-    Some(btn)
+    Some(
+        push_entries(
+            Menu::new("tasks-popup")
+                .label("Background tasks")
+                .trigger(btn)
+                .open_state(&s.tasks_menu, |a: &mut App| &mut a.tasks_menu)
+                .placement(Placement::TopEnd)
+                .min_width(statusw::TASK_LIST_W),
+            entries,
+        )
+        .build(k, layer),
+    )
 }
 
 /// A `UiOps` stand-in for handlers that only need state changes (the kit handler already
@@ -10630,6 +10693,18 @@ fn status_button(
     tip: &str,
     press: impl Fn(&mut App, &mut rune::Tx) + 'static,
 ) -> El {
+    status_button_core(k, key, label, tip).on_press(move |a: &mut App, tx: &mut rune::Tx| press(a, tx))
+}
+
+/// The same button WITHOUT a press handler: a menu-trigger status button (hotfix-7). The kit
+/// wires the press itself — `Menu::trigger` runs `wire_trigger` + `compose_toggle`
+/// (rune menu/mod.rs:667-689), and a manual `open()`/`toggle()` handler here would DOUBLE-FIRE
+/// against it (open after a close = the menu could never be dismissed from its own button).
+fn status_trigger_button(k: &Kit, key: &'static str, label: &str, tip: &str) -> El {
+    status_button_core(k, key, label, tip)
+}
+
+fn status_button_core(k: &Kit, key: &'static str, label: &str, tip: &str) -> El {
     let t = theme::tokens();
     row()
         .key(key)
@@ -10643,7 +10718,6 @@ fn status_button(
         .radius(4.0)
         .hover(t.bg_toolbar_hover)
         .child(text(label.to_string()).font(k.ty.small).color(t.fg_muted).label(label.to_string()))
-        .on_press(move |a: &mut App, tx: &mut rune::Tx| press(a, tx))
 }
 
 /// The tab context menu (controller.ts:1786-1885 `tabMenu`, the full ordered list incl. the
@@ -15667,6 +15741,80 @@ mod tests_w8 {
         assert_eq!(id, None, "nothing stored");
         assert_eq!(app.notices.items.len(), before);
         assert_eq!(app.notices.unread(), 0);
+    }
+    // --- Hotfix-7 (user image q2): the status-bar encoding/EOL widgets' pointer lane -------
+    // Root cause (probe4, %TEMP%\v5h7\p4-enc.tree.json): every bar popup was pushed with
+    // `Menu::build_overlay` while NO `{key}-trigger` element was mounted and no `.at()`/
+    // `anchor_rect` was set — the kit's resolve_anchor (rune menu/wiring.rs:132-155) then
+    // anchors the surface to a key that never exists, so the open STATE flipped (the scrim
+    // covered the window) while the menu + EVERY row laid out at rect [0,0,0,0]: on screen
+    // the click "did nothing". The W8 forensics drove these menus by keyboard only — the same
+    // class as the 1px handle (interaction pieces must be verified with REAL coordinates).
+    // The fix is the kit's documented pairing (`Menu::trigger` + `build`, mod.rs:790-795),
+    // already proven live by project-widget/branch-widget: real-coord taps open them.
+
+    /// Full-window headless runtime on a REAL repo with an OPEN EDITOR (the widgets only
+    /// render with an active document — StatusItems.tsx:217/268 return null without meta).
+    fn bar_probe(tag: &str) -> rune::Runtime<App> {
+        let (t, mut app, _repo) = w8_repo(tag);
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        assert!(active_meta(&app).is_some(), "editor open: the bar widgets render");
+        // The Runtime outlives the function: keep the repo dir (hf3b popup_probe lane).
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    #[test]
+    fn hf7_bar_widget_tap_mounts_menu_rows_with_real_rects() {
+        // Click-dispatch pin: the kit trigger's press lane flips the popup state AND the
+        // surface + rows get NON-ZERO laid-out rects (the pre-fix rect was [0,0,0,0] for all).
+        let mut rt = bar_probe("h7tap");
+        let (wrect, _) = rt.presented("status-encoding").expect("encoding widget mounted");
+        assert!(wrect[2] > 10.0 && wrect[3] > 10.0, "widget rect nonzero: {wrect:?}");
+        rt.click("status-encoding");
+        assert!(rt.state.enc_menu.is_open(), "the press lane opened the menu state");
+        let (mrect, _) = rt.presented("encoding-menu-menu").expect("surface mounted");
+        assert!(mrect[2] > 100.0 && mrect[3] > 40.0, "surface has a real rect: {mrect:?}");
+        let (rrect, _) = rt.presented("encoding-menu-reload").expect("reload row");
+        assert!(rrect[2] > 100.0 && rrect[3] >= 20.0, "reload row rect: {rrect:?}");
+        // top-end placement: the whole popup sits ABOVE the bar (bar top y=866 at 900h).
+        assert!(mrect[1] + mrect[3] <= 872.0, "popup above the bar: {mrect:?}");
+        // Second tap on the same widget closes again (the trigger toggles; pre-fix the scrim
+        // could never be dismissed from the button because the state lane was double-wired).
+        rt.click("status-encoding");
+        assert!(!rt.state.enc_menu.is_open(), "toggle-close");
+        // The EOL widget: same lane, its three rows mount with rects (radio a11y = checked
+        // states are kit-side; the dump evidence re-verifies them live).
+        rt.click("status-eol");
+        assert!(rt.state.eol_menu.is_open(), "eol menu opened by tap");
+        for id in ["LF", "CRLF", "CR"] {
+            let (r, _) = rt.presented(&format!("eol-menu-{id}")).expect(id);
+            assert!(r[2] > 100.0 && r[3] >= 20.0, "eol {id} row rect: {r:?}");
+        }
+    }
+
+    #[test]
+    fn hf7_escape_closes_the_bar_popups() {
+        // Escape pin (app key lane, on_key_capture): an open bar menu closes and the encoding
+        // submenu pointer resets; with nothing open the lane reports false (the key keeps
+        // flowing to the editor, Escape-order unchanged for dialogs/cards above it).
+        let (_t, mut app, _repo) = w8_repo("h7esc");
+        assert!(!close_bar_popups(&mut app), "nothing open: the lane is inert");
+        app.enc_menu.open();
+        app.enc_sub = Some("reload");
+        app.eol_menu.open();
+        assert!(close_bar_popups(&mut app), "bar popups were open");
+        assert!(!app.enc_menu.is_open() && !app.eol_menu.is_open(), "all closed");
+        assert!(app.enc_sub.is_none(), "the submenu pointer resets with the menu");
+        // And it does not swallow unrelated state: reopen one, close again idempotently.
+        app.tasks_menu.open();
+        assert!(close_bar_popups(&mut app));
+        assert!(!app.tasks_menu.is_open());
+        assert!(!close_bar_popups(&mut app));
     }
 }
 

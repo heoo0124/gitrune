@@ -267,6 +267,7 @@ R1 47/61 → R2 54/68 → R3 54/65 → **R4 65/65**（每轮 FAIL 全部 root-ca
 
 - **NOTE · hotfix-6（2026-12-29）闭合登记①**：D-24（Conflicts 对话框 Esc 关闭 + 叠放层只关最顶层）与 D-72（Reset 确认 Cancel 回到 Update 卡、字段保留）——已闭合于本单（hotfix-6，代码在 rune-v5 工作树待 commit：conflict.rs escape / app.rs Escape 链 / dialogs.rs upstream_from_update 三入口），取证 = docs/v5-evidence/hf6-dialogs（主跑 60/60 + before 7/7：修前 Esc 不关、Cancel 双卡全关均实锤），**架构师已复验（09:2x，60/60+before 7/7）**。
 - **NOTE · hotfix-6（2026-12-29）闭合登记②**：D-73（气球 Delete Tracked Branch / 工作树占用分支 Delete / N-repositories 三张删除确认卡）——已闭合于本单（dialogs.rs delete-remote/delete-held 卡 + notify.rs 五个 verbatim 建造器 + app.rs 气球改开卡 + worktree.rs 链与 force_cancel + logview.rs Delete 门），取证同上（before：无卡直删远端分支、裸槽道 git 拒绝均为实锤），**架构师已复验（09:2x，60/60+before 7/7）**。
+- 2026-12-29 更正注：hotfix-7（Changes 行 chevron 对齐/明细分隔 + 状态栏 encoding/EOL/indent 鼠标弹层；状态栏无分支徽标=参照原样自check 定案）闭合 g18 相关点击缺口；g07 idx12 口径以 CommitView.tsx:512 原文为准（Local 无勾选框）。驱动 54/54 + 5 条新测 496/496，架构师已复验（13:1x）。
 
 ## 6. 未闭合清单（诚实段）
 

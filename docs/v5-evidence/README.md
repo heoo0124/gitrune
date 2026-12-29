@@ -13,10 +13,11 @@
 | `hf4-layout-restore/` | hotfix-4 布局重启恢复（layout json 读回+消毒） | `44d316e` | results.json | 35 PASS（run2, 0 FAIL） | hf4.py | run2.log |
 | `hf5-resize-menu/` | hotfix-5 ⋮ 菜单 Resize 子菜单（D-82）+ W12 chord 空枪真洞修复 | `f46e479` | results.json（run5） + reg3a/reg4-results.json（旧套件在新树回归） | 33 PASS + 回归 55/35 PASS | hf5.py（回归件 hf3a_reuse.py / hf4_reuse.py） | run5.log, reg3a-final.log, reg4-final.log |
 | `hf6-dialogs/` | hotfix-6 对话框三笔偏差清账 D-24/D-72/D-73（Esc 关卡+只关最顶层 / Cancel 回 Update 卡字段保留 / 气球·工作树·多仓三张删除确认卡） | `3bc452b`+工作树（lead 待 commit） | results.json（60/60）+ results-before.json（旧 exe 7/7）+ reg5-results.json/reg4-results.json | 60 PASS + before 7 PASS + 回归 33+35 PASS | hf6.py、hf6-before.py | run-main-v4b.log, run-before.log, run-reg5.log, run-reg4.log |
+| `hf7-changes-status/` | hotfix-7 Changes 行 chevron 对齐 + 明细 '/' 规范 + 状态栏 encoding/EOL/indent 鼠标弹层（状态栏无分支徽标=参照原样自check 定案） | `2f6fc49`+工作树（lead 待 commit） | results.json（54/54 = ab_checks 46 + c_checks 8）+ reg-gap3/hf3a/hf4/hf5/hf6-results.json 五份原账 + reg-summary.json/reg-summary2.json（六套回归轮账） | 54 PASS（六套回归合计 260 断言 0 FAIL） | hf7.py | run-ab3.log（主跑最终轮 TOTAL 46 checks, 0 FAIL + ALL DONE）, reg-summary*.json |
 
 每目录内容：`results.json`（最终轮机器账，`{exe_mtime, checks[], pids[]}`，全部 `ok:true`）、最终一轮完整证据日志（`[rc=0] <tag>` + `PASS <断言>` + 末尾 `TOTAL n checks, 0 FAIL`）、`HANDOFF*.md`（worker 交件账，含引用行号）、主驱动 `.py`、≤3 张代表性截图（`e*`/`a*` 前缀 = 场景号，与 results.json 断言前缀一致）、`lead-verify/`（架构师独立复验的最小件：探针 .py + 关键 script/tree json 或 png）。
 
-截图速查：`hf3a/e2.png` 具名宽条+标签；`hf3a/e3.png` ⋮ 右键 Show Tool Window Names 菜单；`hf3a/e4b.png` 拖拽提交后 74px；`hf3a/lead-verify/named.png` lead 亲验窗；`hf3b/e1.png` 弹窗四组全开；`hf3b/e2.png` 搜索过滤（Recent 组消失）；`hf3b/e6.png` ⚙ 选项三行；`hf4/e1a.png` A 程拖 360；`hf4/e1b.png` B 程 fresh 进程仍 360；`hf4/e3c.png` 跨进程双击还原；`hf5/e1b.png` ⋮ 行序 Move To/Resize/Maximize/Hide；`hf5/e1c.png` Resize 四行展开；`hf5/e3a.png` ×10 Resize Down 钳在 90；`hf2/a1.png` 竖把手全长；`hf2/b1.png` 中点拖拽生效；`hf2/c1.png` 底部把手。`hf6/c3-card.png` 气球删除确认卡逐字；`hf6/b2-confirm.png` Reset 确认叠在 Update 卡上；`hf6/d3-held.png` 工作树占用删除卡。
+截图速查：`hf3a/e2.png` 具名宽条+标签；`hf3a/e3.png` ⋮ 右键 Show Tool Window Names 菜单；`hf3a/e4b.png` 拖拽提交后 74px；`hf3a/lead-verify/named.png` lead 亲验窗；`hf3b/e1.png` 弹窗四组全开；`hf3b/e2.png` 搜索过滤（Recent 组消失）；`hf3b/e6.png` ⚙ 选项三行；`hf4/e1a.png` A 程拖 360；`hf4/e1b.png` B 程 fresh 进程仍 360；`hf4/e3c.png` 跨进程双击还原；`hf5/e1b.png` ⋮ 行序 Move To/Resize/Maximize/Hide；`hf5/e1c.png` Resize 四行展开；`hf5/e3a.png` ×10 Resize Down 钳在 90；`hf2/a1.png` 竖把手全长；`hf2/b1.png` 中点拖拽生效；`hf2/c1.png` 底部把手。`hf6/c3-card.png` 气球删除确认卡逐字；`hf6/b2-confirm.png` Reset 确认叠在 Update 卡上；`hf6/d3-held.png` 工作树占用删除卡。`hf7/a0-git.png` Local 页 chevron 对齐后的行形态（9 个 tree-chevron-pad 真 rect、裸名 + '/' 明细，run-ab3 最终轮）；`hf7/b3-crlf.png` 点 status-eol 弹出的 LF/CRLF/CR 菜单（真 rect）。
 
 ## 复现（reproduction pointers）
 
@@ -36,7 +37,7 @@
 - `v5final\`：终验全家桶——journey R4 65/65（results.json+evidence-run.log）、21 屏 wall（wall\N-screen.png + wall-map.md + manifest.json）、recount.cjs、tools\extract-coverage.cjs。acceptance §头部/§4/§5 的来源列全部指向这里。
 - `v5w4\`–`v5w13\`（含 `v5w1`、`v5w3`）：W4–W13 各切片的 coverage.md 逐项原表、results.json、tree/png 原始 dump（acceptance 表格 G5–G21 的「来源」列）。`v5w2` 早在 12-27 已登记 LEDGER-LOST（acceptance:27,52），本轮再无可恢复。
 - `v5crash\lead`（架构师 12-28 中检探针目录；`v5crash` 只剩 `gap3\`，其内 `gitrune-before.exe` 141MB 未入档，属可重编产物）。
-- 幸存（已入本档）：`v5h3a\`、`v5h3b\`、`v5h4\`、`v5h5\`、`v5h6\`、`v5crash\gap3\`，以及配套 lead 复验目录 `v5h3alead(2) / v5h3blead / v5h4lead / v5h5lead / v5h5rel`（最小件已进各 `lead-verify/`，其余为可再生物）；`v5demo\shop*` 演示仓由脚本自重建。
+- 幸存（已入本档）：`v5h3a\`、`v5h3b\`、`v5h4\`、`v5h5\`、`v5h6\`、`v5h7\`（含 regr\ 六套回归输出）、`v5crash\gap3\`，以及配套 lead 复验目录 `v5h7lead\`（l1–l4.py + E*/d1 tree dumps）、 `v5h3alead(2) / v5h3blead / v5h4lead / v5h5lead / v5h5rel`（最小件已进各 `lead-verify/`，其余为可再生物）；`v5demo\shop*` 演示仓由脚本自重建。
 
 **新纪律**：今后每个切片/热修，lead-verify 当场把 finals（results.json + 最终 run log + 驱动 .py + 2–3 张 png + handoff 副本）复制进 `docs/v5-evidence/<slice>/`，与代码同一批 commit；`docs/v5-acceptance.md` 中残留的 %TEMP% 路径不再回填修复，读时一律按历史引用处理。
 
@@ -44,5 +45,6 @@
 
 - 仓库 `.gitignore` 有全局 `*.log`，本目录靠追加的 `!docs/v5-evidence/` + `!docs/v5-evidence/**` 例外存活（png/json 本不受限，log 靠此两行）。
 - 证据 run log 是 PowerShell 时代产物，编码为 UTF-16LE/BOM 混合，属原始字节保真，**不要转码**；用 `Get-Content` 或 `open(..., encoding='utf-16')`/`utf-8-sig` 读。
+- 同上口径适用于 `hf7-changes-status/`：`results.json`、`reg-*-results.json`、`reg-summary*.json`、`run-ab3.log` 与 `lead-verify/l4.py` 均为当轮原始字节（CRLF / UTF-16LE+BOM / UTF-8+BOM 混合，**不要转码**）；本 README 与新增文档本身仍 LF/no-BOM。
 - 本目录禁止放 exe/node_modules 等可重编产物；单目录体量控制在 ~1.5MB 内。
 

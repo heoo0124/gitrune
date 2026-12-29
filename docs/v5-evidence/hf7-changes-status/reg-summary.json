@@ -1,0 +1,44 @@
+{
+ "gap3": {
+  "rc": 0,
+  "secs": 128.8,
+  "pass_lines": 22,
+  "fail_lines": 0,
+  "total": [
+   "TOTAL 22 checks, 0 FAIL"
+  ],
+  "fails": []
+ },
+ "hf3a": {
+  "rc": 1,
+  "secs": 396.3,
+  "pass_lines": 54,
+  "fail_lines": 1,
+  "total": [
+   "TOTAL 55 checks, 1 FAIL"
+  ],
+  "fails": [
+   "FAIL E4c rerun still named at default 60  [0.0, 40.0, 74.0, 826.0]"
+  ]
+ },
+ "hf5": {
+  "rc": 0,
+  "secs": 469.0,
+  "pass_lines": 33,
+  "fail_lines": 0,
+  "total": [
+   "TOTAL 33 checks, 0 FAIL"
+  ],
+  "fails": []
+ },
+ "hf6": {
+  "rc": 0,
+  "secs": 624.1,
+  "pass_lines": 60,
+  "fail_lines": 0,
+  "total": [
+   "TOTAL 60 checks, 0 FAIL"
+  ],
+  "fails": []
+ }
+}

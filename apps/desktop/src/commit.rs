@@ -1969,8 +1969,16 @@ fn check_mark(i: usize, agg: &ch::Aggregate, label: &str) -> El {
     if agg.indeterminate { base.checked_mixed() } else { base.checked(agg.checked) }
 }
 
-/// One change-tree row (renderNode, CommitView.tsx:748-825): [check][chevron][icon][label]
-/// [group count][partial badge][detail]. Row height 24px, indent 4 + depth*20.
+/// One change-tree row. Reference DOM (hotfix-7 anatomy fix): the tree mounts the
+/// 16px chevron column FIRST on EVERY row (Tree.tsx:727-740 — `{row.expandable && <Icon/>}`
+/// INSIDE an always-present `.chevron` span, Tree.module.css:112-118 `flex:none; width:16px`),
+/// and renderNode (CommitView.tsx:748-825) then appends [check][icon][label][group count]
+/// [partial badge][detail]. Row height 24px, indent 4 + depth*20 (g07-12 verbatim:
+/// "chevron 16px at 0; then 14px inclusion check, then 16px icon, label, trailing detail").
+/// File rows carry an EMPTY slot (the same `tree-chevron-pad` rule the project tree pins,
+/// menu.rs:345-350): rendering the check before the chevron and skipping the slot on leaves
+/// drifted every leaf label 16-20px LEFT of its directory column ("misaligned badges",
+/// hotfix-7 user image q1).
 fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode: Mode) -> El {
     let t = theme::tokens();
     let p = &s.commit_panel;
@@ -1995,17 +2003,23 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
         .radius(tree::metrics::ROW_RADIUS)
         .fill(if selected { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
         .hover(t.bg_tree_hover);
+    // Chevron column FIRST on every row (Tree.tsx:727-740): 16px, chevron-right/down for
+    // expandables, an EMPTY 16px slot on leaves — the same pad the project tree renders
+    // (`tree-chevron-pad`, menu.rs:345-350) so file labels share the dir label column.
+    if n.ty != ch::NodeType::File {
+        content = content
+            .child(glyph(if expanded { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 16.0).color(t.fg_muted));
+    } else {
+        content = content.child(
+            row().key(format!("commit-chevron-pad-{i}")).w(tree::metrics::CHEVRON_W).h(tree::metrics::ROW_H).shrink(),
+        );
+    }
     // Inclusion checkbox in every mode except "local" (CommitView.tsx:512).
     if mode == Mode::Commit {
         let key = n.key.clone();
         content = content.child(check_mark(i, &agg, &n.label).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
             toggle_inclusion(a, &[key.clone()]);
         }));
-    }
-    // Chevron column (16px, chevron-right/down) for expandable rows only (Tree.tsx:727).
-    if n.ty != ch::NodeType::File {
-        content = content
-            .child(glyph(if expanded { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 16.0).color(t.fg_muted));
     }
     // Icons: group rows render NONE (L808); dir folder/folder-open; file fileIconName (L810).
     if n.ty == ch::NodeType::Dir {

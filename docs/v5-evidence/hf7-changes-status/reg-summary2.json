@@ -1,0 +1,22 @@
+{
+ "hf3a": {
+  "rc": 0,
+  "secs": 105.7,
+  "pass_lines": 55,
+  "fail_lines": 0,
+  "total": [
+   "TOTAL 55 checks, 0 FAIL"
+  ],
+  "fails": []
+ },
+ "hf4": {
+  "rc": 0,
+  "secs": 91.7,
+  "pass_lines": 35,
+  "fail_lines": 0,
+  "total": [
+   "TOTAL 35 checks, 0 FAIL"
+  ],
+  "fails": []
+ }
+}

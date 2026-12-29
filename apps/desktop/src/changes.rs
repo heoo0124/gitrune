@@ -1717,6 +1717,110 @@ mod tests {
         assert!(plan.included.is_empty());
     }
 
+    /// Hotfix-7 (user image q1, reference anatomy): with Group By Directory the tree nests
+    /// DIRECTORY rows and every file leaf carries the BARE FILE NAME as its label — never a
+    /// flat path (changes.ts:104 `baseName`, 124-153 `dirNodes`). Fixture: root file +
+    /// 1-level + 2-level files, dirs-first order, "/" separators throughout.
+    #[test]
+    fn hf7_dirs_nested_leaves_bare_names() {
+        let status = vec![
+            fs(&format!("{ROOT}/README.md"), Some(ChangeKind::Modified), None),
+            fs(&format!("{ROOT}/src/lib.rs"), Some(ChangeKind::Modified), None),
+            fs(&format!("{ROOT}/src/util/helper.txt"), None, Some(ChangeKind::Modified)),
+            fs(&format!("{ROOT}/src/other.ts"), None, Some(ChangeKind::Untracked)),
+        ];
+        let roots = build_change_tree(&status, ROOT, true, None, false);
+        let changes = roots.iter().find(|n| n.key == "group:changes").unwrap();
+        // dirs-first inside the group: README.md (root-level file) sits AFTER the src dir
+        // (dirNodes pushes `out` dirs before the trie's own files, changes.ts:127-151).
+        assert_eq!(changes.children[0].ty, NodeType::Dir);
+        assert_eq!(changes.children[0].label, "src");
+        assert_eq!(changes.children[1].label, "README.md");
+        // Inside src: the util dir first, then lib.rs (dirs before files, names sorted).
+        let src = &changes.children[0];
+        assert_eq!(src.children[0].ty, NodeType::Dir);
+        assert_eq!(src.children[0].label, "util");
+        assert_eq!(src.children[1].label, "lib.rs");
+        // The leaf under the 2-level chain is a BARE name, never `src/util/helper.txt`.
+        let leaf = &src.children[0].children[0];
+        assert_eq!(leaf.ty, NodeType::File);
+        assert_eq!(leaf.label, "helper.txt");
+        assert!(!leaf.label.contains('/'), "no path in the leaf label: {}", leaf.label);
+        assert!(src.path.as_deref().unwrap().ends_with("/src"), "{:?}", src.path);
+        // In the UNVERSIONED group the file nests the same way (src dir row + bare leaf).
+        let unv = roots.iter().find(|n| n.key == "group:unversioned").unwrap();
+        assert_eq!(unv.children[0].ty, NodeType::Dir);
+        assert_eq!(unv.children[0].label, "src");
+        assert_eq!(unv.children[0].children[0].label, "other.ts");
+    }
+
+    /// Hotfix-7: the single-child compaction rule, verbatim from changes.ts:132-137 —
+    /// a dir with NO files and exactly ONE dir child merges into one "/"-joined label, the
+    /// merge STOPS at the first dir that holds files or 2+ children, and the root-level dir
+    /// keeps its plain name (no leading separator).
+    #[test]
+    fn hf7_compact_chain_rules() {
+        let status = vec![
+            // src holds lib.rs directly -> NO merge even though util exists below a file?
+            fs(&format!("{ROOT}/app.rs"), Some(ChangeKind::Modified), None),
+            fs(&format!("{ROOT}/src/main/kotlin/App.kt"), None, Some(ChangeKind::Added)),
+            fs(&format!("{ROOT}/src/main/kotlin/util/Helper.kt"), None, Some(ChangeKind::Added)),
+            fs(&format!("{ROOT}/deep/one/two/leaf.rs"), None, Some(ChangeKind::Modified)),
+        ];
+        let roots = build_change_tree(&status, ROOT, true, None, false);
+        let changes = &roots[0];
+        // `src/main/kotlin` is a single-child chain (src holds no files, one dir) -> one row.
+        let src = &changes.children.iter().find(|n| n.label.starts_with("src")).unwrap();
+        assert_eq!(src.label, "src/main/kotlin");
+        // The chain BREAKS at kotlin (two dir children): util stays its own row, App.kt too.
+        assert_eq!(src.children.len(), 2, "2-child break: {:?}", src.children.iter().map(|c| &c.label).collect::<Vec<_>>());
+        let util = &src.children.iter().find(|n| n.label == "util").unwrap();
+        assert_eq!(util.children[0].label, "Helper.kt");
+        assert_eq!(src.children.iter().find(|n| n.ty == NodeType::File).unwrap().label, "App.kt");
+        // 3-level single-child chain compacts fully under the deep root.
+        let deep = &changes.children.iter().find(|n| n.label.starts_with("deep")).unwrap();
+        assert_eq!(deep.label, "deep/one/two");
+        assert_eq!(deep.children[0].label, "leaf.rs");
+        // Root-level bare file is untouched by compaction.
+        assert!(changes.children.iter().any(|n| n.label == "app.rs" && n.ty == NodeType::File));
+    }
+
+    /// Hotfix-7: inclusion is keyed by the file PATH, never by the row label — renaming the
+    /// leaf label (dir-nested bare name vs flat detail) leaves the checks map, the
+    /// aggregate and the commit plan byte-identical (W5 semantics unchanged by the fix).
+    #[test]
+    fn hf7_inclusion_keyed_by_path_not_label() {
+        let status = vec![
+            fs(&format!("{ROOT}/src/util/helper.txt"), None, Some(ChangeKind::Modified)),
+            fs(&format!("{ROOT}/src/lib.rs"), Some(ChangeKind::Modified), None),
+        ];
+        let nested = build_change_tree(&status, ROOT, true, None, false);
+        let flat = build_change_tree(&status, ROOT, false, None, false);
+        // Same paths under both shapes; a toggle through the NESTED dir row must flip the
+        // store fields the FLAT tree reads back (and vice versa).
+        let mut checks: HashMap<String, CheckState> = HashMap::new();
+        let dir = &nested[0].children[0]; // the src dir (compact: label "src/util" excluded?
+        // src holds lib.rs directly -> children[0] is dir "src" with util+lib inside.
+        assert_eq!(dir.ty, NodeType::Dir);
+        toggle_node(dir, &mut checks, &status);
+        let p_helper = fpath(&status[0]);
+        let p_lib = fpath(&status[1]);
+        assert_eq!(checks.get(&p_helper), Some(&CheckState::None), "dir toggle cascades by path");
+        assert_eq!(checks.get(&p_lib), Some(&CheckState::None));
+        // The flat tree's file nodes resolve the SAME keys (scope:path), so aggregate agrees.
+        let agg_nested = aggregate_of(&nested[0], &checks, &status);
+        let agg_flat = aggregate_of(&flat[0], &checks, &status);
+        assert_eq!((agg_nested.on, agg_flat.on), (0, 0), "all excluded via path keys");
+        let plan = plan_commit(&status, &checks);
+        assert!(plan.included.is_empty() && plan.stage.is_empty(), "{plan:?}");
+        // Toggling just the leaf back (by its nested node) is visible to the flat tree too.
+        let leaf = nested[0].children[0].children.iter().find(|n| n.label == "util").unwrap().children[0].clone();
+        toggle_node(&leaf, &mut checks, &status);
+        assert_eq!(check_of(&status[0], &checks), CheckState::All, "label 'helper.txt' never a key");
+        assert!(!checks.contains_key("helper.txt") && !checks.contains_key("util"), "keys are paths");
+        let _ = p_lib;
+    }
+
     /// The history ring's hard contract (commitStore.ts:135-144): pushing a duplicate
     /// message MOVES it to the front instead of inserting twice, and the 21st entry falls
     /// off the end.

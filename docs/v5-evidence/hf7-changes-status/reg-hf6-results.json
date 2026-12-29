@@ -1,0 +1,334 @@
+{
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": "Tue Dec 29 12:08:19 2026",
+ "checks": [
+  {
+   "name": "S0 origin holds gone-forever + pusher-absent + main",
+   "ok": true,
+   "detail": "refs/heads/gone-forever refs/heads/main "
+  },
+  {
+   "name": "S0 worktree holds topic (dirty)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "S1 merge left the repo conflicted",
+   "ok": true,
+   "detail": "Auto-merging shared.txt CONFLICT (content): Merge conflict in shared.txt Automatic merge failed; fix conflicts and then commit the result. "
+  },
+  {
+   "name": "A1 conflicts dialog mounted (scrim + card)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "A1 title verbatim Conflicts",
+   "ok": true,
+   "detail": "Conflicts"
+  },
+  {
+   "name": "A1 header verbatim 1 file with conflicts",
+   "ok": true,
+   "detail": "1 file with conflicts"
+  },
+  {
+   "name": "A1 list carries shared.txt",
+   "ok": true,
+   "detail": "['conflicted-file-0', 'conflicted-file-0-name']"
+  },
+  {
+   "name": "A1 app alive (git tab strip behind the scrim)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "A2 Escape closed the conflicts card",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "A2 app alive after Esc",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "A2 merge still in progress (git fact: MERGE_HEAD exists)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "A3 later reopen works after Esc",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "A4 conflicts + update card both mounted, update ON TOP (later in layer)",
+   "ok": true,
+   "detail": "['conflicts-dialog', 'update-dialog']"
+  },
+  {
+   "name": "A5 Esc closed ONLY the topmost (update) card",
+   "ok": true,
+   "detail": "[False, True]"
+  },
+  {
+   "name": "A6 second Esc closes the conflicts card too; app alive",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "A7 merge editor opened (merge-host)",
+   "ok": true,
+   "detail": "True"
+  },
+  {
+   "name": "A7 sub-confirm mounted (merge-confirm-dialog)",
+   "ok": true,
+   "detail": "['merge-confirm-dialog', 'merge-confirm-card', 'merge-confirm-title', 'merge-confirm-message', 'merge-confirm-ok', 'merge-confirm-cancel']"
+  },
+  {
+   "name": "A7 confirm texts verbatim (title/message/ok)",
+   "ok": true,
+   "detail": "['Cancel Merge', 'Exit']"
+  },
+  {
+   "name": "A8 Esc#1 closed the confirm; Esc#2 did NOT close the editor tab",
+   "ok": true,
+   "detail": "[False, True]"
+  },
+  {
+   "name": "B1 Ctrl+T opened the Update Project card",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "B2 confirm OVER the update card: BOTH mounted, confirm on top",
+   "ok": true,
+   "detail": "['update-dialog', 'reset-upstream-dialog']"
+  },
+  {
+   "name": "B2 message verbatim (head/upstream)",
+   "ok": true,
+   "detail": "Do you want to reset local branch main to origin/main? Local commits will be dropped"
+  },
+  {
+   "name": "B2 update hint alive behind (origin/main)",
+   "ok": true,
+   "detail": "Update main from origin/main"
+  },
+  {
+   "name": "B3 Cancel returned to the Update card (confirm gone, update up)",
+   "ok": true,
+   "detail": "[False, True]"
+  },
+  {
+   "name": "B3 field values retained: rebase radio still checked (a11y states)",
+   "ok": true,
+   "detail": "['checked']"
+  },
+  {
+   "name": "B3 Cancel performed NOTHING (main still ahead by 2 = pre-card baseline)",
+   "ok": true,
+   "detail": "(2, 2)"
+  },
+  {
+   "name": "B4 Escape #1 = Cancel: back on the update card",
+   "ok": true,
+   "detail": "[True, False]"
+  },
+  {
+   "name": "B5 Escape #2 closes the Update card as well",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "B5 app alive after both Escapes",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "B6 OK performs resetToUpstream (main == origin/main)",
+   "ok": true,
+   "detail": "(0, 0)"
+  },
+  {
+   "name": "B6 no card left over after OK",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "C2 history row mounted with the two actions",
+   "ok": true,
+   "detail": "['notif-entry-1', 'notif-entry-1-title', 'notif-entry-1-time', 'notif-entry-1-action-0', 'notif-entry-1-action-1', 'notif-entry-1-action-2', 'notif-entry-1-dismiss']"
+  },
+  {
+   "name": "C2 action 1 = Delete Tracked Branch",
+   "ok": true,
+   "detail": "Delete Tracked Branch"
+  },
+  {
+   "name": "C3 D-73 #1: balloon action NOW mounts the confirm card",
+   "ok": true,
+   "detail": "[True, True]"
+  },
+  {
+   "name": "C3 title verbatim Delete Remote Branch",
+   "ok": true,
+   "detail": "Delete Remote Branch"
+  },
+  {
+   "name": "C3 message verbatim (shortRemoteName)",
+   "ok": true,
+   "detail": "Delete branch 'pusher' on the remote? The remote-tracking branch 'origin/pusher' is removed as well."
+  },
+  {
+   "name": "C3 buttons Delete/Cancel",
+   "ok": true,
+   "detail": "['Delete', 'Cancel']"
+  },
+  {
+   "name": "C3 NOTHING ran yet (origin bytes intact)",
+   "ok": true,
+   "detail": "refs/heads/gone-forever refs/heads/main refs/heads/pusher "
+  },
+  {
+   "name": "C4 Cancel closes the card, origin intact",
+   "ok": true,
+   "detail": "refs/heads/gone-forever refs/heads/main refs/heads/pusher "
+  },
+  {
+   "name": "C5 Escape closes the card too (D-24 consistency), origin intact",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "C6 OK deletes origin/pusher (bare origin bytes: gone-forever + main only)",
+   "ok": true,
+   "detail": "refs/heads/gone-forever refs/heads/main "
+  },
+  {
+   "name": "C6 card closed after OK",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "D1 log pane row for topic found",
+   "ok": true,
+   "detail": "['log-branch-row-0', 'log-branch-row-1', 'log-branch-row-2', 'log-branch-row-3', 'log-branch-row-4', 'log-branch-row-5', 'log-branch-row-6', 'log-branch-row-7', 'log-branch-row-8']"
+  },
+  {
+   "name": "D2 branch menu mounted (log-branch-menu-delete)",
+   "ok": true,
+   "detail": "['log-branch-menu-point', 'log-branch-menu-scrim', 'log-branch-menu-menu', 'log-branch-menu-scroll-area', 'log-branch-menu-checkout', 'log-branch-menu-new', 'log-branch-menu-merge', 'log-branch-menu-rebase']"
+  },
+  {
+   "name": "D3 D-73 #2: held branch Delete mounts the card",
+   "ok": true,
+   "detail": "[True, True]"
+  },
+  {
+   "name": "D3 message verbatim (name + worktree path, two lines)",
+   "ok": true,
+   "detail": "Branch 'topic' is checked out in the worktree at C:/Users/heoo0124/AppData/Local/Temp/v5demo/wt-held-h6.\\nDelete the worktree and the branch? Its folder is deleted."
+  },
+  {
+   "name": "D3 title Delete Branch, ok Delete",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "D3 nothing ran yet (topic + worktree intact)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "D4 Cancel leaves everything untouched",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "D5 dirty folder -> the verbatim force card appears (wt-force-dialog)",
+   "ok": true,
+   "detail": "[True, True]"
+  },
+  {
+   "name": "D5 force message ends with the verbatim anyway question",
+   "ok": true,
+   "detail": "Internal: fatal: 'C:/Users/heoo0124/AppData/Local/Temp/v5demo/wt-held-h6' contains modified or untracked files, use --force to delete it\\n\\nRemove it anyway, discarding its changes?"
+  },
+  {
+   "name": "D5 chain mid-flight: topic still exists",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "D5r reseed: topic held again",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "D6 force OK -> worktree removed + topic deleted (chain)",
+   "ok": true,
+   "detail": "('topic in list: False', 'C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h6  1426474 [main] | ')"
+  },
+  {
+   "name": "D6 sanity: main worktree still listed",
+   "ok": true,
+   "detail": "C:/Users/heoo0124/AppData/Local/Temp/v5demo/shop-h6  1426474 [main] | "
+  },
+  {
+   "name": "D6 cards all closed after the chain",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "D6 deleted-branch notice posted (balloon in dump OR persisted history)",
+   "ok": true,
+   "detail": "('balloon_live=True', ['Deleted branch topic'])"
+  },
+  {
+   "name": "E1 conflicts dialog reopen after Esc still fine (post-gauntlet)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "HY user windows 12384/12428/20240/24384 untouched (alive)",
+   "ok": true,
+   "detail": "[(12384, True), (12428, True), (20240, True), (24384, True)]"
+  },
+  {
+   "name": "HY all my spawned processes exited",
+   "ok": true,
+   "detail": "0 alive of 26"
+  }
+ ],
+ "pids": [
+  17348,
+  14460,
+  17668,
+  14592,
+  10756,
+  23092,
+  14808,
+  14156,
+  12992,
+  12928,
+  12836,
+  23540,
+  12080,
+  7520,
+  23556,
+  12020,
+  13248,
+  14772,
+  16812,
+  20764,
+  11664,
+  14688,
+  24492,
+  17612,
+  13344,
+  20668
+ ]
+}
