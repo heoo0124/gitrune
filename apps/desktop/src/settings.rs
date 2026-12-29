@@ -1360,7 +1360,15 @@ pub fn apply_runtime_settings(a: &mut App) {
     ide_core::proxy_settings::set_proxy(s.proxy.clone());
     // Hotfix-3a A4: "Show tool window names" joins the runtime lane (ToolWindows.tsx:1108-1114:
     // a settings change recomputes the stripes and clears any per-side drag override).
+    // Hotfix-8: the lane now syncs the whole stripe family — names + BARS (frame gate) +
+    // BADGES (stripe badge layer) inside sync_stripe_settings.
     crate::app::sync_stripe_settings(a);
+    // Hotfix-8: `vcs.showDirtyDirectories` re-decorates the tree live on change (reference
+    // store.ts:306-311). The decoration paint cache is tree_rev-guarded (app.rs
+    // tree_refresh_caches), and by the time this runs the snapshot ALREADY carries the new
+    // value (apply_settings assigns before calling) — so the cheap honest lane is an
+    // unconditional bump: applying settings re-decorates the tree, one cache rebuild.
+    crate::app::tree_bump(a);
 }
 
 /// OK: apply, close only when EVERYTHING saved (SettingsDialog.tsx:355-359).

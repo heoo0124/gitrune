@@ -654,6 +654,15 @@ pub fn node_key_for(model: &TreeModel, path: &str) -> Option<String> {
 pub mod metrics {
     pub const ROW_H: f32 = 24.0;
     pub const INDENT: f32 = 20.0;
+    /// Hotfix-8 `appearance.smallTreeIndents`: "Use smaller indents in trees"
+    /// (behavior.tsx:342-344 "Project, Structure, Commit and other tool window trees indent
+    /// less per level") sets `--tree-indent: 12px` (appearanceRuntime.ts:28
+    /// SMALL_TREE_INDENT) vs the Tree.tsx:255 default 20; the row pad is
+    /// `calc(4px + depth * var(--tree-indent, 20px))` (Tree.tsx:667) — so ONLY the per-level
+    /// delta changes, the 4px base stays.
+    pub const INDENT_SMALL: f32 = 12.0;
+    /// The 4px base pad of every tree row (Tree.tsx:667).
+    pub const INDENT_BASE: f32 = 4.0;
     pub const CHEVRON_W: f32 = 16.0;
     pub const ICON: f32 = 16.0;
     pub const ROW_GAP: f32 = 5.0;
@@ -668,6 +677,15 @@ pub mod metrics {
     /// Cut rows render at .45 alpha (ProjectView.module.css:87-89).
     pub const CUT_OPACITY: f32 = 0.45;
     pub const DRAG_THRESHOLD: f32 = 4.0;
+}
+
+/// Hotfix-8 `appearance.smallTreeIndents` (behaviorSchema.ts:93 default FALSE): the tree-row
+/// pad every tree in the shell shares — `4 + depth * INDENT` normally, `4 + depth * 12` in the
+/// small variant (Tree.tsx:667 `calc(4px + depth * var(--tree-indent, 20px))` with
+/// appearanceRuntime.ts:49-50 setting the variable to 12px). Callers pass
+/// `s.settings.appearance.small_tree_indents` (the same render snapshot the stripe gates use).
+pub fn row_indent(depth: usize, small: bool) -> f32 {
+    metrics::INDENT_BASE + depth as f32 * if small { metrics::INDENT_SMALL } else { metrics::INDENT }
 }
 
 // ---------------------------------------------------------------------------
@@ -787,7 +805,13 @@ pub struct Decorations {
 
 impl Decorations {
     /// Builds the map from `vcs_status` rows, sorted by precedence (earliest wins).
-    pub fn from_status(status: &[FileStatus]) -> Self {
+    /// Hotfix-8 WIRE-NOW: `propagate` is the reference's second argument —
+    /// `statusDecorations(status, workflowSettings().vcs.showDirtyDirectories)`
+    /// (store.ts:243, re-applied on change :306-311; "Show directories with changed
+    /// descendants", behaviorSchema.ts default FALSE; model.ts:69-70: `else if (propagate)` —
+    /// ignored rows stay faded either way, and `dir/` subtree untracked entries stay (they are
+    /// git-reported folder rows, not propagation)).
+    pub fn from_status(status: &[FileStatus], dirty_dirs: bool) -> Self {
         let mut rows: Vec<(String, Deco, u8, bool, bool)> = Vec::new();
         for fs in status {
             let kind = match effective_kind(fs.staged, fs.unstaged) {
@@ -799,8 +823,9 @@ impl Decorations {
                 None => kind.label().to_string(),
             };
             let faded = kind == VcsKind::Ignored;
-            // Settings -?Version Control -?"Show directories with changed descendants".
-            let propagate = !faded;
+            // Settings › Version Control › "Show directories with changed descendants"
+            // (vcs.showDirtyDirectories, store.ts:243 — the propagate= argument).
+            let propagate = !faded && dirty_dirs;
             let path_str = to_ipc(fs.path.as_ref());
             // Git reports untracked/ignored folders as one `dir/` entry: decorate their whole
             // content (subtree), and the folder itself by the exact key.
@@ -1867,15 +1892,27 @@ mod tests {
         assert_eq!(VcsKind::Renamed.token(), "vcs-modified");
     }
 
+    fn decos(dirty_dirs: bool) -> Decorations {
+        let root = "C:/p";
+        Decorations::from_status(
+            &[
+                status(&format!("{root}/a/mod.txt"), None, Some(ChangeKind::Modified)),
+                status(&format!("{root}/a/conflict.txt"), Some(ChangeKind::Conflicted), None),
+                status(&format!("{root}/b/new.txt"), None, Some(ChangeKind::Untracked)),
+                status(&format!("{root}/skip/x.txt"), None, Some(ChangeKind::Ignored)),
+                // Git reports a whole untracked folder as one `dir/` entry (model.ts:71-72).
+                status(&format!("{root}/brand/"), None, Some(ChangeKind::Untracked)),
+            ],
+            dirty_dirs,
+        )
+    }
+
     #[test]
     fn folder_colour_propagation_precedence() {
+        // Hotfix-8: propagation is the `showDirtyDirectories` argument — ON here (the
+        // reference default is OFF, tested in dirty_directories_gate below).
         let root = "C:/p";
-        let decos = Decorations::from_status(&[
-            status(&format!("{root}/a/mod.txt"), None, Some(ChangeKind::Modified)),
-            status(&format!("{root}/a/conflict.txt"), Some(ChangeKind::Conflicted), None),
-            status(&format!("{root}/b/new.txt"), None, Some(ChangeKind::Untracked)),
-            status(&format!("{root}/skip/x.txt"), None, Some(ChangeKind::Ignored)),
-        ]);
+        let decos = decos(true);
         // Own row keeps its kind.
         assert_eq!(decos.get(&format!("{root}/a/mod.txt")).unwrap().kind, VcsKind::Modified);
         // Folder a: conflicted beats modified (FOLDER_PRECEDENCE).
@@ -1886,6 +1923,25 @@ mod tests {
         assert!(decos.get(&format!("{root}/skip")).is_none() || decos.get(&format!("{root}/skip")).unwrap().kind != VcsKind::Ignored);
         // Untracked propagates.
         assert_eq!(decos.get(&format!("{root}/b")).unwrap().kind, VcsKind::Untracked);
+    }
+
+    #[test]
+    fn dirty_directories_gate() {
+        // vcs.showDirtyDirectories = false (behaviorSchema default; store.ts:243 passes it as
+        // the propagate= argument): a folder no longer inherits a changed FILE descendant's
+        // colour, but a git-reported `dir/` untracked entry still decorates its own row and
+        // its subtree (model.ts:71-72 is not the propagate arm), and own rows keep their kind.
+        let root = "C:/p";
+        let off = decos(false);
+        assert_eq!(off.get(&format!("{root}/a/mod.txt")).unwrap().kind, VcsKind::Modified, "own file row unaffected");
+        assert_eq!(off.get(&format!("{root}/brand")).unwrap().kind, VcsKind::Untracked, "dir/ entry row itself");
+        assert_eq!(off.get(&format!("{root}/brand/inner.java")).unwrap().kind, VcsKind::Untracked, "subtree arm survives");
+        assert!(off.get(&format!("{root}/a")).is_none(), "no descendant propagation for changed files");
+        assert!(off.get(&format!("{root}/b")).is_none(), "same for folder-of-untracked-file");
+        // ON re-opens both arms (the hf8 before/after pair).
+        let on = decos(true);
+        assert_eq!(on.get(&format!("{root}/a")).unwrap().kind, VcsKind::Conflicted);
+        assert_eq!(on.get(&format!("{root}/b")).unwrap().kind, VcsKind::Untracked);
     }
 
     #[test]

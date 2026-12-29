@@ -1,0 +1,41 @@
+﻿[rc=0] b-on
+PASS B1 badges ON (global pre-seed): stripe-badge-* render  keys=['stripe-badge-commit'] commit-badge=[14.0, 97.0, 7.01, 16.25]
+PASS B1b commit badge carries the changed-file count  text='5'
+[rc=0] b-off
+PASS B2 badges OFF (global pre-seed): badge layer GONE  []
+PASS B2b buttons untouched: stripe-button-commit rect ON==OFF  on=[2.0, 85.0, 30.0, 30.0] off=[2.0, 85.0, 30.0, 30.0]
+PASS B2c stripes themselves stay (only the count layer died)  [0.0, 40.0, 34.0, 826.0]
+[rc=0] b-proj
+PART B3 project-file at BOOT does not repaint (boot snapshot is global-only)  PART reason: boot snapshot = settings_get_global at App::new BEFORE the repo exists; the hf8 lane fixed is the apply lane - unit pin hf8_show_tool_window_badges_gate_renders_and_syncs (app.rs:14246-14255) proves sync_str
+[rc=0] bars-off
+PASS N1 dialog flip wrote showToolWindowBars=false  [appearance]
+showToolWindowBars = false
+
+PASS N2 bars OFF: stripe + handle keys absent from the dump  []
+PASS N3 bars OFF: content track slid to x=0 (grid reclaimed 34+6)  [0.0, 40.0, 240.0, 820.0]
+PASS N4 headers NOT hidden (corrected semantics): header row mounts, h>=32  [0.0, 40.0, 240.0, 40.0]
+PASS N4b window keeps its own size: only x rode the grid  [0.0, 40.0, 240.0, 820.0]
+[rc=0] bars-re
+PASS N5 bars OFF survives a restart (file-persisted, fresh process)  [0.0, 40.0, 240.0, 820.0]
+[rc=0] bars-on
+PASS N6 flip back ON through the same dialog lane: stripe 34 + side x=40  stripe=[0.0, 40.0, 34.0, 826.0] side=[40.0, 40.0, 240.0, 820.0]
+[rc=0] i-off
+FAIL I1 indents OFF: depth1 delta == 20px  label_x={'shop-h7': 81.53, '.gitrune': 106.0, '.gitignore': 126.0, 'changelists.json': 126.0, 'src': 106.0, 'eoltarget.txt': 106.0, 'notes.txt': 106.0, 'README.md': 106.0} d1=24.47
+FAIL I2 indents OFF: depth2 delta == 20px  d2=None
+[rc=0] i-on
+FAIL I3 indents ON: depth1 delta == 12px (20 -> 12)  label_x={'shop-h7': 81.53, '.gitrune': 98.0, '.gitignore': 110.0, 'changelists.json': 110.0, 'src': 98.0, 'eoltarget.txt': 98.0, 'notes.txt': 98.0, 'README.md': 98.0} e1=16.47
+FAIL I4 indents ON: depth2 delta == 12px  e2=None
+PASS I5 base pad unchanged: root label x identical ON vs OFF  off=81.53 on=81.53
+[rc=0] h-plain
+PASS H1 unscoped log NOT capped (limit 10 ignored): rows == 151  rows=151
+[rc=0] h10
+PASS H2 paths query + limitHistory ON + historyLimit 10 -> exactly 10 rows  rows=10 chip='Paths: src'
+PASS H2b the Paths filter chip is active (scoped query, not a coincidence)  Paths: src
+[rc=0] h50
+PASS H3 the cap VALUE flows: historyLimit 50 -> 50 rows  rows=50
+[rc=0] hgate
+FAIL H4 limitHistory OFF: same paths query keeps the full PAGE (min(PAGE,inf))  rows=150
+PASS U1 historyLimit band 10..100000 + defaults pinned by unit lane  tests_hf8::hf8_history_limit_caps_scoped_pages_only ok (test-run4.log); validator workflowSettings.ts:158 cited in log.rs:474-489
+PASS U2 badges/bars sync + roundtrip pinned by unit lane  app::tests::hf8_tool_window_bars_roundtrip_and_defaults + hf8_show_tool_window_badges_gate_renders_and_syncs ok (test-run4.log)
+PASS U3 indent helper table pinned by unit lane (4/24/64 vs 4/16/40)  app::tests::hf8_small_tree_indents_shifts_the_row_pad ok (test-run4.log)
+MAIN TOTAL 26 checks, 5 FAIL, 1 PART

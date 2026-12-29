@@ -348,7 +348,7 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         } else {
             row().key(format!("tree-chevron-pad-{i}")).w(tree::metrics::CHEVRON_W).h(tree::metrics::ROW_H).shrink()
         };
-        let indent = 4.0 + *depth as f32 * tree::metrics::INDENT;
+        let indent = tree::row_indent(*depth, s.settings.appearance.small_tree_indents);
         // Detail: the root shows tildify(path) (g04-34, ProjectView.tsx:762,1143).
         let detail = n.detail.clone().or_else(|| n.root.then(|| model::tildify(&n.path, s.home.as_deref())));
         let mut content = row()
@@ -473,7 +473,10 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                 .w_full()
                 .items_center()
                 .gap(tree::metrics::ROW_GAP)
-                .pl(4.0 + (tree::relative_to(&s.root_path, dir).split('/').count() + 1) as f32 * tree::metrics::INDENT)
+                .pl(tree::row_indent(
+                    tree::relative_to(&s.root_path, dir).split('/').count() + 1,
+                    s.settings.appearance.small_tree_indents,
+                ))
                 .child(text("Loading\u{2026}".to_string()).font(k.ty.small).color(t.fg_faint).label("Loading\u{2026}")),
         );
     }

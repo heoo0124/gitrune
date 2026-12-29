@@ -1,0 +1,187 @@
+{
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": "Tue Dec 29 15:03:25 2026",
+ "deep_commits": 151,
+ "total": 27,
+ "pass": 26,
+ "fail": 0,
+ "part": 1,
+ "checks": [
+  {
+   "name": "B1 badges ON (global pre-seed): stripe-badge-* render",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "keys=['stripe-badge-commit'] commit-badge=[14.0, 97.0, 7.01, 16.25]"
+  },
+  {
+   "name": "B1b commit badge carries the changed-file count",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "text='5'"
+  },
+  {
+   "name": "B2 badges OFF (global pre-seed): badge layer GONE",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "[]"
+  },
+  {
+   "name": "B2b buttons untouched: stripe-button-commit rect ON==OFF",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "on=[2.0, 85.0, 30.0, 30.0] off=[2.0, 85.0, 30.0, 30.0]"
+  },
+  {
+   "name": "B2c stripes themselves stay (only the count layer died)",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "[0.0, 40.0, 34.0, 826.0]"
+  },
+  {
+   "name": "B3 project-file at BOOT does not repaint (boot snapshot is global-only)",
+   "status": "PART",
+   "kind": "part",
+   "detail": "PART reason: boot snapshot = settings_get_global at App::new BEFORE the repo exists; the hf8 lane fixed is the apply lane - unit pin hf8_show_tool_window_badges_gate_renders_and_syncs (app.rs:14246-14255) proves sync_stripe_settings re-reads the EFFECTIVE store over a stale snapshot"
+  },
+  {
+   "name": "N1 dialog flip wrote showToolWindowBars=false",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "[appearance]\nshowToolWindowBars = false\n"
+  },
+  {
+   "name": "N2 bars OFF: stripe + handle keys absent from the dump",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "[]"
+  },
+  {
+   "name": "N3 bars OFF: content track slid to x=0 (grid reclaimed 34+6)",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "[0.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "N4 headers NOT hidden (corrected semantics): header row mounts, h>=32",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "[0.0, 40.0, 240.0, 40.0]"
+  },
+  {
+   "name": "N4b window keeps its own size: only x rode the grid",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "[0.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "N5 bars OFF survives a restart (file-persisted, fresh process)",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "[0.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "N6 flip back ON through the same dialog lane: stripe 34 + side x=40",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "stripe=[0.0, 40.0, 34.0, 826.0] side=[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "I1 indents OFF vs ON: every depth-1 label shifts exactly 8.0px (pad(1) 24 -> 16)",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "shifts=[8.0] off->on={'.gitrune': (106.0, 98.0), 'src': (106.0, 98.0), 'eoltarget.txt': (106.0, 98.0), 'notes.txt': (106.0, 98.0), 'README.md': (106.0, 98.0)}"
+  },
+  {
+   "name": "I2 indents OFF vs ON: every depth-2 label shifts exactly 16.0px (8 x depth, pad(2) 64 -> 48)",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "shifts=[16.0] off->on={'.gitignore': (126.0, 110.0), 'changelists.json': (126.0, 110.0)}"
+  },
+  {
+   "name": "I3 same rows, per-level spacing shrinks 20 -> 12 (Tree.tsx:255 indent step)",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "OFF d2-d1=20.0 ON d2-d1=12.0"
+  },
+  {
+   "name": "I4 shift is exactly 8.0 x depth for ALL mapped rows and 0 at the root",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "table={'.gitignore': 16.0, '.gitrune': 8.0, 'README.md': 8.0, 'changelists.json': 16.0, 'eoltarget.txt': 8.0, 'notes.txt': 8.0, 'shop-h7': 0.0, 'src': 8.0}"
+  },
+  {
+   "name": "I5 base pad unchanged: root label x identical ON vs OFF",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "off=81.53 on=81.53"
+  },
+  {
+   "name": "H1 unscoped log NOT capped (limit 10 ignored): rows == 151",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "rows=151"
+  },
+  {
+   "name": "H2 paths query + limitHistory ON + historyLimit 10 -> exactly 10 rows",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "rows=10 chip='Paths: src'"
+  },
+  {
+   "name": "H2b the Paths filter chip is active (scoped query, not a coincidence)",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "Paths: src"
+  },
+  {
+   "name": "H3 the cap VALUE flows: historyLimit 50 -> 50 rows",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "rows=50"
+  },
+  {
+   "name": "H4 limitHistory OFF: paths query = EVERY scoped commit (rows == git rev-list --count HEAD -- src == 150)",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "rows=150 git_scoped=150 git_total=151"
+  },
+  {
+   "name": "H4b the gate is the cause, not a page artifact: OFF (150) == scoped total > ON 50 > ON 10",
+   "status": "PASS",
+   "kind": "live",
+   "detail": "OFF=150 ON50=50 ON10=10 scoped=150"
+  },
+  {
+   "name": "U1 historyLimit band 10..100000 + defaults pinned by unit lane",
+   "status": "PASS",
+   "kind": "unit",
+   "detail": "tests_hf8::hf8_history_limit_caps_scoped_pages_only ok (test-run4.log); validator workflowSettings.ts:158 cited in log.rs:474-489"
+  },
+  {
+   "name": "U2 badges/bars sync + roundtrip pinned by unit lane",
+   "status": "PASS",
+   "kind": "unit",
+   "detail": "app::tests::hf8_tool_window_bars_roundtrip_and_defaults + hf8_show_tool_window_badges_gate_renders_and_syncs ok (test-run4.log)"
+  },
+  {
+   "name": "U3 indent helper table pinned by unit lane (4/24/64 vs 4/16/40)",
+   "status": "PASS",
+   "kind": "unit",
+   "detail": "app::tests::hf8_small_tree_indents_shifts_the_row_pad ok (test-run4.log)"
+  }
+ ],
+ "pids": [
+  14608,
+  12572,
+  15500,
+  21372,
+  3184,
+  2376,
+  11500,
+  16576,
+  20132,
+  7712,
+  14660,
+  2180
+ ]
+}

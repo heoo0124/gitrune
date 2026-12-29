@@ -1,0 +1,298 @@
+{
+ "exe_mtime": "Tue Dec 29 15:03:25 2026",
+ "checks": [
+  {
+   "name": "E1 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E1 rect identical to HEAD: stripe-left",
+   "ok": true,
+   "detail": "new=[0.0, 40.0, 34.0, 826.0] base=[0.0, 40.0, 34.0, 826.0]"
+  },
+  {
+   "name": "E1 rect identical to HEAD: stripe-button-project",
+   "ok": true,
+   "detail": "new=[2.0, 45.0, 30.0, 30.0] base=[2.0, 45.0, 30.0, 30.0]"
+  },
+  {
+   "name": "E1 rect identical to HEAD: stripe-button-commit",
+   "ok": true,
+   "detail": "new=[2.0, 85.0, 30.0, 30.0] base=[2.0, 85.0, 30.0, 30.0]"
+  },
+  {
+   "name": "E1 rect identical to HEAD: stripe-button-git",
+   "ok": true,
+   "detail": "new=[2.0, 830.0, 30.0, 30.0] base=[2.0, 830.0, 30.0, 30.0]"
+  },
+  {
+   "name": "E1 rect identical to HEAD: stripe-right",
+   "ok": true,
+   "detail": "new=[1406.0, 40.0, 34.0, 826.0] base=[1406.0, 40.0, 34.0, 826.0]"
+  },
+  {
+   "name": "E1 rect identical to HEAD: stripe-button-notifications",
+   "ok": true,
+   "detail": "new=[1408.0, 45.0, 30.0, 30.0] base=[1408.0, 45.0, 30.0, 30.0]"
+  },
+  {
+   "name": "E1 rect identical to HEAD: gap-left",
+   "ok": true,
+   "detail": "new=[280.0, 40.0, 6.0, 820.0] base=[280.0, 40.0, 6.0, 820.0]"
+  },
+  {
+   "name": "E1 rect identical to HEAD: side-left",
+   "ok": true,
+   "detail": "new=[40.0, 40.0, 240.0, 820.0] base=[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "E1 rect identical to HEAD: toolwindow-project",
+   "ok": true,
+   "detail": "new=[40.0, 40.0, 240.0, 820.0] base=[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "E1 icons-only stripe width 34",
+   "ok": true,
+   "detail": "[0.0, 40.0, 34.0, 826.0]"
+  },
+  {
+   "name": "E1 NO stripe-label-* in default mode",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "E1 NEW stripe-handle-left 6px between stripe and grid",
+   "ok": true,
+   "detail": "[34.0, 40.0, 6.0, 826.0]"
+  },
+  {
+   "name": "E1 grid content track unchanged (side-left x==40)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "E2 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E2 stripe LEFT width 60 (56+4) after settings ON",
+   "ok": true,
+   "detail": "[0.0, 40.0, 60.0, 826.0]"
+  },
+  {
+   "name": "E2 named button w==56",
+   "ok": true,
+   "detail": "[2.0, 45.0, 56.0, 44.0]"
+  },
+  {
+   "name": "E2 stripe-label-project mounted",
+   "ok": true,
+   "detail": "[4.0, 72.5, 52.0, 12.0]"
+  },
+  {
+   "name": "E2 label text == Project",
+   "ok": true,
+   "detail": "Project"
+  },
+  {
+   "name": "E2 label text == Commit",
+   "ok": true,
+   "detail": "Commit"
+  },
+  {
+   "name": "E2 stripe RIGHT width 60 too",
+   "ok": true,
+   "detail": "[1380.0, 40.0, 60.0, 826.0]"
+  },
+  {
+   "name": "E2 layout json stripes persisted",
+   "ok": true,
+   "detail": "{'left': 56.0, 'right': 56.0}"
+  },
+  {
+   "name": "E2 settings.toml showToolWindowNames=true",
+   "ok": true,
+   "detail": "[appearance]\nshowToolWindowNames = true\n"
+  },
+  {
+   "name": "E2b fresh rerun still named (60)",
+   "ok": true,
+   "detail": "[0.0, 40.0, 60.0, 826.0]"
+  },
+  {
+   "name": "E2b rerun labels present",
+   "ok": true,
+   "detail": "[4.0, 72.5, 52.0, 12.0]"
+  },
+  {
+   "name": "E3 rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E3 menu top rows verbatim",
+   "ok": true,
+   "detail": "['Hide', 'Move To', 'Show Tool Window Names']"
+  },
+  {
+   "name": "E3 names row checked=FALSE (setting off)",
+   "ok": true,
+   "detail": "['unchecked']"
+  },
+  {
+   "name": "E3b menu row tap flipped names ON -> stripe 60",
+   "ok": true,
+   "detail": "[0.0, 40.0, 60.0, 826.0]"
+  },
+  {
+   "name": "E3b flip persisted through settings store",
+   "ok": true,
+   "detail": "[appearance]\nshowToolWindowNames = true\n"
+  },
+  {
+   "name": "E3c names row checked=TRUE after ON",
+   "ok": true,
+   "detail": "['focused', 'checked']"
+  },
+  {
+   "name": "E3c submenu closed rows absent at rest",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "E3d submenu order verbatim",
+   "ok": true,
+   "detail": "['Left Top', 'Left Bottom', 'Bottom Left', 'Bottom Right', 'Right Bottom', 'Right Top', 'Restore Default Layout']"
+  },
+  {
+   "name": "E3d current slot (git=bottom) checked+disabled",
+   "ok": true,
+   "detail": "['disabled', 'checked']"
+  },
+  {
+   "name": "E3d separators x2 inside top menu (3 sep keys incl. submenu tail is fine)",
+   "ok": true,
+   "detail": "2"
+  },
+  {
+   "name": "E4a mid-drag LIVE named (66..76)",
+   "ok": true,
+   "detail": "[0.0, 40.0, 74.0, 826.0]"
+  },
+  {
+   "name": "E4a live labels mounted mid-drag",
+   "ok": true,
+   "detail": "[4.0, 72.5, 66.0, 12.0]"
+  },
+  {
+   "name": "E4b drag Up committed named (stripe 74=70+4)",
+   "ok": true,
+   "detail": "[0.0, 40.0, 74.0, 826.0]"
+  },
+  {
+   "name": "E4b commit wrote showToolWindowNames=true",
+   "ok": true,
+   "detail": "[appearance]\nshowToolWindowNames = true\n"
+  },
+  {
+   "name": "E4b layout json stripes.left=70",
+   "ok": true,
+   "detail": "{'left': 70.0, 'right': 56.0}"
+  },
+  {
+   "name": "E4c rerun RESTORES named width 74 (hf4 read-back; was: default 60)",
+   "ok": true,
+   "detail": "[0.0, 40.0, 74.0, 826.0]"
+  },
+  {
+   "name": "E4c stripes.left=70 survives on disk",
+   "ok": true,
+   "detail": "{'left': 70.0, 'right': 56.0}"
+  },
+  {
+   "name": "E4d cross back below floor -> live icons-only (<=48)",
+   "ok": true,
+   "detail": "[0.0, 40.0, 34.0, 826.0]"
+  },
+  {
+   "name": "E5a rc==0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E5a collapsed: side-left gone",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E5a collapsed: gap-left stays mounted (restore reachable)",
+   "ok": true,
+   "detail": "[40.0, 40.0, 6.0, 820.0]"
+  },
+  {
+   "name": "E5a collapsed: toolwindow-project gone",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E5a layout json lost visible.left",
+   "ok": true,
+   "detail": "{}"
+  },
+  {
+   "name": "E5b restored 240->gone->240",
+   "ok": true,
+   "detail": "[40.0, 40.0, 240.0, 820.0]"
+  },
+  {
+   "name": "E5b layout json visible.left back = project",
+   "ok": true,
+   "detail": "{'left': 'project'}"
+  },
+  {
+   "name": "E5c bottom collapsed: toolwindow-git gone",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E5c gap-bottom stays mounted",
+   "ok": true,
+   "detail": "[286.0, 854.0, 1114.0, 6.0]"
+  },
+  {
+   "name": "E5d bottom restored at previous height 280",
+   "ok": true,
+   "detail": "[286.0, 580.0, 1114.0, 280.0]"
+  },
+  {
+   "name": "E5e drag regression 240->360",
+   "ok": true,
+   "detail": "[40.0, 40.0, 360.0, 820.0]"
+  },
+  {
+   "name": "E5e persisted left=360",
+   "ok": true,
+   "detail": "{'bottom': 280.0, 'left': 360.0, 'right': 300.0}"
+  }
+ ],
+ "pids": [
+  23964,
+  12124,
+  12064,
+  24288,
+  13120,
+  15772,
+  7032,
+  10156,
+  6588,
+  18804,
+  23756,
+  11152,
+  4284,
+  11108,
+  21632,
+  4392
+ ]
+}

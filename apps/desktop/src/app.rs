@@ -1569,8 +1569,11 @@ pub fn ignored_names(s: &App) -> Vec<String> {
 }
 
 /// The VCS decoration index for the current snapshot (statusDecorations, vcs/model.ts:59-79).
+/// Hotfix-8 WIRE-NOW: `vcs.showDirtyDirectories` is the propagate argument (store.ts:243) —
+/// default OFF means folder rows only take the colour of a git-reported `dir/` entry (subtree
+/// arm), never of a changed descendant file.
 pub fn tree_decorations(s: &App) -> tree::Decorations {
-    tree::Decorations::from_status(&s.vcs_status)
+    tree::Decorations::from_status(&s.vcs_status, s.settings.vcs.show_dirty_directories)
 }
 
 /// Expand/collapse one node key: `toggleExpanded` (store.ts:391-399) - expanding also opens
@@ -8571,9 +8574,20 @@ fn frame_islands(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     // Paint NOTE: the reference has no visible grip in that band (hover/focus-only,
     // :214-219) — the shell paints a 2px marker for discoverability (declared, D-76-adjacent
     // NOTE in this section; hit geometry follows the reference).
-    frame = frame.child(stripe(s, k, "left")).child(stripe_handle(s, "left")).child(grid);
+    // Hotfix-8 (bars): `appearance.showToolWindowBars` gates the STRIPE BARS exactly like
+    // ToolWindows.tsx:1169-1170 — OFF drops both stripes AND their inner-edge handles (the
+    // windows themselves stay mounted; the reference's frameNoLeft :1167 is a grid-template
+    // change, here the elements simply do not exist: stripe-*/stripe-handle-* keys vanish, the
+    // grid shifts left by 34+6px). The 40px tool-window HEADERS are NOT affected (verified in
+    // the reference: the header row sits inside SidePanel/window, never under `bars`).
+    let bars = stripe_bars_on(s);
+    frame = if bars {
+        frame.child(stripe(s, k, "left")).child(stripe_handle(s, "left")).child(grid)
+    } else {
+        frame.child(grid)
+    };
     // g02-49: the right stripe only exists while a right/bottom-split window shows.
-    if right_visible {
+    if bars && right_visible {
         frame = frame.child(stripe_handle(s, "right")).child(stripe(s, k, "right"));
     }
     frame
@@ -8677,14 +8691,39 @@ fn stripe_width(s: &App, side: &str) -> f32 {
     model::StripeSizes::sanitize(s.tw.stripes.width(side))
 }
 
+/// Hotfix-8: the sibling stripe-family reads, one gate fn each so the unit tests pin the
+/// render decision the same way `stripe_names_on` does (hf3a lane).
+/// * bars — `useToolWindowAppearance` (:1087) `bars = a?.showToolWindowBars !== false`: the
+///   DEFAULT is ON (ide-core default settings.rs:461); it hides the stripe BARS
+///   (frame :1169-1170 `bars && stripe("left")` / `bars && stripeHandle("left")`,
+///   `frameNoLeft` :1167) — NOT the 40px window headers; the reference's `!distractionFree`
+///   term has no shell equivalent (no Zen mode — W15 backlog, NOTE).
+/// * badges — Settings › Appearance › Tool Windows › "Show tool window badges"
+///   (behavior.tsx:365-368; behaviorSchema.ts:103 default true): switches the whole stripe
+///   badge layer off (ToolWindows.tsx:379-381).
+fn stripe_bars_on(s: &App) -> bool {
+    s.settings.appearance.show_tool_window_bars
+}
+
+fn stripe_badges_on(s: &App) -> bool {
+    s.settings.appearance.show_tool_window_badges
+}
+
 /// Settings-apply lane (Hotfix-3a): the reference recomputes stripes when the setting value
 /// changes (ToolWindows.tsx:1108-1114) — that clears any per-side drag override; our drag
 /// override only ever lives during the gesture, so re-applying the persisted settings to the
 /// render snapshot is the whole job. `apply_runtime_settings` (settings.rs) calls this on the
 /// same lane as theme / compact.
+/// Hotfix-8: `show_tool_window_bars` + `show_tool_window_badges` JOIN the sync. The badges
+/// gate existed in stripe_button (:8887, W8-era) but was NEVER synced here, so a PROJECT-layer
+/// value staged from the Settings dialog (which reads the effective merge, settings.rs:2022)
+/// could not reach the render snapshot (a stale global-only copy) — hf8's corrected audit
+/// classifies badges "partially live: read at render, missing from the apply lane".
 pub fn sync_stripe_settings(s: &mut App) {
     let stored = s.engine.settings_effective();
     s.settings.appearance.show_tool_window_names = stored.appearance.show_tool_window_names;
+    s.settings.appearance.show_tool_window_bars = stored.appearance.show_tool_window_bars;
+    s.settings.appearance.show_tool_window_badges = stored.appearance.show_tool_window_badges;
     if !s.stripe_menu.is_open() {
         s.stripe_menu_id = None;
     }
@@ -8883,8 +8922,10 @@ fn stripe_button(s: &App, k: &Kit, tw: &'static model::ToolWindowSpec, named: bo
         _ => None,
     };
     // ToolWindows.tsx:379-381: Settings › Appearance › Tool Windows › "Show tool window
-    // badges" switches the whole badge layer off.
-    let badge = s.settings.appearance.show_tool_window_badges.then_some(badge).flatten();
+    // badges" switches the whole badge layer off. Hotfix-8: routed through `stripe_badges_on`
+    // (hf3a gate-fn lane) + synced in `sync_stripe_settings`, so a project-layer toggle
+    // reaches the render snapshot through the apply lane (was: read the stale snapshot only).
+    let badge = stripe_badges_on(s).then_some(badge).flatten();
     // Icons-only: the pre-hotfix element untouched (30×30 `row()` + `.center()`); named: the
     // `.stripeNamed` column (icon, then label) at the stored width, min-height 44 (:254-258).
     let box_el = if named {
@@ -13051,7 +13092,7 @@ pub fn log_go_to_ref(s: &mut App, rev: &str) {
     // Seek over the panel's CURRENT query (reference: reloadLog with state.seek,
     // logStore.ts:1279-1284) — narrowing the scope to the target commit itself would drop
     // its children from the page and break the graph.
-    let mut q = log::build_query(&s.log_panel.filters, &s.log_panel.opts, s.log_panel.me.as_deref());
+    let mut q = log::build_query(&s.log_panel.filters, &s.log_panel.opts, s.log_panel.me.as_deref(), &s.settings.vcs);
     q.seek = Some(rev.to_string());
     q.skip = 0;
     q.limit = log::PAGE;
@@ -13091,7 +13132,7 @@ pub fn log_spawn_page(s: &mut App) {
     let (query, rev) = {
         let p = &mut s.log_panel;
         p.loading = true;
-        (log::build_query(&p.filters, &p.opts, p.me.as_deref()), p.rev)
+        (log::build_query(&p.filters, &p.opts, p.me.as_deref(), &s.settings.vcs), p.rev)
     };
     pending.fetch_add(1, Ordering::SeqCst);
     std::thread::spawn(move || {
@@ -14086,6 +14127,156 @@ mod tests {
         assert!(!stripe_side_names(&app, "left"), "after Up/cancel the setting rules again");
     }
 
+    // --- Hotfix-8: stripe-family quick wins (bars / badges) + small tree indents ----------
+
+    /// Full-window headless runtime (real repo, workbench route — the `bar_probe` lane) with
+    /// `showToolWindowBars` overridden on the render snapshot: measures the FRAME gate.
+    fn hf8_frame_probe(bars: bool) -> rune::Runtime<App> {
+        let (t, mut app, _repo) = w3_repo("hf8frame");
+        app.settings.appearance.show_tool_window_bars = bars;
+        // The Runtime outlives the function: keep the repo dir (bar_probe lesson).
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    #[test]
+    fn hf8_show_tool_window_bars_gates_the_stripe_frame() {
+        // Reference semantics (verified in ToolWindows.tsx before deciding hide-vs-collapse):
+        // `bars` removes the STRIPE + its StripeHandle from the frame (:1169-1170,
+        // frameNoLeft :1167) — the tool-window header rows are NOT touched, no collapse.
+        // Default ON (behaviorSchema.ts:101, ide-core settings.rs:461): the ON probe keeps
+        // the g02 geometry (regression: hf3a dumps pinned the same rects).
+        let on = hf8_frame_probe(true);
+        let (sl, _) = on.presented("stripe-left").expect("bars ON: left stripe mounted");
+        let (sh, _) = on.presented("stripe-handle-left").expect("bars ON: handle mounted");
+        assert_eq!(sl[2], 34.0, "icons-only stripe stays 34px wide (g02-52)");
+        // Full-window `view`: the title bar + status band own ~74px, so the stripe spans the
+        // workbench frame, not the whole 900 (the hf2 length-axis rule).
+        assert!(sl[3] > 700.0, "stripe fills the frame height, got {}", sl[3]);
+        assert_eq!(sh[2], model::toolwindows::ISLAND_GAP, "handle stays the 6px band");
+        let side_on = on.presented("side-left").expect("project side mounted").0;
+        // OFF: stripe + handle disappear entirely, the grid slides left by exactly 34+6=40.
+        let off = hf8_frame_probe(false);
+        assert!(off.presented("stripe-left").is_none(), "bars OFF: no left stripe in the tree");
+        assert!(off.presented("stripe-handle-left").is_none(), "bars OFF: no left handle");
+        assert!(off.presented("stripe-right").is_none(), "bars OFF: no right stripe either");
+        let side_off = off.presented("side-left").expect("side stays (windows are not collapsed)").0;
+        assert_eq!(side_on[0] - side_off[0], 40.0, "island grid shifts left by stripe 34 + handle 6");
+        // The 40px window HEADER is untouched by the gate (verified in the reference DOM: bars
+        // only removes the STRIPE BARS from the frame, ToolWindows.tsx:1169-1170). The island
+        // therefore keeps its OWN SIZE and stays at the same y — it only slides left WITH the
+        // grid (`frameNoLeft` :1167 is a grid-template change: the stripe columns collapse and
+        // the side panel reclaims that track). Header/body rows stay mounted in BOTH states.
+        let (sec_on, _) = on.presented("toolwindow-project").expect("project island ON");
+        let (sec_off, _) = off.presented("toolwindow-project").expect("project island OFF");
+        assert_eq!(&sec_on[2..], &sec_off[2..], "window keeps its own width/height (no resize)");
+        assert_eq!(sec_on[1], sec_off[1], "window keeps its own top (no header removal)");
+        assert_eq!(sec_on[0] - sec_off[0], 40.0, "the island rides the grid left, not its own collapse");
+        // The project header row + body survive bars OFF with their own rects equal (the
+        // lead's "hide the 40px headers" hypothesis, rejected against the reference).
+        let (hd_on, _) = on.presented("tw-project-headerrow").expect("header row ON");
+        let (hd_off, _) = off.presented("tw-project-headerrow").expect("header row OFF");
+        assert_eq!(&hd_on[2..], &hd_off[2..], "header row keeps its size; only x rides the grid");
+        assert_eq!(hd_on[0] - hd_off[0], 40.0, "header shifts with the island (34+6)");
+        assert!(hd_on[3] >= 32.0, "the 40px header still renders (h={})", hd_on[3]);
+        assert!(off.presented("tw-project-body").is_some(), "window body still renders under its header");
+    }
+
+    #[test]
+    fn hf8_tool_window_bars_roundtrip_and_defaults() {
+        // Model lane: default ON per the reference store; set_setting flips the snapshot live;
+        // sync_stripe_settings (the Apply lane) re-reads the EFFECTIVE settings (project layer
+        // wins — the hf8 fix: bars used to be persisted-never-read); a fresh App persists.
+        let (_t, mut app) = app_with("barsround", &[]);
+        open_fake_root(&mut app);
+        assert!(stripe_bars_on(&app), "default ON (behaviorSchema.ts:101)");
+        set_setting(&mut app, "appearance.showToolWindowBars", serde_json::json!(false));
+        assert!(!stripe_bars_on(&app), "the flip re-renders the frame live");
+        sync_stripe_settings(&mut app);
+        assert!(!stripe_bars_on(&app), "re-apply keeps the persisted OFF");
+        let back = App::new(app.engine.config_dir().to_path_buf());
+        assert!(!back.settings.appearance.show_tool_window_bars, "persisted across restart");
+        assert!(!stripe_bars_on(&back));
+    }
+
+    /// Stripe-only probe with real badge DATA (the hf3a `stripe_probe` lane + a changed file
+    /// in the commit panel + one unread notice): pins the badge layer's render difference.
+    fn hf8_badge_probe(badges: bool) -> rune::Runtime<App> {
+        fn view_stripe(s: &App, cx: &mut rune::Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                row().key("stripe-host").w(1440.0).h(900.0).child(stripe(s, &k, "left"))
+            })
+        }
+        let (_t, mut app) = app_with("badgegate", &[]);
+        app.commit_panel.status = vec![ide_vcs::FileStatus {
+            path: "C:/fake/project/src/a.rs".into(),
+            rel_path: "src/a.rs".into(),
+            staged: None,
+            unstaged: Some(ide_vcs::ChangeKind::Modified),
+            renamed_from: None,
+        }];
+        app.settings.appearance.show_tool_window_badges = badges;
+        let mut rt = rune::Runtime::new(app, view_stripe, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    #[test]
+    fn hf8_show_tool_window_badges_gate_renders_and_syncs() {
+        // Gate ON (the default, behaviorSchema.ts:103): stripe-badge-commit carries the changed
+        // file count. OFF: the element is GONE (ToolWindows.tsx:379-381 kills the whole badge
+        // layer; the button itself keeps its g02 rect — the hf3a regression pair).
+        let on = hf8_badge_probe(true);
+        let (b, _) = on.presented("stripe-badge-commit").expect("badge ON");
+        assert!(b[2] > 2.0 && b[3] > 2.0, "badge mounts as a laid-out count node: {b:?}");
+        let mut btn = on.presented("stripe-button-commit").expect("button mounted").0;
+        assert_eq!((btn[2], btn[3]), (30.0, 30.0), "icons-only button rect unchanged by badges");
+        let off = hf8_badge_probe(false);
+        assert!(off.presented("stripe-badge-commit").is_none(), "badges OFF: no count layer at all");
+        btn = off.presented("stripe-button-commit").expect("button still mounts").0;
+        assert_eq!((btn[2], btn[3]), (30.0, 30.0), "the gate removes the child, not the button");
+        // hf8 apply-lane fix: the badges gate existed (W8-era read at :8887) but sync_stripe_
+        // settings never refreshed it, so a PROJECT-layer flip (Settings dialog scope) could
+        // not reach the snapshot a later re-apply builds. Roundtrip through the engine now.
+        let (_t, mut app) = app_with("badgeround", &[]);
+        open_fake_root(&mut app);
+        assert!(stripe_badges_on(&app), "default ON");
+        set_setting(&mut app, "appearance.showToolWindowBadges", serde_json::json!(false));
+        assert!(!stripe_badges_on(&app), "global flip live");
+        app.settings.appearance.show_tool_window_badges = true; // stale snapshot stand-in
+        sync_stripe_settings(&mut app);
+        assert!(!stripe_badges_on(&app), "Apply re-syncs badges from the EFFECTIVE store (hf8)");
+        sync_stripe_settings(&mut app);
+        assert!(!stripe_badges_on(&app) && stripe_bars_on(&app), "bars stay ON through the same lane");
+    }
+
+    #[test]
+    fn hf8_small_tree_indents_shifts_the_row_pad() {
+        // behavior.tsx:342-344 hint: "Project, Structure, Commit and other tool window trees
+        // indent less per level" — Tree.tsx:667 `calc(4px + depth * var(--tree-indent, 20px))`,
+        // appearanceRuntime.ts:28 SMALL_TREE_INDENT = 12px. Base pad and depth 0 never move.
+        assert_eq!(tree::row_indent(0, false), 4.0);
+        assert_eq!(tree::row_indent(0, true), 4.0, "the root row is identical");
+        assert_eq!(tree::row_indent(1, false), 24.0);
+        assert_eq!(tree::row_indent(1, true), 16.0);
+        assert_eq!(tree::row_indent(3, false), 64.0);
+        assert_eq!(tree::row_indent(3, true), 40.0, "delta = 8px per level (20 -> 12)");
+        // Settings lane: default OFF (behaviorSchema.ts:93), persisted + snapshot-read.
+        let (_t, mut app) = app_with("indents", &[]);
+        open_fake_root(&mut app);
+        assert!(!app.settings.appearance.small_tree_indents, "default OFF = 20px indent");
+        set_setting(&mut app, "appearance.smallTreeIndents", serde_json::json!(true));
+        assert!(app.settings.appearance.small_tree_indents, "Apply flips the snapshot live");
+        assert!(tree::row_indent(2, app.settings.appearance.small_tree_indents) < tree::row_indent(2, false));
+        let back = App::new(app.engine.config_dir().to_path_buf());
+        assert!(back.settings.appearance.small_tree_indents, "persisted across restart");
+    }
+
     #[test]
     fn hf3a_gap_double_click_collapses_and_restores_size() {
         // B (D-76): first double-click removes the side's windows (stripe buttons stay), the
@@ -14351,8 +14542,18 @@ mod tests {
         let decos = tree_decorations(&app);
         assert_eq!(decos.get(&format!("{root}/src/main.rs")).map(|d| d.kind), Some(tree::VcsKind::Modified));
         assert_eq!(decos.get(&format!("{root}/untracked.txt")).map(|d| d.kind), Some(tree::VcsKind::Untracked));
-        // Folders inherit the most significant descendant colour (propagate arm).
-        assert_eq!(decos.get(&format!("{root}/src")).map(|d| d.kind), Some(tree::VcsKind::Modified));
+        // Hotfix-8 WIRE-NOW `vcs.showDirtyDirectories` ("Show directories with changed
+        // descendants", store.ts:243 passes it as statusDecorations' `propagate=` argument;
+        // behaviorSchema/workflowSettings default FALSE): with the default, the tracked folder
+        // `src` does NOT inherit main.rs's Modified colour; flipping the setting ON restores
+        // the old "folders inherit the most significant descendant colour" behaviour (g04-32).
+        assert!(!app.settings.vcs.show_dirty_directories, "reference default OFF");
+        assert!(decos.get(&format!("{root}/src")).is_none(), "OFF: no descendant propagation");
+        app.settings.vcs.show_dirty_directories = true;
+        let decos_on = tree_decorations(&app);
+        assert_eq!(decos_on.get(&format!("{root}/src")).map(|d| d.kind), Some(tree::VcsKind::Modified), "ON: folder inherits the file colour");
+        // The git-reported untracked/ignored FOLDER entry (a `dir/` status row, model.ts:71-72)
+        // is its OWN entry, not propagation — unaffected by the gate either way (below, target).
         // showExcluded=false hides the gitignored dir from the visible rows (g04-18/33).
         app.tree_options.show_excluded = false;
         let names = ignored_names(&app);

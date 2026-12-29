@@ -472,8 +472,32 @@ pub fn resolve_authors(authors: &[String], me: Option<&str>) -> Vec<String> {
     out
 }
 
+/// The first-page row cap of a file/folder History (`vcs.limitHistory` gate, logStore.ts:812
+/// `cap` + :849 `limit = Math.min(PAGE, cap - loaded)`, loaded = 0 on every replace reload —
+/// the shell has no append-pages lane yet, so the `- loaded` term is structurally absent,
+/// NOTE). Unscoped logs (repository view: no `path`/`paths`) are NEVER capped — that is the
+/// reference's exact `(f.path || f.paths?.length) && vcs.limitHistory` condition. A stored 0
+/// would mean "no limit" to the engine (lib.rs:866) while the reference's validator floor is 10
+/// (workflowSettings.ts:158), so the cap clamps up to 1 — the panel still shows rows.
+pub fn page_cap(filters: &LogFilters, page: u32, vcs: &ide_core::settings::VcsSettings) -> u32 {
+    let scoped = filters.path.is_some() || !filters.paths.is_empty();
+    if scoped && vcs.limit_history {
+        page.min(vcs.history_limit.max(1))
+    } else {
+        page
+    }
+}
+
 /// The `vcs_log` page query the panel runs (logStore.ts:895-927, single repo).
-pub fn build_query(filters: &LogFilters, opts: &LogOptions, me: Option<&str>) -> ide_vcs::LogQuery {
+/// Hotfix-8 WIRE-NOW: `vcs.limitHistory` + `vcs.historyLimit` cap the FIRST page of a
+/// PATH-SCOPED log exactly like loadPage (see `page_cap`); the caller passes the render
+/// snapshot's `vcs` block.
+pub fn build_query(
+    filters: &LogFilters,
+    opts: &LogOptions,
+    me: Option<&str>,
+    vcs: &ide_core::settings::VcsSettings,
+) -> ide_vcs::LogQuery {
     let order = match opts.sort {
         "date" => ide_vcs::LogOrder::Date,
         "standard" => ide_vcs::LogOrder::Standard,
@@ -502,7 +526,7 @@ pub fn build_query(filters: &LogFilters, opts: &LogOptions, me: Option<&str>) ->
         retain_until: None,
         skip: 0,
         seek: None,
-        limit: PAGE,
+        limit: page_cap(filters, PAGE, vcs),
         order,
         first_parent: opts.first_parent,
         no_merges: opts.no_merges,
@@ -1479,7 +1503,7 @@ mod tests {
         f.range = Some("@{u}..HEAD a..b".into());
         f.date = Some(LogDate { label: "Last 7 Days".into(), after: Some(1000.0), before: None });
         let o = LogOptions { sort: "date", ..Default::default() };
-        let q = build_query(&f, &o, Some("Zoe <zoe@corp.test>"));
+        let q = build_query(&f, &o, Some("Zoe <zoe@corp.test>"), &ide_core::settings::VcsSettings::default());
         assert_eq!(q.branches, vec!["main", "feature"]);
         assert_eq!(q.authors, vec!["Zoe <zoe@corp.test>"]);
         assert!(q.authors_exact);
@@ -1492,7 +1516,7 @@ mod tests {
         assert!(matches!(q.order, ide_vcs::LogOrder::Date));
         assert!(q.summary_only && q.limit == PAGE && q.seek.is_none());
         // Topo is the engine's default and the shell's "topo" mapping.
-        let q = build_query(&LogFilters::default(), &LogOptions { sort: "topo", ..Default::default() }, None);
+        let q = build_query(&LogFilters::default(), &LogOptions { sort: "topo", ..Default::default() }, None, &ide_core::settings::VcsSettings::default());
         assert!(matches!(q.order, ide_vcs::LogOrder::Topo));
     }
 
@@ -1809,14 +1833,14 @@ mod tests {
     fn w7_fix07_text_filter_predicate_reaches_query() {
         let mut f = LogFilters::default();
         f.text = "  feat ure  ".into();
-        let q = build_query(&f, &LogOptions::default(), None);
+        let q = build_query(&f, &LogOptions::default(), None, &ide_core::settings::VcsSettings::default());
         assert_eq!(q.text.as_deref(), Some("feat ure"), "trimmed, inner spaces kept");
         f.text = "   ".into();
-        assert_eq!(build_query(&f, &LogOptions::default(), None).text, None, "blank text = no filter");
+        assert_eq!(build_query(&f, &LogOptions::default(), None, &ide_core::settings::VcsSettings::default()).text, None, "blank text = no filter");
         f.text = "Fix".into();
         f.regex = true;
         f.match_case = true;
-        let q = build_query(&f, &LogOptions::default(), None);
+        let q = build_query(&f, &LogOptions::default(), None, &ide_core::settings::VcsSettings::default());
         assert_eq!(q.text.as_deref(), Some("Fix"));
         assert!(q.text_regex && q.text_match_case, "flag wiring for the engine TextFilter");
     }
@@ -1835,7 +1859,7 @@ mod tests {
         assert_eq!(merged, vec!["README.md", "docs/x.md", "feature.py", "src/"], "sorted, deduped, .git/empty dropped");
         let mut f = LogFilters::default();
         f.paths = vec!["src/".into()];
-        let q = build_query(&f, &LogOptions::default(), None);
+        let q = build_query(&f, &LogOptions::default(), None, &ide_core::settings::VcsSettings::default());
         assert_eq!(q.paths.len(), 1);
         assert_eq!(q.paths[0].as_ref(), std::path::Path::new("src/"), "relative, forward slash");
         let shown = q.paths[0].to_string_lossy().replace('\\', "/");
@@ -1871,5 +1895,38 @@ mod tests {
     fn w7_fix21_miss_notify_text_verbatim() {
         assert_eq!(miss_notify_text("nosuchthing123"), "'nosuchthing123' was not found in the log");
         assert_eq!(miss_notify_text("v1.0"), "'v1.0' was not found in the log");
+    }
+}
+#[cfg(test)]
+mod tests_hf8 {
+    use super::*;
+
+    fn vcs(limit: bool, rows: u32) -> ide_core::settings::VcsSettings {
+        ide_core::settings::VcsSettings { limit_history: limit, history_limit: rows, ..Default::default() }
+    }
+
+    #[test]
+    fn hf8_history_limit_caps_scoped_pages_only() {
+        let paged = ide_core::settings::VcsSettings::default();
+        assert!(paged.limit_history, "ide-core default limitHistory ON (workflowSettings.ts:186)");
+        assert_eq!(paged.history_limit, 1000, "default 1000 rows (workflowSettings.ts:187)");
+        // Repository view (no path filters): NEVER capped by the reference rule.
+        let f = LogFilters::default();
+        assert_eq!(page_cap(&f, PAGE, &vcs(true, 10)), PAGE, "unscoped log keeps the full page");
+        assert_eq!(build_query(&f, &LogOptions::default(), None, &vcs(true, 10)).limit, PAGE);
+        // File/folder scope: min(PAGE, historyLimit).
+        let mut fp = LogFilters::default();
+        fp.path = Some("src/main.rs".into());
+        assert_eq!(page_cap(&fp, PAGE, &vcs(true, 10)), 10, "limitHistory ON caps 300 -> 10");
+        assert_eq!(page_cap(&fp, PAGE, &vcs(true, 5000)), PAGE, "cap above PAGE stays PAGE");
+        assert_eq!(page_cap(&fp, PAGE, &vcs(false, 10)), PAGE, "limitHistory OFF ignores the rows field");
+        let q = build_query(&fp, &LogOptions::default(), None, &vcs(true, 25));
+        assert_eq!(q.limit, 25, "path-scoped first page rides vcs.historyLimit");
+        // Degenerate stored 0: clamp to 1 (engine 0 = unbounded, reference floor 10).
+        assert_eq!(page_cap(&fp, PAGE, &vcs(true, 0)), 1);
+        // paths[] counts as scope too.
+        let mut fm = LogFilters::default();
+        fm.paths = vec!["src/".into()];
+        assert_eq!(page_cap(&fm, PAGE, &vcs(true, 40)), 40, "paths[] is scoped as well");
     }
 }

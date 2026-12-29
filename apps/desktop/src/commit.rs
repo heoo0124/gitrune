@@ -1986,7 +1986,9 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
     let expanded = !p.collapsed.iter().any(|c| *c == n.key);
     let effective = ch::with_list_defaults(&p.status, &s.root_path, &p.lists, &p.checks);
     let agg = node_aggregate(n, &effective, &p.status);
-    let indent = 4.0 + depth as f32 * tree::metrics::INDENT;
+    // Hotfix-8: shares the tree indent lane (behavior.tsx:342-344 hint names the Commit tree
+    // explicitly: "Project, Structure, Commit and other tool window trees indent less").
+    let indent = tree::row_indent(depth, s.settings.appearance.small_tree_indents);
     let mut content = row()
         .key(format!("commit-row-{i}"))
         .role("treeitem")
