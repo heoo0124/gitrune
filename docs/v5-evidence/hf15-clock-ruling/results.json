@@ -1,0 +1,79 @@
+{
+ "wave": "hotfix-15 clock item",
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-30 06:41:39",
+ "repo": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5demo\\shop-h7",
+ "checks": 9,
+ "fails": 0,
+ "rows": [
+  {
+   "check": "status-bar mounted",
+   "expect": true,
+   "got": "bar in tree",
+   "ok": true,
+   "cite": ""
+  },
+  {
+   "check": "status-clock ITEM mounted (hotfix-15)",
+   "expect": true,
+   "got": "item box key present",
+   "ok": true,
+   "cite": ""
+  },
+  {
+   "check": "status-clock-text label mounted",
+   "expect": true,
+   "got": "inner label key present",
+   "ok": true,
+   "cite": ""
+  },
+  {
+   "check": "bar height = 34 (StatusBar.module.css:3)",
+   "expect": 34.0,
+   "got": 34.0,
+   "tol": 0.05,
+   "ok": true,
+   "cite": "calc(30+4)"
+  },
+  {
+   "check": "clock label right inset = 14 (AUDIT #5 spec)",
+   "expect": 14.0,
+   "got": 14.0,
+   "tol": 0.75,
+   "ok": true,
+   "cite": "css:8 pad-right 10 + :29 item pad 4"
+  },
+  {
+   "check": "item left pad = 4 (.item padding)",
+   "expect": 4.0,
+   "got": 4.0,
+   "tol": 0.05,
+   "ok": true,
+   "cite": "StatusBar.module.css:29"
+  },
+  {
+   "check": "item right pad = 4 (.item padding)",
+   "expect": 4.0,
+   "got": 4.0,
+   "tol": 0.05,
+   "ok": true,
+   "cite": "StatusBar.module.css:29"
+  },
+  {
+   "check": "item box ends at bar pad-right 10",
+   "expect": 10.0,
+   "got": 10.0,
+   "tol": 0.75,
+   "ok": true,
+   "cite": "css:8"
+  },
+  {
+   "check": "item centred vertically in bar",
+   "expect": 7.0,
+   "got": 7.0,
+   "tol": 0.75,
+   "ok": true,
+   "cite": "align-items:center"
+  }
+ ]
+}

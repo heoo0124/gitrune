@@ -10285,7 +10285,19 @@ fn workbench_status(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             _ => {}
         }
     }
-    row_el.child(text(clock.clone()).key("status-clock").font(k.ty.ui).color(t.fg_muted).label(clock))
+    // Hotfix-15 (AUDIT row 5): StatusBar.module.css:24-29 wraps EVERY widget in an `.item`
+    // box with `padding: 0 4px`, so the rightmost label ends 10 (bar pad-right :8) + 4 (item)
+    // = 14px from the window edge. Pre-fix the clock was a raw text() with no item wrapper
+    // (measured inset 10, delta -4, visual-critical). D-1 stays untouched: the clock itself is
+    // a declared shell addition (the React bar has none) - only its ITEM CHROME moves to spec.
+    row_el.child(
+        row()
+            .key("status-clock")
+            .shrink()
+            .items_center()
+            .px(statusw::ITEM_PAD_X)
+            .child(text(clock.clone()).key("status-clock-text").font(k.ty.ui).color(t.fg_muted).label(clock)),
+    )
 }
 
 /// `childrenOf(top)` (NavBarPopup.tsx:242-254): the segment's directory listing — a FILE
@@ -17639,5 +17651,72 @@ mod tests_h14 {
         assert_eq!(icon.rect[2], 16.0, "icon box stays 16 (ProjectView.tsx:308-317)");
         let row1 = el_info(&els, "tree-row-1");
         assert_eq!(row1.rect[3], 24.0, "row height untouched (Tree.tsx:39)");
+    }
+}
+
+// ===========================================================================
+// Hotfix-15 · AUDIT row 5 (status / clock right inset 10 → 14): the clock now
+// renders INSIDE an `.item` box (StatusBar.module.css:24-29 `padding: 0 4px`),
+// so the label ends bar-pad 10 + item-pad 4 = 14px from the window edge like
+// every reference status item. Same real-Runtime lane as the ma/h14 tests:
+// laid-out rects, not constant echoes. D-1 (clock kept, reference has none) is
+// untouched — this is item CHROME only, the shell-addition lane.
+// ===========================================================================
+#[cfg(test)]
+mod tests_h15 {
+    use super::tests::w3_repo;
+    use super::*;
+
+    /// Rects ride the 1/64pt snap grid (hf14 sub-assert lane): exact for pure
+    /// padding math, ±0.05 for anything derived from measured text extents.
+    fn near(a: f32, b: f32) -> bool {
+        (a - b).abs() < 0.05
+    }
+
+    fn clock_probe(tag: &'static str, compact: bool) -> rune::Runtime<App> {
+        let (t, mut app, _repo) = w3_repo(tag);
+        // MODE IS SET BEFORE Runtime::new (hf13 lesson): a bare state poke
+        // between frames does not dirty the retained tree.
+        app.compact = compact;
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    #[test]
+    fn h15_status_clock_item_pad_right_is_14() {
+        let rt = clock_probe("h15clk", false);
+        let (bar, _) = rt.presented("status-bar").expect("bar mounted");
+        assert_eq!(bar[3], statusw::BAR_H, "bar stays calc(30+4)=34 (StatusBar.module.css:3)");
+        let (item, _) = rt.presented("status-clock").expect("clock ITEM box mounted");
+        let (lbl, _) = rt.presented("status-clock-text").expect("clock label mounted");
+        assert_eq!(statusw::ITEM_PAD_X, 4.0, "the item padding css :29 cites is 4px");
+        // The `.item` box: 4px of pad on both sides of the text; padding is
+        // horizontal only, so the box height equals the label line-box, and
+        // align-items:center parks it mid-bar.
+        assert!(near(lbl[0] - item[0], 4.0), "left pad 4: label x = item x + 4: {item:?} {lbl:?}");
+        assert!(near((item[0] + item[2]) - (lbl[0] + lbl[2]), 4.0), "right pad 4 mirrors the left");
+        assert_eq!(item[3], lbl[3], "item height = label line-box (no vertical pad, css :29)");
+        assert!(near(item[1] - bar[1], (bar[3] - item[3]) / 2.0), "item centred in the bar");
+        // THE metric: label right edge sits 10 (bar pad-right, css :8) + 4 (item
+        // pad, css :29) = 14 from the window edge; pre-fix the raw text() was 10.
+        assert!(near(1440.0 - (lbl[0] + lbl[2]), 14.0), "label inset = 14 (AUDIT #5 spec)");
+        assert!(near(1440.0 - (item[0] + item[2]), statusw::BAR_PAD_R), "item box ends at the bar pad 10");
+        // Still the LAST item of the bar (D-1 shell-addition lane order intact).
+        assert!(bar[0] + bar[2] >= item[0] + item[2], "clock stays the right-most status item");
+    }
+
+    #[test]
+    fn h15_clock_item_pad_survives_compact() {
+        // The compact bar (tokens.css:1458 --h-statusbar 24 → calc(+4)=28 rect)
+        // keeps the SAME item chrome: the inset is bar-pad + item-pad, not a
+        // bar-height function.
+        let rt = clock_probe("h15clkc", true);
+        let (bar, _) = rt.presented("status-bar").expect("bar mounted");
+        assert_eq!(bar[3], statusw::BAR_H_COMPACT, "compact bar = calc(24+4)=28 (tokens.css:1458)");
+        let (lbl, _) = rt.presented("status-clock-text").expect("clock label mounted");
+        assert!(near(1440.0 - (lbl[0] + lbl[2]), 14.0), "same 14px label inset when compact");
     }
 }

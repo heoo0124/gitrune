@@ -1,0 +1,79 @@
+## Hotfix 2026-12-30-15 · 状态栏时钟归位 + 按钮档位裁定纸
+
+Base `rune-v5` @ 0c8c2a9（干净树、531 lib 基线）。纪律：零 git 写；cargo `-j 2` +
+CARGO_TARGET_DIR=E:\rust-target（apps\desktop）；编辑只走 python-utf8；证据全部落
+%TEMP%\v5h15\（lead 提交时再归档 docs/v5-evidence/hf15-clock-ruling/）。
+
+### 决定表
+
+| 项 | AUDIT 行 | 决定 | 结果 |
+|---|---|---|---|
+| 1 | #5 status / clock right inset（spec 14 = bar pad-right 10 + `.item` pad 4；measured 10，visual-critical） | 修复：给 `status-clock` 套上参考 `.item` 盒（`row().px(statusw::ITEM_PAD_X)`，常量早已声明但从未使用），文本入内层 `status-clock-text`。**不删除**：时钟本体是 D-1 声明的 shell addition（参考栏无时钟）——本笔只归位 ITEM CHROME（pad/高度/字体随 k.ty.ui 不变） | 1 个常量位（复用 ITEM_PAD_X=4.0），单文件 app.rs；单元 + 实测双钉 |
+| 2 | pr/gate button 24 vs `--h-button` 28（简报称 #7；排名表 #7 是已修复的 tab gap，同一 −4 带在 audit.json 的 known-deviation 行） | 仅出裁定纸 `button-ruling.md`，kit 零改动 | 推荐 **方案 B**（按组件分档：对话框/主操作走 kit 既有 Large=28，工具条/内嵌条保留 Regular=24）；A 全量切换与 C 宣布密度偏离均为次选 |
+| 3 | 其余 minor / 1-2px 行 | audit.json 全部 4 条 minor（#9 带、#10 半径、#12 字号、#13 树距）均已在 hf14 关闭，本波无新增可钉行 → 见「明确延期」清单 | 无改动 |
+
+### 项1 · 时钟条目（cite + 数字）
+
+- cite：`StatusBar.module.css:8`（bar `padding: 0 10px 0 12px`）+ `:24-29`（`.item { padding: 0 4px }`）
+  → 最右 label 右缘应距窗口边 **10+4=14**；AUDIT.md 排名表 #5 与 audit.json
+  「clock right inset」行同引 g18。修复前：`status-clock` 是裸 `text()`（app.rs:10288），
+  inset=**10**（−4）。修复后（同一 label 的 rect 右缘距窗口右边）：
+  - 单元钉 `tests_h15::h15_status_clock_item_pad_right_is_14`（真 Runtime）：label inset **14.0**、
+    item 盒左右 pad 各 **4.0**、item 高=label 行盒 20（纯水平 pad，`align-items:center` 居中
+    inset 7.0）、bar 保持 **34**；`h15_clock_item_pad_survives_compact` 证 compact（bar 28）下
+    同一 **14** 不变（inset 是 pad 数学，不是 bar 高度函数）。
+  - 活体窗口 A/B：新 debug exe（06:41:39）开 `%TEMP%\v5demo\shop-h7`，`--tree` 实测
+    bar=[0,866,1440,34]、item=[1391.15,873,38.85,20]、lbl=[1395.15,873,30.85,20]
+    → **1440−1426.0=14.0 ✓**（修复前该行即 audit 的 10.0）。`results.json` 9 项 0 FAIL。
+- diff：app.rs +80/−1（1 行 → 13 行 wrapper + 追加 `mod tests_h15`）。
+- fmt 审计结论：**零新增 hunk**。rustfmt 1.11.0-stable、仓库 `rustfmt.toml`
+  （max_width=120/use_small_heuristics=Max，经 `--config-path` 同配置）下 HEAD app.rs=22 区、
+  CUR app.rs=22 区；本次在 10288 净插 +12 行，HEAD 的 12 个 ≥10288 区（10807/14489/14726/
+  16684/16751/16780/16793/16831/**17118/17127**）与 CUR 的（10819/14501/14738/16696/16763/16792/
+  16805/16843/**17130/17139**）逐区 +12 精确对齐，前 12 区行号纹丝不动 → CUR 17130/17139 即
+  HEAD 17118/17127 的位移，**非新增**（证明文件 `fmt-baseline-proof.txt`）。
+- 回归：改动只触 `workbench_status` 的时钟 child（状态条共享代码）。h14 活体探针检查的是
+  git/log/stripe/balloon/dialog 带，无一读状态条条目 x——故不重跑 h14.py（理由备案）；但
+  h14/ma/hf13 全部单元带已随 533 全量跑重验（balloon 854 锚、tab 带、卡半径等全绿），
+  `notifview.rs` 本体未动。
+
+### 项2 · 按钮档位（裁定纸摘要）
+
+`button-ruling.md` 全文在 %TEMP%\v5h15\。要点：24 不是 shell 常量，是 vendored kit
+`ButtonMetrics::kit` 的 Regular 档（rune-kit-core `tokens/metrics.rs:79`；`controls/actions.rs:350-355`
+解析；`Kit::metrics.button` 覆盖钩子存在而 shell 从未使用，`theme.rs:436-525` 只动 palette/typo）。
+shell 共 **128 个渲染态 kit Button**（settings.rs 的 9 个也在渲染态——:1130 的 cfg(test) 只关一个
+helper，真 `mod tests` 在 :3913）。参考分三档：`--h-button` 28（:266，Button.module.css:9 对话框/主
+按钮）/ `--h-control` 24（:321，`.small`）/ BarButton `.status` 22（shell 已对）；且 compact 下
+`--h-button` 收 24（:1461）——shell 现状等于把参考的 compact 档用在了常规档。爆炸半径：若整体
+24→28，全部对话框页脚/commit/PR 卡 +4~8px 高，find-bar Replace 与 logview hash pill 的 `.h(24)`
+宿主会溢出；测试重钉 ≈ **0 单元**（无任何测试钉 kit Button 高）+ 约 8 份活体 dump 刷新。
+- **A** 全量切 28：一步钩子但正是 audit 否决的「非一眼修复」（溢出联级 + compact 档失真）。
+- **B（推荐）** 分档：对话框/主操作 ~60 站加 `kitbtn::dialog()`（= `.control_size(Large)`，kit 自带
+  28 档），工具条/内嵌保留 Regular；可选在主题闭包里按 compact 换表。风险=纯机械铺点，每站一行。
+- **C** 宣布密度偏离（D-83 家族）：零代码风险，但 ~20 个用户可见对话框按钮永久 −4。
+- 建议落地节奏：B1 铺点 → B2 g15/r0b/对话框 dump 重采 → B3 若 W14 chrome pass 需要再做 compact 表。
+
+### 明确延期（无 1 常量+直引条件的行，附因）
+
+| 行 | 延期理由 |
+|---|---|
+| `--h-button` 带（本波项2） | 裁定纸已出，实施=跨 128 站机械铺点 + 联级复核，归 lead 按 B 排波 |
+| status item 文本行盒 20 vs 18.2（audit known 行） | kit 字号表系统项（theme.rs:518 lh 20 声明家族），动它=全树 label 盒 −1.8，非单常量安全位 |
+| popup 卡半径 8→10 统一（#10 残余 popup 侧） | audit top-3 第3条「card chrome unification」自认与 W14 chrome pass 捆绑，联级所有 menu/popover |
+| badge pill 13px / left 10（stripes-named） | kit 无 badge 图元（hf3a/hf8 已声明），不可表达为常量 |
+| stripe compact 24 / band 半方程 | W14 chrome pass 声明家族，本波不得翻已钉账 |
+
+### 证据表（全部 %TEMP%\v5h15\）
+
+| 工件 | 内容 |
+|---|---|
+| cargo-test-lib-baseline.txt / cargo-test-lib-final.txt | 531 passed/0 fail（基线）→ **533 passed/0 fail**（+2 h15，raw tail 在档） |
+| cargo-check-final.txt | `cargo check --all-targets -j 2` → Finished，**0 error / 0 warning** |
+| build-debug.txt + exe | `cargo build -j 2` debug：mtime **2026-12-30 06:41:39**，141,466,112 B，GITRUNE_VERSION=0c8c2a9+h15-clock |
+| cargo-fmt-cur.txt / fmt-baseline-proof.txt / fmt_audit4.py | 全仓 fmt 普查 + HEAD↔CUR 22↔22 +12 位移同构证明（app.rs 唯一触碰文件） |
+| h15.py + live/h15clk.tree.json + results.json | 活体窗口（own pid 22736，taskkill 自尽；用户窗 18760 未触）：**9 checks / 0 FAIL**，inset 14.0 |
+| button-ruling.md | 项2 裁定纸全文（含 file:line 附录与复算脚本 btn_census.py） |
+| HANDOFF-h15.md | 本波活文档 |
+
+- 架构师独立复验：

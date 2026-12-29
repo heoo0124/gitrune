@@ -1,0 +1,3 @@
+﻿cargo build -j 2 (debug, CARGO_TARGET_DIR=E:\rust-target, from apps\desktop)
+Finished at: 2026-12-30 06:41:39
+Size: 141466112 B
