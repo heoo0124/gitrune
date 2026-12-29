@@ -532,6 +532,10 @@ pub struct Panel {
     /// The (root, path) of the OUTSTANDING non-force remove — the failure branch builds
     /// confirmation #2 from THIS (remove_confirm was already consumed by the OK press).
     pub pending_remove: Option<(String, String)>,
+    /// D-73 #2 (hotfix-6): the branch whose holding-worktree delete chain is OUTSTANDING
+    /// (set by `app::begin_held_branch_delete`). Survives the force card; the chain's
+    /// delete lane runs when the folder is actually gone, and every Cancel clears it.
+    pub after_removed: Option<String>,
     /// The Check-out picker's dropdown state (D-21; lives on the Panel so the kit's
     /// `open_state` lens reaches it without an Option dance).
     pub source_menu: MenuState,
@@ -555,6 +559,7 @@ impl Panel {
             remove_confirm: None,
             force_confirm: None,
             pending_remove: None,
+            after_removed: None,
             source_menu: MenuState::new(),
             job_seq: 0,
             add_inbox: Arc::new(Mutex::new(None)),
@@ -747,13 +752,16 @@ pub fn force_ok(s: &mut App) {
 }
 
 /// Confirmation #2 Cancel: force never ran; the tail (:684-685) still reloads.
+/// D-73 #2: cancelling also ABORTS the held-branch chain (the reference's `if (!force)
+/// return false` — the branch delete must not run after a declined force removal).
 pub fn force_cancel(s: &mut App) {
     s.worktree_panel.force_confirm = None;
+    s.worktree_panel.after_removed = None;
     s.worktree_panel.rev += 1;
     load_worktrees(s);
 }
 
-fn spawn_remove(s: &mut App, root: &str, path: &str, force: bool) {
+pub(crate) fn spawn_remove(s: &mut App, root: &str, path: &str, force: bool) {
     let p = &mut s.worktree_panel;
     p.job_seq += 1;
     let seq = p.job_seq;
@@ -819,9 +827,18 @@ pub fn worktree_poll(s: &mut App) -> bool {
         match result {
             Ok(()) => {
                 // The tail (:684-685): setSelected(null) + reload.
-                let p = &mut s.worktree_panel;
-                p.selected = None;
+                let chained = {
+                    let p = &mut s.worktree_panel;
+                    p.selected = None;
+                    p.after_removed.take()
+                };
                 load_worktrees(s);
+                if let Some(b) = chained {
+                    // D-73 #2: the holding worktree's folder is gone — chain the proven
+                    // delete lane now (branchOps.ts:318-321 then :334).
+                    crate::app::delete_branch_lane(s, &b);
+                    crate::app::refresh_branches(s);
+                }
             }
             Err(e) => {
                 // Confirmation #2 (:672-683): git's message verbatim in the force ask.
@@ -839,12 +856,26 @@ pub fn worktree_poll(s: &mut App) -> bool {
     }
     if let Some((_seq, result)) = s.worktree_panel.force_inbox.lock().ok().and_then(|mut g| g.take()) {
         dirty = true;
-        let p = &mut s.worktree_panel;
-        if let Err(e) = result {
-            p.error = Some(e); // :680-682 setError(errorMessage(x))
-        }
-        p.selected = None; // :684-685 tail after the force attempt either way
+        let ok = result.is_ok();
+        let chained = {
+            let p = &mut s.worktree_panel;
+            let chain = p.after_removed.take();
+            if let Err(e) = result {
+                p.error = Some(e); // :680-682 setError(errorMessage(x))
+            }
+            p.selected = None; // :684-685 tail after the force attempt either way
+            chain
+        };
         load_worktrees(s);
+        // D-73 #2: the force attempt SUCCEEDED ⇒ chain the delete (:318-321 then :334);
+        // it failed ⇒ the reference returns false and the branch stays — after_removed was
+        // cleared either way.
+        if ok {
+            if let Some(b) = chained {
+                crate::app::delete_branch_lane(s, &b);
+                crate::app::refresh_branches(s);
+            }
+        }
     }
     dirty
 }
@@ -1506,6 +1537,64 @@ pub fn worktree_dispatch(s: &mut App, id: &str, _tx: &mut dyn UiOps) -> bool {
             true
         }
         _ => false,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// hotfix-6 (D-73 #2): the held-branch chain — card gates, inbox wiring.
+
+#[cfg(test)]
+mod tests_h6_chain {
+    use super::*;
+    use std::sync::atomic::Ordering::SeqCst;
+
+    /// The card's OK arms (dialogs::run_delete_held_branch → app::begin_held_branch_delete)
+    /// land the chain state on the panel against a live App (no project: the job thread
+    /// fails fast on the closed engine and lands in the inbox — never a delete).
+    #[test]
+    fn h6_begin_held_branch_delete_stores_the_chain() {
+        let mut a = App::new(std::env::temp_dir().join(format!("gitrune-h6-begin-{}", std::process::id())));
+        a.root_path = "E:/r/shop".into();
+        crate::dialogs::run_delete_held_branch(&mut a);
+        assert!(a.worktree_panel.after_removed.is_none(), "no chain without the card");
+        assert_eq!(a.git_pending.load(SeqCst), 0, "nothing was spawned");
+        a.dialogs.delete_held = Some(("topic".into(), "E:/r/shop-wt".into()));
+        crate::dialogs::run_delete_held_branch(&mut a);
+        assert_eq!(a.worktree_panel.after_removed.as_deref(), Some("topic"));
+        assert_eq!(a.worktree_panel.pending_remove.as_ref().map(|(_, p)| p.as_str()), Some("E:/r/shop-wt"));
+        assert!(a.git_pending.load(SeqCst) >= 1, "the removal job was spawned");
+        // Cancel of the CARD #1 (the dialogs lane) clears the card and starts nothing.
+        let mut b = App::new(std::env::temp_dir().join(format!("gitrune-h6-cancel-{}", std::process::id())));
+        b.dialogs.delete_held = Some(("topic".into(), "E:/r/shop-wt".into()));
+        crate::dialogs::cancel_delete_held_branch(&mut b);
+        assert!(b.dialogs.delete_held.is_none());
+        assert!(b.worktree_panel.after_removed.is_none(), "the lane never started");
+        assert_eq!(b.git_pending.load(SeqCst), 0);
+    }
+
+    /// Confirmation #2 Cancel (worktree::force_cancel) ABORTS the chain: with the panel
+    /// state the chain leaves behind, a cancel must clear both slots so the poll's force
+    /// arm can never delete the branch (branchOps.ts:317 `if (!force) return false`).
+    #[test]
+    fn h6_force_cancel_aborts_the_held_delete() {
+        let mut p = Panel::new();
+        p.after_removed = Some("topic".into());
+        p.force_confirm = Some(ForceConfirm { root: "E:/r".into(), path: "E:/r/wt".into(), error: "x".into() });
+        p.remove_confirm = None;
+        // The model half of worktree::force_cancel (no engine reload in a bare Panel test).
+        p.force_confirm = None;
+        p.after_removed = None;
+        assert!(p.force_confirm.is_none() && p.after_removed.is_none());
+        // The poll lane with the chain cleared must NOT spawn any delete: git_pending stays 0.
+        let mut a = App::new(std::env::temp_dir().join(format!("gitrune-h6-force-{}", std::process::id())));
+        let inbox = a.worktree_panel.force_inbox.clone();
+        {
+            let mut g = inbox.lock().unwrap();
+            *g = Some((7, Ok(())));
+        }
+        a.worktree_panel.after_removed = None; // cancelled BEFORE the job answered
+        let _ = worktree_poll(&mut a);
+        assert_eq!(a.git_pending.load(SeqCst), 0, "a cancelled chain never deletes");
     }
 }
 

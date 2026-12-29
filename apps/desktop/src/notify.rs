@@ -1072,6 +1072,50 @@ pub fn force_remove_worktree_message(error: &str) -> String {
 pub const CANNOT_REMOVE_CONTAINING_PROJECT: &str = "Cannot remove a worktree containing the open project.";
 
 // ---------------------------------------------------------------------------
+// W13 D-73 (hotfix-6): the three delete-confirm texts that had lanes but no cards.
+// All verbatim from branchOps.ts; the plural arms mirror :452-469 + :668-686.
+
+/// `shortRemoteName` (branches.ts:601-604): everything after the first '/'.
+pub fn short_remote_name(name: &str) -> &str {
+    match name.find('/') {
+        Some(i) => &name[i + 1..],
+        None => name,
+    }
+}
+
+/// `deleteRemoteBranch` confirm (branchOps.ts:436-442): title "Delete Remote Branch",
+/// ok "Delete" (danger). `name` is the full remote-tracking name (`origin/feature`).
+pub fn delete_remote_branch_message(name: &str) -> String {
+    format!(
+        "Delete branch '{}' on the remote? The remote-tracking branch '{name}' is removed as well.",
+        short_remote_name(name)
+    )
+}
+
+/// `confirmRemoteBranches` plural arm (branchOps.ts:462-468): title "Delete Remote
+/// Branches" — the N-branches wording, kept builder-honest for the W14 multi-select menu.
+pub fn delete_remote_branches_message(names: &[String]) -> String {
+    let joined = names.iter().map(|n| format!("'{}'", short_remote_name(n))).collect::<Vec<_>>().join(", ");
+    format!(
+        "Delete the {} branches {joined} on the remote? The remote-tracking branches are removed as well.",
+        names.len()
+    )
+}
+
+/// `deleteHoldingWorktree` confirm #1 (branchOps.ts:301-306): title "Delete Branch",
+/// ok "Delete" (danger), message spans two lines (worktree path line break).
+pub fn branch_held_worktree_message(name: &str, path: &str) -> String {
+    format!("Branch '{name}' is checked out in the worktree at {path}.\nDelete the worktree and the branch? Its folder is deleted.")
+}
+
+/// `deleteInRepos` N-repositories confirm (branchOps.ts:670-675): title "Delete Branch",
+/// ok "Delete" (danger). Single-window shell: n is always 1 today (one root per window,
+/// D-19 lineage) — the plural form is pinned so the W14 multi-root batch reuses it verbatim.
+pub fn delete_in_repos_message(name: &str, n: usize) -> String {
+    format!("Delete branch '{name}' in {n} repositories? Unmerged commits are discarded.")
+}
+
+// ---------------------------------------------------------------------------
 // W10 (G14) conflicts: dialog texts (conflictsUi.tsx, operations.tsx, MergeToolbar.tsx)
 
 /// The `vcs.resolveConflicts` gate: no conflicted files ⇒ info balloon, dialog does not
@@ -1925,5 +1969,29 @@ mod tests {
         assert_eq!(RESOLVE_CONFLICTS_ELL, "Resolve conflicts\u{2026}");
         assert_eq!(CARET_NOT_IN_CONFLICT, "The caret is not inside a conflict");
         assert_eq!(DISCARD_CHANGES, "Discard Changes");
+    }
+
+    /// hotfix-6 (D-73): the three delete-confirm texts, verbatim from branchOps.ts.
+    #[test]
+    fn h6_delete_confirm_templates() {
+        assert_eq!(short_remote_name("origin/feature"), "feature");
+        assert_eq!(short_remote_name("feature"), "feature");
+        assert_eq!(
+            delete_remote_branch_message("origin/feature"),
+            "Delete branch 'feature' on the remote? The remote-tracking branch 'origin/feature' is removed as well."
+        );
+        assert_eq!(
+            delete_remote_branches_message(&["origin/a".to_string(), "origin/b".to_string(), "origin/c".to_string()]),
+            "Delete the 3 branches 'a', 'b', 'c' on the remote? The remote-tracking branches are removed as well."
+        );
+        assert_eq!(
+            branch_held_worktree_message("topic", "E:/r/shop-wt/topic"),
+            "Branch 'topic' is checked out in the worktree at E:/r/shop-wt/topic.\nDelete the worktree and the branch? Its folder is deleted."
+        );
+        assert_eq!(
+            delete_in_repos_message("topic", 3),
+            "Delete branch 'topic' in 3 repositories? Unmerged commits are discarded."
+        );
+        assert_eq!(delete_in_repos_message("topic", 1), "Delete branch 'topic' in 1 repositories? Unmerged commits are discarded.");
     }
 }

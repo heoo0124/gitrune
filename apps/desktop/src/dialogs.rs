@@ -199,6 +199,20 @@ pub struct Store {
     pub new_project: Option<NewProjectForm>,
     /// Reset to the Remote Branch confirm (remoteUi.tsx:59-77).
     pub reset_upstream: Option<(String, String)>,
+    /// D-72 (hotfix-6): the confirm was opened FROM the Update Project card (the reference
+    /// overlays ask() over the still-mounted UpdateDialog — remoteUi.tsx:100-105 closes the
+    /// update dialog in React state only AFTER the ask resolves; a Cancel returns to it).
+    /// While set, the update card stays mounted UNDER the confirm and every dismiss path of
+    /// the confirm (Cancel / scrim / Escape) keeps it — field values retained, no refetch.
+    pub upstream_from_update: bool,
+    /// D-73 (hotfix-6) #1: the balloon's "Delete Tracked Branch" pending the confirm card
+    /// (branchOps.ts:436-445 deleteRemoteBranch: the runRemote lane only fires after OK).
+    /// Holds the full remote-tracking name (`origin/feature`).
+    pub delete_remote: Option<String>,
+    /// D-73 (hotfix-6) #2: the local-branch Delete pending the holding-worktree gate
+    /// (branchOps.ts:290-325): (branch, worktree path holding it). OK removes the worktree
+    /// and chains the original delete lane; Cancel drops both.
+    pub delete_held: Option<(String, String)>,
     /// Push Rejected follow-up: Some(body) with Merge/Rebase buttons (:827-859).
     pub push_rejected: Option<String>,
     /// The card's "Remember the update method…" checkbox (remoteUi.tsx:842).
@@ -220,6 +234,8 @@ impl Store {
             || self.checkout_rev.is_some()
             || self.new_project.is_some()
             || self.reset_upstream.is_some()
+            || self.delete_remote.is_some()
+            || self.delete_held.is_some()
             || self.push_rejected.is_some()
     }
 
@@ -266,7 +282,20 @@ impl Store {
             return true;
         }
         if self.reset_upstream.is_some() {
+            // D-72: cancelling the confirm OVER the Update card returns to that card (the
+            // reference's ask() resolves and the still-mounted UpdateDialog repaints).
             self.reset_upstream = None;
+            self.upstream_from_update = false;
+            return true;
+        }
+        // D-73: the two delete-confirm cards (topmost, no parent card underneath — the
+        // balloon / context-menu entry paths own no card of their own).
+        if self.delete_remote.is_some() {
+            self.delete_remote = None;
+            return true;
+        }
+        if self.delete_held.is_some() {
+            self.delete_held = None;
             return true;
         }
         if self.update.is_some() {
@@ -503,20 +532,39 @@ pub fn run_update(s: &mut App) {
 
 /// Update Project footerStart "Reset to the Remote Branch" (:59-77): the warning confirm,
 /// then the resetToUpstream remote op.
+/// D-72 (hotfix-6): the reference opens the ask OVER the Update dialog (remoteUi.tsx:59-77 +
+/// :100-105 — the ask resolves before the parent state actually goes away), and Cancel on the
+/// ask returns the user to the still-filled Update card. The shell keeps the update card
+/// mounted under the confirm (`upstream_from_update`) instead of closing it here; the field
+/// values are retained and NOTHING is refetched on the way back.
 pub fn ask_reset_to_remote(s: &mut App) {
-    s.dialogs.update = None;
     let info = s.engine.vcs_branch_info().ok();
     match (info.as_ref().and_then(|i| i.head.clone()), info.as_ref().and_then(|i| i.upstream.clone())) {
         (Some(head), Some(upstream)) => {
             // The ask only happens with head+upstream (:61); otherwise it runs directly (:76).
+            s.dialogs.upstream_from_update = s.dialogs.update.is_some();
             s.dialogs.reset_upstream = Some((head, upstream));
         }
-        _ => run_reset_to_remote(s),
+        _ => {
+            s.dialogs.update = None;
+            s.dialogs.upstream_from_update = false;
+            run_reset_to_remote(s);
+        }
     }
+}
+
+/// D-72: every dismiss path of the confirm (Cancel / scrim / Escape through Store::escape)
+/// lands here: the confirm closes, and the Update card it was opened from stays up.
+pub fn cancel_reset_to_remote(s: &mut App) {
+    s.dialogs.reset_upstream = None;
+    s.dialogs.upstream_from_update = false;
 }
 
 pub fn run_reset_to_remote(s: &mut App) {
     s.dialogs.reset_upstream = None;
+    // OK commits the whole update-dialog flow (the reference's run(): onClose() first).
+    s.dialogs.upstream_from_update = false;
+    s.dialogs.update = None;
     let info = s.engine.vcs_branch_info().ok();
     let detail = info
         .as_ref()
@@ -524,6 +572,83 @@ pub fn run_reset_to_remote(s: &mut App) {
         .zip(info.as_ref().and_then(|i| i.upstream.clone()))
         .map(|(h, u)| format!("{h} \u{2190} {u}"));
     crate::app::spawn_remote(s, "resetToUpstream", detail.as_deref(), |e, c, on| e.vcs_reset_to_upstream(c, on));
+}
+
+// ---------------------------------------------------------------------------
+// D-73 (hotfix-6): the delete-confirm cards. The lanes below were proven by W13 (the
+// balloon / menu runs themselves); only the ENTRY lacked the reference's confirmDialog,
+// so the fix gates each entry behind a card and reuses the lane bodies verbatim after OK.
+
+/// branchOps.ts:601-604 `shortRemoteName` (delegates to the pinned notify builder).
+pub fn short_remote_name(name: &str) -> &str {
+    notify::short_remote_name(name)
+}
+
+/// The balloon action `Delete Tracked Branch` (branchOps.ts:364-368 → deleteRemoteBranch
+/// :436-445): the reference asks FIRST. Opens the confirm card instead of running the push.
+pub fn open_delete_remote(s: &mut App, upstream: &str) {
+    s.dialogs.delete_remote = Some(upstream.to_string());
+}
+
+/// Confirm #1 OK: the proven lane, verbatim (ops.ts RemoteOp::DeleteBranch through the
+/// remote pipeline — its own "Delete remote branch" balloon comes from there).
+pub fn run_delete_remote(s: &mut App) {
+    let Some(name) = s.dialogs.delete_remote.take() else { return };
+    let detail = name.clone();
+    crate::app::spawn_remote(s, "deleteBranch", Some(&detail), move |e, c, on| {
+        e.vcs_delete_remote_branch(&name, c, on)
+    });
+}
+
+/// Confirm #1 Cancel / scrim / Escape: closes the card; NOTHING runs (reference returns
+/// before runRemote).
+pub fn cancel_delete_remote(s: &mut App) {
+    s.dialogs.delete_remote = None;
+}
+
+/// `deleteHoldingWorktree`'s finder (branchOps.ts:290-300): the non-main worktree checked
+/// out to `name`, unless it contains this window's project (the reference skips, letting
+/// git's own message speak). Pure over the worktree list — unit-testable.
+pub fn holding_worktree_of(worktrees: &[(bool, String, Option<String>)], name: &str, project_root: &str) -> Option<String> {
+    worktrees.iter().find_map(|(main, path, branch)| {
+        let held = branch.as_deref()? == name;
+        if !held || *main || crate::worktree::worktree_contains_project(path, project_root) {
+            return None;
+        }
+        Some(path.clone())
+    })
+}
+
+/// The local-branch Delete entry (logview menu): gate the proven lane behind the holding-
+/// worktree confirm when a worktree checked the branch out (branchOps.ts:332-333 runs
+/// deleteHoldingWorktree BEFORE the delete; without the gate git refuses with its raw
+/// error — the D-73 #2 deviation). Returns true when a card now blocks the lane.
+pub fn ask_delete_held_branch(s: &mut App, name: &str) -> bool {
+    let list = s.engine.vcs_worktrees().unwrap_or_default();
+    let rows: Vec<(bool, String, Option<String>)> =
+        list.iter().map(|w| (w.main, crate::worktree::wt_path(w), w.branch.clone())).collect();
+    match holding_worktree_of(&rows, name, &s.root_path) {
+        Some(path) => {
+            s.dialogs.delete_held = Some((name.to_string(), path));
+            true
+        }
+        None => false,
+    }
+}
+
+/// Confirm #2 (card #1) OK: remove the holding worktree through the proven two-step
+/// worktree-removal lanes (branchOps.ts:309: non-force first — its failure raises the
+/// verbatim "Remove it anyway, discarding its changes?" force card from the W10 set), and
+/// chain the original delete lane when the folder is gone (:318-321 then :334).
+pub fn run_delete_held_branch(s: &mut App) {
+    let Some((branch, path)) = s.dialogs.delete_held.take() else { return };
+    crate::app::begin_held_branch_delete(s, &branch, &path);
+}
+
+/// Confirm #2 Cancel / scrim / Escape: closes the card; the branch and the worktree stay
+/// (reference returns false ⇒ deleteBranch never runs).
+pub fn cancel_delete_held_branch(s: &mut App) {
+    s.dialogs.delete_held = None;
 }
 
 /// Pull… OK (gitMenuDialogs.tsx:166-181): the pullFrom remote op with the dialog's option set.
@@ -1344,7 +1469,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                 .key("reset-up-ok"),
             Button::new("Cancel")
                 .variant(ButtonVariant::Ghost)
-                .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.reset_upstream = None)
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| cancel_reset_to_remote(a))
                 .build(k)
                 .key("reset-up-cancel"),
         ];
@@ -1355,8 +1480,71 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             body,
             footer,
             k,
-            |a: &mut App| a.dialogs.reset_upstream = None,
+            cancel_reset_to_remote,
         ));
+    }
+    // D-73 #1: the Delete Remote Branch confirm (branchOps.ts:436-442), mounted like the
+    // remote-remove card; the balloon action only opens it — OK runs the proven lane.
+    if let Some(name) = &d.delete_remote {
+        let message = notify::delete_remote_branch_message(name);
+        let body = vec![
+            row()
+                .key("delremote-head")
+                .gap(8.0)
+                .items_center()
+                .child(icon(&icons::WARNING, 16.0).color(t.warning))
+                .child(
+                    text("Delete Remote Branch")
+                        .font(k.ty.ui_medium)
+                        .color(t.fg_strong)
+                        .label("Delete Remote Branch"),
+                ),
+            text(message.clone()).key("delremote-message").font(k.ty.ui).color(t.fg_strong).label(message),
+        ];
+        let footer = vec![
+            Button::new("Delete")
+                .variant(ButtonVariant::Danger)
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| run_delete_remote(a))
+                .build(k)
+                .key("delremote-ok"),
+            Button::new("Cancel")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| cancel_delete_remote(a))
+                .build(k)
+                .key("delremote-cancel"),
+        ];
+        layer.push(dialog_card("delete-remote-dialog", "Delete Remote Branch", 460.0, body, footer, k, |a: &mut App| {
+            a.dialogs.delete_remote = None
+        }));
+    }
+    // D-73 #2: the holding-worktree confirm (branchOps.ts:301-306), verbatim two-line
+    // message; OK chains the proven delete lane after the worktree removal.
+    if let Some((branch, path)) = &d.delete_held {
+        let message = notify::branch_held_worktree_message(branch, path);
+        let body = vec![
+            row()
+                .key("delheld-head")
+                .gap(8.0)
+                .items_center()
+                .child(icon(&icons::WARNING, 16.0).color(t.warning))
+                .child(text("Delete Branch").font(k.ty.ui_medium).color(t.fg_strong).label("Delete Branch")),
+            text(message.clone()).key("delheld-message").font(k.ty.ui).color(t.fg_strong).label(message),
+        ];
+        let footer = vec![
+            Button::new("Delete")
+                .variant(ButtonVariant::Danger)
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| run_delete_held_branch(a))
+                .build(k)
+                .key("delheld-ok"),
+            Button::new("Cancel")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|a: &mut App, _tx: &mut rune::Tx| cancel_delete_held_branch(a))
+                .build(k)
+                .key("delheld-cancel"),
+        ];
+        layer.push(dialog_card("delete-held-dialog", "Delete Branch", 460.0, body, footer, k, |a: &mut App| {
+            a.dialogs.delete_held = None
+        }));
     }
     if let Some(body_line) = &d.push_rejected {
         let body = vec![
@@ -1852,5 +2040,77 @@ mod tests_w13_dialogs {
         assert!(d.reset_head.is_none());
         let f = ResetForm { mode: "mixed", target: TextEdit::new("abc12345"), custom: false, commit_id: "abc".into() };
         assert_eq!(f.mode, "mixed", "operations.tsx:336 default");
+    }
+
+    // ---- hotfix-6 (D-72 / D-73) ----
+
+    #[test]
+    fn h6_reset_upstream_cancel_returns_to_update_card() {
+        // D-72: the confirm opens OVER the Update card (remoteUi.tsx:59-77); Cancel (button,
+        // scrim or Escape) must land back on the update card WITH its field values, and OK /
+        // the second Escape must not resurrect it. Model-level: no engine, no refetch.
+        let mut d = Store::default();
+        d.update = Some(UpdateForm { rebase: true, hide: true });
+        d.upstream_from_update = true;
+        d.reset_upstream = Some(("main".into(), "origin/main".into()));
+        assert!(d.escape(), "the topmost closes");
+        assert!(d.reset_upstream.is_none(), "confirm gone");
+        assert!(d.update.is_some(), "the Update card survives, not refetched");
+        assert!(d.upstream_from_update == false, "the parent link is cleared");
+        let u = d.update.as_ref().unwrap();
+        assert!(u.rebase && u.hide, "field values retained verbatim");
+        assert!(d.escape());
+        assert!(d.update.is_none(), "a second Escape closes the returned-to card");
+        assert!(!d.escape());
+        // The direct lane (no update card open) keeps W13 behavior: single Escape closes it.
+        let mut d2 = Store::default();
+        d2.reset_upstream = Some(("main".into(), "origin/main".into()));
+        assert!(d2.escape());
+        assert!(d2.reset_upstream.is_none() && d2.update.is_none());
+    }
+
+    #[test]
+    fn h6_delete_confirm_cards_gate_the_lanes() {
+        // D-73 #1 + #2: the two confirm cards live in the same Store; Escape closes the
+        // topmost one only, and Cancel clears state without touching any lane field.
+        let mut d = Store::default();
+        d.delete_remote = Some("origin/feature".into());
+        assert!(d.any_open());
+        assert!(d.escape());
+        assert!(d.delete_remote.is_none());
+        assert!(!d.escape(), "nothing else was opened by the action");
+        d.delete_held = Some(("topic".into(), "E:/r/wt-topic".into()));
+        assert!(d.delete_held.is_some());
+        assert!(d.escape());
+        assert!(d.delete_held.is_none());
+        // Stacked over the other G21 cards: the confirm keeps its place in the chain
+        // (reset_upstream closes before the delete card, delete before update).
+        d.update = Some(UpdateForm { rebase: false, hide: false });
+        d.delete_remote = Some("origin/x".into());
+        assert!(d.escape());
+        assert!(d.delete_remote.is_none() && d.update.is_some());
+    }
+
+    #[test]
+    fn h6_holding_worktree_finder() {
+        // D-73 #2 gate (branchOps.ts:290-300): only a NON-main worktree whose checked-out
+        // branch matches, and not an ancestor of the open project.
+        let wts = vec![
+            (true, "E:/r/shop".to_string(), Some("main".to_string())),
+            (false, "E:/r/shop-wt/held".to_string(), Some("held".to_string())),
+            (false, "E:/r/other".to_string(), Some("other".to_string())),
+            (false, "E:/r/detached".to_string(), None),
+        ];
+        assert_eq!(holding_worktree_of(&wts, "held", "E:/r/shop").as_deref(), Some("E:/r/shop-wt/held"));
+        assert_eq!(holding_worktree_of(&wts, "main", "E:/r/shop"), None, "the main worktree is never offered");
+        assert_eq!(holding_worktree_of(&wts, "detached", "E:/r/shop"), None, "no branch = no holder");
+        assert_eq!(holding_worktree_of(&wts, "nope", "E:/r/shop"), None);
+        // A worktree CONTAINING the open project is skipped (:298-300, git's own message
+        // speaks instead).
+        assert_eq!(
+            holding_worktree_of(&[(false, "E:/r".to_string(), Some("held".to_string()))], "held", "E:/r/shop"),
+            None,
+            "the folder the window opened is not removable"
+        );
     }
 }

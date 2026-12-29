@@ -1270,6 +1270,28 @@ pub fn dialog_dismiss(s: &mut App) {
     p.rev += 1;
 }
 
+/// D-24 (hotfix-6): Escape inside the Conflicts dialog. The reference's Dialog closes on
+/// Escape (ui/Dialog.tsx:280 → onClose); the merge editor's confirm (`confirmDialog` over
+/// the editor) is a separate Dialog, so the topmost closes ONLY — the same ordering lane as
+/// `w13_store_escape_closes_topmost_only`. The card has no text input (list + footer
+/// buttons only), so the settings "clear the query first" arm does not apply here.
+/// Returns true when the key was consumed (something closed).
+pub fn escape(s: &mut App) -> bool {
+    let p = &mut s.conflict_panel;
+    if p.confirm.is_some() {
+        p.confirm = None;
+        p.rev += 1;
+        return true;
+    }
+    if p.dialog {
+        p.continue_when_resolved = None;
+        p.dialog = false;
+        p.rev += 1;
+        return true;
+    }
+    false
+}
+
 /// `acceptSide` (conflictsUi.tsx:46-64) through the runOp choke point
 /// (`spawn_git_op`: console cmd/out/info/err + the success balloon; the failure shape
 /// `{title} failed` + git message comes from the adopt lane).
@@ -3053,6 +3075,46 @@ pub fn overlay(s: &App, k: &Kit, layer: &mut Vec<El>) {
 
 #[cfg(test)]
 mod tests_w10_conflict {
+    use super::*;
+
+    /// D-24 (hotfix-6): the Escape chain inside the G14 surfaces. The reference's Dialog
+    /// closes on Escape; the merge confirm sits ON TOP of whatever opened it, so a single
+    /// Escape must close the confirm ONLY and the next one the dialog — the same
+    /// topmost-only ordering as dialogs' w13_store_escape_closes_topmost_only. The card
+    /// owns no text input, so there is no "clear the query first" stage.
+    #[test]
+    fn h6_escape_closes_confirm_before_the_dialog() {
+        let mut a = App::new(std::env::temp_dir().join(format!("gitrune-h6-esc-{}", std::process::id())));
+        a.commit_panel.status = vec![ide_vcs::FileStatus {
+            path: ide_core::IpcPath(std::path::PathBuf::from("src/conflict.rs")),
+            rel_path: "src/conflict.rs".into(),
+            staged: None,
+            unstaged: Some(ide_vcs::ChangeKind::Conflicted),
+            renamed_from: None,
+        }];
+        show_conflicts_dialog(&mut a);
+        assert!(a.conflict_panel.dialog, "the dialog opens over conflicts");
+        // A queued merge-editor confirm is the topmost card.
+        a.conflict_panel.confirm = Some(Confirm { kind: ConfirmKind::CancelMerge, path: "src/conflict.rs".into() });
+        assert!(escape(&mut a), "Escape is consumed");
+        assert!(a.conflict_panel.confirm.is_none(), "the topmost closed");
+        assert!(a.conflict_panel.dialog, "the conflicts card survives");
+        assert!(escape(&mut a));
+        assert!(!a.conflict_panel.dialog, "the second Escape closes the dialog itself");
+        assert!(!escape(&mut a), "nothing left to close: the key keeps flowing");
+        // Re-open works after the Escape close (the ledger's "later reopen fine").
+        show_conflicts_dialog(&mut a);
+        assert!(a.conflict_panel.dialog);
+        // The close clears the armed continue lane exactly like the Close button / scrim
+        // (dialog_dismiss parity).
+        a.conflict_panel.continue_when_resolved = Some("rebase");
+        assert!(escape(&mut a));
+        assert!(a.conflict_panel.continue_when_resolved.is_none(), "dismiss parity");
+    }
+}
+
+#[cfg(test)]
+mod tests_w10_conflict_legacy {
     use super::*;
 
     const SAMPLE: &str =

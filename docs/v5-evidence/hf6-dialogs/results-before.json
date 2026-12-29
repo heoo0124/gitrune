@@ -1,0 +1,48 @@
+{
+ "exe": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h6\\gitrune-desktop-before.exe",
+ "exe_mtime": "Tue Dec 29 02:06:41 2026",
+ "checks": [
+  {
+   "name": "BEFORE D-24: conflicts card STILL OPEN after Escape (deviation shown)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "BEFORE D-72: after Cancel BOTH update + confirm are gone (deviation shown)",
+   "ok": true,
+   "detail": "[False, False]"
+  },
+  {
+   "name": "BEFORE D-73 #1: NO confirm card after the action",
+   "ok": true,
+   "detail": "False"
+  },
+  {
+   "name": "BEFORE D-73 #1: the remote branch was deleted ANYWAY (bare origin bytes)",
+   "ok": true,
+   "detail": "refs/heads/main "
+  },
+  {
+   "name": "BEFORE D-73 #2: NO held/worktree card, delete attempted directly",
+   "ok": true,
+   "detail": "False"
+  },
+  {
+   "name": "HY user windows untouched",
+   "ok": true,
+   "detail": "[(12384, True), (12428, True), (20240, True), (24384, True)]"
+  },
+  {
+   "name": "HY spawned processes exited",
+   "ok": true,
+   "detail": "0 alive of 5"
+  }
+ ],
+ "pids": [
+  13796,
+  15296,
+  15864,
+  2440,
+  21000
+ ]
+}

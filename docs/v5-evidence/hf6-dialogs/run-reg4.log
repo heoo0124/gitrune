@@ -1,0 +1,55 @@
+﻿[rc=0] e0
+PASS E0 rc==0 (fresh recents dir boots)  0
+PASS E0 default stripe icons-only 34  [0.0, 40.0, 34.0, 826.0]
+PASS E0 gap-left mounted, length >=700 (hf2 E5a regression)  [280.0, 40.0, 6.0, 820.0]
+PASS E0 toolwindow-project default 240  [40.0, 40.0, 240.0, 820.0]
+[rc=0] e1a
+PASS E1a run A drag 240->360  [40.0, 40.0, 360.0, 820.0]
+PASS E1a layout json sizes.left==360  {'bottom': 280.0, 'left': 360.0, 'right': 300.0}
+[rc=0] e1b
+PASS E1b run B FRESH process restored 360 (before-fix 240)  [40.0, 40.0, 360.0, 820.0]
+[rc=0] e1c
+PASS E1c from 360 drag +40 -> 400 (restore is LIVE, not a paint-only trick)  [40.0, 40.0, 400.0, 820.0]
+PASS E1c gap-left rect length >=700 after restore  [440.0, 40.0, 6.0, 820.0]
+[rc=0] e2a
+PASS E2a run A stripe drag committed named width 70  {'left': 70.0, 'right': 56.0}
+PASS E2a settings showToolWindowNames ON persisted  [appearance]
+showToolWindowNames = true
+
+[rc=0] e2b
+PASS E2b run B stripe width 70 RESTORED (stripe-left 74=70+4)  [0.0, 40.0, 74.0, 826.0]
+PASS E2b run B named label still mounted  [4.0, 72.5, 66.0, 12.0]
+[rc=0] e3a
+PASS E3a run A collapsed: toolwindow-project gone  None
+PASS E3a collapsed side keeps gap-left mounted at x=40 (hf3a gate live)  [40.0, 40.0, 6.0, 820.0]
+PASS E3a layout json collapsed.left stash present  {'left': [['left', 'project']]}
+PASS E3a layout json collapsedSizes.left==360  {'left': 360.0}
+PASS E3a visible.left empty after collapse  {}
+[rc=0] e3b
+PASS E3b run B FRESH still collapsed (toolwindow gone)  None
+PASS E3b run B gap-left handle STILL mounted at x=40  [40.0, 40.0, 6.0, 820.0]
+PASS E3b run B icons-only stripe (left side collapsed, named setting OFF here) width 34  [0.0, 40.0, 34.0, 826.0]
+[rc=0] e3c
+PASS E3c dbl-click restored previous 360 (FROM STORE, cross-process)  [40.0, 40.0, 360.0, 820.0]
+PASS E3c gap-left shifted back to x=400 after restore  [400.0, 40.0, 6.0, 820.0]
+[rc=0] e4seed
+PASS E4seed blob exists before corruption (git shown)  C:\Users\heoo0124\AppData\Local\Temp\v5h4\rec-e4\layout.C__Users_heoo0124_AppData_Local_Temp_v5demo_shop_h4.json
+[rc=0] e4b
+PASS E4b corrupt file -> launches at defaults, rc==0 no crash  (0, [40.0, 40.0, 240.0, 820.0])
+PASS E4b corrupt file -> git window NOT restored (defaults visible set)  None
+[rc=0] e4c
+PASS E4c after change the corrupt file is rewritten clean (sizes.left 360)  {'bottom': 280.0, 'left': 360.0, 'right': 300.0}
+[rc=0] e4d
+PASS E4d clean rewrite now restores on the NEXT boot (360)  [40.0, 40.0, 360.0, 820.0]
+[rc=0] e5a
+PASS E5a widened to 360 first  [40.0, 40.0, 360.0, 820.0]
+[rc=0] e5b
+PASS E5b Restore Default Layout ACTION -> toolwindow back to 240  [40.0, 40.0, 240.0, 820.0]
+PASS E5b defaults persisted to disk  {'bottom': 280.0, 'left': 240.0, 'right': 300.0}
+[rc=0] e5c
+PASS E5c fresh process still at defaults (menu action != startup restore)  [40.0, 40.0, 240.0, 820.0]
+[rc=0] e6
+PASS E6 default boot rc==0  0
+PASS E6 gap-bottom NOT mounted (git hidden by default)  None
+PASS E6 no stripe-label-* in default icons-only  []
+TOTAL 35 checks, 0 FAIL

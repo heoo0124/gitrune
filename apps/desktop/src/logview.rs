@@ -2134,29 +2134,11 @@ pub fn branch_menu_entries(s: &App, row_key: &str) -> Vec<rune_kit::MenuEntry> {
         let n = name.clone();
         out.push(mi("log-branch-menu-delete", "Delete", move |a: &mut App, _tx| {
             let n = n.clone();
-            app::spawn_git_notice(a, &format!("Delete branch {n}"), move |e, _on| {
-                let deleted = e.vcs_delete_branch_info(&n)?;
-                let mut actions = vec![notify::Action {
-                    label: "Restore".into(),
-                    run: notify::ActionRun::RestoreBranch(deleted.clone()),
-                }];
-                if deleted.unmerged {
-                    actions.push(notify::Action::runs("View Commits", "vcs.showLog"));
-                }
-                if let Some(up) = deleted.upstream.clone() {
-                    actions.push(notify::Action {
-                        label: "Delete Tracked Branch".into(),
-                        run: notify::ActionRun::DeleteTrackedBranch(up),
-                    });
-                }
-                Ok(notify::JobNotice::Info {
-                    title: notify::deleted_branch(&n),
-                    body: deleted.unmerged.then(|| notify::UNMERGED_DISCARDED.to_string()),
-                    key: Some(notify::deleted_branch_key(&n)),
-                    actions,
-                })
-            });
-            a.log_panel.rev += 1;
+            // D-73 #2 (hotfix-6): the entry now runs deleteHoldingWorktree's card first
+            // (branchOps.ts:332-333) when a worktree holds the branch; the proven lane
+            // (runOp + Restore balloon, :334-373) is app::delete_branch_lane, reused
+            // verbatim for the no-worktree case and after the card's OK chain.
+            app::ask_delete_branch(a, &n);
         }));
         let n = name.clone();
         out.push(mi("log-branch-menu-rename", "Rename…", move |a: &mut App, _tx| {

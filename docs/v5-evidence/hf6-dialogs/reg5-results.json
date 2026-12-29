@@ -1,0 +1,185 @@
+{
+ "exe_mtime": "Tue Dec 29 03:16:38 2026",
+ "checks": [
+  {
+   "name": "E1a rc==0 git window shown at default bottom 280",
+   "ok": true,
+   "detail": "[286.0, 580.0, 1114.0, 280.0]"
+  },
+  {
+   "name": "E1b row tw-git-opt-move mounted with rect",
+   "ok": true,
+   "detail": "[1130.0, 620.0, 236.0, 28.0]"
+  },
+  {
+   "name": "E1b row tw-git-opt-resize mounted with rect",
+   "ok": true,
+   "detail": "[1130.0, 648.0, 236.0, 28.0]"
+  },
+  {
+   "name": "E1b row tw-git-opt-maximize mounted with rect",
+   "ok": true,
+   "detail": "[1130.0, 676.0, 236.0, 28.0]"
+  },
+  {
+   "name": "E1b row tw-git-opt-hide mounted with rect",
+   "ok": true,
+   "detail": "[1130.0, 709.0, 236.0, 28.0]"
+  },
+  {
+   "name": "E1b order Move<Resize<Maximize<Hide",
+   "ok": true,
+   "detail": "{'tw-git-opt-move': 620.0, 'tw-git-opt-resize': 648.0, 'tw-git-opt-maximize': 676.0, 'tw-git-opt-hide': 709.0}"
+  },
+  {
+   "name": "E1b labels verbatim [Move To, Resize, Maximize, Hide]",
+   "ok": true,
+   "detail": "['Move To', 'Resize', 'Maximize', 'Hide']"
+  },
+  {
+   "name": "E1c submenu row tw-git-opt-resize-left has real rect",
+   "ok": true,
+   "detail": "[899.09, 650.0, 228.91, 28.0]"
+  },
+  {
+   "name": "E1c submenu row tw-git-opt-resize-right has real rect",
+   "ok": true,
+   "detail": "[899.09, 678.0, 228.91, 28.0]"
+  },
+  {
+   "name": "E1c submenu row tw-git-opt-resize-up has real rect",
+   "ok": true,
+   "detail": "[899.09, 706.0, 228.91, 28.0]"
+  },
+  {
+   "name": "E1c submenu row tw-git-opt-resize-down has real rect",
+   "ok": true,
+   "detail": "[899.09, 734.0, 228.91, 28.0]"
+  },
+  {
+   "name": "E1c row labels [Resize Left, Resize Right, Resize Up, Resize Down]",
+   "ok": true,
+   "detail": "['Resize Left', 'Resize Right', 'Resize Up', 'Resize Down']"
+  },
+  {
+   "name": "E1c rows ordered top->bottom",
+   "ok": true,
+   "detail": "[650.0, 678.0, 706.0, 734.0]"
+  },
+  {
+   "name": "E1c parent row aria expanded",
+   "ok": true,
+   "detail": "True"
+  },
+  {
+   "name": "E1c rows ENABLED (no disabled flag)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E2a rc==0 after 3x Resize Up",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "E2a git height 280 -> 400 (=+3*40)",
+   "ok": true,
+   "detail": "[286.0, 460.0, 1114.0, 400.0]"
+  },
+  {
+   "name": "E2a layout json sizes.bottom==400",
+   "ok": true,
+   "detail": "{'bottom': 400.0, 'left': 240.0, 'right': 300.0}"
+  },
+  {
+   "name": "E2b project width 240 -> 360 via Resize Left x3",
+   "ok": true,
+   "detail": "[40.0, 40.0, 360.0, 820.0]"
+  },
+  {
+   "name": "E2b layout json sizes.left==360",
+   "ok": true,
+   "detail": "{'bottom': 280.0, 'left': 360.0, 'right': 300.0}"
+  },
+  {
+   "name": "E3a 10x Resize Down clamps: git height == 90 (MIN_BOTTOM), still mounted",
+   "ok": true,
+   "detail": "[286.0, 770.0, 1114.0, 90.0]"
+  },
+  {
+   "name": "E3a json sizes.bottom==90 (no negative, survives the read-back floor)",
+   "ok": true,
+   "detail": "{'bottom': 90.0, 'left': 240.0, 'right': 300.0}"
+  },
+  {
+   "name": "E3a at the clamp the submenu row is still enabled",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "E4a chord action via dispatch funnel grows git 280 -> 320",
+   "ok": true,
+   "detail": "[286.0, 540.0, 1114.0, 320.0]"
+  },
+  {
+   "name": "E4b menu row Resize Up from defaults -> 320 (equal to the chord's result)",
+   "ok": true,
+   "detail": "([286.0, 540.0, 1114.0, 320.0], [286.0, 540.0, 1114.0, 320.0])"
+  },
+  {
+   "name": "E4c row on the restored 320 -> 360 (chord step == row step, cross-process)",
+   "ok": true,
+   "detail": "[286.0, 500.0, 1114.0, 360.0]"
+  },
+  {
+   "name": "E5a Move To submenu still 6 slots",
+   "ok": true,
+   "detail": "['left', 'left-split', 'bottom', 'bottom-split', 'right', 'right-split']"
+  },
+  {
+   "name": "E5a current slot bottom checked+disabled",
+   "ok": true,
+   "detail": "{'disabled': True, 'itemSelected': True}"
+  },
+  {
+   "name": "E5b Maximize toggles to Restore Size after pick",
+   "ok": true,
+   "detail": "Restore Size"
+  },
+  {
+   "name": "E6a fresh process restores the clamped git height 90 (no drift)",
+   "ok": true,
+   "detail": "[286.0, 770.0, 1114.0, 90.0]"
+  },
+  {
+   "name": "E6b fresh process restores resized project width 360",
+   "ok": true,
+   "detail": "[40.0, 40.0, 360.0, 820.0]"
+  },
+  {
+   "name": "HY user windows 12384/12428/24384 untouched (alive)",
+   "ok": true,
+   "detail": "[(12384, True), (12428, True), (24384, True)]"
+  },
+  {
+   "name": "HY all my spawned processes exited",
+   "ok": true,
+   "detail": "0 still alive of 13"
+  }
+ ],
+ "pids": [
+  23940,
+  10648,
+  216,
+  7428,
+  23124,
+  9100,
+  3672,
+  22608,
+  24460,
+  19176,
+  3984,
+  5212,
+  4448
+ ]
+}

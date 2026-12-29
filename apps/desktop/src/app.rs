@@ -3508,12 +3508,11 @@ pub fn run_notice_action(s: &mut App, item_id: u64, action: &notify::Action, tx:
         }
         // branchOps.ts:361-371 → deleteRemoteBranch: the remote push --delete (its own
         // runRemote balloon comes from the remote pipeline).
+        // D-73 #1 (hotfix-6): the reference asks FIRST (confirmDialog :436-442 — Cancel
+        // returns before runRemote). The balloon action now opens the confirm card; the
+        // proven lane runs on its OK (dialogs::run_delete_remote).
         notify::ActionRun::DeleteTrackedBranch(upstream) => {
-            // ops.ts RemoteOp::DeleteBranch: "Deleting remote branch" / done title
-            // "Delete remote branch" (REMOTE_TITLE, ops.ts:123).
-            let detail = upstream.clone();
-            let name = upstream.clone();
-            spawn_remote(s, "deleteBranch", Some(&detail), move |e, c, on| e.vcs_delete_remote_branch(&name, c, on));
+            crate::dialogs::open_delete_remote(s, &upstream);
         }
         // branchOps.ts:409-419 ("Delete on Remote" / "...Remotes"); one runRemote per remote
         // (:424-428 loops them - the shell runs the first, NOTE in coverage).
@@ -3830,6 +3829,64 @@ pub fn create_branch_opts(s: &mut App, name: &str, start: Option<String>, checko
 /// Re-reads the branch list into the popup/picker model (store.ts refreshBranches).
 pub fn refresh_branches(s: &mut App) {
     s.branches = s.engine.vcs_branches().unwrap_or_default();
+}
+
+/// The proven local-branch delete lane (branchOps.ts:327-374, lifted verbatim from the
+/// logview menu arm): runOp `Delete branch {n}` + the Restore / View Commits / Delete
+/// Tracked Branch balloon (its `Delete Tracked Branch` action now gates behind the D-73 #1
+/// confirm card). D-73 (hotfix-6): the holding-worktree card chains THIS body after the
+/// worktree folder is gone — only the entry path gained the card, the lane is unchanged.
+pub fn delete_branch_lane(s: &mut App, name: &str) {
+    let n = name.to_string();
+    spawn_git_notice(s, &format!("Delete branch {n}"), move |e, _on| {
+        let deleted = e.vcs_delete_branch_info(&n)?;
+        let mut actions = vec![notify::Action {
+            label: "Restore".into(),
+            run: notify::ActionRun::RestoreBranch(deleted.clone()),
+        }];
+        if deleted.unmerged {
+            actions.push(notify::Action::runs("View Commits", "vcs.showLog"));
+        }
+        if let Some(up) = deleted.upstream.clone() {
+            actions.push(notify::Action {
+                label: "Delete Tracked Branch".into(),
+                run: notify::ActionRun::DeleteTrackedBranch(up),
+            });
+        }
+        Ok(notify::JobNotice::Info {
+            title: notify::deleted_branch(&n),
+            body: deleted.unmerged.then(|| notify::UNMERGED_DISCARDED.to_string()),
+            key: Some(notify::deleted_branch_key(&n)),
+            actions,
+        })
+    });
+}
+
+/// D-73 #2 (hotfix-6) chain start: after the holding-worktree confirm's OK, remove the
+/// worktree the way the reference does (branchOps.ts:309): NON-force first — its failure
+/// lands in worktree_poll's remove-inbox Err arm, which raises the verbatim
+/// "Remove it anyway, discarding its changes?" force card (the W10 set, reused unchanged).
+/// `worktree_panel.after_removed` carries the branch across those job hops.
+pub fn begin_held_branch_delete(s: &mut App, branch: &str, path: &str) {
+    let root = s.root_path.clone();
+    {
+        let p = &mut s.worktree_panel;
+        p.pending_remove = Some((root.clone(), path.to_string()));
+        p.after_removed = Some(branch.to_string());
+        p.rev += 1;
+    }
+    crate::worktree::spawn_remove(s, &root, path, false);
+}
+
+/// `deleteBranch` entry with the D-73 #2 gate: a branch checked out in another worktree
+/// must FIRST pass the "Delete the worktree and the branch?" card (branchOps.ts:332-333
+/// runs deleteHoldingWorktree before the delete); otherwise the proven lane runs unchanged.
+pub fn ask_delete_branch(s: &mut App, name: &str) {
+    if crate::dialogs::ask_delete_held_branch(s, name) {
+        return;
+    }
+    delete_branch_lane(s, name);
+    refresh_branches(s);
 }
 
 /// `vcs.merge` (branchOps merge lane, logview.rs:2041-2063 lifted): runOp `Merge {n} into {cur}`,
@@ -6431,6 +6488,14 @@ pub fn on_key_capture(s: &mut App, ev: &KeyEvent, tx: &mut rune::Tx) -> bool {
                 return true;
             }
             if s.dialogs.escape() {
+                return true;
+            }
+            // D-24 (hotfix-6): the G14 surfaces close on Escape like the reference's Dialog
+            // (ui/Dialog.tsx:280 onClose) — the merge-editor confirm first (topmost of the
+            // conflict layer), then the Conflicts dialog. Mounted BELOW dialogs::overlay in
+            // the frame builder, so the dialogs arm above keeps priority (w13_store_escape_-
+            // closes_topmost_only ordering lane).
+            if conflict::escape(s) {
                 return true;
             }
             // W4 order (FindBar.tsx:456-459: the bar owns Escape while it is open):

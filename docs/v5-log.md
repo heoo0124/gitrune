@@ -386,3 +386,30 @@
 - **新纪律（lead-verify 条款）**：今后每切片/热修，lead-verify 当场把 finals（results.json/最终 run log/驱动/代表 png/handoff 副本）复制进 docs/v5-evidence/<slice>/，与代码同批 commit——证据在 %TEMP% 活不过一晚，验证完不入库 = 没验证。
 - 本节为事后补救记录（archivist 执行），非 worker 交付；热修各节正文不改写，损失账只在此登记。
 
+## Hotfix 2026-12-29-6 · 对话框三笔偏差清账（D-24/D-72/D-73）
+
+- 现象（用户口径，三笔）：① **D-24** Conflicts 对话框按 Esc 不关闭（参照 Dialog.tsx:280 Escape→onClose 会关），且合并编辑器确认卡叠放时 Esc 一键全清；② **D-72** Update Project 卡里点 Reset to the Remote Branch 弹确认后，Cancel 把两张卡一起关掉（参照只关确认、回到 Update 卡且字段保留）；③ **D-73** 删除类确认全部无卡直接跑槽道——气球 Delete Tracked Branch 无确认直接 push --delete（远端分支被真删）、工作树占用分支的 Delete 拿到 git 原始报错、N-repositories 文案无从调用。
+- 参照依据：① ui/Dialog.tsx:280 + 编辑器确认为独立 Dialog → 只关最顶层（w13_store_escape_closes_topmost_only 同车道）；② remoteUi.tsx:59-77（confirm OVER update dialog；cancel 后 UpdateDialog 仍挂载）；③ branchOps.ts:436-442（deleteRemoteBranch 先问后跑，Cancel 在 runRemote 之前 return）/:290-333（deleteHoldingWorktree 先卡后链、非 force 失败再力卡）/:670-675（deleteInRepos 文案）。
+- 修复（实现 worker 落地，本轮 finisher 零产品修补）：
+  * **A/D-24**：conflict.rs 新增 `pub fn escape`（:1279）——confirm 先关、再关对话框，与遮罩/Close 同步清 `continue_when_resolved`；app.rs `on_key_capture` Escape 链在 `s.dialogs.escape()` 之后插入 conflict 臂（:6498；挂载顺序即优先级：dialogs::overlay :11473 在 conflict::overlay :11380 之上）。卡内无输入框，无需 search-clear 臂（已核）。
+  * **B/D-72**：dialogs.rs Store 新字段 `upstream_from_update`（:207）；`ask_reset_to_remote`（:540）记录是否从 Update 卡打开；`cancel_reset_to_remote`（:558）= Cancel 钮/遮罩/Store::escape（:284-290）三入口共享，只关确认、Update 卡留在屏；`run_reset_to_remote`（:563）OK 才关两张。
+  * **C/D-73**：notify.rs 建造器 `short_remote_name`（:1079）/`delete_remote_branch_message`（:1088）/`delete_remote_branches_message`（:1097）/`branch_held_worktree_message`（:1107）/`delete_in_repos_message`（:1114）逐字；dialogs.rs 新卡 `delete-remote-dialog`（:1516，键 delremote-*）与 `delete-held-dialog`（:1545，键 delheld-*），`open_delete_remote`（:589）/`holding_worktree_of`（:612）/`ask_delete_held_branch`（:626）/`run_delete_held_branch`（:643）；app.rs 气球 `ActionRun::DeleteTrackedBranch` 改为**开卡**（:3514，原本直接 spawn），`begin_held_branch_delete`（:3870）存链后 `worktree::spawn_remove(non-force)`，remove_inbox Err 臂照旧抬升参照力卡（"Remove it anyway, discarding its changes?"）；worktree.rs force/remove 成功臂接回 `app::delete_branch_lane`（:839/:875，Restore/View Commits/Delete Tracked Branch 气球保留），`force_cancel` 清 `after_removed`（取消即断链）；logview.rs 分支菜单 Delete 改调 `app::ask_delete_branch`（:2141；原内联车道上移复用，故 -28 行）。
+  * 单测 +7：h6_escape_closes_confirm_before_the_dialog（conflict）、h6_reset_upstream_cancel_returns_to_update_card / h6_delete_confirm_cards_gate_the_lanes / h6_holding_worktree_finder（dialogs）、h6_begin_held_branch_delete_stores_the_chain / h6_force_cancel_aborts_the_held_delete（worktree）、h6_delete_confirm_templates（notify）。
+- 取证（%TEMP%\v5h6：hf6.py v4 主跑 + hf6-before.py 旧 exe 对照；每组 fresh GITRUNE_RECENTS_DIR；Popen 仅杀自有 PID，用户窗 12384/12428/20240/24384 全程未碰）：
+
+  | 项 | BEFORE（gitrune-desktop-before.exe 02:06:41，HEAD 3bc452b） | AFTER（本单 exe 03:16:38） |
+  | --- | --- | --- |
+  | D-24 Esc on Conflicts | 卡仍在（ba-esc，偏差实锤） | A2 关闭、A3 可重开、A2 MERGE_HEAD 仍在（只关 UI 不动仓） |
+  | D-24 叠放层 | — | A4 conflicts→update 双挂载且 update 在上；A5 Esc 仅关顶层；A6 两次 Esc 全关；A7/A8 editor+confirm 双挂、Esc#1 关确认、Esc#2 不动编辑器标签页 |
+  | D-72 Cancel | bb-cancel：两张卡全没（偏差实锤） | B3 回到 Update 卡 + radio rebase 仍 checked（a11y states）+ ahead 不变；B4 Esc=Cancel 同车道；B5 两次 Esc 全关；B6 OK 真执行 reset（main==origin/main） |
+  | D-73 #1 气球 Delete | bc-act：无卡 + origin/beforeme **真被删**（裸 origin 字节实锤） | C3 卡挂载且标题/文案/按钮逐字 + 字节未动；C4 Cancel / C5 Esc 关卡不动字节；C6 OK 后 refs 只剩 gone-forever+main |
+  | D-73 #2 工作树占用 | bd-held2：无卡、赤裸槽道、分支存活（git 拒绝） | D3 held 卡逐字（含工作树路径两行文案）；D4 Cancel 零副作用；D5 脏目录→原样 force 卡；D6 力 OK 链完成：工作树移除 + topic 删除 + 通知入序 |
+  | 回归/纪律 | — | S0/S1 种子实证；E1 全套后 Conflicts 仍可重开；HY 用户窗存活 + 自有进程全退 |
+  | 断言 | **BEFORE 7/7 PASS**（四笔偏差均存在） | **主跑 60/60 PASS**；复用回归 hf5 33/33 + hf4 35/35 同树同 exe 全绿 |
+
+- 取证过程账（诚实）：v3 首跑 23 FAIL **全部为驱动瞄准问题、零产品失败**，三个根因由 probe1/2/3 探针实测定位：① banner 链接键写错（真实键 `local-opbanner-vcs-resolveConflicts`：Git 窗默认 Local Changes 页 kp=local，且 id 仅点→瞬写、camelCase 保留）；② 脚本 `"ctrl":true` 只置物理 Control，应用和弦读 `Mods::cmd`（rune key_table.rs:332-343）→ 改 `"cmd":true`；③ 无键 `{"t":..}` 步骤会在旧指针位置发真 tap、且卡片 radio 的 checked 态只在 dump 嵌套 accessibility 子树（flat elements 无此字段）→ move 等待 + states() 读取。另修两处驱动脆弱口径：B3 ahead 基线改卡前/卡后快照相等（不再硬编种子数）；D6 气球断言窗口 at=21（info 气球 10s 淡出）并允许持久化历史作第二证据源。BEFORE 驱动同法修复（含其种子 `commit -aqm` 不收未跟踪文件的脚本活 bug）。
+- 纪律：`cargo test --lib -j 2` **491 passed / 0 failed**（test2.log 实证 + finisher audit-test.log 复跑原样）；`cargo check --all-targets -j 2` 0 error / 0 warning（check2.log）；exe mtime 03:16:38 == build.log；改动仅 apps/desktop/src/{app,conflict,dialogs,logview,notify,worktree}.rs（+566/−40，git diff --stat）；finisher 未碰任何 src 文件（审计未发现真产品 bug）；git 写 0 条；%APPDATA%\dev.gitrune.app 未触碰；编辑全走 edit/python-utf8。
+- 接管账：实现 worker 交付 code+491 测后在取证段被中断；finisher 审计→三轮探针→修驱动（v3→v4）→主跑+BEFORE+回归全绿，产品代码零改动——再次印证「取证红 ≠ 产品红，先探针后修靶」。
+- 交付文件（等 lead commit，逐文件 add）：apps/desktop/src/conflict.rs、dialogs.rs、notify.rs、app.rs、worktree.rs、logview.rs；docs/v5-log.md（本节）；docs/v5-acceptance.md §5.4 表末 :268-269 两条 NOTE（D-24/D-72/D-73 闭合登记，待架构师复验）；docs/v5-evidence/hf6-dialogs/**（results.json 60 + results-before.json 7 + run-main-v4b.log + run-before.log + run-reg5.log/run-reg4.log + reg5-results.json/reg4-results.json + hf6.py + hf6-before.py + c3-card/b2-confirm/d3-held 三 png + HANDOFF-h6.md）。
+- **lead-verify（留空给你）**：建议核对 ① A4/A7 叠放层证据口径（cf-merge 后 conflicts 卡已关，改证 editor+confirm 双挂）是否接受；② D-73 #1 气球入口用预置 notifications.json 操于历史行（与真气球同键同路由）；③ D6 链保留 Restore/View Commits/Delete Tracked Branch 气球的取舍；④ 两处驱动口径修正（B3 基线快照、D6 淡出窗口）是否认可；⑤ results.json 原始 60 断言 + 491 测 + 回归 68 断言。
+- 架构师独立复验（09:2x）：最终树 `cargo test --lib -j 2` **491 passed / 0 failed** 原样（7 条 h6_*）；重编 09:09 exe 后**原样重放归档驱动**：hf6.py = **60/60 PASS**（A 组 Esc 级联含 topmost-only、B 组叠层取消回外层卡且字段保留、C/D 组删除确认全链 + bare origin 字节 + balloon/历史双证、E/HY）；**hf6-before.py 在旧 exe 上 7/7**——修前三偏差全部坐实（Esc 关不掉冲突卡；取消连外层一起关；气球删远端分支**无确认直接生效**，origin/beforeme 真没了）。triage 结论认可：23 FAIL 全为取证口径（banner 键前缀/camel、Ctrl+T 需 cmd 位、裸 wait 步=幽灵点击），零产品改动；acceptance §5.4 NOTE 两行改为已闭合复验在案。finisher 交接（HANDOFF-h6 八轮账）质量核批。
