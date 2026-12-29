@@ -979,7 +979,8 @@ fn dialog_card(key: &str, title: &str, width: f32, children: Vec<El>, k: &Kit, c
                 .shrink()
                 .gap(8.0)
                 .padding(14.0)
-                .radius(theme::radius_popup())
+                // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                .radius(theme::radius_dialog())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
@@ -1272,7 +1273,8 @@ pub fn drop_confirm_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(12.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_popup)
                     .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})

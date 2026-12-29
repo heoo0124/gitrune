@@ -2744,7 +2744,8 @@ fn dialog_card(key: &str, title: &str, children: Vec<El>, k: &Kit, close: fn(&mu
                 .shrink()
                 .gap(12.0)
                 .padding(16.0)
-                .radius(theme::radius_popup())
+                // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                .radius(theme::radius_dialog())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .child(
@@ -3258,8 +3259,17 @@ fn preview_pane(s: &App, k: &Kit, key: &str, layer: &mut Vec<El>) -> El {
 pub fn commit_tabs(s: &App, k: &Kit) -> El {
     let t = theme::tokens();
     let stash_count = s.stash_panel.stashes.len();
-    let mut bar =
-        row().key("commit-tabs").role("tablist").label("Commit").h(30.0).shrink().gap(2.0).pl(8.0).items_center();
+    let mut bar = row()
+        .key("commit-tabs")
+        .role("tablist")
+        .label("Commit")
+        // Hotfix-14 AUDIT #9: Tabs.module.css:15 `.compact { height: 28px }` (variant="compact",
+        // GitLog.tsx:173) — was 30; the band IS --h-tab 28 (tokens.css:261, theme::h_tab).
+        .h(theme::h_tab())
+        .shrink()
+        .gap(2.0)
+        .pl(8.0)
+        .items_center();
     let defs: [(&str, &str, Option<usize>); 3] =
         [("changes", "Commit", None), ("shelf", "Shelf", None), ("stashes", "Stash", Some(stash_count))];
     for (id, label, count) in defs {
@@ -3273,7 +3283,9 @@ pub fn commit_tabs(s: &App, k: &Kit) -> El {
             .role("tab")
             .label(label.to_string())
             .a11y_selected(active)
-            .h(24.0)
+            // Hotfix-14 AUDIT #9: tab pill 22 = calc(strip 28 − 6px) (Tabs.module.css:34-36,
+            // the min-height 22 floor — GitLog.tsx:173 / CommitView.tsx:143 compact lane); 24→22.
+            .h(22.0)
             .shrink()
             .radius(4.0)
             .pl(8.0)
@@ -3312,7 +3324,16 @@ pub fn commit_tabs(s: &App, k: &Kit) -> El {
 pub fn git_tabs(s: &App, k: &Kit) -> El {
     let t = theme::tokens();
     let stash_count = s.stash_panel.stashes.len();
-    let mut bar = row().key("git-tabs").role("tablist").label("Git").h(30.0).shrink().gap(2.0).pl(8.0).items_center();
+    let mut bar = row()
+        .key("git-tabs")
+        .role("tablist")
+        .label("Git")
+        // Hotfix-14 AUDIT #9: compact strip band 28 (Tabs.module.css:15; was 30).
+        .h(theme::h_tab())
+        .shrink()
+        .gap(2.0)
+        .pl(8.0)
+        .items_center();
     let defs: [(&str, &str, Option<usize>); 6] = [
         ("changes", "Local Changes", None),
         ("shelf", "Shelf", None),
@@ -3331,7 +3352,9 @@ pub fn git_tabs(s: &App, k: &Kit) -> El {
             .role("tab")
             .label(label.to_string())
             .a11y_selected(active)
-            .h(24.0)
+            // Hotfix-14 AUDIT #9: tab pill 22 = calc(strip 28 − 6px) (Tabs.module.css:34-36,
+            // the min-height 22 floor — GitLog.tsx:173 / CommitView.tsx:143 compact lane); 24→22.
+            .h(22.0)
             .shrink()
             .radius(4.0)
             .pl(8.0)

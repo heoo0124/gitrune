@@ -859,7 +859,10 @@ fn dialog_card(
                 .shrink()
                 .gap(10.0)
                 .padding(16.0)
-                .radius(theme::radius_popup())
+                // Hotfix-14 AUDIT #10: titled centered dialog = the `.window` radius variant
+                // --radius-dialog 10 (Dialog.module.css:29-31; Dialog.tsx:231 popup=false;
+                // tokens.css:270) — was the systemic popup-8 (g21 dialog family).
+                .radius(theme::radius_dialog())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})

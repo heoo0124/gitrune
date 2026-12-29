@@ -401,6 +401,27 @@ pub fn titlebar_tool_button() -> f32 {
 pub fn radius_popup() -> f32 {
     css_px("radius-popup", 8.0)
 }
+/// `--radius-dialog` (10) — the titled centered dialog card (Dialog.module.css:29-31 `.window`
+/// is the `--radius-dialog` variant; the shell's in-app cards ARE those windows minus the
+/// frame chrome — hotfix-14 #10; menus/popups keep `radius_popup` 8, tokens.css:268/:270).
+pub fn radius_dialog() -> f32 {
+    css_px("radius-dialog", 10.0)
+}
+/// `--radius-popup-large` (10) — the toast/balloon card (Feedback.module.css:127; tokens.css:269),
+/// distinct token from `--radius-dialog` though equal today — hotfix-14 #10/#12 lane.
+pub fn radius_popup_large() -> f32 {
+    css_px("radius-popup-large", 10.0)
+}
+/// `--h-tab` (28) — the tab strip band; the compact variant hard-codes the same 28
+/// (Tabs.module.css:15, tokens.css:261) — hotfix-14 #9.
+pub fn h_tab() -> f32 {
+    css_px("h-tab", 28.0)
+}
+/// `--fs-small` (12) — the compact tab label (tokens.css:247; the tool-window tab strip renders
+/// its labels at small/12 while the h-tab band shrinks to 28, hotfix-14 #9 ruling).
+pub fn fs_small() -> f32 {
+    css_px("fs-small", 12.0)
+}
 /// `--h-field` (28).
 pub fn h_field() -> f32 {
     css_px("h-field", 28.0)

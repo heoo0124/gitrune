@@ -9065,7 +9065,11 @@ fn stripe_button(s: &App, k: &Kit, tw: &'static model::ToolWindowSpec, named: bo
         .children(named.then(|| {
             text(tw.title.to_string())
                 .key(format!("stripe-label-{}", tw.id))
-                .font(k.ty.small)
+                // Hotfix-14 AUDIT #11: `.stripeLabel` line-box is 11 × 1.2 = 13.2
+                // (ToolWindows.module.css:290-292); the kit `small` preset ships lh 12
+                // (neutral.rs:121) — carry the CSS ratio explicitly (line_height is a real
+                // TextStyle field, tok.rs:98, theme.rs already uses lh 20 for ui).
+                .font(k.ty.small.lh(13.2))
                 .color(t.fg_stripe_label)
                 .w((button_w - 4.0).max(20.0))
                 .align(rune::Align::Center)
@@ -11152,7 +11156,9 @@ fn unsaved_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(12.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: dialog cards are the titled-window variant →
+                    // --radius-dialog 10 (Dialog.module.css:29-31, tokens.css:270); was popup-8.
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .child(
@@ -11245,7 +11251,8 @@ fn goto_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(10.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: --radius-dialog 10 (tokens.css:270) for dialog cards.
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .child(
@@ -11326,7 +11333,9 @@ fn new_branch_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(12.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: New Branch opens the promptDialog family (dialogs.tsx
+                    // :89-93, g21 idx13) — window variant → --radius-dialog 10 (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
@@ -11476,7 +11485,8 @@ fn merge_picker_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(10.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .child(text(title).font(k.ty.ui_medium).color(t.fg_strong).label(title.to_string()))
@@ -11531,7 +11541,8 @@ fn about_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(8.0)
                     .padding(20.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
@@ -14171,7 +14182,7 @@ mod tests {
 
     /// Headless stripe probe on the real rune layout engine (the `gap_probe` lane, Hotfix-2):
     /// returns the Runtime so a test can `presented(key)` any stripe subtree element.
-    fn stripe_probe(named: bool, width: Option<f32>) -> rune::Runtime<App> {
+    pub(crate) fn stripe_probe(named: bool, width: Option<f32>) -> rune::Runtime<App> {
         fn view_stripe(s: &App, cx: &mut rune::Cx<App>) -> El {
             cx.with_kit(&s.theme, |cx| {
                 let k = cx.kit();
@@ -17326,5 +17337,307 @@ mod tests_hf13 {
         let row_key = format!("editor-host-tab{suffix}");
         let (rr, _) = rt.presented(&row_key).unwrap_or_else(|| panic!("{row_key} mounted"));
         assert_eq!(rr[3], diff_metrics::ROW_H, "the scroll lands on a 22px row");
+    }
+}
+
+// ===========================================================================
+// Hotfix-14 · metrics-audit remainder, cheap-constants wave (AUDIT.md rows
+// #4 log pl · #9 compact tab band · #10 dialog-card radius + toast radius ·
+// #11 stripe label line-box · #12 balloon body font · #13 tree icon gap):
+// every assertion rides the REAL layout engine — Runtime::new + frames +
+// presented() rects and the elements() resolved-style view (radius / margins /
+// typography are the LAID-OUT values the painter uses, not builder echoes).
+// ===========================================================================
+#[cfg(test)]
+mod tests_h14 {
+    use super::tests::w3_repo;
+    use super::*;
+
+    fn el_info<'a>(els: &'a [rune::ElementInfo], key: &str) -> &'a rune::ElementInfo {
+        els.iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("{key} mounted in the laid-out tree"))
+    }
+
+    fn el_idx(els: &[rune::ElementInfo], key: &str) -> usize {
+        els.iter()
+            .position(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("{key} indexed in the laid-out tree"))
+    }
+
+    /// #4 (AUDIT row 4): GitLog.module.css:176-189 `.row { padding: 0 8px }` — the shell row had
+    /// `.pr(8)` only, so every row (and the graph cell inside the padding box) sat 8px left of the
+    /// reference. LANE math is CELL-relative (GitLog.tsx:2198 x=7+14·lane, GitLog.tsx:128-129
+    /// ROW/LANE), so the whole row content shifts +8 together and the pinned 14px pitch / 7+cell
+    /// offsets stay valid: subject = graph + (14·1 + 4 slack) + 8 gap, author = subject + 130 + 8,
+    /// and the graph cell x moves +8 against the list column (log-split lane, no `.pl` pre-fix).
+    #[test]
+    fn h14_log_rows_pad_left_8() {
+        let (t, mut app, _repo) = w3_repo("h14log");
+        let mk = |id: &str, parents: &[&str]| ide_vcs::Commit {
+            id: id.into(),
+            short_id: id.chars().take(7).collect(),
+            parents: parents.iter().map(|p| p.to_string()).collect(),
+            graph_parents: None,
+            graph_dashed: Vec::new(),
+            history_path: None,
+            log_position: None,
+            log_total: None,
+            graph_boundary_parents: Vec::new(),
+            on_current_branch: None,
+            author: "Ada".into(),
+            email: "ada@example.com".into(),
+            committer: String::new(),
+            committer_email: String::new(),
+            time_ms: 1_767_240_000_000.0,
+            summary: format!("subject {id}"),
+            message: String::new(),
+            message_truncated: false,
+            refs: Vec::new(),
+            commit_time_ms: 0.0,
+            dashed: Vec::new(),
+        };
+        let seg = |from: usize, to: usize| crate::loggraph::GraphSegment {
+            edge: "c1".into(),
+            kind: crate::loggraph::EdgeKind::Normal,
+            from,
+            to,
+            color: 0,
+            dashed: false,
+            arrow: None,
+            target_row: None,
+            from_x: None,
+            to_x: None,
+        };
+        let g = |up: Vec<crate::loggraph::GraphSegment>, down: Vec<crate::loggraph::GraphSegment>| {
+            crate::loggraph::GraphRow { lane: 0, color: 0, up, down, width: 1 }
+        };
+        app.log_panel = log::Panel {
+            commits: vec![mk("c1", &[]), mk("c2", &["c1"]), mk("c3", &["c2"])],
+            graph: vec![g(vec![], vec![seg(0, 0)]), g(vec![seg(0, 0)], vec![seg(0, 0)]), g(vec![seg(0, 0)], vec![])],
+            now_ms: 1_767_240_000_000.0 + 3_600_000.0,
+            ..Default::default()
+        };
+        app.log_panel.head_commit = Some("c1".into());
+        std::mem::forget(t);
+        fn view_log(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer = Vec::new();
+                col().key("log-host").w(1440.0).h(900.0).grow(0.0).child(logview::log_body(s, &k, &mut layer))
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_log, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let (host, _) = rt.presented("log-host").expect("host mounted");
+        let (row0, _) = rt.presented("log-row-0").expect("row 0 laid out");
+        assert_eq!(row0[3], 26.0, "rows stay 26 (GitLog.tsx:128)");
+        let (g0, _) = rt.presented("log-graph-0").expect("graph cell");
+        let (s0, _) = rt.presented("log-subject-0").expect("subject label");
+        let (a0, _) = rt.presented("log-col-author-0").expect("author column");
+        let (d0, _) = rt.presented("log-col-date-0").expect("date column");
+        let (rf, _) = rt.presented("log-refs-0").expect("refs row (empty badges = zero width)");
+        // Sub-assert helper: text-derived rects snap to a 1/64pt grid, so chain gaps are
+        // approx-equal; the constants themselves are exact.
+        let near = |a: f32, b: f32| (a - b).abs() < 0.05;
+        assert_eq!(g0[0] - row0[0], 8.0, "graph cell starts at the row's 8px left padding");
+        assert!(near(s0[0] - (g0[0] + g0[2]), 8.0), "subject follows the flex gap 8 (:184)");
+        // refs_on_left=false puts the zero-width refs row between subject and author, and a flex
+        // gap rides EVERY sibling pair: 8 + 0 + 8, not one 16 (the css chain, GitLog.tsx:2098+).
+        assert!(near(rf[0] - (s0[0] + s0[2]), 8.0), "refs slot follows the subject gap 8");
+        assert_eq!(rf[2], 0.0, "no badges: the refs row is zero-wide");
+        assert!(near(a0[0] - (rf[0] + rf[2]), 8.0), "author column gap 8");
+        assert!(near(d0[0] - (a0[0] + a0[2]), 8.0), "date column gap 8");
+        assert_eq!(a0[2], 130.0, "author width stays the pinned 130 (css :260 lane)");
+        assert_eq!(d0[2], 120.0, "date width stays the pinned 120");
+        // The lane math is cell-relative: lane centre = cell.x + 7 + 14·lane (GitLog.tsx:2198).
+        // Cell w = 14·1 + 4 slack (logview.rs slack NOTE) — pitch between rows unchanged.
+        let (row1, _) = rt.presented("log-row-1").expect("row 1");
+        assert_eq!(row1[1] - row0[1], 26.0, "row pitch stays 26 (measured-EXACT headline row)");
+        assert!(g0[0] >= host[0] + 8.0, "the +8 shift is inside the list column");
+    }
+
+    /// #9 (AUDIT row 9): Tabs.module.css:15 `.compact { height: 28px }` + :34-36
+    /// `height: calc(100% - 6px); min-height: 22px` — the git/commit tool-window tab strip is
+    /// 28 with 22px pills (variant="compact": GitLog.tsx:173, CommitView.tsx:143). The shell band
+    /// was 30/24. items_center keeps the labels centred; the neighbours (toolbar/rows below) just
+    /// gain 2px of content height (git_body stack, dumps re-tiled).
+    #[test]
+    fn h14_compact_tab_band_is_28_and_22() {
+        let (t, mut app, _repo) = w3_repo("h14tabs");
+        app.commit_panel.git_tab = "console"; // a tab with a real body lane (stash.rs console).
+        std::mem::forget(t);
+        fn view_tabs(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer = Vec::new();
+                col().key("git-host").w(1114.0).h(700.0).child(commit::git_body(s, &k, &mut layer))
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_tabs, (1114.0, 700.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let (strip, _) = rt.presented("git-tabs").expect("strip mounted");
+        assert_eq!(strip[3], theme::h_tab(), "strip band = --h-tab / .compact 28 (tokens.css:261)");
+        assert_eq!(theme::h_tab(), 28.0, "the token the band reads");
+        let (tab, _) = rt.presented("git-tab-console").expect("tab pill");
+        assert_eq!(tab[3], 22.0, "pill = calc(28-6) clamped to min-height 22 (Tabs.module.css:34-36)");
+        assert_eq!(tab[1] - strip[1], 3.0, "pill centred inside the 28 strip ((28-22)/2)");
+        // Vertical centring of the LABEL: the pill's text child (lh 12 at fs-tiny 11) sits with
+        // equal insets (22-12)/2 = 5. The text carries no key — reach it as the pill's child.
+        let els = rt.elements();
+        let pill_i = el_idx(&els, "git-tab-console");
+        let lbl = els.iter().find(|e| e.parent == Some(pill_i)).expect("label child of the pill");
+        let near = |a: f32, b: f32| (a - b).abs() < 0.05;
+        assert!(near(lbl.rect[1] - tab[1], 5.0), "label box centred inside the 22 pill: {:?}", lbl.rect);
+        assert_eq!(lbl.text.as_deref(), Some("Console"), "the pill's child is the label copy");
+        let (body, _) = rt.presented("git-console").expect("console body tiles below");
+        assert!(body[1] >= strip[1] + strip[3] - 0.01, "content starts under the band (tiling)");
+    }
+
+    /// #10 (AUDIT row 10, audit.json "dialog card radius"): Dialog.module.css:29-31 `.window` =
+    /// --radius-dialog 10 (tokens.css:270) — a titled centered dialog IS the window variant
+    /// (Dialog.tsx:231 popup=false), while menus/popups keep --radius-popup 8 (:268). The shell
+    /// cards were uniformly 8 (systemic −2, hf6-declared); this wave moves the DIALOG lane only.
+    /// The radius numbers ride `Runtime::elements()` — the resolved style the painter draws.
+    #[test]
+    fn h14_dialog_cards_radius_10_popups_stay_8() {
+        let (t, mut app, _repo) = w3_repo("h14rad");
+        app.new_branch = Some(rune::TextEdit::default());
+        app.goto_line = Some(rune::TextEdit::default());
+        app.stash_panel.drop_confirm = Some(crate::stash::DropConfirm { index: 0, message: "wip".into() });
+        settings::open(&mut app, None, false);
+        app.delete_dialog = Some(DeleteDialog {
+            paths: vec!["C:/x/y.txt".into()],
+            names: vec!["y.txt".into()],
+            folders: false,
+            safe_checked: false,
+        });
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let els = rt.elements();
+        for key in [
+            "new-branch-card",    // app.rs prompt family (g21 dialogs)
+            "goto-dialog-card",   // app.rs
+            "drop-stash-card",    // stash.rs dialog_card
+            "settings-card",      // settings.rs (980 window)
+            "delete-dialog-card", // menu.rs confirm card
+        ] {
+            let e = el_info(&els, key);
+            assert_eq!(e.radius, 10.0, "{key} radius = --radius-dialog 10 (AUDIT #10)");
+        }
+        assert_eq!(theme::radius_dialog(), 10.0, "tokens.css:270 parsed");
+        assert_eq!(theme::radius_popup(), 8.0, "menus/popups keep :268 = 8");
+        // The popup lane must NOT have moved: title-bar widgets stay radius_popup 8 (g02-14).
+        let bar = el_info(&els, "main-menu-button");
+        assert_eq!(bar.radius, theme::radius_popup(), "title-bar 30×30 button keeps radius 8");
+    }
+
+    /// #12a (audit.json "toast radius"): Feedback.module.css:127 `.toast` radius is
+    /// --radius-popup-large 10 (tokens.css:269) — balloons are toasts; they were 8 with the cards.
+    /// (history rows keep the flat 0 — the Notifications list lane.)
+    #[test]
+    fn h14_balloon_toast_radius_10() {
+        let (t, mut app, _repo) = w3_repo("h14toast");
+        push_notification(&mut app, notify::Request::new(notify::Level::Info, "audit toast").body("radius lane probe"));
+        let id = app.notices.items[0].id;
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let els = rt.elements();
+        let card = el_info(&els, &format!("balloon-{id}"));
+        assert_eq!(card.radius, 10.0, "toast card = --radius-popup-large 10 (Feedback css:127)");
+        assert_eq!(theme::radius_popup_large(), 10.0, "tokens.css:269 parsed");
+    }
+
+    /// #11 (AUDIT row 11): `.stripeLabel` line-box = 11 × 1.2 = 13.2
+    /// (ToolWindows.module.css:290-292); the kit `small` preset ships lh 12 (neutral.rs:121).
+    /// Expressible: rune carries line_height per style (tok.rs:98, `.lh()`), theme.rs already
+    /// pins ui at lh 20 — so the label text rides `k.ty.small.lh(13.2)` (app.rs stripe_button).
+    #[test]
+    fn h14_stripe_named_label_line_box_13_2() {
+        let rt = super::tests::stripe_probe(true, None);
+        let els = rt.elements();
+        let lbl = el_info(&els, "stripe-label-project");
+        let ts = lbl.text_style.clone().expect("text style resolved");
+        assert_eq!(ts.size, 11.0, "the label stays --fs-stripe-label/--fs-tiny 11");
+        assert_eq!(ts.line_height, 13.2, "11 × 1.2 (ToolWindows.module.css:292) — AUDIT #11");
+        // The laid-out box snaps to the 1/64pt grid: 13.2 → 13.203125 (sub-assert tolerance).
+        assert!((lbl.rect[3] - 13.2).abs() < 0.02, "line box carries the 13.2 height: {}", lbl.rect[3]);
+        // The named band geometry the hf3a suite pins stays intact (min-height 44, icon above).
+        let btn = el_info(&els, "stripe-button-project");
+        assert_eq!(btn.rect[2], 56.0, "named width default unchanged");
+        assert!(btn.rect[3] >= 44.0, "min-height 44 holds with the taller label box");
+    }
+
+    /// #12 (AUDIT row 12): `.toastBody` inherits --fs-ui 13 (Feedback.module.css:171-173, NO size
+    /// override — global.css:28 body 13px); the shell drew the body at small 11. Wrapping re-tune:
+    /// the same long body at 13 breaks MORE lines at the 266px content column than at 11, and the
+    /// stack stays anchored (bottom 854 lane, ma test untouched).
+    #[test]
+    fn h14_balloon_body_font_ui_13_wraps_more() {
+        let long = "the quick brown fox jumps over the lazy dog and keeps running far past the \
+                    wrap column to force several lines inside the narrow toast body lane here";
+        let (t, mut app, _repo) = w3_repo("h14body");
+        push_notification(&mut app, notify::Request::new(notify::Level::Info, "audit wrap").body(long));
+        let id = app.notices.items[0].id;
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let els = rt.elements();
+        let body = el_info(&els, &format!("balloon-{id}-body"));
+        let ts = body.text_style.clone().expect("text style");
+        assert_eq!(ts.size, theme::fs_ui(), "body font = --fs-ui 13 (css :171, tokens.css:246)");
+        assert_eq!(ts.size, 13.0, "the spec value itself");
+        assert!(body.wrap, "the kit wrap lane is on (.toastBody wraps, css :171-180)");
+        let (stack, _) = rt.presented("notif-stack").expect("stack mounted");
+        // Wrapping is REAL now: the long body breaks into several 20px lines at the 266px content
+        // column (pre-change the kit default nowrap clipped it to one box). Stack bottom stays
+        // anchored (the 854 line grows upward — ma_balloon_bottom lane untouched).
+        let lines = (body.rect[3] / ts.line_height).round() as i32;
+        assert!(lines >= 3, "long body wraps ≥3 lines: {:?}", body.rect);
+        assert_eq!(stack[1] + stack[3], 854.0, "the fixed anchor line survives the re-tune (g19)");
+        // The card grew with the wrap (11px-era card was 68 tall single-line-ish); a 4-line body
+        // card must exceed that — and the DISMISS slot (22) stays inside the card box.
+        let card = el_info(&els, &format!("balloon-{id}"));
+        assert!(card.rect[3] > 68.0 + 20.0, "card height follows the wrapped body: {:?}", card.rect);
+        assert!(card.rect[3] <= 900.0 * 0.4 + 60.0, "bounded near the 40vh body cap: {:?}", card.rect);
+    }
+
+    /// #13 (AUDIT row 13 + the doc contradiction): Tree.module.css:50 `.row { gap: 4px }` and
+    /// :121-125 `.icon { margin-right: 2px }` → effective icon→label 6; the shell shipped gap 5
+    /// while its own doc-comment said 4 (tree.rs:650). The CSS (the oracle) wins: ROW_GAP 5→4 and
+    /// the icon box gains mr 2 — laid-out distance = 4 + 2 = 6, exactly the reference.
+    #[test]
+    fn h14_tree_icon_label_gap_is_6() {
+        let (t, mut app, _repo) = w3_repo("h14gap");
+        let src = format!("{}/src", app.root_path.clone());
+        tree_toggle(&mut app, &src); // rows at depth ≥1 carry icons
+        std::mem::forget(t);
+        fn view_tree(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer = Vec::new();
+                col().key("tree-host").w(240.0).h(700.0).child(menu::tree_body(s, &k, &mut layer))
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_tree, (240.0, 700.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(tree::metrics::ROW_GAP, 4.0, "the constant matches Tree.module.css:50 + doc");
+        let els = rt.elements();
+        // Row 1 is the first non-root row (the root row's icon lane is the same builder).
+        let icon = el_info(&els, "tree-icon-1");
+        let label = el_info(&els, "tree-label-1");
+        assert_eq!(label.rect[0] - (icon.rect[0] + icon.rect[2]), 6.0, "icon→label = gap 4 + mr 2");
+        assert_eq!(icon.margin[2], 2.0, ".icon margin-right 2 (css :123) — resolved in layout");
+        assert_eq!(icon.rect[2], 16.0, "icon box stays 16 (ProjectView.tsx:308-317)");
+        let row1 = el_info(&els, "tree-row-1");
+        assert_eq!(row1.rect[3], 24.0, "row height untouched (Tree.tsx:39)");
     }
 }

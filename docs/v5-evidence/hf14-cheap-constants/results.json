@@ -1,0 +1,466 @@
+{
+ "rows": [
+  {
+   "check": "git: strip band h",
+   "expect": 28.0,
+   "got": 30.0,
+   "ok": false,
+   "cite": "Tabs.module.css:15 .compact 28 (AUDIT #9)",
+   "tag": "before"
+  },
+  {
+   "check": "git: tab pill h",
+   "expect": 22.0,
+   "got": 24.0,
+   "ok": false,
+   "cite": "css:34-36 calc(28-6), min 22 (AUDIT #9)",
+   "tag": "before"
+  },
+  {
+   "check": "git: pill centre inset",
+   "expect": 3.0,
+   "got": 3.0,
+   "ok": true,
+   "cite": "(28-22)/2 items_center",
+   "tag": "before"
+  },
+  {
+   "check": "log: graph cell left pad",
+   "expect": 8.0,
+   "got": 0.0,
+   "ok": false,
+   "cite": "GitLog.module.css:185 padding 0 8px -> graph inside (AUDIT #4)",
+   "tag": "before"
+  },
+  {
+   "check": "log: subject after graph gap",
+   "expect": 8.0,
+   "got": 8.0,
+   "ok": true,
+   "cite": "flex gap 8 :184",
+   "tag": "before"
+  },
+  {
+   "check": "log: row pitch stays 26",
+   "expect": 26.0,
+   "got": 26.0,
+   "ok": true,
+   "cite": "headline rows 26/pitch 26 EXACT",
+   "tag": "before"
+  },
+  {
+   "check": "log: author col w",
+   "expect": 130.0,
+   "got": 130.0,
+   "ok": true,
+   "cite": "css :260 col lane 130",
+   "tag": "before"
+  },
+  {
+   "check": "log: date col w",
+   "expect": 120.0,
+   "got": 120.0,
+   "ok": true,
+   "cite": "css :266 col lane 120",
+   "tag": "before"
+  },
+  {
+   "check": "stripe: label line box",
+   "expect": 13.2,
+   "got": 12.0,
+   "ok": false,
+   "cite": "11 x 1.2 ToolWindows.module.css:290-292 (AUDIT #11)",
+   "tag": "before"
+  },
+  {
+   "check": "stripe: label rect h",
+   "expect": 13.2,
+   "got": 12.0,
+   "ok": false,
+   "cite": "laid-out box snaps 1/64pt",
+   "tag": "before"
+  },
+  {
+   "check": "stripe: named button w",
+   "expect": 56.0,
+   "got": 56.0,
+   "ok": true,
+   "cite": "STRIPE_DEFAULT 56 unchanged",
+   "tag": "before"
+  },
+  {
+   "check": "log: rows loaded (>=5)",
+   "expect": true,
+   "got": "5 rows",
+   "ok": true,
+   "cite": "merge repo shop-m12b",
+   "tag": "before"
+  },
+  {
+   "check": "tree: icon->label effective gap",
+   "expect": 6.0,
+   "got": 5.0,
+   "ok": false,
+   "cite": "Tree.module.css:50 gap 4 + :123 .icon mr 2 (AUDIT #13)",
+   "tag": "before"
+  },
+  {
+   "check": "balloon: body-bearing notification adopted",
+   "expect": true,
+   "got": "ids=[2]",
+   "ok": true,
+   "cite": "vm1 R8 fetch-failure lane (error = sticky balloon)",
+   "tag": "before"
+  },
+  {
+   "check": "balloon: stack bottom anchor",
+   "expect": 854.0,
+   "got": 854.0,
+   "ok": true,
+   "cite": "g19 900-30-16 (ma test)",
+   "tag": "before"
+  },
+  {
+   "check": "balloon: body font size",
+   "expect": 13.0,
+   "got": 11.0,
+   "ok": false,
+   "cite": "Feedback.module.css:171 --fs-ui 13 (AUDIT #12)",
+   "tag": "before"
+  },
+  {
+   "check": "balloon: body wraps >=3 lines @13",
+   "expect": true,
+   "got": "h=12.0 lh=12.0 -> 1.00 lines",
+   "ok": false,
+   "cite": "kit wrap lane on (.toastBody wraps, css :171-180)",
+   "tag": "before"
+  },
+  {
+   "check": "balloon: card grew past the 11px single-line era",
+   "expect": true,
+   "got": "card h=64.0",
+   "ok": false,
+   "cite": "68/84 was the clipped one-line box (hf6 era)",
+   "tag": "before"
+  },
+  {
+   "check": "balloon: toast radius",
+   "expect": 10.0,
+   "got": 8.0,
+   "ok": false,
+   "cite": "css:127 --radius-popup-large 10 (AUDIT #10 toast row)",
+   "tag": "before"
+  },
+  {
+   "check": "balloon: title x lane",
+   "expect": 40.0,
+   "got": 40.0,
+   "ok": true,
+   "cite": "pad14+icon16+gap10 EXACT",
+   "tag": "before"
+  },
+  {
+   "check": "dialog: new-branch card w",
+   "expect": 420.0,
+   "got": 420.0,
+   "ok": true,
+   "cite": "ma #1 width stayed (radius-only, AUDIT #10)",
+   "tag": "before"
+  },
+  {
+   "check": "dialog: card centred x",
+   "expect": 720.0,
+   "got": 720.0,
+   "ok": true,
+   "cite": "1440/2 box honest",
+   "tag": "before"
+  },
+  {
+   "check": "dialog: card radius",
+   "expect": 10.0,
+   "got": 8.0,
+   "ok": false,
+   "cite": "--radius-dialog 10 live (tokens.css:270, AUDIT #10)",
+   "tag": "before"
+  },
+  {
+   "check": "dialog: field w = card - 2*pad",
+   "expect": 388.0,
+   "got": 388.0,
+   "ok": true,
+   "cite": "padding 16 lane unaffected",
+   "tag": "before"
+  },
+  {
+   "check": "dialog: gear button radius stays 8",
+   "expect": 8.0,
+   "got": 8.0,
+   "ok": true,
+   "cite": "title-bar popup lane NOT moved (tokens.css:268)",
+   "tag": "before"
+  },
+  {
+   "check": "git: strip band h",
+   "expect": 28.0,
+   "got": 28.0,
+   "ok": true,
+   "cite": "Tabs.module.css:15 .compact 28 (AUDIT #9)",
+   "tag": "after"
+  },
+  {
+   "check": "git: tab pill h",
+   "expect": 22.0,
+   "got": 22.0,
+   "ok": true,
+   "cite": "css:34-36 calc(28-6), min 22 (AUDIT #9)",
+   "tag": "after"
+  },
+  {
+   "check": "git: pill centre inset",
+   "expect": 3.0,
+   "got": 3.0,
+   "ok": true,
+   "cite": "(28-22)/2 items_center",
+   "tag": "after"
+  },
+  {
+   "check": "log: graph cell left pad",
+   "expect": 8.0,
+   "got": 8.0,
+   "ok": true,
+   "cite": "GitLog.module.css:185 padding 0 8px -> graph inside (AUDIT #4)",
+   "tag": "after"
+  },
+  {
+   "check": "log: subject after graph gap",
+   "expect": 8.0,
+   "got": 8.000000000000057,
+   "ok": true,
+   "cite": "flex gap 8 :184",
+   "tag": "after"
+  },
+  {
+   "check": "log: row pitch stays 26",
+   "expect": 26.0,
+   "got": 26.0,
+   "ok": true,
+   "cite": "headline rows 26/pitch 26 EXACT",
+   "tag": "after"
+  },
+  {
+   "check": "log: author col w",
+   "expect": 130.0,
+   "got": 130.0,
+   "ok": true,
+   "cite": "css :260 col lane 130",
+   "tag": "after"
+  },
+  {
+   "check": "log: date col w",
+   "expect": 120.0,
+   "got": 120.0,
+   "ok": true,
+   "cite": "css :266 col lane 120",
+   "tag": "after"
+  },
+  {
+   "check": "stripe: label line box",
+   "expect": 13.2,
+   "got": 13.2,
+   "ok": true,
+   "cite": "11 x 1.2 ToolWindows.module.css:290-292 (AUDIT #11)",
+   "tag": "after"
+  },
+  {
+   "check": "stripe: label rect h",
+   "expect": 13.2,
+   "got": 13.2,
+   "ok": true,
+   "cite": "laid-out box snaps 1/64pt",
+   "tag": "after"
+  },
+  {
+   "check": "stripe: named button w",
+   "expect": 56.0,
+   "got": 56.0,
+   "ok": true,
+   "cite": "STRIPE_DEFAULT 56 unchanged",
+   "tag": "after"
+  },
+  {
+   "check": "log: rows loaded (>=5)",
+   "expect": true,
+   "got": "5 rows",
+   "ok": true,
+   "cite": "merge repo shop-m12b",
+   "tag": "after"
+  },
+  {
+   "check": "tree: icon->label effective gap",
+   "expect": 6.0,
+   "got": 6.0,
+   "ok": true,
+   "cite": "Tree.module.css:50 gap 4 + :123 .icon mr 2 (AUDIT #13)",
+   "tag": "after"
+  },
+  {
+   "check": "balloon: body-bearing notification adopted",
+   "expect": true,
+   "got": "ids=[2]",
+   "ok": true,
+   "cite": "vm1 R8 fetch-failure lane (error = sticky balloon)",
+   "tag": "after"
+  },
+  {
+   "check": "balloon: stack bottom anchor",
+   "expect": 854.0,
+   "got": 854.0,
+   "ok": true,
+   "cite": "g19 900-30-16 (ma test)",
+   "tag": "after"
+  },
+  {
+   "check": "balloon: body font size",
+   "expect": 13.0,
+   "got": 13.0,
+   "ok": true,
+   "cite": "Feedback.module.css:171 --fs-ui 13 (AUDIT #12)",
+   "tag": "after"
+  },
+  {
+   "check": "balloon: body wraps >=3 lines @13",
+   "expect": true,
+   "got": "h=80.0 lh=20.0 -> 4.00 lines",
+   "ok": true,
+   "cite": "kit wrap lane on (.toastBody wraps, css :171-180)",
+   "tag": "after"
+  },
+  {
+   "check": "balloon: card grew past the 11px single-line era",
+   "expect": true,
+   "got": "card h=132.0",
+   "ok": true,
+   "cite": "68/84 was the clipped one-line box (hf6 era)",
+   "tag": "after"
+  },
+  {
+   "check": "balloon: toast radius",
+   "expect": 10.0,
+   "got": 10.0,
+   "ok": true,
+   "cite": "css:127 --radius-popup-large 10 (AUDIT #10 toast row)",
+   "tag": "after"
+  },
+  {
+   "check": "balloon: title x lane",
+   "expect": 40.0,
+   "got": 40.0,
+   "ok": true,
+   "cite": "pad14+icon16+gap10 EXACT",
+   "tag": "after"
+  },
+  {
+   "check": "dialog: new-branch card w",
+   "expect": 420.0,
+   "got": 420.0,
+   "ok": true,
+   "cite": "ma #1 width stayed (radius-only, AUDIT #10)",
+   "tag": "after"
+  },
+  {
+   "check": "dialog: card centred x",
+   "expect": 720.0,
+   "got": 720.0,
+   "ok": true,
+   "cite": "1440/2 box honest",
+   "tag": "after"
+  },
+  {
+   "check": "dialog: card radius",
+   "expect": 10.0,
+   "got": 10.0,
+   "ok": true,
+   "cite": "--radius-dialog 10 live (tokens.css:270, AUDIT #10)",
+   "tag": "after"
+  },
+  {
+   "check": "dialog: field w = card - 2*pad",
+   "expect": 388.0,
+   "got": 388.0,
+   "ok": true,
+   "cite": "padding 16 lane unaffected",
+   "tag": "after"
+  },
+  {
+   "check": "dialog: gear button radius stays 8",
+   "expect": 8.0,
+   "got": 8.0,
+   "ok": true,
+   "cite": "title-bar popup lane NOT moved (tokens.css:268)",
+   "tag": "after"
+  },
+  {
+   "check": "lib suite 531/0 (524 baseline + 7 h14)",
+   "expect": "531/0",
+   "got": "531 passed / 0 failed",
+   "ok": true,
+   "tag": "gate",
+   "cite": "cargo-test-lib-final.txt"
+  },
+  {
+   "check": "cargo check --all-targets 0e/0w",
+   "expect": 0,
+   "got": "Finished 7.20s, 0 warnings",
+   "ok": true,
+   "tag": "gate",
+   "cite": "cargo-check-final.txt"
+  },
+  {
+   "check": "debug exe rebuilt (dumps run against THIS build)",
+   "expect": "mtime",
+   "got": "2026-12-30 05:56:08, 141,465,600 B",
+   "ok": true,
+   "tag": "gate",
+   "cite": "build-debug.txt"
+  },
+  {
+   "check": "hf13 regression (divider 30/toolbar 40/pitch 22 stay)",
+   "expect": "15/15",
+   "got": "15/15",
+   "ok": true,
+   "tag": "gate",
+   "cite": "h13-regress.log + h13-regress-results.json"
+  },
+  {
+   "check": "journey J2 stage quick (log rows still load, hf9 wake)",
+   "expect": "13/13",
+   "got": "13/13",
+   "ok": true,
+   "tag": "gate",
+   "cite": "journey-j2.log + jr/j2-results.json"
+  },
+  {
+   "check": "rustfmt zero NEW hunks (app.rs 22->22)",
+   "expect": 22,
+   "got": 22,
+   "ok": true,
+   "tag": "gate",
+   "cite": "cargo-fmt-h14.txt (per-file cur==orig, repo config)"
+  },
+  {
+   "check": "git discipline",
+   "expect": "no writes",
+   "got": "088d395 untouched; status = 13 M files + evidence dir",
+   "ok": true,
+   "tag": "gate",
+   "cite": "lead commits"
+  }
+ ],
+ "total": 57,
+ "after_checks": 25,
+ "gate_checks": 7,
+ "before_checks": 25,
+ "fail_after_and_gate": 0,
+ "note": "before rows intentionally FAIL on the pre-fix exe (they document the drift being fixed); AFTER + gate rows: 0 FAIL. Live dumps per surface in rec-before/rec-after; deltas.md holds the table."
+}

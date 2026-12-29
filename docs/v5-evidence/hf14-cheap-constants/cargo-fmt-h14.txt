@@ -1,0 +1,14 @@
+﻿rustfmt --edition 2024 --config-path E:\AIProjects\gitrune\rustfmt.toml --check: 'Diff in' hunk counts (cur = edited tree, orig = HEAD 088d395 snapshot in orig-*.rs); HEAD NOT fmt-clean, rule = zero NEW hunks
+app.rs         cur=22  orig=22  delta=0
+commit.rs      cur=0   orig=0   delta=0
+conflict.rs    cur=0   orig=0   delta=0
+dialogs.rs     cur=3   orig=3   delta=0
+github.rs      cur=0   orig=0   delta=0
+logview.rs     cur=0   orig=0   delta=0
+menu.rs        cur=1   orig=1   delta=0
+notifview.rs   cur=0   orig=0   delta=0
+settings.rs    cur=1   orig=1   delta=0
+stash.rs       cur=0   orig=0   delta=0
+theme.rs       cur=0   orig=0   delta=0
+tree.rs        cur=24  orig=24  delta=0
+worktree.rs    cur=0   orig=0   delta=0

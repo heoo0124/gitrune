@@ -3846,7 +3846,9 @@ pub fn card(a: &App, kit: &Kit) -> Option<El> {
                     .w(WIDTH)
                     .h(CARD_H)
                     .shrink()
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: the settings window IS a titled centered dialog →
+                    // --radius-dialog 10 (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .gap(0.0)

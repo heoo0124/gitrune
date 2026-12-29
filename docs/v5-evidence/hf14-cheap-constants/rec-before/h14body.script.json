@@ -1,0 +1,8 @@
+[
+ {
+  "t": 1.6,
+  "type": "tap",
+  "key": "workbench-frame",
+  "wait_s": 0.8
+ }
+]

@@ -2165,7 +2165,9 @@ fn conflicts_dialog(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(8.0)
                     .padding(14.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: titled centered dialog = --radius-dialog 10
+                    // (Dialog.module.css:29-31; tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
@@ -2836,7 +2838,8 @@ fn confirm_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(12.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: centered confirm dialog → --radius-dialog 10.
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_popup)
                     .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})

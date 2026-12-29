@@ -549,6 +549,11 @@ fn commits_pane(s: &App, k: &Kit) -> El {
             .w_full()
             .items_center()
             .gap(8.0)
+            // Hotfix-14 AUDIT #4: GitLog.module.css:185 `.row { padding: 0 8px }` — the 8px pad
+            // is the row's LEFT inset; the graph <svg> is a row child, so the padding-box contains
+            // it: the whole row content (graph included) shifts +8. LANE math stays valid — lane
+            // centres are CELL-relative (GitLog.tsx:2198 x=7+14·lane; paint = row.x+8+cell.x+7).
+            .pl(8.0)
             .pr(8.0)
             .fill(if selected {
                 t.bg_tree_selected
@@ -1773,7 +1778,9 @@ fn paths_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 .pr(16.0)
                 .pt(16.0)
                 .pb(16.0)
-                .radius(theme::radius_popup())
+                // Hotfix-14 AUDIT #10: centered titled dialog card → --radius-dialog 10
+                // (Dialog.module.css:29-31 window variant; tokens.css:270).
+                .radius(theme::radius_dialog())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
@@ -2489,7 +2496,8 @@ fn goto_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 .pr(16.0)
                 .pt(16.0)
                 .pb(16.0)
-                .radius(theme::radius_popup())
+                // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                .radius(theme::radius_dialog())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
@@ -2581,7 +2589,8 @@ fn tag_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 .pr(16.0)
                 .pt(16.0)
                 .pb(16.0)
-                .radius(theme::radius_popup())
+                // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                .radius(theme::radius_dialog())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})
@@ -2652,7 +2661,8 @@ fn rename_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 .pr(16.0)
                 .pt(16.0)
                 .pb(16.0)
-                .radius(theme::radius_popup())
+                // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                .radius(theme::radius_dialog())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})

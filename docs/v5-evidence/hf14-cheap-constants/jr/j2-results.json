@@ -1,0 +1,72 @@
+{
+ "rows": [
+  {
+   "check": "J1 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J1 welcome frame at t=1.0: recent-0 row w/ project name + branch chip (txt lane)",
+   "pass": true,
+   "detail": "('repo', 'main')"
+  },
+  {
+   "check": "J1 workbench after tap recent-0: project tree rows (README.md among labels)",
+   "pass": true,
+   "detail": "['.gitrune', 'CHANGELOG.md', 'README.md', 'loose', 'repo', 'src']"
+  },
+  {
+   "check": "J1 status-bar clock HH:MM",
+   "pass": true,
+   "detail": "05:59"
+  },
+  {
+   "check": "J1 branch-widget (toolbar) shows main",
+   "pass": true,
+   "detail": "main"
+  },
+  {
+   "check": "J1 stripe buttons mounted",
+   "pass": true,
+   "detail": "['stripe-button-project', 'stripe-button-commit', 'stripe-button-git', 'stripe-button-notifications']"
+  },
+  {
+   "check": "J2 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J2 log rows >=8 adopted with NO input after ~t=10 (hf9 wake lane, release)",
+   "pass": true,
+   "detail": "rows=8 last_event=9.9s dump@12 final@44"
+  },
+  {
+   "check": "J2 graph lanes mounted (merge visible)",
+   "pass": true,
+   "detail": "8"
+  },
+  {
+   "check": "J2 top-3 subjects verbatim (seed order)",
+   "pass": true,
+   "detail": "['chore: add CHANGELOG', \"Merge branch 'feature'\", 'fix: rounding drift']"
+  },
+  {
+   "check": "J2 date buckets: relative + Today/Yesterday/absolute all render (4-day seed)",
+   "pass": true,
+   "detail": "['4 min ago', '10 min ago', '14 min ago', '22 min ago', 'Today 04:39', 'Yesterday 20:29', 'Yesterday 03:59', '26.12.2026']"
+  },
+  {
+   "check": "J2 ref labels branch main + branch feature + tag v1.0 render",
+   "pass": true,
+   "detail": "['HEAD HEAD', 'branch feature', 'branch main', 'tag v1.0']"
+  },
+  {
+   "check": "J2 no loading placeholder at final",
+   "pass": true,
+   "detail": "['log-split', 'log-branches-pane', 'log-branches-row']"
+  }
+ ],
+ "pass": 13,
+ "total": 13,
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe"
+}

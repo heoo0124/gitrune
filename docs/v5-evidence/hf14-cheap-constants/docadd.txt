@@ -1,0 +1,83 @@
+==== APPEND TO docs/v5-log.md (tail of file, after the hf13 diff-geometry batch section) ====
+
+## Hotfix 2026-12-30-14 · 审计余量第一批（log 内边距 / 页签带 28+22 / 卡片圆角 / minor 组）
+
+**背景** metrics-audit（docs/v5-evidence/metrics-audit/AUDIT.md，107 项台账）遗留的「廉价常量」批：
+#4 log 行内边距、#9 紧凑页签带、#10 对话框卡片圆角（含 toast 半径行）、#11 条带命名列行盒、
+#12 气球正文字号、#13 树 icon→label 间隙（含 tree.rs 自相矛盾文档注释）。规格 = 参考端组件 CSS +
+tokens.css，每格 cite 在表内。基线 HEAD 088d395（**524 lib 全绿**，cargo-test-baseline.txt 先取），
+本包后 **531/0**（524 + 7 个 `h14_*` 真 Runtime 测试）。零 git 写（lead 合入）；rustfmt 基线不新增
+hunk（app.rs 22→22，cargo-fmt-h14.txt 逐文件 cur==orig）。
+
+**#4 裁定（整行 pl 8，图格随行移动）**：`.row{padding:0 8px}`（GitLog.module.css:176-189）的 8px 是
+行左缘内衬，图 `<svg>` 是行的 flex 子（GitLog.tsx:2098-2102）——盒模型 padding-box 含子，故参考端图
+车道随整行 +8。W7 钉的 `x(lane)=7+14·lane`（GitLog.tsx:2198 / log.rs:1245 lane_x_of）是**格内**坐标，
+绘制绝对 x = row.x+8+cell.x+… 整体上移 8，格内算术原样有效 → w7 矩形钉无需 repin（全仓 grep 证实既有
+测试不断言 log 行/图 x）。空态行既有 `.pl(8)` 巧合对齐，未动。
+
+**#9 裁定（28/22 四常量）**：`.compact{height:28px}`（Tabs.module.css:15，variant="compact"
+GitLog.tsx:173 / CommitView.tsx:143）+ 页签 pill `calc(100%−6px)` 夹到 min-height 22（:34-36）。
+落点 commit.rs commit_tabs/git_tabs 两条 band：`.h(30→theme::h_tab()=28)`、pill `.h(24→22)`；
+--h-tab token 走新 `theme::h_tab()`（css_px("h-tab")=28，tokens.css:261 同一解析器道）。items_center
+保标签/count 徽标居中（label 入边距 5.0、pill 入带 3.0 双双钉进测试）；git_body 竖叠邻居只多得 2px
+内容高（dump 平铺复核）。
+
+**#10 裁定（只动 dialog 道，popup 保持 8）**：AUDIT row 10 的目标是「有标题居中等窗 dialog 卡片」——
+Dialog.module.css:29-31 `.window{border-radius:--radius-dialog 10}`（tokens.css:270；Dialog.tsx:231
+popup=false 即 window 变体）。我方 hf6 申报过全卡片统一 8（known-deviation 行），本批按 audit 逐行
+期望把 **dialog 家族**（24 处产品调用点）换到新 `theme::radius_dialog()`：dialogs.rs dialog_card、
+app.rs unsaved/goto/
+new-branch/merge-picker/about、logview paths/goto/tag/rename、stash×2、worktree、conflicts、
+merge-confirm、settings-card、commit dialog_card、menu delete/rename/put-label/local-history、
+github checkout/remote-branch（两处字面 6.0 一并入轨）。**保持 8**：题栏控件（g02-14）、真菜单/弹窗
+（menu.rs 1354-1706、logview 分支弹层 2393、commit-options 锚定浮层 2665）。同 row 的 toast 行
+（audit.json「toast radius」spec 10 = --radius-popup-large 269 / Feedback.module.css:127）→
+新 `radius_popup_large()`，气球卡 8→10。`fs_small()` 访问器为 token 镜像预留（本批未接入产品调用点）。
+dump 实证 new-branch-card r=8→**10**、gear-button 恒 **8**、
+balloon r=8→**10**（`--tree` 平面表带 `radius` 字段，deltas.md）。
+
+| 缺陷 | 修正 | 锚定（测试 + live） |
+|---|---|---|
+| #4 行左衬 −8（row 4） | logview.rs 行 `.pl(8.0)` | h14_log_rows_pad_left_8（graph=row+8、链 gap 8/8/8、130/120、pitch 26）；live graph−row 0.0→**8.0** |
+| #9 页签带 −2/−2（row 9） | commit.rs 4 常量 28/22 ×2 条 band | h14_compact_tab_band_is_28_and_22（strip 28、pill 22、居中 3/5、平铺）；live 30/24→**28/22** |
+| #10 卡片圆角 −2（row 10 + toast 行） | theme 新 dialog=10/popup-large=10 双道；21 卡片 + 气球换轨，菜单/浮层不动 | h14_dialog_cards_radius_10_popups_stay_8（5 卡 radius 10 + 题栏 8 恒）+ h14_balloon_toast_radius_10；live 8→**10** |
+| #11 命名列行盒 −1.2（row 11） | app.rs stripe 标签 `k.ty.small.lh(13.2)`（kit 可表达，tok.rs:98） | h14_stripe_named_label_line_box_13_2；live textStyle.lineHeight 12→**13.2**（盒 13.2，1/64pt  snap） |
+| #12 气球正文 −2（row 12） | notifview 正文 `k.ty.ui` **且 `.wrap()`**（裁定见下） | h14_balloon_body_font_ui_13_wraps_more（13px + wrap + ≥2.5 行 + 锚 854 + ≤40vh 界）；live 11/单行→**13/4 行**，卡 68→**132**，stack 底恒 **854** |
+| #13 树间隙 +1（row 13，含 :650 文档矛盾） | 规格胜：ROW_GAP 5→**4**（=CSS:50=自家注释）+ 新 ICON_MR=**2** 上 icon 行（menu.rs）→ 有效 **6**（:123 margin-right 2） | h14_tree_icon_label_gap_is_6（rect 链 + resolved margin）；live 5.0→**6.0** |
+
+**#12 重调裁定（wrap 是真雷）**：audit 警告「11px 时调过换行」。BEFORE 活体 dump 揭出更深的潜伏偏差：
+kit 文本默认 nowrap（rune-el text_spec.rs:121），我方正文从未换行——长引擎 stderr 在 266px 列被裁成
+**单行 12px**（before h14body：body h=12/lines=1）。`.toastBody` 参考端本就 wrap + max-height 40vh
+（css:171-180），故 13px + `.wrap()` 一步双修；换行后卡片 68→132、栈向上长、锚线 854 不动（ma 测试
+与 live 双钉）。40vh 滚动对仍未落地（既有 NOTE 保持），行高 20 时 6 行封顶 ~120<300 不越窗。
+
+**repin 清单**：**零改**。预 grep + 终测 531/0 双证：既有套件无 log 行 x / 页签 30·24 / 卡片 radius /
+stripe lh 12 / gap 5 / body 11 的矩形钉。唯一签名放宽：`tests::stripe_probe` → `pub(crate)`（hf3a
+套件原样，h14 复用其挂载道，非行为变更）。无删除。
+
+**明确不做（申报）**：#7 kit h-button 24 vs 28 全局（需 kit 面评审，留后批）；diff 工具条居中收尾
+（hf13 已落 TOOL_H 40 + inset 8 钉，无余项）；#5 status 时钟右衬 4（本简报项列外，切片 2 同伴）；
+其余需 kit/参考再基的一律未触。
+
+**证据（docs/v5-evidence/hf14-cheap-constants/，运行副本 %TEMP%\v5h14\）**：debug 镜 05:56:08
+（141,465,600 B）全链——
+- h14.py 双通道活体（同驱动跑 exe-before 03:48:10 与修复镜，argv tag 分流）→ results-before/after
+  各 **25 行**，after **25/25**；results.json 合并 **57 账 · after+gate 0 FAIL**；deltas.md
+  逐行 before→after 矩形/半径/字号对照表；rec-before/rec-after 每面 .tree.json+.script.json×3
+  （h14git 页签/行链/条带/树 · h14body 气球正文/半径/锚 · h14rad 卡片几何/半径）；
+- 回归：hf13 驱动副本（OUT→%TEMP%\v5h14，H13_EXE 05:56:08）**15/15**（分隔条 30/工具带 40/行距 22
+  全住）；journey J2 stage quick（归档 journey_rel.py 修剪至 J1+J2，JR_EXE 覆盖，BASE→jr/）
+  **13/13**（log 行照常无输入 adopt、graph 车道 8、日期桶/refs 全绿）；
+- 门：`cargo test --lib` **531 passed / 0 failed**（tail 在 cargo-test-lib-final.txt）；
+  `cargo check --all-targets` **0 error / 0 warning**；fmt 零新 hunk（见上）；编辑全程 edit 工具；
+  无 git 写；用户窗口 24536 未触；自设 PID taskkill。
+
+**交付文件**（等 lead commit）：apps/desktop/src/app.rs（stripe lh 13.2 + 5 张卡 radius + h_tab 引用 +
+mod tests_h14 7 测 + stripe_probe pub(crate)）、commit.rs（28/22 双 band + dialog_card 10）、
+conflict.rs / dialogs.rs / settings.rs / stash.rs / worktree.rs / github.rs / logview.rs / menu.rs
+（dialog 卡片换轨 + menu 树 icon mr2 + 4 张 logview 卡）、notifview.rs（气球半径 10 + 正文 13+wrap +
+read-only 卡 10）、theme.rs（radius_dialog / radius_popup_large / h_tab / fs_small 四访问器）、
+tree.rs（ROW_GAP 4 + ICON_MR 2 + 注释矛盾修正）、docs/v5-evidence/hf14-cheap-constants/**、
+docs/v5-log.md（本节）。
+
+- 架构师独立复验：

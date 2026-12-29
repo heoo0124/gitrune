@@ -1183,7 +1183,8 @@ fn dialog_card(key: &str, title: &str, width: f32, form: Vec<El>, footer: Vec<El
                 .shrink()
                 .gap(8.0)
                 .padding(14.0)
-                .radius(theme::radius_popup())
+                // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                .radius(theme::radius_dialog())
                 .fill(t.bg_popup)
                 .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                 .on_press(|_a: &mut App, _tx: &mut rune::Tx| {})

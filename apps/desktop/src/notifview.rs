@@ -116,12 +116,16 @@ fn toast_el(s: &App, k: &Kit, item: &notify::Item, variant: &'static str, histor
     if let Some(body) = &item.body {
         // .toastBody: --fg-secondary, wraps, scrolls at 40vh (module.css:171-180). The shell
         // lets the island clip it (rune text has no max-height scroll pair here, NOTE).
+        // Hotfix-14 AUDIT #12: body font = --fs-ui 13 (Feedback.module.css:171 inherits the
+        // 13px body copy — NO size override; was k.ty.small 11) and `.wrap()` — the kit default
+        // is nowrap, which silently clipped the reference's wrapping lane (rect stayed 1 line).
         main = main.child(
             text(body.clone())
                 .key(format!("{key}-body"))
-                .font(k.ty.small)
+                .font(k.ty.ui)
                 .color(t.fg_secondary)
                 .label(body.clone())
+                .wrap()
                 .w_full(),
         );
     }
@@ -158,7 +162,9 @@ fn toast_el(s: &App, k: &Kit, item: &notify::Item, variant: &'static str, histor
         .pr(notify::TOAST_PAD_R)
         .pt(14.0)
         .pb(14.0)
-        .radius(if history { 0.0 } else { theme::radius_popup() })
+        // Hotfix-14 AUDIT #10 companion (audit.json "toast radius" row): Feedback.module.css:127
+        // `.toast` radius is --radius-popup-large 10 (tokens.css:269) — was the systemic popup-8.
+        .radius(if history { 0.0 } else { theme::radius_popup_large() })
         .fill(if history { rune::Color::TRANSPARENT } else { t.bg_popup })
         .border_sides(
             if history { [0.0, 0.0, 1.0, 0.0] } else { [1.0, 1.0, 1.0, 1.0] },
@@ -327,7 +333,9 @@ pub fn read_only_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(12.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: centered titled confirm card → --radius-dialog 10
+                    // (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_popup)
                     .child(

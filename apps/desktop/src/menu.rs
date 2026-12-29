@@ -384,6 +384,9 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                     .w(tree::metrics::ICON)
                     .h(tree::metrics::ICON)
                     .shrink()
+                    // Hotfix-14 AUDIT #13: `.icon { margin-right: 2px }` (Tree.module.css:121-125)
+                    // — with the row gap 4 the icon→label distance is the reference's 6px.
+                    .mr(tree::metrics::ICON_MR)
                     .center()
                     // Excluded folders dim their icon only (dimIcon, ProjectView.tsx:296,312).
                     .child(glyph(icon, 16.0).color(if n.excluded { t.fg_muted.alpha(0.55) } else { t.fg_muted })),
@@ -1387,7 +1390,9 @@ pub fn delete_confirm_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(12.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: centered titled dialog = --radius-dialog 10
+                    // (Dialog.module.css:29-31; tokens.css:270) — was systemic popup-8.
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .child(text("Delete").key("delete-dialog-title").font(k.ty.ui_medium).color(t.fg_strong))
@@ -1464,7 +1469,8 @@ pub fn rename_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(10.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .child(text("Rename").key("rename-dialog-title").font(k.ty.ui_medium).color(t.fg_strong))
@@ -1543,7 +1549,8 @@ pub fn put_label_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(10.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .child(text("Put Label").key("put-label-title").font(k.ty.ui_medium).color(t.fg_strong))
@@ -1700,7 +1707,8 @@ pub fn local_history_card(s: &App, k: &Kit) -> Option<El> {
                     .shrink()
                     .gap(10.0)
                     .padding(16.0)
-                    .radius(theme::radius_popup())
+                    // Hotfix-14 AUDIT #10: dialog card → --radius-dialog 10 (tokens.css:270).
+                    .radius(theme::radius_dialog())
                     .fill(t.bg_popup)
                     .border_sides([1.0, 1.0, 1.0, 1.0], t.border_strong)
                     .child(

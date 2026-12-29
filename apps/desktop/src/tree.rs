@@ -665,7 +665,12 @@ pub mod metrics {
     pub const INDENT_BASE: f32 = 4.0;
     pub const CHEVRON_W: f32 = 16.0;
     pub const ICON: f32 = 16.0;
-    pub const ROW_GAP: f32 = 5.0;
+    /// `.row { gap: 4px }` (Tree.module.css:50). Hotfix-14 AUDIT #13: the value was 5, which
+    /// contradicted BOTH the CSS and this module's own doc-comment ("row gap 4"). The icon adds
+    /// a further 2px `margin-right` (:123) on the icon box, so icon→label reads 6 effective.
+    pub const ROW_GAP: f32 = 4.0;
+    /// `.icon { margin-right: 2px }` (Tree.module.css:121-125) — hotfix-14 AUDIT #13.
+    pub const ICON_MR: f32 = 2.0;
     pub const ROW_RADIUS: f32 = 5.0;
     pub const ROW_PAD_R: f32 = 8.0;
     pub const OVERSCAN: usize = 12;
