@@ -1412,7 +1412,9 @@ pub mod metrics {
     pub const TAB_RADIUS: f32 = 6.0;
     /// tabButton padding 0 10, gap 6 (Tabs.module.css:58-66).
     pub const TAB_PAD: f32 = 10.0;
-    pub const TAB_GAP: f32 = 6.0;
+    /// Tabs.module.css:20 `.scroller { gap: 2px }` (metrics-audit fix: the 6px in the old value
+    /// is tabButton's INNER icon/label gap :61, not the inter-tab gap).
+    pub const TAB_GAP: f32 = 2.0;
     /// label max-width 260 with ellipsis (Tabs.module.css:81-85).
     pub const LABEL_MAX: f32 = 260.0;
     /// the 6px modified dot (Tabs.module.css:89-97).

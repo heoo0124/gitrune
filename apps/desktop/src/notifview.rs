@@ -47,7 +47,11 @@ pub fn balloon_stack(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) {
         return;
     }
     let (ww, wh) = cx.window_size();
-    let bar = if s.compact { crate::statusw::BAR_H_COMPACT } else { crate::statusw::BAR_H };
+    // The reference anchors the stack `bottom: calc(--h-statusbar + 16px)` where --h-statusbar is
+    // 30 (tokens.css:264) — NOT the 34px bar rect (StatusBar.module.css:3 adds +4). Metrics-audit
+    // fix: the anchor line rides 4px above the bar's top edge so the balloon bottom lands on the
+    // spec line 854/866 (= window − 30 − 16), matching the reference to the pixel.
+    let bar = (if s.compact { crate::statusw::BAR_H_COMPACT } else { crate::statusw::BAR_H }) - 4.0;
     let rect = [(ww - notify::STACK_RIGHT - W).max(0.0), (wh - bar).max(0.0), W, 0.0];
     let mut stack = col()
         .key("notif-stack")
