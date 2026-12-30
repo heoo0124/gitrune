@@ -1,0 +1,243 @@
+{
+ "digest_rule": "every raw --tree dump -> status-keyed compact digest (rects of the asserted keys + the hf18 key families); raw sha256/bytes recorded here so the digest is auditable. Raw dumps and both exe mirrors stay in %TEMP%\\v5h18\\ (rebuildable run products, forbidden in docs/v5-evidence per README).",
+ "pairs": {
+  "c1|c1b": {
+   "after_sha256": "5916dcf60e3ed901",
+   "before_sha256": "4ca0dade5e9abc6e",
+   "raw_identical": false
+  },
+  "c2|c2b": {
+   "after_sha256": "9030fe4bfc02e5ee",
+   "before_sha256": "9030fe4bfc02e5ee",
+   "raw_identical": true
+  },
+  "c3|c3b": {
+   "after_sha256": "e031723b259d3699",
+   "before_sha256": "44fd8f026c3a2c1a",
+   "raw_identical": false
+  },
+  "c5|c5b": {
+   "after_sha256": "144a1281ff26685f",
+   "before_sha256": "3439fe398904312d",
+   "raw_identical": false
+  },
+  "c6|c6b": {
+   "after_sha256": "8ff3a5fedcd92efc",
+   "before_sha256": "8ff3a5fedcd92efc",
+   "raw_identical": true
+  },
+  "d2|d2b": {
+   "after_sha256": "b950e95576e599c2",
+   "before_sha256": "2a1beb6ec48201ad",
+   "raw_identical": false
+  },
+  "d4|d4b": {
+   "after_sha256": "d7108e1de5e0b0b0",
+   "before_sha256": "b1d26e1ae3ddf37f",
+   "raw_identical": false
+  },
+  "d5c|d5cb": {
+   "after_sha256": "a5299f9dcffd9161",
+   "before_sha256": "2c91a6dd64c999fa",
+   "raw_identical": false
+  },
+  "d5d|d5db": {
+   "after_sha256": "73e540a9a152350e",
+   "before_sha256": "73e540a9a152350e",
+   "raw_identical": true
+  },
+  "d5|d5b": {
+   "after_sha256": "b9b5579fefebd697",
+   "before_sha256": "14e50f81efaefed4",
+   "raw_identical": false
+  },
+  "d6|d6b": {
+   "after_sha256": "b3595d651cb43452",
+   "before_sha256": "b3595d651cb43452",
+   "raw_identical": true
+  },
+  "d7|d7b": {
+   "after_sha256": "8cddfabb493e2b38",
+   "before_sha256": "8f9ba5275153a5cd",
+   "raw_identical": false
+  }
+ },
+ "trees": {
+  "c1": {
+   "in_final_table": true,
+   "kept_keys": 66,
+   "keys_total": 109,
+   "raw_bytes": 196183,
+   "raw_sha256": "5916dcf60e3ed9015df3fe91ca94756fc8315d5956ae39bd68d65c271b802ecb"
+  },
+  "c1b": {
+   "in_final_table": true,
+   "kept_keys": 66,
+   "keys_total": 109,
+   "raw_bytes": 196181,
+   "raw_sha256": "4ca0dade5e9abc6e0498efec9a188b24b4cab82ae8be77e6002678dd3c62bf7d"
+  },
+  "c2": {
+   "in_final_table": false,
+   "kept_keys": 49,
+   "keys_total": 88,
+   "raw_bytes": 151607,
+   "raw_sha256": "9030fe4bfc02e5ee27bfd3592044a27b26b6070d809117c332518fa858947471"
+  },
+  "c2b": {
+   "in_final_table": false,
+   "kept_keys": 49,
+   "keys_total": 88,
+   "raw_bytes": 151607,
+   "raw_sha256": "9030fe4bfc02e5ee27bfd3592044a27b26b6070d809117c332518fa858947471"
+  },
+  "c3": {
+   "in_final_table": true,
+   "kept_keys": 73,
+   "keys_total": 147,
+   "raw_bytes": 271705,
+   "raw_sha256": "e031723b259d369989f7c193099a660445a48b3b90e3178ee1f59796c8e43989"
+  },
+  "c3b": {
+   "in_final_table": true,
+   "kept_keys": 73,
+   "keys_total": 147,
+   "raw_bytes": 271705,
+   "raw_sha256": "44fd8f026c3a2c1aa5784617cc93763108a75f16f4759be14e6233bc6ac0a351"
+  },
+  "c5": {
+   "in_final_table": false,
+   "kept_keys": 69,
+   "keys_total": 166,
+   "raw_bytes": 318896,
+   "raw_sha256": "144a1281ff26685f267787f1b33fb321f676cb9694928b76bd3fd916a3af92e4"
+  },
+  "c5b": {
+   "in_final_table": false,
+   "kept_keys": 69,
+   "keys_total": 166,
+   "raw_bytes": 318894,
+   "raw_sha256": "3439fe398904312de99f90ea6580788a96404f624e0a24fa0e689ba5dafe161c"
+  },
+  "c6": {
+   "in_final_table": false,
+   "kept_keys": 49,
+   "keys_total": 88,
+   "raw_bytes": 151576,
+   "raw_sha256": "8ff3a5fedcd92efc9a3d559ff01a7e1537079d608f9192f5b78433eb4bd63398"
+  },
+  "c6b": {
+   "in_final_table": false,
+   "kept_keys": 49,
+   "keys_total": 88,
+   "raw_bytes": 151576,
+   "raw_sha256": "8ff3a5fedcd92efc9a3d559ff01a7e1537079d608f9192f5b78433eb4bd63398"
+  },
+  "d2": {
+   "in_final_table": true,
+   "kept_keys": 55,
+   "keys_total": 95,
+   "raw_bytes": 160383,
+   "raw_sha256": "b950e95576e599c23b57ccad1e7d3ca7200dd5a59c703c19444706d08e7768d4"
+  },
+  "d2b": {
+   "in_final_table": true,
+   "kept_keys": 55,
+   "keys_total": 95,
+   "raw_bytes": 160383,
+   "raw_sha256": "2a1beb6ec48201ada58d59dfa4a31d4043aed4c592fde6bf5aafa5485744edc5"
+  },
+  "d4": {
+   "in_final_table": true,
+   "kept_keys": 181,
+   "keys_total": 224,
+   "raw_bytes": 449718,
+   "raw_sha256": "d7108e1de5e0b0b073204e0add3eef0036edafe251b3ac253c712b258f7138b1"
+  },
+  "d4b": {
+   "in_final_table": true,
+   "kept_keys": 181,
+   "keys_total": 224,
+   "raw_bytes": 449720,
+   "raw_sha256": "b1d26e1ae3ddf37f9f989a4862a6fee2626d8d72e3c4e1a0a53fb9de324bfcd0"
+  },
+  "d5": {
+   "in_final_table": false,
+   "kept_keys": 71,
+   "keys_total": 172,
+   "raw_bytes": 328423,
+   "raw_sha256": "b9b5579fefebd697def998a36a580a8cb324d78ebd66a49ef32f45840d1109f6"
+  },
+  "d5b": {
+   "in_final_table": false,
+   "kept_keys": 71,
+   "keys_total": 172,
+   "raw_bytes": 328421,
+   "raw_sha256": "14e50f81efaefed4aa97634f0423259f09c7690043eee0f0fdd82419059f9bc0"
+  },
+  "d5c": {
+   "in_final_table": false,
+   "kept_keys": 71,
+   "keys_total": 172,
+   "raw_bytes": 328424,
+   "raw_sha256": "a5299f9dcffd91618e3ce944bf4cf59d3a893f4e0e0103b6d1cf218496e99c33"
+  },
+  "d5cb": {
+   "in_final_table": false,
+   "kept_keys": 71,
+   "keys_total": 172,
+   "raw_bytes": 328422,
+   "raw_sha256": "2c91a6dd64c999fad315a48cac52f24979c3fb467354c85cee3f1580b7b8d884"
+  },
+  "d5d": {
+   "in_final_table": true,
+   "kept_keys": 73,
+   "keys_total": 128,
+   "raw_bytes": 218864,
+   "raw_sha256": "73e540a9a152350e227c083e08c57811b2520fe0545164db8ece1eea4246077e"
+  },
+  "d5db": {
+   "in_final_table": true,
+   "kept_keys": 73,
+   "keys_total": 128,
+   "raw_bytes": 218864,
+   "raw_sha256": "73e540a9a152350e227c083e08c57811b2520fe0545164db8ece1eea4246077e"
+  },
+  "d6": {
+   "in_final_table": true,
+   "kept_keys": 55,
+   "keys_total": 95,
+   "raw_bytes": 160353,
+   "raw_sha256": "b3595d651cb434526004598b72843f4f57efe64aeceed41b0be95600b60cdb45"
+  },
+  "d6b": {
+   "in_final_table": true,
+   "kept_keys": 55,
+   "keys_total": 95,
+   "raw_bytes": 160353,
+   "raw_sha256": "b3595d651cb434526004598b72843f4f57efe64aeceed41b0be95600b60cdb45"
+  },
+  "d7": {
+   "in_final_table": true,
+   "kept_keys": 62,
+   "keys_total": 102,
+   "raw_bytes": 177137,
+   "raw_sha256": "8cddfabb493e2b3859c110ed0c843e29e64cac0c01df3b737155143c51f54877"
+  },
+  "d7b": {
+   "in_final_table": true,
+   "kept_keys": 62,
+   "keys_total": 102,
+   "raw_bytes": 177137,
+   "raw_sha256": "8f9ba5275153a5cdcba04849ceb5a7f9c3b7140aa71d8cb5e944587a653b0916"
+  },
+  "probe1": {
+   "in_final_table": false,
+   "kept_keys": 234,
+   "keys_total": 277,
+   "raw_bytes": 628107,
+   "raw_sha256": "04223dd44985ca38902f8141a6f32e976cc5d5a56e2fe11cb79784d4ebf5dfef"
+  }
+ },
+ "wave": "hf18-button-band"
+}

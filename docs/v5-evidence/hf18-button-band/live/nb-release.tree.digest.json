@@ -1,0 +1,68 @@
+{
+ "_source": "nb.tree.json (%TEMP%\\v5h18sanity)",
+ "_source_bytes": 409976,
+ "_source_sha256": "8f4bb8b4363d70093023e1ae600079de746c50e55f63ca11161591583f27faa1",
+ "_wave": "hf18-post-swap-release-sanity (release exe 20:58:05, real toolbar chain)",
+ "_kept": 9,
+ "rects": {
+  "new-branch-create": [
+   842.81,
+   504.0,
+   71.19,
+   28.0
+  ],
+  "new-branch-cancel": [
+   762.84,
+   504.0,
+   71.98,
+   28.0
+  ],
+  "new-branch-card": [
+   510.0,
+   352.0,
+   420.0,
+   196.0
+  ],
+  "new-branch-dialog": [
+   0.0,
+   0.0,
+   1440.0,
+   900.0
+  ],
+  "new-branch-name": [
+   526.0,
+   400.0,
+   388.0,
+   28.0
+  ],
+  "new-branch-checkout": [
+   526.0,
+   440.0,
+   388.0,
+   20.0
+  ],
+  "new-branch-overwrite": [
+   526.0,
+   472.0,
+   388.0,
+   20.0
+  ],
+  "log-tool-new-branch": [
+   249.05,
+   674.0,
+   20.0,
+   20.0
+  ],
+  "git-tab-log": [
+   386.5,
+   623.0,
+   34.1,
+   22.0
+  ]
+ },
+ "fills": {
+  "new-branch-create": "#3871e1ff",
+  "new-branch-card": "#ffffffff",
+  "new-branch-dialog": "#00000029"
+ }
+}

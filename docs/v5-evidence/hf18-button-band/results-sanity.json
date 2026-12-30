@@ -1,0 +1,184 @@
+{
+ "wave": "hf18-post-swap-release-sanity",
+ "exe": "E:\\rust-target\\release\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-30 20:58:05",
+ "exe_bytes": 71668736,
+ "exe_sha256": "2971a0bfc69309952612b7de76dc2ff8c6b46e5b86592b09e378b9b43451183c",
+ "pid": 11772,
+ "rc": "0",
+ "scene": "stripe-git -> git-tab-log -> log-tool-new-branch (real chain)",
+ "mode": "light (default; worker arm was seeded dark)",
+ "live_png": "nb-release.png (2880x1800, --snap scale2)",
+ "never_pids": [
+  20596
+ ],
+ "checks": [
+  {
+   "check": "new_branch_create_h_28",
+   "pass": true,
+   "observed": [
+    [
+     842.81,
+     504.0,
+     71.19,
+     28.0
+    ],
+    "#3871e1ff"
+   ],
+   "expected": "h==28.0",
+   "note": "release-in-image proof (Option B)"
+  },
+  {
+   "check": "new_branch_cancel_h_28",
+   "pass": true,
+   "observed": [
+    [
+     762.84,
+     504.0,
+     71.98,
+     28.0
+    ],
+    "#00000000"
+   ],
+   "expected": "h==28.0",
+   "note": "footer pair both on Large"
+  },
+  {
+   "check": "new_branch_card_h_196",
+   "pass": true,
+   "observed": [
+    [
+     510.0,
+     352.0,
+     420.0,
+     196.0
+    ],
+    "#ffffffff"
+   ],
+   "expected": "h==196.0",
+   "note": "192 + 4 cascade"
+  },
+  {
+   "check": "scrim_light_black_veil_29",
+   "pass": true,
+   "observed": [
+    "#00000029",
+    [
+     0.0,
+     0.0,
+     1440.0,
+     900.0
+    ]
+   ],
+   "expected": "fill==#00000029",
+   "note": "17b parsed rgba(0,0,0,.16) still right post-swap (light = default theme)"
+  },
+  {
+   "check": "field_lane_name_28_unchanged",
+   "pass": true,
+   "observed": [
+    [
+     526.0,
+     400.0,
+     388.0,
+     28.0
+    ],
+    "#00000000"
+   ],
+   "expected": "TextInput field lane 28 (never a Button)",
+   "note": "no collateral"
+  },
+  {
+   "check": "label_rows_20_unchanged",
+   "pass": true,
+   "observed": [
+    [
+     [
+      526.0,
+      440.0,
+      388.0,
+      20.0
+     ],
+     "#00000000"
+    ],
+    [
+     [
+      526.0,
+      472.0,
+      388.0,
+      20.0
+     ],
+     "#00000000"
+    ]
+   ],
+   "expected": "h==20.0 x2",
+   "note": "checkbox/label rows unmoved (lead A/B: line-box unchanged)"
+  },
+  {
+   "check": "toolbar_button_untouched",
+   "pass": true,
+   "observed": [
+    [
+     249.05,
+     674.0,
+     20.0,
+     20.0
+    ],
+    "#00000000"
+   ],
+   "expected": "[249.05,674,20,20]",
+   "note": "log toolbar lane byte-stable"
+  },
+  {
+   "check": "git_tab_pill_h_22",
+   "pass": true,
+   "observed": [
+    [
+     386.5,
+     623.0,
+     34.1,
+     22.0
+    ],
+    "#e3ebfeff"
+   ],
+   "expected": "h==22.0",
+   "note": "hf14 tab band must not move"
+  },
+  {
+   "check": "release_rects_match_debug_after",
+   "pass": true,
+   "observed": {
+    "new-branch-create": [
+     842.81,
+     504.0,
+     71.19,
+     28.0
+    ],
+    "new-branch-card": [
+     510.0,
+     352.0,
+     420.0,
+     196.0
+    ]
+   },
+   "expected": "== worker c3 (debug 20:14:40) rects",
+   "note": "release and debug agree on the band"
+  },
+  {
+   "check": "scrim_pixel_dimmed",
+   "pass": true,
+   "observed": "cfd0d1",
+   "expected": "#cfd0d1",
+   "note": "over(#00000029 veil, light chrome) = 17b post light arm value"
+  },
+  {
+   "check": "create_centre_pixel_accent",
+   "pass": true,
+   "observed": "3871e1",
+   "expected": "#3871e1",
+   "note": "h16 #9 accent lane intact at h=28 (band unchanged, only height moved)"
+  }
+ ],
+ "passed": 11,
+ "failed": 0
+}

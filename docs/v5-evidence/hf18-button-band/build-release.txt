@@ -1,0 +1,8 @@
+﻿cargo :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:1 字符: 295
++ ... et-Date -Format 'HH:mm:ss')"; cargo build --release -j 2 *>&1 | Out-F ...
++                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `release` profile [optimized] target(s) in 10m 04s

@@ -20,7 +20,7 @@
 //! * `src/editor/core/fileAttributes.ts:13-17` — the read-only confirm texts.
 
 use rune::{Align, Cx, El, Side, col, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuEntry, MenuItem};
+use rune_kit::{ButtonVariant, Kit, Menu, MenuEntry, MenuItem};
 
 use crate::app::{self, App, glyph, push_entries};
 use crate::icons;
@@ -357,14 +357,14 @@ pub fn read_only_card(s: &App, k: &Kit) -> Option<El> {
                             .gap(8.0)
                             .justify_end()
                             .child(
-                                Button::new(ok)
+                                theme::dialog_button(ok)
                                     .variant(ButtonVariant::Submit)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| app::answer_read_only(a, true))
                                     .build(k)
                                     .key("read-only-ok"),
                             )
                             .child(
-                                Button::new("Cancel")
+                                theme::dialog_button("Cancel")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| app::answer_read_only(a, false))
                                     .build(k)

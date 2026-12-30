@@ -1,0 +1,98 @@
+﻿cargo :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:1 字符: 223
++ ... _TARGET_DIR='E:\rust-target'; $o = cargo test -j 2 --lib 2>&1 | Out-S ...
++                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+error[E0308]: mismatched types
+     --> src\app.rs:18148:99
+      |
+18148 |                     .child(theme::dialog_button("Large lane").variant(ButtonVariant::Ghost).build(k).key("h18-l
+g"))
+      |                                                                                             ----- ^ expected `&
+Kit`, found `Rc<Kit>`
+      |                                                                                             |
+      |                                                                                             arguments to this m
+ethod are incorrect
+      |
+      = note: expected reference `&Kit`
+                    found struct `Rc<Kit>`
+note: method defined here
+     --> C:\Users\heoo0124\.cargo\git\checkouts\rune-c9b805e9ed8a3730\fe9b5cf\crates\rune-kit-core\src\controls\actions
+.rs:347:12
+      |
+  347 |     pub fn build(mut self, k: &Kit) -> El {
+      |            ^^^^^
+help: consider borrowing here
+      |
+18148 |                     .child(theme::dialog_button("Large lane").variant(ButtonVariant::Ghost).build(&k).key("h18-
+lg"))
+      |                                                                                                   +
+
+error[E0308]: mismatched types
+     --> src\app.rs:18149:72
+      |
+18149 |                     .child(rune_kit::Button::new("Default lane").build(k).key("h18-rg"))
+      |                                                                  ----- ^ expected `&Kit`, found `Rc<Kit>`
+      |                                                                  |
+      |                                                                  arguments to this method are incorrect
+      |
+      = note: expected reference `&Kit`
+                    found struct `Rc<Kit>`
+note: method defined here
+     --> C:\Users\heoo0124\.cargo\git\checkouts\rune-c9b805e9ed8a3730\fe9b5cf\crates\rune-kit-core\src\controls\actions
+.rs:347:12
+      |
+  347 |     pub fn build(mut self, k: &Kit) -> El {
+      |            ^^^^^
+help: consider borrowing here
+      |
+18149 |                     .child(rune_kit::Button::new("Default lane").build(&k).key("h18-rg"))
+      |                                                                        +
+
+error[E0308]: mismatched types
+     --> src\app.rs:18153:36
+      |
+18153 | ...                   .build(k)
+      |                        ----- ^ expected `&Kit`, found `Rc<Kit>`
+      |                        |
+      |                        arguments to this method are incorrect
+      |
+      = note: expected reference `&Kit`
+                    found struct `Rc<Kit>`
+note: method defined here
+     --> C:\Users\heoo0124\.cargo\git\checkouts\rune-c9b805e9ed8a3730\fe9b5cf\crates\rune-kit-core\src\controls\actions
+.rs:347:12
+      |
+  347 |     pub fn build(mut self, k: &Kit) -> El {
+      |            ^^^^^
+help: consider borrowing here
+      |
+18153 |                             .build(&k)
+      |                                    +
+
+error[E0308]: mismatched types
+     --> src\app.rs:18228:32
+      |
+18228 |                         .build(k)
+      |                          ----- ^ expected `&Kit`, found `Rc<Kit>`
+      |                          |
+      |                          arguments to this method are incorrect
+      |
+      = note: expected reference `&Kit`
+                    found struct `Rc<Kit>`
+note: method defined here
+     --> C:\Users\heoo0124\.cargo\git\checkouts\rune-c9b805e9ed8a3730\fe9b5cf\crates\rune-kit-core\src\controls\actions
+.rs:347:12
+      |
+  347 |     pub fn build(mut self, k: &Kit) -> El {
+      |            ^^^^^
+help: consider borrowing here
+      |
+18228 |                         .build(&k)
+      |                                +
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `gitrune-desktop` (lib test) due to 4 previous errors
+

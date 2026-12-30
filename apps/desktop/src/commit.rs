@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rune::{El, Key, KeyEvent, ScrollSpec, TextEdit, col, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuEntry, MenuItem, MenuState, TextArea, TextInput};
+use rune_kit::{ButtonVariant, Kit, Menu, MenuEntry, MenuItem, MenuState, TextArea, TextInput};
 
 use ide_vcs::{ChangeKind, ChangelistState, CommitOptions, FileStatus};
 
@@ -2519,7 +2519,7 @@ fn commit_buttons(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let merging = p.branch_operation.as_deref() == Some("merge");
     let can = ch::can_commit(included, p.amend, merging, p.busy);
     let label = ch::commit_label(p.amend, !p.check_problems.is_empty());
-    let commit = Button::new(label)
+    let commit = theme::dialog_button(label)
         .variant(ButtonVariant::Submit)
         .disabled(!can)
         .on_press(|a: &mut App| run_commit(a, false))
@@ -2530,7 +2530,7 @@ fn commit_buttons(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let push_label = ch::commit_and_push_label(p.amend);
     // remoteBusy (CommitView.tsx:1108): any running engine job disables it (app.rs flag).
     let remote_busy = s.commit_remote_busy;
-    let push = Button::new(push_label)
+    let push = theme::dialog_button(push_label)
         .variant(ButtonVariant::Ghost)
         .disabled(!can || remote_busy)
         .on_press(|a: &mut App| run_commit(a, true))
@@ -2712,7 +2712,11 @@ fn options_popup(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 ),
         )
         .child(
-            Button::new("Close").variant(ButtonVariant::Ghost).on_press(opt_close).build(k).key("commit-options-close"),
+            theme::dialog_button("Close")
+                .variant(ButtonVariant::Ghost)
+                .on_press(opt_close)
+                .build(k)
+                .key("commit-options-close"),
         );
     // IDEA opens the options WITHOUT focusing the Author field (L130): no autofocus here.
     layer.push(col().key("commit-options-anchor").absolute(x, y).w_full().h_full().child(col_el).on_press(
@@ -2915,14 +2919,20 @@ pub fn rollback_card(s: &App, k: &Kit) -> Option<El> {
     // Windows dialog order: the default button first (orderDialogButtons, ui/Dialog.tsx).
     bottom = bottom
         .child(
-            Button::new("Rollback")
+            theme::dialog_button("Rollback")
                 .variant(ButtonVariant::Submit)
                 .disabled(selected == 0)
                 .on_press(rb_ok)
                 .build(k)
                 .key("rollback-run"),
         )
-        .child(Button::new("Cancel").variant(ButtonVariant::Ghost).on_press(rb_close).build(k).key("rollback-cancel"));
+        .child(
+            theme::dialog_button("Cancel")
+                .variant(ButtonVariant::Ghost)
+                .on_press(rb_close)
+                .build(k)
+                .key("rollback-cancel"),
+        );
     Some(dialog_card(
         "rollback-dialog",
         "Rollback Changes",
@@ -2997,9 +3007,20 @@ pub fn changelist_card(s: &App, k: &Kit) -> Option<El> {
         row()
             .gap(8.0)
             .justify_end()
-            .child(Button::new("Cancel").variant(ButtonVariant::Ghost).on_press(cl_close).build(k).key("cl-cancel"))
             .child(
-                Button::new("OK").variant(ButtonVariant::Submit).disabled(!valid).on_press(cl_ok).build(k).key("cl-ok"),
+                theme::dialog_button("Cancel")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(cl_close)
+                    .build(k)
+                    .key("cl-cancel"),
+            )
+            .child(
+                theme::dialog_button("OK")
+                    .variant(ButtonVariant::Submit)
+                    .disabled(!valid)
+                    .on_press(cl_ok)
+                    .build(k)
+                    .key("cl-ok"),
             ),
     );
     Some(dialog_card("changelist-dialog", title, children, k, cl_close))
@@ -3075,8 +3096,14 @@ pub fn move_card(s: &App, k: &Kit) -> Option<El> {
         row()
             .gap(8.0)
             .justify_end()
-            .child(Button::new("Cancel").variant(ButtonVariant::Ghost).on_press(mv_close).build(k).key("move-cancel"))
-            .child(Button::new("OK").variant(ButtonVariant::Submit).on_press(mv_ok).build(k).key("move-ok")),
+            .child(
+                theme::dialog_button("Cancel")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(mv_close)
+                    .build(k)
+                    .key("move-cancel"),
+            )
+            .child(theme::dialog_button("OK").variant(ButtonVariant::Submit).on_press(mv_ok).build(k).key("move-ok")),
     );
     Some(dialog_card("move-dialog", "Move Changes to Another Changelist", children, k, mv_close))
 }
@@ -3095,14 +3122,14 @@ pub fn delete_list_card(s: &App, k: &Kit) -> Option<El> {
                 .gap(8.0)
                 .justify_end()
                 .child(
-                    Button::new("Cancel")
+                    theme::dialog_button("Cancel")
                         .variant(ButtonVariant::Ghost)
                         .on_press(dl_close)
                         .build(k)
                         .key("delete-list-cancel"),
                 )
                 .child(
-                    Button::new("Delete")
+                    theme::dialog_button("Delete")
                         .variant(ButtonVariant::Danger)
                         .on_press(dl_ok)
                         .build(k)
@@ -3134,14 +3161,14 @@ pub fn delete_files_card(s: &App, k: &Kit) -> Option<El> {
                 .gap(8.0)
                 .justify_end()
                 .child(
-                    Button::new("Cancel")
+                    theme::dialog_button("Cancel")
                         .variant(ButtonVariant::Ghost)
                         .on_press(df_close)
                         .build(k)
                         .key("delete-files-cancel"),
                 )
                 .child(
-                    Button::new("Delete")
+                    theme::dialog_button("Delete")
                         .variant(ButtonVariant::Danger)
                         .on_press(df_ok)
                         .build(k)

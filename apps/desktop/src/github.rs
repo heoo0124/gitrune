@@ -3776,14 +3776,14 @@ fn details_tab(s: &App, k: &Kit, number: u32) -> El {
             .pb(12.0)
             .items_center()
             .child(
-                Button::new("View Pull Request in Browser")
+                theme::dialog_button("View Pull Request in Browser")
                     .variant(ButtonVariant::Ghost)
                     .on_press(move |a: &mut App, tx: &mut rune::Tx| open_url(a, tx, &url.clone()))
                     .build(k)
                     .key("pr-details-open-browser"),
             )
             .child(
-                Button::new("Checkout Branch")
+                theme::dialog_button("Checkout Branch")
                     .variant(ButtonVariant::Ghost)
                     .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                         checkout_pr(a, n);
@@ -3792,7 +3792,7 @@ fn details_tab(s: &App, k: &Kit, number: u32) -> El {
                     .key("pr-details-checkout"),
             )
             .child(
-                Button::new("Create Pull Request\u{2026}")
+                theme::dialog_button("Create Pull Request\u{2026}")
                     .variant(ButtonVariant::Ghost)
                     .on_press(open_create)
                     .build(k)
@@ -3863,13 +3863,17 @@ pub fn checkout_card(s: &App, k: &Kit) -> Option<El> {
             .key("checkout-number"),
     ];
     let footer = vec![
-        Button::new("OK")
+        theme::dialog_button("OK")
             .variant(ButtonVariant::Submit)
             .disabled(parsed.is_none())
             .on_press(checkout_ok)
             .build(k)
             .key("checkout-ok"),
-        Button::new("Cancel").variant(ButtonVariant::Ghost).on_press(checkout_close).build(k).key("checkout-cancel"),
+        theme::dialog_button("Cancel")
+            .variant(ButtonVariant::Ghost)
+            .on_press(checkout_close)
+            .build(k)
+            .key("checkout-cancel"),
     ];
     let card = col()
         .key("checkout-dialog")
@@ -4190,7 +4194,7 @@ fn create_tab(s: &App, k: &Kit) -> El {
             .items_center()
             .padding(10.0)
             .child(
-                Button::new("Create Pull Request")
+                theme::dialog_button("Create Pull Request")
                     .variant(ButtonVariant::Submit)
                     .disabled(!enabled)
                     .on_press(create_submit)
@@ -4198,7 +4202,7 @@ fn create_tab(s: &App, k: &Kit) -> El {
                     .key("pr-create-submit"),
             )
             .child(
-                Button::new("Create Draft Pull Request")
+                theme::dialog_button("Create Draft Pull Request")
                     .variant(ButtonVariant::Ghost)
                     .disabled(!enabled)
                     .on_press(create_draft_submit)
@@ -4542,7 +4546,7 @@ pub fn remote_branch_card(s: &App, k: &Kit) -> Option<El> {
                         .gap(8.0)
                         .mt(4.0)
                         .child(
-                            Button::new("OK")
+                            theme::dialog_button("OK")
                                 .variant(ButtonVariant::Submit)
                                 .disabled(blank)
                                 .on_press(push_dialog_ok)
@@ -4550,7 +4554,7 @@ pub fn remote_branch_card(s: &App, k: &Kit) -> Option<El> {
                                 .key("remote-branch-ok"),
                         )
                         .child(
-                            Button::new("Cancel")
+                            theme::dialog_button("Cancel")
                                 .variant(ButtonVariant::Ghost)
                                 .on_press(push_dialog_cancel)
                                 .build(k)

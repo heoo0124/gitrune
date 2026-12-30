@@ -32,6 +32,9 @@ fn main() {
                 state.theme = gitrune_desktop::theme::gitrune_theme();
             }
         }
+        // hf18: the compact mirror joins the boot lane (same discipline as the palette: only
+        // the real launch path touches globals; App::new stays inert for parallel unit tests).
+        gitrune_desktop::theme::set_compact(state.settings.appearance.compact_mode);
     }
     // `rune::extra_args()` parses the process arguments on first read (leaving rune's own
     // `--snap`/`--tree`/`--size`/`--script` flags out), so `--open <path>` is available here.

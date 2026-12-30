@@ -66,7 +66,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use rune::{El, Key, KeyEvent, ScrollSpec, col, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuItem, MenuState};
+use rune_kit::{ButtonVariant, Kit, Menu, MenuItem, MenuState};
 
 use ide_vcs::MergeSides;
 
@@ -2003,7 +2003,7 @@ fn conflicts_dialog(s: &App, k: &Kit) -> Option<El> {
     if let Some((_, id)) = conclude {
         let sid = id.to_string();
         footer = footer.child(
-            Button::new(&conclude_label)
+            theme::dialog_button(&conclude_label)
                 .variant(ButtonVariant::Submit)
                 .on_press(move |a: &mut App, tx: &mut rune::Tx| {
                     dialog_dismiss(a);
@@ -2018,7 +2018,7 @@ fn conflicts_dialog(s: &App, k: &Kit) -> Option<El> {
     let mrg = cur_path.clone();
     footer = footer
         .child({
-            let mut b = Button::new("Accept Yours")
+            let mut b = theme::dialog_button("Accept Yours")
                 .variant(ButtonVariant::Ghost)
                 .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                     if let Some(p) = &ours {
@@ -2033,7 +2033,7 @@ fn conflicts_dialog(s: &App, k: &Kit) -> Option<El> {
             b
         })
         .child({
-            let mut b = Button::new("Accept Theirs")
+            let mut b = theme::dialog_button("Accept Theirs")
                 .variant(ButtonVariant::Ghost)
                 .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                     if let Some(p) = &theirs {
@@ -2049,7 +2049,7 @@ fn conflicts_dialog(s: &App, k: &Kit) -> Option<El> {
         })
         .child({
             // "Merge…" role default when no conclude button (autofocus default there).
-            let mut b = Button::new("Merge\u{2026}")
+            let mut b = theme::dialog_button("Merge\u{2026}")
                 .variant(if conclude.is_some() { ButtonVariant::Ghost } else { ButtonVariant::Submit })
                 .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                     let Some(p) = &mrg else { return };
@@ -2065,7 +2065,13 @@ fn conflicts_dialog(s: &App, k: &Kit) -> Option<El> {
             }
             b
         })
-        .child(Button::new("Close").variant(ButtonVariant::Ghost).on_press(dialog_dismiss_f).build(k).key("cf-close"));
+        .child(
+            theme::dialog_button("Close")
+                .variant(ButtonVariant::Ghost)
+                .on_press(dialog_dismiss_f)
+                .build(k)
+                .key("cf-close"),
+        );
     // The list: rows keyed conflicted-file-<i>, 22px, file icon + base (--vcs-conflict)
     // + dir muted (conflictsUi.tsx:138-166, rowHeight 22).
     let mut list = col()
@@ -2245,7 +2251,7 @@ pub fn merge_view(s: &App, k: &Kit, key: &str, layer: &mut Vec<El>) -> Option<El
     if let Some(e) = &ed.error {
         let k2 = key.to_string();
         col_el = col_el.child(text(e.clone()).key("merge-error").font(k.ty.ui).color(t.danger).label(e.clone())).child(
-            Button::new("Retry")
+            theme::dialog_button("Retry")
                 .variant(ButtonVariant::Ghost)
                 .on_press(move |a: &mut App, _tx: &mut rune::Tx| open_merge_editor(a, &path_of_key(&k2)))
                 .build(k)
@@ -2266,7 +2272,7 @@ pub fn merge_view(s: &App, k: &Kit, key: &str, layer: &mut Vec<El>) -> Option<El
                 row()
                     .gap(8.0)
                     .child(
-                        Button::new("Open File")
+                        theme::dialog_button("Open File")
                             .variant(ButtonVariant::Ghost)
                             .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                                 let p = path.clone();
@@ -2276,7 +2282,7 @@ pub fn merge_view(s: &App, k: &Kit, key: &str, layer: &mut Vec<El>) -> Option<El
                             .key("merge-open-file"),
                     )
                     .child(
-                        Button::new("Close")
+                        theme::dialog_button("Close")
                             .variant(ButtonVariant::Ghost)
                             .on_press(move |a: &mut App, _tx: &mut rune::Tx| close_merge_tab(a, &k3))
                             .build(k)
@@ -2410,28 +2416,28 @@ pub fn merge_view(s: &App, k: &Kit, key: &str, layer: &mut Vec<El>) -> Option<El
             .pr(12.0)
             .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
             .child(
-                Button::new("Accept Yours")
+                theme::dialog_button("Accept Yours")
                     .variant(ButtonVariant::Ghost)
                     .on_press(move |a: &mut App, _tx: &mut rune::Tx| footer_accept(a, &k4, LEFT))
                     .build(k)
                     .key("merge-accept-yours"),
             )
             .child(
-                Button::new("Accept Theirs")
+                theme::dialog_button("Accept Theirs")
                     .variant(ButtonVariant::Ghost)
                     .on_press(move |a: &mut App, _tx: &mut rune::Tx| footer_accept(a, &k5, RIGHT))
                     .build(k)
                     .key("merge-accept-theirs"),
             )
             .child(
-                Button::new("Cancel")
+                theme::dialog_button("Cancel")
                     .variant(ButtonVariant::Ghost)
                     .on_press(move |a: &mut App, _tx: &mut rune::Tx| merge_cancel(a, &k6))
                     .build(k)
                     .key("merge-cancel"),
             )
             .child(
-                Button::new("Apply")
+                theme::dialog_button("Apply")
                     .variant(ButtonVariant::Submit)
                     .on_press(move |a: &mut App, _tx: &mut rune::Tx| merge_apply(a, &k7))
                     .build(k)
@@ -2864,7 +2870,7 @@ fn confirm_card(s: &App, k: &Kit) -> Option<El> {
                             .gap(8.0)
                             .justify_end()
                             .child(
-                                Button::new(ok_label.to_string())
+                                theme::dialog_button(ok_label.to_string())
                                     .variant(if danger { ButtonVariant::Danger } else { ButtonVariant::Submit })
                                     .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                                         confirm_ok(a, &path, apply_unresolved, side)
@@ -2873,7 +2879,7 @@ fn confirm_card(s: &App, k: &Kit) -> Option<El> {
                                     .key("merge-confirm-ok"),
                             )
                             .child(
-                                Button::new("Cancel")
+                                theme::dialog_button("Cancel")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(confirm_cancel)
                                     .build(k)

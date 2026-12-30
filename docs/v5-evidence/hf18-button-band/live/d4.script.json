@@ -1,0 +1,13 @@
+[
+ {
+  "t": 2.4,
+  "type": "tap",
+  "key": "settings-tree-general.httpProxy",
+  "wait_s": 1.6
+ },
+ {
+  "t": 5.4,
+  "type": "mark",
+  "name": "end"
+ }
+]

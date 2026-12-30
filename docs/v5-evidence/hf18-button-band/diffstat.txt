@@ -1,0 +1,14 @@
+﻿ apps/desktop/src/app.rs       | 153 +++++++++++++++++++++++++++++++++++++-----
+ apps/desktop/src/commit.rs    |  55 +++++++++++----
+ apps/desktop/src/conflict.rs  |  36 +++++-----
+ apps/desktop/src/dialogs.rs   |  60 ++++++++---------
+ apps/desktop/src/github.rs    |  22 +++---
+ apps/desktop/src/logview.rs   |  12 ++--
+ apps/desktop/src/main.rs      |   3 +
+ apps/desktop/src/menu.rs      |  16 ++---
+ apps/desktop/src/notifview.rs |   6 +-
+ apps/desktop/src/settings.rs  |  15 ++++-
+ apps/desktop/src/stash.rs     |  18 +++--
+ apps/desktop/src/theme.rs     |  31 +++++++++
+ apps/desktop/src/worktree.rs  |  24 ++++---
+ 13 files changed, 331 insertions(+), 120 deletions(-)

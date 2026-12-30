@@ -1340,7 +1340,15 @@ pub fn apply_settings(a: &mut App) -> bool {
 /// Re-applies the settings that drive runtime state after any write (the reference's
 /// SettingsChanged reload → trackRuntimeSettings, appearanceRuntime.ts): palette, compact
 /// chrome, main-toolbar layout, git executable, proxy.
+///
+/// hf18: this is the process-global palette/compact WRITE lane (`theme::set_mode`/`set_compact`),
+/// so it holds `THEME_LOCK` — the rule `theme.rs:314` states ("tests that flip the mode must hold
+/// THEME_LOCK"). Pre-hf18 the settings `w13_*` tests drove it with no guard (default
+/// `appearance.theme = "light"`, ide-core settings.rs:436), so a concurrent dark-asserting app.rs
+/// test could read a flipped palette; the lock makes every caller compliant (no caller holds the
+/// lock already, so there is no nesting).
 pub fn apply_runtime_settings(a: &mut App) {
+    let _theme_guard = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let s = a.settings.clone();
     let dark = match s.appearance.theme.as_str() {
         "dark" | "dark-hc" | "one-dark" | "solarized-dark" => true,
@@ -1351,6 +1359,7 @@ pub fn apply_runtime_settings(a: &mut App) {
     theme::set_mode(dark);
     a.theme = theme::gitrune_theme();
     a.compact = s.appearance.compact_mode;
+    crate::theme::set_compact(a.compact); // hf18: mirror for the dialog_button lane
     a.widget_overrides = s.appearance.status_bar_widgets.clone();
     a.toolbar = s.appearance.main_toolbar.as_ref().and_then(|m| {
         let v = serde_json::to_value(m).unwrap_or_default();
@@ -3804,21 +3813,21 @@ pub fn card(a: &App, kit: &Kit) -> Option<El> {
     }
     footer.push(row().grow(1.0).min_w(0.0));
     footer.push(
-        Button::new("OK")
+        theme::dialog_button("OK")
             .variant(ButtonVariant::Submit)
             .on_press(|app: &mut App, _tx: &mut rune::Tx| ok(app))
             .build(kit)
             .key("settings-ok"),
     );
     footer.push(
-        Button::new("Cancel")
+        theme::dialog_button("Cancel")
             .variant(ButtonVariant::Ghost)
             .on_press(|app: &mut App, _tx: &mut rune::Tx| cancel(app))
             .build(kit)
             .key("settings-cancel"),
     );
     footer.push(
-        Button::new("Apply")
+        theme::dialog_button("Apply")
             .variant(ButtonVariant::Ghost)
             .disabled(!pending)
             .on_press(|app: &mut App, _tx: &mut rune::Tx| {

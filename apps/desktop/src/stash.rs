@@ -35,7 +35,7 @@
 use std::sync::{Arc, Mutex};
 
 use rune::{El, Key, KeyEvent, ScrollSpec, TextEdit, col, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuEntry, MenuItem, MenuState, TextInput};
+use rune_kit::{ButtonVariant, Kit, Menu, MenuEntry, MenuItem, MenuState, TextInput};
 
 use ide_vcs::Stash;
 
@@ -1127,14 +1127,18 @@ pub fn stash_dialog_card(s: &App, k: &Kit) -> Option<El> {
             .gap(8.0)
             .mt(4.0)
             .child(
-                Button::new("Create Stash")
+                theme::dialog_button("Create Stash")
                     .variant(ButtonVariant::Submit)
                     .on_press(stash_ok)
                     .build(k)
                     .key("stash-create"),
             )
             .child(
-                Button::new("Cancel").variant(ButtonVariant::Ghost).on_press(stash_close).build(k).key("stash-cancel"),
+                theme::dialog_button("Cancel")
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(stash_close)
+                    .build(k)
+                    .key("stash-cancel"),
             ),
     );
     Some(dialog_card("stash-dialog", "Stash", 440.0, children, k, stash_close))
@@ -1230,7 +1234,7 @@ pub fn unstash_dialog_card(s: &App, k: &Kit) -> Option<El> {
             .gap(8.0)
             .mt(4.0)
             .child(
-                Button::new(d.ok_label())
+                theme::dialog_button(d.ok_label())
                     .variant(ButtonVariant::Submit)
                     .disabled(chosen.is_none())
                     .on_press(unstash_ok)
@@ -1238,7 +1242,7 @@ pub fn unstash_dialog_card(s: &App, k: &Kit) -> Option<El> {
                     .key("unstash-ok"),
             )
             .child(
-                Button::new("Cancel")
+                theme::dialog_button("Cancel")
                     .variant(ButtonVariant::Ghost)
                     .on_press(unstash_close)
                     .build(k)
@@ -1299,14 +1303,14 @@ pub fn drop_confirm_card(s: &App, k: &Kit) -> Option<El> {
                             .gap(8.0)
                             .justify_end()
                             .child(
-                                Button::new("Drop")
+                                theme::dialog_button("Drop")
                                     .variant(ButtonVariant::Submit)
                                     .on_press(drop_ok)
                                     .build(k)
                                     .key("drop-stash-ok"),
                             )
                             .child(
-                                Button::new("Cancel")
+                                theme::dialog_button("Cancel")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(drop_close)
                                     .build(k)

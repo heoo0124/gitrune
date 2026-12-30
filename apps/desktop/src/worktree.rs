@@ -54,7 +54,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use rune::{El, Key, KeyEvent, ScrollSpec, TextEdit, col, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, MenuState, TextInput};
+use rune_kit::{ButtonVariant, Kit, MenuState, TextInput};
 
 use ide_vcs::Worktree;
 
@@ -1205,11 +1205,9 @@ fn dialog_card(key: &str, title: &str, width: f32, form: Vec<El>, footer: Vec<El
 /// i.e. close (Dialog.tsx Enter~efault), mirrored by on_key_preview on the tree.
 fn worktrees_dialog_card(s: &App, k: &Kit) -> El {
     let body = panel_body(s, k, "wtd");
-    let footer = row()
-        .key("wtd-footer")
-        .gap(8.0)
-        .justify_end()
-        .child(Button::new("Close").variant(ButtonVariant::Submit).on_press(wt_close).build(k).key("wtd-close"));
+    let footer = row().key("wtd-footer").gap(8.0).justify_end().child(
+        theme::dialog_button("Close").variant(ButtonVariant::Submit).on_press(wt_close).build(k).key("wtd-close"),
+    );
     dialog_card("worktrees-dialog", "Worktrees", 620.0, vec![body.grow(1.0).min_h(240.0)], vec![footer], k, wt_close)
 }
 
@@ -1386,14 +1384,16 @@ fn new_worktree_card(s: &App, k: &Kit) -> Option<El> {
         .gap(8.0)
         .justify_end()
         .child(
-            Button::new("Create")
+            theme::dialog_button("Create")
                 .variant(ButtonVariant::Submit)
                 .disabled(invalid.is_some())
                 .on_press(create_f)
                 .build(k)
                 .key("nw-create"),
         )
-        .child(Button::new("Cancel").variant(ButtonVariant::Ghost).on_press(nw_close).build(k).key("nw-cancel"));
+        .child(
+            theme::dialog_button("Cancel").variant(ButtonVariant::Ghost).on_press(nw_close).build(k).key("nw-cancel"),
+        );
     Some(dialog_card("new-worktree-dialog", "New Worktree", 520.0, form, vec![footer], k, nw_close))
 }
 
@@ -1458,10 +1458,14 @@ fn confirm_card(key: &str, message: &str, ok_label: &str, ok: fn(&mut App), canc
                 .gap(8.0)
                 .justify_end()
                 .child(
-                    Button::new(ok_label).variant(ButtonVariant::Submit).on_press(ok).build(k).key(format!("{key}-ok")),
+                    theme::dialog_button(ok_label)
+                        .variant(ButtonVariant::Submit)
+                        .on_press(ok)
+                        .build(k)
+                        .key(format!("{key}-ok")),
                 )
                 .child(
-                    Button::new("Cancel")
+                    theme::dialog_button("Cancel")
                         .variant(ButtonVariant::Ghost)
                         .on_press(cancel)
                         .build(k)

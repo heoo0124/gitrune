@@ -20,7 +20,7 @@
 use std::path::PathBuf;
 
 use rune::{El, TextEdit, col, icon, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, TextInput};
+use rune_kit::{ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, TextInput};
 
 use crate::app::{App, UiOps};
 use crate::engine::Engine;
@@ -1046,7 +1046,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
         let mut footer: Vec<El> = Vec::new();
         // footerStart (single-root shell, remoteUi.tsx:81): Reset button + Don't show again.
         footer.push(
-            Button::new("Reset to the Remote Branch")
+            theme::dialog_button("Reset to the Remote Branch")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| ask_reset_to_remote(a))
                 .build(k)
@@ -1058,14 +1058,14 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             }
         }));
         footer.push(
-            Button::new("OK")
+            theme::dialog_button("OK")
                 .variant(ButtonVariant::Submit)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_update(a))
                 .build(k)
                 .key("update-ok"),
         );
         footer.push(
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.update = None)
                 .build(k)
@@ -1133,13 +1133,13 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             "pull-stash-hint",
         ));
         let footer = vec![
-            Button::new("Pull")
+            theme::dialog_button("Pull")
                 .variant(ButtonVariant::Submit)
                 .disabled(f.remote.is_none())
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_pull(a))
                 .build(k)
                 .key("pull-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.pull = None)
                 .build(k)
@@ -1194,13 +1194,13 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             );
         }
         let footer = vec![
-            Button::new("Merge")
+            theme::dialog_button("Merge")
                 .variant(ButtonVariant::Submit)
                 .disabled(f.branch.is_none())
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_merge(a))
                 .build(k)
                 .key("merge-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.merge = None)
                 .build(k)
@@ -1247,13 +1247,13 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
         ));
         let ready = f.upstream.is_some() && (!f.use_onto || f.onto.is_some());
         let footer = vec![
-            Button::new("Rebase")
+            theme::dialog_button("Rebase")
                 .variant(ButtonVariant::Submit)
                 .disabled(!ready)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_rebase(a))
                 .build(k)
                 .key("rebase-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.rebase = None)
                 .build(k)
@@ -1343,7 +1343,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             );
         }
         let footer = vec![
-            Button::new("OK")
+            theme::dialog_button("OK")
                 .variant(ButtonVariant::Submit)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.remotes = None)
                 .build(k)
@@ -1391,7 +1391,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             body.push(text(e.clone()).key("re-error").role("alert").font(k.ty.small).color(t.danger).label(e));
         }
         let footer = vec![
-            Button::new("OK")
+            theme::dialog_button("OK")
                 .variant(ButtonVariant::Submit)
                 .disabled(error.is_some())
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| {
@@ -1405,7 +1405,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                 })
                 .build(k)
                 .key("re-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.remote_edit = None)
                 .build(k)
@@ -1427,12 +1427,12 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             text(message).key("remote-remove-message").font(k.ty.ui).color(t.fg_strong).label(name.clone()),
         ];
         let footer = vec![
-            Button::new("Remove")
+            theme::dialog_button("Remove")
                 .variant(ButtonVariant::Danger)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_remote_remove(a))
                 .build(k)
                 .key("remote-remove-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.remote_remove = None)
                 .build(k)
@@ -1465,12 +1465,12 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                 )),
         ];
         let footer = vec![
-            Button::new("OK")
+            theme::dialog_button("OK")
                 .variant(ButtonVariant::Submit)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_reset_to_remote(a))
                 .build(k)
                 .key("reset-up-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| cancel_reset_to_remote(a))
                 .build(k)
@@ -1505,12 +1505,12 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             text(message.clone()).key("delremote-message").font(k.ty.ui).color(t.fg_strong).label(message),
         ];
         let footer = vec![
-            Button::new("Delete")
+            theme::dialog_button("Delete")
                 .variant(ButtonVariant::Danger)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_delete_remote(a))
                 .build(k)
                 .key("delremote-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| cancel_delete_remote(a))
                 .build(k)
@@ -1534,12 +1534,12 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             text(message.clone()).key("delheld-message").font(k.ty.ui).color(t.fg_strong).label(message),
         ];
         let footer = vec![
-            Button::new("Delete")
+            theme::dialog_button("Delete")
                 .variant(ButtonVariant::Danger)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_delete_held_branch(a))
                 .build(k)
                 .key("delheld-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| cancel_delete_held_branch(a))
                 .build(k)
@@ -1568,7 +1568,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             ),
         ];
         let footer = vec![
-            Button::new("Merge")
+            theme::dialog_button("Merge")
                 .variant(ButtonVariant::Submit)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                     let remember = a.dialogs.pushrej_remember;
@@ -1583,7 +1583,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                 })
                 .build(k)
                 .key("pushrej-merge"),
-            Button::new("Rebase")
+            theme::dialog_button("Rebase")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                     let remember = a.dialogs.pushrej_remember;
@@ -1597,7 +1597,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                 })
                 .build(k)
                 .key("pushrej-rebase"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.push_rejected = None)
                 .build(k)
@@ -1684,13 +1684,13 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
         ];
         let ready = !f.target.text.trim().is_empty() || !f.commit_id.is_empty();
         let footer = vec![
-            Button::new("Reset")
+            theme::dialog_button("Reset")
                 .variant(ButtonVariant::Submit)
                 .disabled(!ready)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_reset_head(a))
                 .build(k)
                 .key("reset-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.reset_head = None)
                 .build(k)
@@ -1722,13 +1722,13 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                 .w_full(),
         ];
         let footer = vec![
-            Button::new("Checkout")
+            theme::dialog_button("Checkout")
                 .variant(ButtonVariant::Submit)
                 .disabled(edit.text.trim().is_empty())
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| run_checkout_rev(a))
                 .build(k)
                 .key("checkout-rev-ok"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.checkout_rev = None)
                 .build(k)
@@ -1827,13 +1827,13 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                 .label(hint_line),
         ];
         let footer = vec![
-            Button::new("Create")
+            theme::dialog_button("Create")
                 .variant(ButtonVariant::Submit)
                 .disabled(error.is_some())
                 .on_press(|a: &mut App, tx: &mut rune::Tx| run_new_project(a, tx))
                 .build(k)
                 .key("np-create"),
-            Button::new("Cancel")
+            theme::dialog_button("Cancel")
                 .variant(ButtonVariant::Ghost)
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.dialogs.new_project = None)
                 .build(k)

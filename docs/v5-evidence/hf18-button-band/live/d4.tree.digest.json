@@ -1,0 +1,1096 @@
+{
+ "_final_lane": true,
+ "_kept": 181,
+ "_keys_total": 224,
+ "_source": "d4.tree.json",
+ "_source_bytes": 449718,
+ "_source_sha256": "d7108e1de5e0b0b073204e0add3eef0036edafe251b3ac253c712b258f7138b1",
+ "rects": {
+  "main-menu-button": [
+   10.0,
+   5.0,
+   30.0,
+   30.0
+  ],
+  "set-proxy-auth": [
+   486.0,
+   320.0,
+   708.0,
+   24.0
+  ],
+  "set-proxy-check": [
+   486.0,
+   406.0,
+   152.43,
+   24.0
+  ],
+  "set-proxy-hint": [
+   486.0,
+   188.0,
+   461.61,
+   12.0
+  ],
+  "set-proxy-host": [
+   486.0,
+   230.0,
+   708.0,
+   28.0
+  ],
+  "set-proxy-host-input": [
+   734.0,
+   230.0,
+   260.0,
+   28.0
+  ],
+  "set-proxy-kind": [
+   486.0,
+   202.0,
+   708.0,
+   26.0
+  ],
+  "set-proxy-kind-http": [
+   730.0,
+   204.0,
+   60.39,
+   22.0
+  ],
+  "set-proxy-kind-socks": [
+   794.39,
+   204.0,
+   69.2,
+   22.0
+  ],
+  "set-proxy-login": [
+   486.0,
+   346.0,
+   708.0,
+   28.0
+  ],
+  "set-proxy-login-input": [
+   734.0,
+   346.0,
+   200.0,
+   28.0
+  ],
+  "set-proxy-mode": [
+   486.0,
+   160.0,
+   708.0,
+   26.0
+  ],
+  "set-proxy-mode-auto": [
+   816.95,
+   162.0,
+   182.99,
+   22.0
+  ],
+  "set-proxy-mode-manual": [
+   1003.94,
+   162.0,
+   188.8,
+   22.0
+  ],
+  "set-proxy-mode-none": [
+   730.0,
+   162.0,
+   82.95,
+   22.0
+  ],
+  "set-proxy-noproxy": [
+   486.0,
+   290.0,
+   708.0,
+   28.0
+  ],
+  "set-proxy-noproxy-input": [
+   504.2,
+   290.0,
+   260.0,
+   28.0
+  ],
+  "set-proxy-password": [
+   486.0,
+   376.0,
+   708.0,
+   28.0
+  ],
+  "set-proxy-password-input": [
+   734.0,
+   376.0,
+   200.0,
+   28.0
+  ],
+  "set-proxy-port": [
+   486.0,
+   260.0,
+   708.0,
+   28.0
+  ],
+  "set-proxy-port-input": [
+   734.0,
+   260.0,
+   90.0,
+   28.0
+  ],
+  "set-proxy-sec": [
+   486.0,
+   130.0,
+   708.0,
+   300.0
+  ],
+  "settings-apply": [
+   1127.89,
+   770.0,
+   66.11,
+   28.0
+  ],
+  "settings-back": [
+   682.4,
+   102.0,
+   20.0,
+   20.0
+  ],
+  "settings-body": [
+   486.0,
+   130.0,
+   708.0,
+   632.0
+  ],
+  "settings-cancel": [
+   1047.91,
+   770.0,
+   71.98,
+   28.0
+  ],
+  "settings-card": [
+   230.0,
+   90.0,
+   980.0,
+   720.0
+  ],
+  "settings-crumb": [
+   308.2,
+   102.0,
+   366.2,
+   20.0
+  ],
+  "settings-dialog": [
+   0.0,
+   0.0,
+   1440.0,
+   900.0
+  ],
+  "settings-footer": [
+   230.0,
+   762.0,
+   980.0,
+   48.0
+  ],
+  "settings-forward": [
+   704.4,
+   102.0,
+   20.0,
+   20.0
+  ],
+  "settings-head": [
+   230.0,
+   90.0,
+   980.0,
+   40.0
+  ],
+  "settings-history": [
+   682.4,
+   102.0,
+   42.0,
+   20.0
+  ],
+  "settings-main": [
+   470.0,
+   130.0,
+   740.0,
+   632.0
+  ],
+  "settings-ok": [
+   992.57,
+   770.0,
+   47.34,
+   28.0
+  ],
+  "settings-search": [
+   238.0,
+   138.0,
+   224.0,
+   28.0
+  ],
+  "settings-sidebar": [
+   230.0,
+   130.0,
+   240.0,
+   632.0
+  ],
+  "settings-split": [
+   230.0,
+   130.0,
+   980.0,
+   632.0
+  ],
+  "settings-tree": [
+   238.0,
+   170.0,
+   224.0,
+   592.0
+  ],
+  "settings-tree-appearance": [
+   238.0,
+   195.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.codeEditing": [
+   238.0,
+   695.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme": [
+   238.0,
+   745.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.debugger": [
+   238.0,
+   820.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.general": [
+   238.0,
+   770.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.lang0": [
+   238.0,
+   845.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.lang1": [
+   238.0,
+   870.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.lang2": [
+   238.0,
+   895.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.lang3": [
+   238.0,
+   920.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.lang4": [
+   238.0,
+   945.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.lang5": [
+   238.0,
+   970.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.lang6": [
+   238.0,
+   995.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.colorScheme.language-defaults": [
+   238.0,
+   795.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.files": [
+   238.0,
+   1020.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.font": [
+   238.0,
+   720.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general": [
+   238.0,
+   395.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.appearance": [
+   238.0,
+   445.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.autoImport": [
+   238.0,
+   420.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.breadcrumbs": [
+   238.0,
+   470.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.codeCompletion": [
+   238.0,
+   495.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.codeFolding": [
+   238.0,
+   520.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.editorTabs": [
+   238.0,
+   545.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.gutterIcons": [
+   238.0,
+   570.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.inlineCompletion": [
+   238.0,
+   595.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.richTextCopy": [
+   238.0,
+   620.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.smartKeys": [
+   238.0,
+   645.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.general.stickyLines": [
+   238.0,
+   670.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-editor.inlayHints": [
+   238.0,
+   1045.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-general": [
+   238.0,
+   220.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-general.dateFormats": [
+   238.0,
+   270.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-general.httpProxy": [
+   238.0,
+   295.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-general.language": [
+   238.0,
+   245.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-group:Appearance & Behavior": [
+   238.0,
+   170.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-group:Editor": [
+   238.0,
+   370.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-group:Security": [
+   238.0,
+   1070.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-keymap": [
+   238.0,
+   345.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-label-appearance": [
+   272.0,
+   197.0,
+   68.38,
+   20.0
+  ],
+  "settings-tree-label-editor.codeEditing": [
+   272.0,
+   697.0,
+   73.63,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme": [
+   272.0,
+   747.0,
+   79.58,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.debugger": [
+   286.0,
+   822.0,
+   57.55,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.general": [
+   286.0,
+   772.0,
+   44.16,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.lang0": [
+   286.0,
+   847.0,
+   40.31,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.lang1": [
+   286.0,
+   872.0,
+   61.3,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.lang2": [
+   286.0,
+   897.0,
+   42.04,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.lang3": [
+   286.0,
+   922.0,
+   16.54,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.lang4": [
+   286.0,
+   947.0,
+   24.1,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.lang5": [
+   286.0,
+   972.0,
+   32.91,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.lang6": [
+   286.0,
+   997.0,
+   23.8,
+   20.0
+  ],
+  "settings-tree-label-editor.colorScheme.language-defaults": [
+   286.0,
+   797.0,
+   106.76,
+   20.0
+  ],
+  "settings-tree-label-editor.files": [
+   272.0,
+   1022.0,
+   55.35,
+   20.0
+  ],
+  "settings-tree-label-editor.font": [
+   272.0,
+   722.0,
+   25.73,
+   20.0
+  ],
+  "settings-tree-label-editor.general": [
+   272.0,
+   397.0,
+   44.16,
+   20.0
+  ],
+  "settings-tree-label-editor.general.appearance": [
+   286.0,
+   447.0,
+   68.38,
+   20.0
+  ],
+  "settings-tree-label-editor.general.autoImport": [
+   286.0,
+   422.0,
+   70.17,
+   20.0
+  ],
+  "settings-tree-label-editor.general.breadcrumbs": [
+   286.0,
+   472.0,
+   75.28,
+   20.0
+  ],
+  "settings-tree-label-editor.general.codeCompletion": [
+   286.0,
+   497.0,
+   100.66,
+   20.0
+  ],
+  "settings-tree-label-editor.general.codeFolding": [
+   286.0,
+   522.0,
+   76.61,
+   20.0
+  ],
+  "settings-tree-label-editor.general.editorTabs": [
+   286.0,
+   547.0,
+   62.61,
+   20.0
+  ],
+  "settings-tree-label-editor.general.gutterIcons": [
+   286.0,
+   572.0,
+   69.92,
+   20.0
+  ],
+  "settings-tree-label-editor.general.inlineCompletion": [
+   286.0,
+   597.0,
+   101.81,
+   20.0
+  ],
+  "settings-tree-label-editor.general.richTextCopy": [
+   286.0,
+   622.0,
+   85.36,
+   20.0
+  ],
+  "settings-tree-label-editor.general.smartKeys": [
+   286.0,
+   647.0,
+   63.18,
+   20.0
+  ],
+  "settings-tree-label-editor.general.stickyLines": [
+   286.0,
+   672.0,
+   65.3,
+   20.0
+  ],
+  "settings-tree-label-editor.inlayHints": [
+   272.0,
+   1047.0,
+   60.09,
+   20.0
+  ],
+  "settings-tree-label-general": [
+   272.0,
+   222.0,
+   90.49,
+   20.0
+  ],
+  "settings-tree-label-general.dateFormats": [
+   286.0,
+   272.0,
+   76.71,
+   20.0
+  ],
+  "settings-tree-label-general.httpProxy": [
+   286.0,
+   297.0,
+   65.63,
+   20.0
+  ],
+  "settings-tree-label-general.language": [
+   286.0,
+   247.0,
+   124.89,
+   20.0
+  ],
+  "settings-tree-label-group:Appearance & Behavior": [
+   244.0,
+   172.0,
+   135.64,
+   20.0
+  ],
+  "settings-tree-label-group:Editor": [
+   244.0,
+   372.0,
+   33.92,
+   20.0
+  ],
+  "settings-tree-label-group:Security": [
+   244.0,
+   1072.0,
+   45.43,
+   20.0
+  ],
+  "settings-tree-label-keymap": [
+   244.0,
+   347.0,
+   45.91,
+   20.0
+  ],
+  "settings-tree-label-notifications": [
+   272.0,
+   322.0,
+   72.78,
+   20.0
+  ],
+  "settings-tree-label-projectTrust": [
+   272.0,
+   1097.0,
+   70.82,
+   20.0
+  ],
+  "settings-tree-label-vcs": [
+   244.0,
+   1122.0,
+   88.48,
+   20.0
+  ],
+  "settings-tree-label-vcs.commit": [
+   272.0,
+   1147.0,
+   45.62,
+   20.0
+  ],
+  "settings-tree-label-vcs.confirmation": [
+   272.0,
+   1172.0,
+   75.1,
+   20.0
+  ],
+  "settings-tree-label-vcs.git": [
+   272.0,
+   1297.0,
+   16.48,
+   20.0
+  ],
+  "settings-tree-label-vcs.github": [
+   272.0,
+   1322.0,
+   40.7,
+   20.0
+  ],
+  "settings-tree-label-vcs.issueNavigation": [
+   272.0,
+   1222.0,
+   94.73,
+   20.0
+  ],
+  "settings-tree-label-vcs.log": [
+   272.0,
+   1247.0,
+   21.4,
+   20.0
+  ],
+  "settings-tree-label-vcs.mappings": [
+   272.0,
+   1197.0,
+   113.23,
+   20.0
+  ],
+  "settings-tree-label-vcs.shelf": [
+   272.0,
+   1272.0,
+   28.28,
+   20.0
+  ],
+  "settings-tree-notifications": [
+   238.0,
+   320.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-projectTrust": [
+   238.0,
+   1095.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs": [
+   238.0,
+   1120.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs.commit": [
+   238.0,
+   1145.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs.confirmation": [
+   238.0,
+   1170.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs.git": [
+   238.0,
+   1295.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs.github": [
+   238.0,
+   1320.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs.issueNavigation": [
+   238.0,
+   1220.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs.log": [
+   238.0,
+   1245.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs.mappings": [
+   238.0,
+   1195.0,
+   224.0,
+   24.0
+  ],
+  "settings-tree-vcs.shelf": [
+   238.0,
+   1270.0,
+   224.0,
+   24.0
+  ],
+  "status-bar": [
+   0.0,
+   866.0,
+   1440.0,
+   34.0
+  ],
+  "status-clock": [
+   1391.15,
+   873.0,
+   38.85,
+   20.0
+  ],
+  "status-clock-text": [
+   1395.15,
+   873.0,
+   30.85,
+   20.0
+  ],
+  "status-root": [
+   12.0,
+   873.0,
+   340.34,
+   20.0
+  ],
+  "status-spacer": [
+   356.34,
+   883.0,
+   1030.81,
+   0.0
+  ],
+  "stripe-badge-commit": [
+   14.0,
+   97.0,
+   7.01,
+   16.25
+  ],
+  "stripe-button-commit": [
+   2.0,
+   85.0,
+   30.0,
+   30.0
+  ],
+  "stripe-button-git": [
+   2.0,
+   830.0,
+   30.0,
+   30.0
+  ],
+  "stripe-button-notifications": [
+   1408.0,
+   45.0,
+   30.0,
+   30.0
+  ],
+  "stripe-button-project": [
+   2.0,
+   45.0,
+   30.0,
+   30.0
+  ],
+  "stripe-handle-left": [
+   34.0,
+   40.0,
+   6.0,
+   826.0
+  ],
+  "stripe-handle-left-marker": [
+   34.0,
+   441.0,
+   2.0,
+   24.0
+  ],
+  "stripe-handle-right": [
+   1400.0,
+   40.0,
+   6.0,
+   826.0
+  ],
+  "stripe-handle-right-marker": [
+   1400.0,
+   441.0,
+   2.0,
+   24.0
+  ],
+  "stripe-left": [
+   0.0,
+   40.0,
+   34.0,
+   826.0
+  ],
+  "stripe-left-spacer": [
+   0.0,
+   125.0,
+   34.0,
+   695.0
+  ],
+  "stripe-right": [
+   1406.0,
+   40.0,
+   34.0,
+   826.0
+  ],
+  "title-bar": [
+   0.0,
+   0.0,
+   1440.0,
+   40.0
+  ],
+  "title-bar-back": [
+   261.02,
+   5.0,
+   30.0,
+   30.0
+  ],
+  "title-bar-captions": [
+   1302.0,
+   0.0,
+   138.0,
+   40.0
+  ],
+  "title-bar-close": [
+   1394.0,
+   0.0,
+   46.0,
+   40.0
+  ],
+  "title-bar-drag": [
+   329.02,
+   0.0,
+   934.98,
+   40.0
+  ],
+  "title-bar-forward": [
+   295.02,
+   5.0,
+   30.0,
+   30.0
+  ],
+  "title-bar-maximize": [
+   1348.0,
+   0.0,
+   46.0,
+   40.0
+  ],
+  "title-bar-minimize": [
+   1302.0,
+   0.0,
+   46.0,
+   40.0
+  ],
+  "title-bar-text": [
+   769.16,
+   10.0,
+   54.7,
+   20.0
+  ],
+  "tree-chevron-pad-3": [
+   64.0,
+   152.0,
+   16.0,
+   24.0
+  ],
+  "tree-chevron-pad-4": [
+   64.0,
+   176.0,
+   16.0,
+   24.0
+  ],
+  "tree-chevron-pad-5": [
+   64.0,
+   200.0,
+   16.0,
+   24.0
+  ],
+  "tree-detail-0": [
+   125.21,
+   86.0,
+   146.79,
+   12.0
+  ],
+  "tree-icon-0": [
+   64.0,
+   84.0,
+   11.59,
+   16.0
+  ],
+  "tree-icon-1": [
+   84.0,
+   108.0,
+   16.0,
+   16.0
+  ],
+  "tree-icon-2": [
+   84.0,
+   132.0,
+   16.0,
+   16.0
+  ],
+  "tree-icon-3": [
+   84.0,
+   156.0,
+   16.0,
+   16.0
+  ],
+  "tree-icon-4": [
+   84.0,
+   180.0,
+   16.0,
+   16.0
+  ],
+  "tree-icon-5": [
+   84.0,
+   204.0,
+   16.0,
+   16.0
+  ],
+  "tree-label-0": [
+   81.59,
+   82.0,
+   39.62,
+   20.0
+  ],
+  "tree-label-1": [
+   106.0,
+   106.0,
+   44.06,
+   20.0
+  ],
+  "tree-label-2": [
+   106.0,
+   130.0,
+   16.05,
+   20.0
+  ],
+  "tree-label-3": [
+   106.0,
+   154.0,
+   69.56,
+   20.0
+  ],
+  "tree-label-4": [
+   106.0,
+   178.0,
+   49.29,
+   20.0
+  ],
+  "tree-label-5": [
+   106.0,
+   202.0,
+   71.77,
+   20.0
+  ],
+  "tree-row-0": [
+   40.0,
+   80.0,
+   240.0,
+   24.0
+  ],
+  "tree-row-1": [
+   40.0,
+   104.0,
+   240.0,
+   24.0
+  ],
+  "tree-row-2": [
+   40.0,
+   128.0,
+   240.0,
+   24.0
+  ],
+  "tree-row-3": [
+   40.0,
+   152.0,
+   240.0,
+   24.0
+  ],
+  "tree-row-4": [
+   40.0,
+   176.0,
+   240.0,
+   24.0
+  ],
+  "tree-row-5": [
+   40.0,
+   200.0,
+   240.0,
+   24.0
+  ]
+ }
+}

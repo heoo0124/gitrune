@@ -1,0 +1,216 @@
+﻿== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\app.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\app.rs:3463:
+     }
+ }
+ 
+-
+ /// Arms the next done-task removal (tasks.ts:54 `DONE_LINGER_MS`).
+ pub fn arm_task_wake(s: &mut App) {
+     if s.tasks.list.iter().any(|t| t.done) && s.task_due.is_none() {
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\app.rs:3960:
+     let n = name.to_string();
+     spawn_git_notice(s, &format!("Delete branch {n}"), move |e, _on| {
+         let deleted = e.vcs_delete_branch_info(&n)?;
+-        let mut actions = vec![notify::Action {
+-            label: "Restore".into(),
+-            run: notify::ActionRun::RestoreBranch(deleted.clone()),
+-        }];
++        let mut actions =
++            vec![notify::Action { label: "Restore".into(), run: notify::ActionRun::RestoreBranch(deleted.clone()) }];
+         if deleted.unmerged {
+             actions.push(notify::Action::runs("View Commits", "vcs.showLog"));
+         }
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\app.rs:7908:
+     }
+     if let Some(err) = &s.branches_error {
+         let label = format!("Cannot read branches: {err}");
+-        let err_el =
+-            text(label.clone()).key("branch-error").font(k.ty.small).color(t.fg_faint).pl(12.0).label(label);
++        let err_el = text(label.clone()).key("branch-error").font(k.ty.small).color(t.fg_faint).pl(12.0).label(label);
+         body = body.child(err_el);
+     }
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\commit.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\commit.rs:2712:
+                 ),
+         )
+         .child(
+-            theme::dialog_button("Close").variant(ButtonVariant::Ghost).on_press(opt_close).build(k).key("commit-options-close"),
++            theme::dialog_button("Close")
++                .variant(ButtonVariant::Ghost)
++                .on_press(opt_close)
++                .build(k)
++                .key("commit-options-close"),
+         );
+     // IDEA opens the options WITHOUT focusing the Author field (L130): no autofocus here.
+     layer.push(col().key("commit-options-anchor").absolute(x, y).w_full().h_full().child(col_el).on_press(
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\commit.rs:2922:
+                 .build(k)
+                 .key("rollback-run"),
+         )
+-        .child(theme::dialog_button("Cancel").variant(ButtonVariant::Ghost).on_press(rb_close).build(k).key("rollback-cancel"));
++        .child(
++            theme::dialog_button("Cancel")
++                .variant(ButtonVariant::Ghost)
++                .on_press(rb_close)
++                .build(k)
++                .key("rollback-cancel"),
++        );
+     Some(dialog_card(
+         "rollback-dialog",
+         "Rollback Changes",
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\commit.rs:2997:
+         row()
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\conflict.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\conflict.rs:2065:
+             }
+             b
+         })
+-        .child(theme::dialog_button("Close").variant(ButtonVariant::Ghost).on_press(dialog_dismiss_f).build(k).key("cf-close"));
++        .child(
++            theme::dialog_button("Close")
++                .variant(ButtonVariant::Ghost)
++                .on_press(dialog_dismiss_f)
++                .build(k)
++                .key("cf-close"),
++        );
+     // The list: rows keyed conflicted-file-<i>, 22px, file icon + base (--vcs-conflict)
+     // + dir muted (conflictsUi.tsx:138-166, rowHeight 22).
+     let mut list = col()
+
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\dialogs.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\dialogs.rs:609:
+ /// `deleteHoldingWorktree`'s finder (branchOps.ts:290-300): the non-main worktree checked
+ /// out to `name`, unless it contains this window's project (the reference skips, letting
+ /// git's own message speak). Pure over the worktree list — unit-testable.
+-pub fn holding_worktree_of(worktrees: &[(bool, String, Option<String>)], name: &str, project_root: &str) -> Option<String> {
++pub fn holding_worktree_of(
++    worktrees: &[(bool, String, Option<String>)],
++    name: &str,
++    project_root: &str,
++) -> Option<String> {
+     worktrees.iter().find_map(|(main, path, branch)| {
+         let held = branch.as_deref()? == name;
+         if !held || *main || crate::worktree::worktree_contains_project(path, project_root) {
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\dialogs.rs:1497:
+                 .items_center()
+                 .child(icon(&icons::WARNING, 16.0).color(t.warning))
+                 .child(
+-                    text("Delete Remote Branch")
+-                        .font(k.ty.ui_medium)
+-                        .color(t.fg_strong)
+-                        .label("Delete Remote Branch"),
++                    text("Delete Remote Branch").font(k.ty.ui_medium).color(t.fg_strong).label("Delete Remote Branch"),
+                 ),
+             text(message.clone()).key("delremote-message").font(k.ty.ui).color(t.fg_strong).label(message),
+         ];
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\dialogs.rs:1516:
+                 .build(k)
+                 .key("delremote-cancel"),
+         ];
+-        layer.push(dialog_card("delete-remote-dialog", "Delete Remote Branch", 460.0, body, footer, k, |a: &mut App| {
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\github.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\github.rs:3869:
+             .on_press(checkout_ok)
+             .build(k)
+             .key("checkout-ok"),
+-        theme::dialog_button("Cancel").variant(ButtonVariant::Ghost).on_press(checkout_close).build(k).key("checkout-cancel"),
++        theme::dialog_button("Cancel")
++            .variant(ButtonVariant::Ghost)
++            .on_press(checkout_close)
++            .build(k)
++            .key("checkout-cancel"),
+     ];
+     let card = col()
+         .key("checkout-dialog")
+
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\logview.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\logview.rs:564:
+                 // Hotfix-16 #6 (STATE row #6): GitLog.module.css:242-248 — a selected row is
+                 // --bg-tree-selected-inactive; the ACTIVE blue appears only under `.list:focus-within`
+                 // (tracked in p.list_focus_within). Pre-fix the lanes were swapped (always active).
+-                if p.list_focus_within {
+-                    t.bg_tree_selected
+-                } else {
+-                    t.bg_tree_selected_inactive
+-                }
++                if p.list_focus_within { t.bg_tree_selected } else { t.bg_tree_selected_inactive }
+             // The HEAD row gets NO background (`.headSubject` is bold-only, :294-296) — pre-fix
+             // it painted inactive blue, visual noise the reference never shows. The is_head branch
+             // is gone; is_head still feeds the graph painter below.
+
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\menu.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\menu.rs:2006:
+         }
+         "vcs.compareWithBranch" => {
+             s.tree_menu.close();
+-            crate::app::notify(s, "Action \u{201c}vcs.compareWithBranch\u{201d} is not wired yet \u{2014} W14 owns the compare dialog (vcs_diff_revisions exists)");
++            crate::app::notify(
++                s,
++                "Action \u{201c}vcs.compareWithBranch\u{201d} is not wired yet \u{2014} W14 owns the compare dialog (vcs_diff_revisions exists)",
++            );
+             true
+         }
+         "diff.compareDirectories" | "diff.compareFiles" | "diff.compareWith" => {
+
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\settings.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\settings.rs:4328:
+ 
+     #[test]
+     fn w13fix_every_group_key_inert() {
+-        let groups: Vec<String> = flatten(&build_tree(&pages()))
+-            .into_iter()
+-            .filter(|n| n.page.is_none())
+-            .map(|n| n.key.clone())
+-            .collect();
++        let groups: Vec<String> =
++            flatten(&build_tree(&pages())).into_iter().filter(|n| n.page.is_none()).map(|n| n.key.clone()).collect();
+         assert!(!groups.is_empty(), "the tree does synthesize group folders");
+         for g in &groups {
+             let mut d = SettingsDialog::default();
+
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\stash.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\stash.rs:1134:
+                     .key("stash-create"),
+             )
+             .child(
+-                theme::dialog_button("Cancel").variant(ButtonVariant::Ghost).on_press(stash_close).build(k).key("stash-cancel"),
++                theme::dialog_button("Cancel")
++                    .variant(ButtonVariant::Ghost)
++                    .on_press(stash_close)
++                    .build(k)
++                    .key("stash-cancel"),
+             ),
+     );
+     Some(dialog_card("stash-dialog", "Stash", 440.0, children, k, stash_close))
+
+== C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\worktree.rs ==
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\worktree.rs:1205:
+ /// i.e. close (Dialog.tsx Enter~efault), mirrored by on_key_preview on the tree.
+ fn worktrees_dialog_card(s: &App, k: &Kit) -> El {
+     let body = panel_body(s, k, "wtd");
+-    let footer = row()
+-        .key("wtd-footer")
+-        .gap(8.0)
+-        .justify_end()
+-        .child(theme::dialog_button("Close").variant(ButtonVariant::Submit).on_press(wt_close).build(k).key("wtd-close"));
++    let footer = row().key("wtd-footer").gap(8.0).justify_end().child(
++        theme::dialog_button("Close").variant(ButtonVariant::Submit).on_press(wt_close).build(k).key("wtd-close"),
++    );
+     dialog_card("worktrees-dialog", "Worktrees", 620.0, vec![body.grow(1.0).min_h(240.0)], vec![footer], k, wt_close)
+ }
+ 
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\worktree.rs:1393:
+                 .build(k)
+                 .key("nw-create"),
+         )
+-        .child(theme::dialog_button("Cancel").variant(ButtonVariant::Ghost).on_press(nw_close).build(k).key("nw-cancel"));
++        .child(
++            theme::dialog_button("Cancel").variant(ButtonVariant::Ghost).on_press(nw_close).build(k).key("nw-cancel"),
++        );
+     Some(dialog_card("new-worktree-dialog", "New Worktree", 520.0, form, vec![footer], k, nw_close))
+ }
+ 
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h18\fmtp\worktree.rs:1458:
+                 .gap(8.0)
+                 .justify_end()
+                 .child(

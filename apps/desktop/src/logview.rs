@@ -1872,14 +1872,14 @@ fn paths_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                         .justify_end()
                         .gap(8.0)
                         .child(
-                            Button::new("Cancel")
+                            theme::dialog_button("Cancel")
                                 .variant(ButtonVariant::Ghost)
                                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.log_panel.paths_open = false)
                                 .build(k)
                                 .key("log-paths-cancel"),
                         )
                         .child(
-                            Button::new("OK")
+                            theme::dialog_button("OK")
                                 .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                                     let sel = a.log_panel.filters.paths.clone();
                                     log::push_path_recent(&mut a.log_panel.path_recents, &sel);
@@ -2637,14 +2637,14 @@ fn tag_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                         .justify_end()
                         .gap(8.0)
                         .child(
-                            Button::new("Cancel")
+                            theme::dialog_button("Cancel")
                                 .variant(ButtonVariant::Ghost)
                                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.log_panel.tag_open = false)
                                 .build(k)
                                 .key("log-tag-cancel"),
                         )
                         .child(
-                            Button::new("Create")
+                            theme::dialog_button("Create")
                                 .variant(ButtonVariant::Submit)
                                 .on_press(|a: &mut App, _tx: &mut rune::Tx| create_tag(a))
                                 .build(k)
@@ -2713,14 +2713,14 @@ fn rename_card(s: &App, k: &Kit, layer: &mut Vec<El>) {
                         .justify_end()
                         .gap(8.0)
                         .child(
-                            Button::new("Cancel")
+                            theme::dialog_button("Cancel")
                                 .variant(ButtonVariant::Ghost)
                                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.log_panel.rename_branch = None)
                                 .build(k)
                                 .key("log-rename-cancel"),
                         )
                         .child(
-                            Button::new("Rename")
+                            theme::dialog_button("Rename")
                                 .variant(ButtonVariant::Submit)
                                 .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                                     let to = a.log_panel.rename_edit.text.trim().to_string();

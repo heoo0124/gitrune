@@ -983,3 +983,134 @@ inverted WHITE dialog scrim) closes on both the unit and the live lane.
 - 事故记录 (self-own): fmt 验证时误用 `cargo fmt -- --check <files>` 触发了 WRITE 模式并把 theme.rs 复制成 64 份 → 从已验证副本 + 7 处 fmt hunk 的 node 脚本重建, 重建后 551/0 复跑 + check + build 全部重验; 后续 fmt 验证一律 standalone `rustfmt --check` on copies。
 
 - 架构师独立复验（18:1x）：`cargo test --lib -j 2` **551 passed / 0 failed** 原样重跑（5 条 h17b_*：rgba 已知对、字节空间色针（python 预算）、透明侧等价证明、线性漂移反证、scrim 双模式）；自建活窗 A/B 独立命中（before 13:51:36 vs post 17:03:20，%TEMP%\v5h17blead\）：new-branch-dialog scrim **#ffffff99→#00000029**（light rgba(0,0,0,.16) 规格逐字节），17a 车道（tab 药丸/叠层）跨版本逐字节稳定。cargo fmt 误用事故的恢复路径（node 拷贝重建 + 全门重跑 + "仅 temp 副本跑 rustfmt --check"新规）处置干净，核批；welcome 背景 D-58 伞保持、oklab/hsl 拒收面申报合理。
+
+## Hotfix 2026-12-30-18 · 按钮档位方案 B（对话框 Large=28 分档）
+
+**Wave** hf18 (implementation) · **Brief** `docs/v5-evidence/hf15-clock-ruling/button-ruling.md`
+Option B, user-approved 2026-12-30 11:21 "按推荐" · **Baseline** `rune-v5` HEAD 2518730, clean tree,
+**551 lib tests** → **555/0** (551 + 4 new).
+
+### Mechanism decision (ruling-preferred per-button API verified first)
+The ruling said `kitbtn::dialog(...)=Button::new(...).control_size(ControlSize::Large)` — that API
+is REAL at the pinned kit rev `fe9b5cf`: `Button::control_size` is public (`controls/actions.rs:185`)
+and `button_metrics(size)` resolves `metrics.button.unwrap_or_else(ButtonMetrics::kit).get(size)`
+(`tokens/metrics.rs:288-290`), with the table carrying `large: m(28.0, 14.0, radius.lg, 16.0)`
+(:83) and `regular: m(24.0, ...)` (:82). ⇒ **helper = `theme::dialog_button(label)`** in theme.rs
+(kit-glue lane, next to the DARK/COMPACT globals): non-compact → `.control_size(Large)` (28 ==
+reference `--h-button` 266), compact → `.control_size(Regular)` (24 == `[data-compact]` collapse,
+tokens.css:1461 = B3). Kit stays read-only, NO global `metrics.button` override (Option A stays
+vetoed, pinned by test), NO `.h()` primitive fork (Option C pattern avoided). `button_metrics` also
+feeds `.h(h)` exactly (actions.rs:377 row().h(h)), so presented rects ARE the band — geometry
+provable both in tests and live dumps.
+
+### Compact mirror (B3) — mechanism + honesty
+`App::compact` (app.rs) is the state owner; `theme::COMPACT` (AtomicBool, DARK precedent
+theme.rs:315) mirrors it for the helper lane. Sync sites: `ToggleCompact` handler (app.rs:4433)
+and `settings::apply_runtime_settings` (settings.rs:1354, which also got the `THEME_LOCK` guard —
+see reprice §). **Boot seed lives in main.rs:36 (the W13 boot lane), NOT `App::new`**: main.rs's
+own comment (line 21) declares "App::new stays inert so the parallel unit tests keep their
+discipline" — a first attempt seeding inside App::new broke the compact test (constructor flipped
+the flag after the test set it) and violated that discipline; the correct lane is the launch path.
+KitEnv has no compact field (verified tokens/theme.rs:22-39) and the ruling's "theme closure reads
+compact" variant would key the kit cache by dark-only (`gitrune_theme()` OnceLock-style cache is
+mode-keyed), so the per-site lane IS the cheap correct mechanism; a KitTheme fork per mode would
+re-fork chrome caches process-wide.
+
+### Site census — 128 render-side Buttons: 109 CONVERT / 19 KEEP
+Ruling budget "~60 dialog sites" was its estimate; the reference-lane verification (the React tree
+in-repo at `src/`) moved the line per SURFACE, each cite-checked:
+- **Convert (109)**: all dialog footers (dialogs.rs 29, commit.rs 13 incl. panel primary
+  commit/push = AUDIT r0b row, conflict.rs 14, stash.rs 6, worktree.rs 5, menu.rs 7, notifview.rs 2,
+  settings.rs 3 footer, app.rs 15, logview.rs 6, github.rs 9) — reference footers use
+  `Dialog.tsx:81` DEFAULT `<Button>` (--h-button 28), commit buttons CommitView.tsx:1091/1106
+  DEFAULT, ReviewActions.tsx:73+ gate buttons DEFAULT (the audit "pr/gate" row lands EXACT),
+  settings OK/Cancel/Apply = SettingsDialog footer DEFAULT, merge-editor error/resolved states
+  ref `<Button>` DEFAULT (MergeEditor.tsx:563/572/197).
+- **Keep (19)**: `size="small"` = 24 in the reference: github empty/error STATES Retry/Install/
+  Run-auth (PullRequestsToolWindow.tsx:32/43/61 small — ruling estimated these in the 16 convert
+  bucket; ref says small → honest deviation logged), pr-details/create Retry (GitHubCloneSource.tsx:53
+  small), View-Pull-Requests inline selector, settings page buttons (httpProxy.tsx:225 Check-connection,
+  vcs.tsx:121/348 Test/Add-pattern, colorScheme.tsx:1259 Restore-Defaults — ruling bucket said
+  convert; ref = small), find-bar Replace ×2 (FindBar.tsx small + `.h(24)` strip = ruling's
+  overflow flag), hash pills ×2 + log row buttons + Select… (BranchFilterPopup plain <button>) +
+  Load-Newer (GitLog.tsx:1683 plain text button). Full table: HANDOFF-h18.md census (tick = done).
+Counts by file: dialogs 29/0, commit 13/0, conflict 14/0, github 9/5, settings 3/6, stash 6/0,
+worktree 5/0, app 15/2, logview 6/4, menu 7/0, notifview 2/0.
+
+### Overflow-host audit (grep `.h(2x)` windows BEFORE every edit; sweep output saved)
+- find-bar `.h(24)` strip + hash-pill `.h(24)` rows host ONLY KEEP sites → untouched (proven live:
+  d5d/d5db find-bar key set BYTE-IDENTICAL across before/after binaries, Replace stays 24).
+- `.h(28.0)` flags near dialogs.rs merge/reset/checkout + app.rs merge-branch + logview tag/rename:
+  those windows belong to TextInput FIELD lanes (`.h(28)` inputs), footers are separate content-
+  height rows → no clip, verified in dump rects.
+- merge-footer `.h(38.0)` (conflict.rs:2402): 28 < 38 ✓. settings card fixed 980×720 ✓ (rect
+  identical pre/post; footer band +4 inside padding).
+
+### Live A/B (before.exe 17:03:20 sha EF0A7183… vs after.exe 20:14:40 sha 58884377…, own PIDs,
+never 5852): **results.json 35/35 checks, 0 FAIL** — table:
+
+| key (flight) | before h | after h | Δ | note |
+|---|---|---|---|---|
+| commit-button (c1/c1b) | 24 | **28** | +4 | w +4 pad (12→14) ✓ |
+| commit-push-button (c1/c1b) | 24 | **28** | +4 | w −2.92: ref `.pushButton{min-width:0}` truncation lane — honest reprice (right edge conserved ±2) |
+| about-ok (d2/d2b) | 24 | **28** | +4 | about-card 140→**144** |
+| new-branch-create/-cancel (c3/c3b) | 24 | **28** | +4 | card 192→**196**, w +4 each |
+| settings-ok/cancel/apply (d4/d4b) | 24 | **28** | +4 | card 980×720 UNCHANGED |
+| pull-ok/cancel (d7/d7b) | 24 | **28** | +4 | dialog 310→**314** |
+| set-proxy-check (d4 KEEP) | 24 | 24 | 0 | identical rect |
+| find-replace-one/all (d5d/d5db KEEP) | 24 | 24 | 0 | whole find-bar key set identical |
+| main-menu-button / stripes / title-bar | 30/30/40 | same | 0 | regression lane |
+| about-ok compact (d6) | — | **24** | B3 | same exe: 28 normal / 24 compact = tokens.css:1461 symmetry |
+
+### Re-pin / rerun (ruling budget ≈ 0 unit + ~8 live; ACTUALS: 0 unit re-pinned, 16 live dumps)
+- Unit: **0 re-pins needed** — confirmed by grep (`presented("…")` + `, 24.0` asserts): the only 24
+  pins are `hf13_diff_toolbar_band_is_40` (hand-rolled diff rows, not kit Buttons — untouched,
+  green) and `h14_compact_tab_band_is_28_and_22` (tab pills, untouched). 4 new pins added.
+- Live: ruling said ~8 dumps; the lane needs a before+after pair per scene → **16 flights**
+  (c1/c1b, c3/c3b, d2/d2b, d4/d4b, d5d/d5db, d6/d6b, d7/d7b + probe), budget overrun declared
+  honestly (12 round-1/2 + 2 round-4; round-1 c2/c4/c5 flights were superseded by fixed scripts:
+  evidence-actions fire at first poll — post-dialog taps hit the scrim backdrop and CLOSED the
+  dialog (rc=2/absent keys on 2 exe symmetric ⇒ script bug, not product)).
+- Affected archived drivers (grep h16/h17b result drivers for button asserts): h16results.py L-F +
+  h17bh16results.py + h17bresults.py + state-audit sa_verdict.py/btnrest/pixels read commit-button /
+  new-branch-create **fills + rect-RELATIVE pixel offsets only — zero height/abs-y pins** (grep:
+  no `rect[3]`/`, 24` on those keys anywhere). Reprice proof on after.exe dumps: commit-button,
+  new-branch-create, settings-ok, about-ok all still fill `#3871e1ff` (h16 #9 accent lane byte-
+  stable at 28) ⇒ archived asserts survive verbatim, no full-suite rerun owed.
+- **New race found & fixed at the source (pre-existing, NOT hf18-caused)**: baseline run1/2 showed
+  `tests_state_audit::sa_git_tab_active_pill_is_tab_selected` flake (read #e3ebfe = light token
+  while holding THEME_LOCK). Culprit: settings.rs `apply_runtime_settings` flips the process-global
+  palette (set_mode at :1351; default `appearance.theme="light"`) from the w13 apply tests, which
+  held NO lock (settings.rs had zero THEME_LOCK uses) — violating theme.rs:314's own written rule;
+  hf18's new lock-holding tests changed scheduling and exposed it. Fix = the flipper acquires
+  `THEME_LOCK` inside `apply_runtime_settings` (deadlock-checked: no caller holds it; verified no
+  re-entry). Result: **555/0 twice** + green post-reflow.
+
+### Gates
+- `cargo test -j 2 --lib`: **555 passed / 0 failed** (run2 554/1 pre-fix + rerun 555/0 + stability
+  rerun 555/0 + post-reflow 555/0) — raw tails in `cargo-test-lib-final.txt`/`-rerun.txt`.
+- `cargo check -j 2 --all-targets`: **0 errors / 0 warnings**.
+- rustfmt: **temp-copy protocol only** (hf17b incident rule — NEVER `-- --check` with file args).
+  Baseline: standalone rustfmt on BACKUP copies showed the repo has PRE-EXISTING drift in 18/29
+  files (app.rs/branches.rs/tree.rs… at HEAD); method = per-file compare current-vs-rustfmt'd and
+  apply ONLY hunks intersecting my edited ranges (5 files reflowed: the +19-char helper name pushed
+  chains past 120). Proof re-run after: **0 remaining new drift in touched regions**.
+- Build: debug mtime **2026-12-30 20:14:40**, size 141,476,864, copied to after.exe (sha above);
+  before.exe = canonical 17:03:20 copy (sha EF0A7183… recorded FIRST ACTION, `before-snapshot.txt`).
+
+### Artifacts
+`%TEMP%\v5h18\`: HANDOFF-h18.md (census table w/ site list), before.exe/after.exe + snapshots,
+sweep.py/sitekeys.py, cargo-test-lib-{run2,final,final2,rerun}.txt, cargo-check-all-targets.txt,
+build-debug.txt, diffstat.txt (13 files, +282/−116), rustfmt-parity.txt, live\ (h18live1-4.py,
+h18results.py, runs*.json, 22 tree dumps + scripts, **results.json 35/35**), docadd.txt.
+Mirror archived at `docs/v5-evidence/hf18-button-band/`.
+
+### Deferrals / notes
+- IconButton lanes untouched (control_size on those was already opt-in small — ref parity).
+- GitHub "gate" headline row (ReviewActions DEFAULT lane) maps to shell pr-details-actions ×3 —
+  converted; audit flip to EXACT re-shoot belongs to the next g-suite pass (c3/d2 lanes prove the
+  footer family live already).
+- compact tab-band leftovers (slice-2) still ride W14 chrome pass as the ruling planned.
+- `App::new` kept inert (main.rs boot lane owns the compact seed).
+
+- 架构师独立复验（20:5x）：`cargo test --lib -j 2` **555 passed / 0 failed** 原样重跑（4 条 tests_h18：28/24/20 道几何、全工作台页脚 28、compact 收起 24、无全局覆盖钉）；机制复核核批——kit 公开 `control_size(Large)` 逐钮通道（metrics.rs:82-83 表内既有 28/24，零 vendored 编辑），Option A 全局覆盖被测试显式钉死否决，COMPACT 镜像走 DARK 同先例三写点；自建活窗 A/B 独立命中（before 17:03:20 vs after 20:14:40，%TEMP%\v5h18lead\）：new-branch Create/Cancel h **24→28**、卡高 192→**196**、标签行盒与工具条不动——与裁定纸 B1 预期逐项吻合。Census 109/19 的偏离（github 空态/settings 按参照 small 归 KEEP、merge 编辑器按 DEFAULT 归 CONVERT）有 ref 行号依据，诚实。顺带揪出并修复既有 THEME_LOCK 竞态（apply_runtime_settings 裸翻全局 DARK）——加分。

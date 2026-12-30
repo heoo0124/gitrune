@@ -7,7 +7,7 @@
 //! reference passes to `tx()` (English identity, g04-125).
 
 use rune::{El, HasPopup, Icon, Key, KeyEvent, ScrollSpec, TextEdit, col, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuEntry, MenuItem, Placement, TextInput};
+use rune_kit::{ButtonVariant, Kit, Menu, MenuEntry, MenuItem, Placement, TextInput};
 
 use crate::app::{
     App, EditingKind, TreeCmd, notify, open_file_in_tree, read_dir, save_tw_layout, tree_activate, tree_begin_delete,
@@ -1422,14 +1422,14 @@ pub fn delete_confirm_card(s: &App, k: &Kit) -> Option<El> {
                             .gap(8.0)
                             .justify_end()
                             .child(
-                                Button::new("Cancel")
+                                theme::dialog_button("Cancel")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| a.delete_dialog = None)
                                     .build(k)
                                     .key("delete-dialog-cancel"),
                             )
                             .child(
-                                Button::new("Delete")
+                                theme::dialog_button("Delete")
                                     .variant(ButtonVariant::Danger)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                                         tree_commit_delete(a);
@@ -1504,14 +1504,14 @@ pub fn rename_card(s: &App, k: &Kit) -> Option<El> {
                             .gap(8.0)
                             .justify_end()
                             .child(
-                                Button::new("Cancel")
+                                theme::dialog_button("Cancel")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| a.editing = None)
                                     .build(k)
                                     .key("rename-dialog-cancel"),
                             )
                             .child(
-                                Button::new("Rename")
+                                theme::dialog_button("Rename")
                                     .variant(ButtonVariant::Submit)
                                     .disabled(!valid)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| {
@@ -1573,14 +1573,14 @@ pub fn put_label_card(s: &App, k: &Kit) -> Option<El> {
                             .gap(8.0)
                             .justify_end()
                             .child(
-                                Button::new("Cancel")
+                                theme::dialog_button("Cancel")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| a.put_label = None)
                                     .build(k)
                                     .key("put-label-cancel"),
                             )
                             .child(
-                                Button::new("OK")
+                                theme::dialog_button("OK")
                                     .variant(ButtonVariant::Submit)
                                     .disabled(value.is_empty())
                                     .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
@@ -1719,7 +1719,7 @@ pub fn local_history_card(s: &App, k: &Kit) -> Option<El> {
                             .child(text(tree::name_of(&path)).font(k.ty.small).color(t.fg_muted).truncate())
                             .child(row().grow(1.0).w_full())
                             .child(
-                                Button::new("Close")
+                                theme::dialog_button("Close")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| a.local_history = None)
                                     .build(k)

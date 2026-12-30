@@ -328,6 +328,37 @@ pub fn set_mode(dark: bool) {
     DARK.store(dark, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Hotfix-18 (button ruling Option B): the compact mirror. `s.compact` (app.rs) owns the state;
+/// this global only mirrors it for kit-lane helpers that build buttons outside `App` reach, the
+/// same process-global precedent as `DARK` above (one window per process). Writers: `App::new`
+/// seed, the `ToggleCompact` handler and `settings::apply` (the three sites that set `compact`).
+static COMPACT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether compact chrome is in effect (`appearance.compactMode`, tokens.css:1461 `[data-compact]`).
+pub fn is_compact() -> bool {
+    COMPACT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Mirrors `App::compact` for the kit-lane helpers; tests that flip it must hold `THEME_LOCK`
+/// (same discipline as `set_mode`).
+pub fn set_compact(on: bool) {
+    COMPACT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Hotfix-18 (button ruling Option B): a kit push Button on the reference's DEFAULT `--h-button`
+/// lane. `Button.module.css:9` sizes plain dialog/primary buttons at `var(--h-button)` = **28**
+/// (tokens.css:266; Dialog.tsx:81 footers, CommitView.tsx:1091 commit buttons, ReviewActions
+/// gate buttons), and `[data-compact]` collapses that token to 24 (tokens.css:1461). The kit
+/// table already carries both numbers: `ButtonMetrics::kit().large = 28` / `regular = 24`
+/// (rune-kit-core tokens/metrics.rs:82-83 at fe9b5cf), and `control_size` is the public
+/// per-button API (controls/actions.rs:185) — so this helper taps the kit's own Large lane,
+/// no `metrics.button` global override (Option A, vetoed) and no `.h()` primitive fork (Option C).
+/// Non-compact → Large (28); compact → Regular (24), mirroring the reference's collapse.
+pub fn dialog_button(label: impl Into<String>) -> rune_kit::Button {
+    let size = if is_compact() { rune_kit::ControlSize::Regular } else { rune_kit::ControlSize::Large };
+    rune_kit::Button::new(label).control_size(size)
+}
+
 /// Whether a `:root` selector list contributes to one theme mode's cascade:
 /// * dark: the bare `:root` blocks (Islands Dark base + the shared metric/avatar lists); blocks
 ///   gated to attributes alone (`[data-compact]`, `[data-theme="dark-hc"]`, `[data-color-theme]`

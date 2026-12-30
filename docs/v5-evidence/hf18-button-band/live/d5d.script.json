@@ -1,0 +1,21 @@
+[
+ {
+  "t": 1.7,
+  "type": "tap",
+  "key": "stripe-button-project",
+  "wait_s": 2.2
+ },
+ {
+  "t": 4.3,
+  "type": "double-click",
+  "key": "tree-label-3",
+  "wait_s": 2.6
+ },
+ {
+  "t": 7.2,
+  "type": "key",
+  "name": "r",
+  "cmd": true,
+  "wait_s": 1.8
+ }
+]

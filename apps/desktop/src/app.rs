@@ -4430,6 +4430,7 @@ pub fn dispatch(s: &mut App, id: &str, tx: &mut dyn UiOps) {
                 // appearance.compactMode (the reference toggles :root[data-compact]; the bar
                 // follows 40 → 32px, g02-0).
                 s.compact = !s.compact;
+                theme::set_compact(s.compact); // hf18: mirror for the dialog_button lane
                 set_setting(s, "appearance.compactMode", serde_json::json!(s.compact));
             }
             // ---- W12 (G16): ids wired from toast-parity to real dispatch ----
@@ -5510,7 +5511,7 @@ fn projects_page(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
         .child(search)
         .child(
-            Button::new("Open")
+            theme::dialog_button("Open")
                 .on_press(|_a: &mut App, tx: &mut rune::Tx| {
                     tx.open_folder(
                         rune::FileDialogOptions { title: "Open Folder".into(), ..Default::default() },
@@ -5527,7 +5528,7 @@ fn projects_page(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                 .label("Open a folder (Ctrl+K Ctrl+O)"),
         )
         .child(
-            Button::new("Clone Repository")
+            theme::dialog_button("Clone Repository")
                 .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                     a.clone.open = true;
                     sync_clone_dir(a);
@@ -5855,14 +5856,14 @@ fn remove_confirm(s: &App, k: &Kit) -> Option<El> {
                     .gap(8.0)
                     .justify_end()
                     .child(
-                        Button::new("Cancel")
+                        theme::dialog_button("Cancel")
                             .variant(ButtonVariant::Ghost)
                             .on_press(|a: &mut App, _tx: &mut rune::Tx| a.remove_dialog = None)
                             .build(k)
                             .key("remove-dialog-cancel"),
                     )
                     .child(
-                        Button::new("Remove")
+                        theme::dialog_button("Remove")
                             .variant(ButtonVariant::Danger)
                             .on_press(move |a: &mut App, _tx: &mut rune::Tx| remove_recent(a, store))
                             .build(k)
@@ -5936,14 +5937,14 @@ fn group_prompt_card(s: &App, k: &Kit) -> Option<El> {
                     .gap(8.0)
                     .justify_end()
                     .child(
-                        Button::new("Cancel")
+                        theme::dialog_button("Cancel")
                             .variant(ButtonVariant::Ghost)
                             .on_press(|a: &mut App, _tx: &mut rune::Tx| a.group_prompt = None)
                             .build(k)
                             .key("group-dialog-cancel"),
                     )
                     .child(
-                        Button::new(ok_label)
+                        theme::dialog_button(ok_label)
                             .variant(ButtonVariant::Submit)
                             .disabled(!valid)
                             .on_press({
@@ -6149,7 +6150,7 @@ fn clone_card(s: &App, k: &Kit) -> Option<El> {
                     .justify_end()
                     .shrink()
                     .child(
-                        Button::new("Cancel")
+                        theme::dialog_button("Cancel")
                             .variant(ButtonVariant::Ghost)
                             .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                                 a.clone.open = false;
@@ -6159,7 +6160,7 @@ fn clone_card(s: &App, k: &Kit) -> Option<El> {
                             .key("welcome-clone-cancel"),
                     )
                     .child(
-                        Button::new("Clone")
+                        theme::dialog_button("Clone")
                             .variant(ButtonVariant::Submit)
                             .disabled(invalid.is_some() || s.clone.busy)
                             .on_press(|a: &mut App, _tx: &mut rune::Tx| start_clone(a))
@@ -11208,14 +11209,14 @@ fn unsaved_card(s: &App, k: &Kit) -> Option<El> {
                             .justify_end()
                             .gap(8.0)
                             .child(
-                                Button::new("Cancel")
+                                theme::dialog_button("Cancel")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| a.close_guard = None)
                                     .build(k)
                                     .key("unsaved-dialog-cancel"),
                             )
                             .child(
-                                Button::new("Don't Save")
+                                theme::dialog_button("Don't Save")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
                                         let pane = a.tabs.active_pane.clone();
@@ -11233,7 +11234,7 @@ fn unsaved_card(s: &App, k: &Kit) -> Option<El> {
                                     .key("unsaved-dialog-discard"),
                             )
                             .child(
-                                Button::new("Save All")
+                                theme::dialog_button("Save All")
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                                         let pane = a.tabs.active_pane.clone();
                                         let guard = a.close_guard.clone();
@@ -11398,14 +11399,14 @@ fn new_branch_card(s: &App, k: &Kit) -> Option<El> {
                             .justify_end()
                             .w_full()
                             .child(
-                                Button::new("Cancel")
+                                theme::dialog_button("Cancel")
                                     .variant(ButtonVariant::Ghost)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| a.new_branch = None)
                                     .build(k)
                                     .key("new-branch-cancel"),
                             )
                             .child(
-                                Button::new("Create")
+                                theme::dialog_button("Create")
                                     .variant(ButtonVariant::Submit)
                                     .on_press(|a: &mut App, _tx: &mut rune::Tx| {
                                         let name = a.new_branch.as_ref().map(|e| e.text.clone()).unwrap_or_default();
@@ -11537,7 +11538,7 @@ fn merge_picker_card(s: &App, k: &Kit) -> Option<El> {
                     .child(body)
                     .child(
                         row().gap(8.0).justify_end().child(
-                            Button::new("Cancel")
+                            theme::dialog_button("Cancel")
                                 .variant(ButtonVariant::Ghost)
                                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.merge_picker = None)
                                 .build(k)
@@ -11594,7 +11595,7 @@ fn about_card(s: &App, k: &Kit) -> Option<El> {
                     )
                     .child(
                         row().justify_end().w_full().child(
-                            Button::new("OK")
+                            theme::dialog_button("OK")
                                 .variant(ButtonVariant::Submit)
                                 .on_press(|a: &mut App, _tx: &mut rune::Tx| a.about_open = false)
                                 .build(k)
@@ -18110,5 +18111,127 @@ mod tests_h16 {
         assert_eq!(fill_of(&rt, "log-row-2"), rune::Color::TRANSPARENT, "rest stays bare");
         assert_lane_eq8(ef(&rt, "log-row-2"), tok.bg_tree_hover, "hover lane = --bg-tree-hover (STATE #13)");
         assert_ne!(tok.bg_tree_hover, tok.bg_toolbar_hover, "the retired 9% toolbar lane was a different token");
+    }
+}
+
+// hf18 — button band Option B: dialogs/primary ride the kit's Large lane (28 == reference
+// --h-button, tokens.css:266), toolbars/inline strips keep Regular (24 == --h-control /
+// reference size="small"), and the compact arm collapses 28 -> 24 like tokens.css:1461.
+// Real-Runtime geometry lane (tests_h16/h17b pattern): MODE + COMPACT are set BEFORE
+// Runtime::new; the kit build() pins row().h(metrics.height) exactly (actions.rs:377), so a
+// presented rect IS the resolved band.
+#[cfg(test)]
+mod tests_h18 {
+    use super::tests::w3_repo;
+    use super::*;
+
+    /// The kit table + the helper's resolution: Large = 28 (dialog lane), default Regular = 24
+    /// (toolbar/inline lane stays untouched), Small = 20, so every band the reference ships is
+    /// reachable per-button and the sweep never touched a global table.
+    #[test]
+    fn h18_helper_resolves_kit_large_and_regular_lanes() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (t, app, _repo) = w3_repo("h18helper");
+        std::mem::forget(t);
+        fn view_h18(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                col()
+                    .key("h18-host")
+                    .w(400.0)
+                    .h(400.0)
+                    .grow(0.0)
+                    .child(theme::dialog_button("Large lane").variant(ButtonVariant::Ghost).build(&k).key("h18-lg"))
+                    .child(rune_kit::Button::new("Default lane").build(&k).key("h18-rg"))
+                    .child(
+                        rune_kit::Button::new("Small lane")
+                            .control_size(rune_kit::ControlSize::Small)
+                            .build(&k)
+                            .key("h18-sm"),
+                    )
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_h18, (400.0, 400.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let (lg, _) = rt.presented("h18-lg").expect("helper button mounted");
+        let (rg, _) = rt.presented("h18-rg").expect("regular button mounted");
+        let (sm, _) = rt.presented("h18-sm").expect("small button mounted");
+        assert_eq!(lg[3], 28.0, "dialog_button = the kit Large lane 28 (ButtonMetrics::kit large, metrics.rs:83)");
+        assert_eq!(rg[3], 24.0, "untouched Button::new stays Regular 24 (the KEEP lane: toolbars/inline strips)");
+        assert_eq!(sm[3], 20.0, "Small lane untouched at 20");
+    }
+
+    /// Dialog footers in the FULL workbench: the About card OK and the New Branch card
+    /// Create/Cancel render at 28 (reference Dialog.tsx:81 footer buttons / Button.module.css:9
+    /// --h-button). Card width and neighbours are untouched — only the footer band moves.
+    #[test]
+    fn h18_dialog_footer_buttons_are_28() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (t, mut app, _repo) = w3_repo("h18dlg");
+        app.about_open = true;
+        app.new_branch = Some(rune::TextEdit::default());
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        for key in ["about-ok", "new-branch-create", "new-branch-cancel"] {
+            let (r, _) = rt.presented(key).unwrap_or_else(|| panic!("{key} mounted"));
+            assert_eq!(r[3], 28.0, "{key} footer button = --h-button 28 (hf18 Option B)");
+        }
+    }
+
+    /// B3 compact symmetry: with the compact mirror on (the flag set BEFORE Runtime::new, same
+    /// discipline as the mode), dialog footers collapse to 24 — mirroring the reference's
+    /// [data-compact] --h-button: 24 (tokens.css:1461). Kit Regular == the collapsed value, so
+    /// compact mode shows no dialog/toolbar band difference (reference behaves the same).
+    #[test]
+    fn h18_compact_dialog_collapses_to_24() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(true);
+        let (t, mut app, _repo) = w3_repo("h18cmp");
+        app.about_open = true;
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let (r, _) = rt.presented("about-ok").expect("about card mounted");
+        assert_eq!(r[3], 24.0, "compact: the 28 lane collapses to 24 (tokens.css:1461)");
+        crate::theme::set_compact(false);
+    }
+
+    /// Option A stays vetoed: the sweep rides the per-button size API only, so the kit's global
+    /// metrics.button override remains None (the whole-default flip the ruling rejected), and the
+    /// explicit lanes of the untouched five-size table still resolve (Small 20 reachable).
+    #[test]
+    fn h18_no_global_override_lanes_intact() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let kit = theme::gitrune_theme().kit(&rune_kit::KitEnv::new(true));
+        assert!(kit.metrics.button.is_none(), "no global button override (Option A stays vetoed)");
+        let (t, app, _repo) = w3_repo("h18keep");
+        std::mem::forget(t);
+        fn view_h18k(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                col().key("h18-keep-host").w(300.0).h(300.0).grow(0.0).child(
+                    rune_kit::Button::new("small analogue")
+                        .control_size(rune_kit::ControlSize::Small)
+                        .build(&k)
+                        .key("h18-keep-sm"),
+                )
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_h18k, (300.0, 300.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let (r, _) = rt.presented("h18-keep-sm").expect("small lane mounted");
+        assert_eq!(r[3], 20.0, "explicit Small lane (20) still reachable — the five-size table intact");
     }
 }
