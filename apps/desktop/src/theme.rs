@@ -469,10 +469,20 @@ pub fn gitrune_theme() -> KitTheme {
                 bg_inverse: t.fg_strong,
                 bg_contrast: t.fg_strong,
                 bg_button_neutral: t.bg_popup,
-                bg_icon_button_contrast: t.bg_popup,
+                // Hotfix-16 #9 (STATE row #9): the kit's Submit variant rest fill is
+                // `bg_icon_button_contrast` (rune-kit-core controls/actions/skin.rs:96 — re-grep
+                // verified: its ONLY paint consumer at fe9b5cf). Spec REST is --bg-button-primary
+                // = accent (tokens.css:360), not bg_popup: the old feed made the rest pad a grey
+                // plate washed by the sheen (measured #c1d9f8 pre-fix). submit_highlight feeds
+                // the sheen top-stop `k.on(submit_highlight, fill)`; the CSS has NO gradient, so
+                // TRANSPARENT kills the wash. submit_hover feeds the hover overlay — spec
+                // --bg-button-primary-hover = --accent-hover = color-mix(accent 86%, fg-strong)
+                // (tokens.css:317/:361); mix(a, b, 0.14) IS that 86/14 ramp (was an alpha-0.85
+                // approximation, STATE.md:101 — now exact token math). parse_hex untouched (S-1).
+                bg_icon_button_contrast: t.accent,
                 bg_accent: t.accent,
-                submit_highlight: t.accent,
-                submit_hover: t.accent.alpha(0.85),
+                submit_highlight: Color::TRANSPARENT,
+                submit_hover: t.accent.mix(t.fg_strong, 0.14),
                 submit_fg: t.fg_button_primary,
                 submit_icon: t.fg_button_primary,
                 text_base: t.fg_strong,

@@ -6364,7 +6364,15 @@ fn caption_buttons(cx: &mut Cx<App>) -> El {
         .no_window_drag()
         .center()
         .child(glyph(&icons::WINDOW_CLOSE, 16.0).color(t.fg_strong))
-        .hover(t.caption_close_hover)
+        // Hotfix-16 #10 (STATE row #10): `.captionClose:active` = --caption-close-pressed
+        // #b3271a (TitleBar.module.css:198-200) — the token was parsed but had zero consumers.
+        // hover_fill + press_fill (REPLACEMENTS, not the old `.hover` overlay): a hover overlay
+        // composites over the press_fill replacement (rune-runtime elements/inspect.rs:348-380),
+        // so `.hover` + `.press_fill` would never show the pressed red; as replacements,
+        // press_fill wins while held — exactly CSS `:active` beating `:hover`, and the kit's
+        // own caption precedent (rune-el runtime_pods/titlebar caption/buttons.rs:263-264).
+        .hover_fill(t.caption_close_hover)
+        .press_fill(t.caption_close_pressed)
         .on_press(|_a: &mut App, tx: &mut rune::Tx| tx.close_window());
     row()
         .key("title-bar-captions")
@@ -17824,5 +17832,278 @@ mod tests_state_audit {
         assert_eq!(fill_of(&rt, "git-tab-console"), rune::Color::TRANSPARENT, "inactive stays bare");
         assert_eq!(crate::theme::hex_of("bg-tab-selected"), "#233558", "Islands Dark token (tokens.css:344)");
         assert_eq!(crate::theme::hex_of("border-tab-selected"), "#2e4d89", "tokens.css:345");
+    }
+}
+
+// ===========================================================================
+// Hotfix-16 (STATE rows #6/#9/#10/#12/#13): safe interaction-state lanes —
+// caption press fill, HEAD row bare + focus-aware selected lane, the Submit
+// palette band, and the two hover lanes. Real Runtime, TOKEN-EQUALITY asserts
+// (gamma-proof per the tests_state_audit precedent), mode set BEFORE
+// Runtime::new (hf13 lesson). #5 (menu armed→selected) is deferred, not pinned.
+// ===========================================================================
+#[cfg(test)]
+mod tests_h16 {
+    use super::tests::w3_repo;
+    use super::*;
+
+    /// Rest (non-animated) fill of a keyed element — the `--tree` dump `fill` lane.
+    fn fill_of(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("{key} mounted"))
+            .fill
+    }
+
+    /// Composited fill (`ElementInfo::effective_fill`, inspect.rs:296-384): includes the
+    /// hover_fill/press_fill REPLACEMENTS and the `.hover` overlay once tracks settle.
+    fn ef(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("{key} mounted"))
+            .effective_fill
+            .unwrap_or(rune::Color::TRANSPARENT)
+    }
+
+    /// Lands the INTERACTION colour tracks (`P_HOVER`/`P_PRESS`/`P_FILL` animate on springs;
+    /// `Runtime::settle_all` covers growth/reveals only). Pump the logical clock until the
+    /// runtime reports no animation, then one frame to publish — after this a settled lane's
+    /// colour reaches its track target (mix_premul at t>=1 returns the colour exactly).
+    fn settle(rt: &mut rune::Runtime<App>) {
+        rt.settle_all();
+        for _ in 0..80 {
+            rt.frame(0.1);
+            if !rt.animating() {
+                break;
+            }
+        }
+        rt.frame(1.0 / 60.0);
+    }
+
+    /// 8-bit-channel equality: two colours that quantize to the same painted bytes. A `.hover`
+    /// OVERLAY (not a replacement fill) composites through premul→unpremul in linear light
+    /// (inspect.rs:366-380) and lands within ~1 float ulp of its token — the same pixel, the
+    /// same gamma caveat the STATE.md "shift" measurements carry. Rest fills are asserted
+    /// EXACT with `assert_eq!`; only overlay-composited probes go through this.
+    fn eq8(a: rune::Color, b: rune::Color) -> bool {
+        let q = |c: rune::Color| {
+            (
+                (c.r * 255.0).round() as i32,
+                (c.g * 255.0).round() as i32,
+                (c.b * 255.0).round() as i32,
+                (c.a * 255.0).round() as i32,
+            )
+        };
+        q(a) == q(b)
+    }
+
+    fn assert_lane_eq8(a: rune::Color, b: rune::Color, msg: &str) {
+        assert!(eq8(a, b), "{msg}: {a:?} vs {b:?} (differ beyond one painted byte)");
+    }
+
+    /// #10 — the caption Close's dead token is wired: `.hover_fill` + `.press_fill`
+    /// (TitleBar.module.css:198-200, kit caption precedent buttons.rs:263-264). The press
+    /// REPLACEMENT beats the hover REPLACEMENT while held (replace_color track order,
+    /// tracks.rs:192-211 + mix_premul at t>=1 returns the color exactly), mirroring CSS
+    /// `:active` winning over `:hover`. Lanes probed under a live pointer on the FULL
+    /// workbench view (the patched builder is title_bar_project's, app.rs:6330).
+    #[test]
+    fn h16_caption_close_press_lane() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let (t, app, _repo) = w3_repo("h16cap");
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        let (r, _) = rt.presented("title-bar-close").expect("close mounted");
+        let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        assert_eq!(ef(&rt, "title-bar-close"), rune::Color::TRANSPARENT, "rest is bare (no fill)");
+        rt.pointer_move(px, py);
+        settle(&mut rt);
+        assert_lane_eq8(ef(&rt, "title-bar-close"), tok.caption_close_hover, "hover = --caption-close-hover #c42b1c");
+        rt.pointer_down(px, py);
+        settle(&mut rt);
+        settle(&mut rt);
+        assert_lane_eq8(
+            ef(&rt, "title-bar-close"),
+            tok.caption_close_pressed,
+            "held press shows --caption-close-pressed #b3271a — the token had ZERO consumers pre-fix (STATE #10)",
+        );
+    }
+
+    /// Seeded two-commit log page (HEAD = c1; c2 is a fixed, unhovered probe target).
+    /// Rows carry on_current_branch=false so the current-branch tint arm never masks the
+    /// HEAD/selection lanes under test. `focus_within` seeds the #6 focus flag directly —
+    /// the WRITE lane of that flag is pinned separately by the click probe below.
+    fn h16_log_probe(tag: &'static str, focus_within: bool) -> rune::Runtime<App> {
+        let (t, mut app, _repo) = w3_repo(tag);
+        let mk = |id: &str| ide_vcs::Commit {
+            id: id.into(),
+            short_id: id.into(),
+            parents: Vec::new(),
+            graph_parents: None,
+            graph_dashed: Vec::new(),
+            history_path: None,
+            log_position: None,
+            log_total: None,
+            graph_boundary_parents: Vec::new(),
+            on_current_branch: Some(false),
+            author: "Ada".into(),
+            email: "ada@example.com".into(),
+            committer: String::new(),
+            committer_email: String::new(),
+            time_ms: 1_767_240_000_000.0,
+            summary: format!("subject {id}"),
+            message: String::new(),
+            message_truncated: false,
+            refs: Vec::new(),
+            commit_time_ms: 0.0,
+            dashed: Vec::new(),
+        };
+        app.log_panel = log::Panel {
+            commits: vec![mk("c1"), mk("c2"), mk("c3")],
+            now_ms: 1_767_240_000_000.0 + 3_600_000.0,
+            list_focus_within: focus_within,
+            selected: vec!["c2".into()],
+            ..Default::default()
+        };
+        app.log_panel.head_commit = Some("c1".into());
+        std::mem::forget(t);
+        fn view_log(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer = Vec::new();
+                col().key("log-host").w(1440.0).h(900.0).grow(0.0).child(logview::log_body(s, &k, &mut layer))
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_log, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    /// #6 (half one) — the HEAD row gets NO background (GitLog.module.css:294-296, `.headSubject`
+    /// is bold-only): pre-fix logview painted `bg_tree_selected_inactive` on it. Rest-lane assert
+    /// (fill), not the hover composite, so the probe cannot pass on an animated track.
+    #[test]
+    fn h16_log_head_row_paints_nothing() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let rt = h16_log_probe("h16loghead", false);
+        let tok = crate::theme::tokens();
+        assert_eq!(fill_of(&rt, "log-row-0"), rune::Color::TRANSPARENT, "HEAD row: no fill (STATE #6)");
+        assert_ne!(tok.bg_tree_selected_inactive, rune::Color::TRANSPARENT, "the retired lane was a real color");
+        // The selected row (c2) while the list has NO focus rides the INACTIVE lane —
+        // the pre-fix shell painted the active blue here (lanes were swapped).
+        assert_eq!(fill_of(&rt, "log-row-1"), tok.bg_tree_selected_inactive, "unfocused selection = inactive blue");
+    }
+
+    /// #6 (half two) — the focus-aware lane end to end: a pointer click on a row runs
+    /// `tx.focus("log-list")` (rows are not focusable; the LIST is), the kit's
+    /// `on_focus_within_change` handler WRITES `p.list_focus_within`, and the selected fill
+    /// flips inactive→active. Blur (clicking the empty detail column back… no: `tx.blur()`
+    /// via update) flips it back. This pins the actual WRITE lane, not just the read.
+    #[test]
+    fn h16_log_selected_lane_follows_list_focus() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let mut rt = h16_log_probe("h16logfocus", false);
+        let tok = crate::theme::tokens();
+        assert_eq!(fill_of(&rt, "log-row-1"), tok.bg_tree_selected_inactive, "start: unfocused inactive");
+        // Click the HEAD row: select + list focus (press lane, logview.rs on_press).
+        let (r, _) = rt.presented("log-row-0").expect("row 0 mounted");
+        let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        rt.pointer_down(px, py);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(px, py);
+        settle(&mut rt);
+        assert!(rt.state.log_panel.list_focus_within, "the on_focus_within_change WRITE lane fired");
+        // A plain click REPLACES the selection (log::pick): c1 now owns the active lane while
+        // focus sits inside the list (`.list:focus-within`). The rest fill animates inactive→
+        // active (motion), so probe after settle on the 8-bit painted lane.
+        assert!(rt.state.log_panel.selected.iter().any(|x| x == "c1"), "click selected the head row");
+        assert_lane_eq8(fill_of(&rt, "log-row-0"), tok.bg_tree_selected, "focused selection rides the ACTIVE blue (:focus-within)");
+        // And back: blur clears focus-within → the inactive lane returns (handler writes false).
+        rt.update(|a: &mut App, tx: &mut rune::Tx| {
+            a.log_panel.list_focus_within = false; // stands in for the blur transition's write
+            tx.blur();
+        });
+        settle(&mut rt);
+        assert_lane_eq8(fill_of(&rt, "log-row-0"), tok.bg_tree_selected_inactive, "blur rides the inactive lane");
+    }
+
+    /// #9 — the Submit band: `bg_icon_button_contrast` (the kit's ONLY rest-fill consumer for
+    /// the variant, skin.rs:96 — single-consumer slot, slot-repoint honesty) now feeds t.accent,
+    /// `submit_highlight` feeds TRANSPARENT so the sheen's top stop washes nothing, and
+    /// `submit_hover` is the exact 86/14 ramp --accent-hover = mix(accent, fg-strong, 0.14)
+    /// (tokens.css:317/:360-361), replacing the alpha-0.85 approximation (STATE.md:101).
+    #[test]
+    fn h16_submit_palette_band_is_the_accent_ramp() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let tok = crate::theme::tokens();
+        let kit = theme::gitrune_theme().kit(&rune_kit::KitEnv::new(true));
+        assert_eq!(kit.c.bg_icon_button_contrast, tok.accent, "Submit rest slot = --bg-button-primary (accent)");
+        assert_eq!(kit.c.submit_highlight, rune::Color::TRANSPARENT, "no CSS gradient → no kit sheen");
+        assert_eq!(kit.c.submit_hover, tok.accent.mix(tok.fg_strong, 0.14), "hover = the 86/14 accent ramp");
+        assert_ne!(kit.c.submit_hover, tok.accent.alpha(0.85), "the old alpha approximation lane is retired");
+        // Downstream skin (skin.rs:96): rest fill and hover overlay consume the slots as-is
+        // (Kit::on is identity while blend_over is None — the gitrune kit's state, neutral.rs:139).
+        let skin = rune_kit::ButtonSkin::for_variant(&kit, rune_kit::ButtonVariant::Submit);
+        assert_eq!(skin.fill, tok.accent, "rest pad shows the brand accent (pre-fix #c1d9f8 wash)");
+        assert_eq!(skin.hover, tok.accent.mix(tok.fg_strong, 0.14), "hover overlay = --accent-hover");
+        let sheen_top = skin.sheen.expect("Submit keeps its sheen slot")[0];
+        assert_eq!(sheen_top.a, 0.0, "sheen top stop transparent — the wash is dead");
+    }
+
+    /// #12 — commit file rows: `.fileRow:hover` = --bg-hover SOLID (common.module.css:58-59),
+    /// not the 6%-white tree overlay (measured ~half spec strength in light). Probed under a
+    /// live pointer: the settled `.hover` OVERLAY over a transparent rest fill composites to the
+    /// token exactly (inspect.rs:366-380, premul overlay over TRANSPARENT base).
+    #[test]
+    fn h16_commit_row_hover_is_bg_hover_token() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let (t, mut app, _repo) = w3_repo("h16comhover");
+        commit::commit_refresh(&mut app);
+        commit::refresh_caches(&mut app);
+        std::mem::forget(t);
+        fn view_commit(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer = Vec::new();
+                col().key("commit-host").w(900.0).h(600.0).grow(0.0).child(commit::tree_body(s, &k, &mut layer, commit::Mode::Commit))
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_commit, (900.0, 600.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        assert_eq!(fill_of(&rt, "commit-row-0"), rune::Color::TRANSPARENT, "unselected row is bare at rest");
+        let (r, _) = rt.presented("commit-row-0").expect("row 0 mounted");
+        rt.pointer_move(r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        settle(&mut rt);
+        assert_lane_eq8(ef(&rt, "commit-row-0"), tok.bg_hover, "hover lane = --bg-hover (STATE #12)");
+        assert_ne!(tok.bg_hover, tok.bg_tree_hover, "the two hover families are distinct tokens");
+    }
+
+    /// #13 — log rows: `.row:hover` = --bg-tree-hover (GitLog.module.css:239-240), not the 9%
+    /// toolbar overlay. Row 2 (c3) is unselected, off the branch arm, never clicked: hover-only.
+    #[test]
+    fn h16_log_row_hover_is_tree_hover_token() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let mut rt = h16_log_probe("h16loghover", false);
+        let tok = crate::theme::tokens();
+        let (r, _) = rt.presented("log-row-2").expect("row 2 mounted");
+        rt.pointer_move(r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        settle(&mut rt);
+        assert_eq!(fill_of(&rt, "log-row-2"), rune::Color::TRANSPARENT, "rest stays bare");
+        assert_lane_eq8(ef(&rt, "log-row-2"), tok.bg_tree_hover, "hover lane = --bg-tree-hover (STATE #13)");
+        assert_ne!(tok.bg_tree_hover, tok.bg_toolbar_hover, "the retired 9% toolbar lane was a different token");
     }
 }

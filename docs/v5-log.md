@@ -830,3 +830,41 @@ helper，真 `mod tests` 在 :3913）。参考分三档：`--h-button` 28（:266
   deflate 打包（29 棵 `--tree` 树 + 11 张 PNG + run/test 日志），7.54MB → 1.63MB，namelist 逐件核验后
   才删散件；exe 未入档（可重编产物，mtime/字节数在 STATE.md 在案）。
 - 架构师独立复验（09:1x）：`cargo test --lib -j 2` **536 passed / 0 failed** 原样（3 条 sa_* 真 Runtime 车道等式测，token 等式写法对 S-1 裁定中性，设计好评）；diff 复核（app/commit/theme 三文件、四处新 token 全带 tokens.css 行钉、kit Palette.pressed 初选因 log filter-chips 依赖诚实回退——纪律加分）；自建活窗独立复打（08:45:48 debug exe，%TEMP%\vsalead\lsa3.py）：stripe-button-git fill=**#00000020** 规格逐字 / 闭合 stripe 无底；git-tab-log 活动药丸 #f2f6ff（=enc(#e3ebfe)，S-1 裁定前的预期轨道）/ 非活动无底。S-1 修复刻意越权不做、排名 #1 挂裁定——核批；三项修复不依赖 S-1 成立。Islands Light 更正核批（metrics-audit 表头误标在案不改史，本节点勘误）。
+
+## Hotfix 2026-12-30-16 · 状态色道安全包（caption 按压 / HEAD 行去底 / 焦点感知选中 / 主钮带 / 两 hover 道）
+
+rune-v5 @ a384381 · finisher worker hf16c（前两名 worker 会话中断，主编辑已在树内；本工完成复核、焦点接线修正、测试、闸门、活体证据）。
+
+### 逐项表（STATE row · cite · before→after · 结局）
+
+| STATE # | 面 | 规格 cite | before（实测） | after（实测） | 结局 |
+|---|---|---|---|---|---|
+| 10 | 标题栏 Close 按压 | TitleBar.module.css:198-200 `--caption-close-pressed` #b3271a | 仅 `.hover(caption_close_hover)`，token 零消费者；按压无红色 | `.hover_fill(t.caption_close_hover)` + `.press_fill(t.caption_close_pressed)`（替换道，press 胜过 hover，CSS `:active` 语义；kit 先例 caption/buttons.rs:263-264） | **fixed**；活体 ld：hover+press 轨道双 1.0，按住像素 #da6d5a ≈ shift(#b3271a)（= STATE 注的 shift 道），远于 hover 道 #e3725d；欢迎页另一 `caption_button`（app.rs:4801，Route::Welcome）未动 → **deferred 半边**，见备注 |
+| 6a | log HEAD 行去底 | GitLog.module.css:294-296（`.headSubject` 仅加粗） | `is_head` 分支给 inactive 蓝（u6 row0 #f5f6f7=shift(#e9eaee)） | `is_head` fill 分支删除；HEAD 行 rest 仅剩 current-branch 淡色臂或透明 | **fixed**；活体 la：HEAD 行 fill #f8fafe = shift(#eff4ff) 淡色（非选中道 #f5f6f7），左侧留白像素无蓝盘 |
+| 6b | 选中道焦点感知 | GitLog.module.css:242-248 `.selected` vs `.list:focus-within .selected` | 恒用 ACTIVE 蓝（道装反） | 无焦点 → `bg_tree_selected_inactive`；`list_focus_within`（`on_focus_within_change` 写入，logview.rs:524-526）→ `bg_tree_selected` | **fixed（真实接线，非半态）**：bool 声明(log.rs:325)+Default(false)+写(:524)+读(:567) 四环闭合；复核中修正一处死线——原 `tx.focus("log-row-{i}")` 目标行不可聚焦（rows 无 `.focusable`，`Tx::focus` 只绑定可聚焦元素或其可聚焦子元素，el/tx/focus.rs:46-54），改为 `tx.focus("log-list", false)`；活体 la/lb 焦点进出双向翻转（#e9f0ff ↔ #f5f6f7），单测 h16_log_selected_lane 走点击 WRITE 道 |
+| 13 | log 行 hover | GitLog.module.css:239-240 `--bg-tree-hover` | `bg_toolbar_hover`（9% 白，强于规格） | `.hover(t.bg_tree_hover)` | **fixed**；活体 lc 像素 #f0f2f6 = 淡色+3.1% 黑叠加（旧道应为 #e8e8e8 级 9% 黑），单测 token 等式钉死 |
+| 12 | commit 文件行 hover | common.module.css:58-59 `--bg-hover` 实心 #2e2f30/#ededed | `bg_tree_hover` 6% 白覆层（light 下强度约半） | `.hover(t.bg_hover)` | **fixed**；活体 le 像素 #f7f7f7 = shift(#ededed) 精确；诚实备注：light 模式下 shift(#ededed) 与旧 3-6% 覆层在纯白背景上数值接近，道证据以单测 token 等式为准，活体只证明绘制结果落在规格族内 |
+| 9 | 主 Submit 钮带 | tokens.css:317/:360-361 `--bg-button-primary`(=accent)/`--bg-button-primary-hover`(=86/14 mix) | rest #c1d9f8 灰盘+光泽浸洗（slot 喂 bg_popup + accent 高光 + alpha0.85 近似 hover） | slot→`t.accent`；`submit_highlight`→TRANSPARENT（CSS 无渐变→杀光泽）；`submit_hover`→`accent.mix(fg_strong,0.14)` 精确 86/14 | **fixed**；活体 lf：`commit-button` fill #81b2f1 = STATE#9 shift 补偿规格 rest 值（旧 #c1d9f8 距 >20），顶缘带无梯度 |
+| 5 | 菜单 armed→selected | Menu.module.css:29-31 + Menu.tsx:150-155（kit `MenuItem::selected`/`MenuMetrics.selected_fill=c.pressed` 已是正确蓝，render.rs:103/191；shell 行从未进入该道） | 灰覆层 only；u2/活体同证 | — | **deferred（跳过，无半态）**：首次 cargo 闸门虽绿，但 shell 菜单条目分散于 menu.rs 十余处构建点且 `App` 无 armed 索引状态可映射（STATE#5 自记 "multi-site / policy decision"）；按 brief 条件不满足即整体跳过，随 #7/#8 焦点政策包合并处置。活体 lg 佐证：19 个 menuitem 无一进入选中蓝道 |
+
+- 焦点半态处置：未回退。写线（kit `on_focus_within_change` @ rune-el el/focus.rs:582，派发 focus/set.rs:327-348）+ 点击聚焦（`tx.focus("log-list")`）+ 读线全部在位并有活体翻转证据，故按 brief 首选支（wire it）执行，仅做目标键修正；无 "inactive always" 错误态。
+- #9 单消费者诚实说明：`bg_icon_button_contrast` 在 fe9b5cf 的全部引用 = 声明(kit.rs:37) + 构造(palette.rs:156/neutral.rs:39) + 对比测试(contrast_tests.rs:83) + 唯一绘制消费者 skin.rs:96（Submit rest fill）。改喂 `t.accent` 属单槽换色，无附带消费者位移；shell 侧不触碰 vendored 代码、不触碰 parse_hex/rgba（S-1 独立）。slot 名与语义（icon-button contrast）自此仅由 Submit 变体消费——若未来启用 IconButton contrast 变体需重估（当前 gitrune 无该用法，grep 0 命中）。
+
+### Repin 清单
+- 无。536 条基线测试全绿通过（含既有 `bg_toolbar_hover`/`submit_*` 相关断言：theme.rs 测试仅钉 caption hex 与 fs/metrics，无旧道钉），新增 6 条 h16 测试后 542/0；未改动任何既有测试。
+- 记录一条测量学：`ElementInfo::fill` 报告动画中途值，交互轨道（P_HOVER/P_PRESS）需逻辑钟泵到 `!animating()` 才落定；`.hover` 覆层合成经 premul→unpremul 往返有 ~1 ulp 抖动（0.18039215 vs …16），故覆层断言用 8-bit 量化等式（同一绘制字节），rest fill 断言保持精确等式——与 STATE.md "shift(...)" 测量同一口径。
+
+### 证据表
+
+| 件 | 路径 | 结果 |
+|---|---|---|
+| lib 测试 | %TEMP%\v5h16\cargo-test-lib-final.txt | **542 passed / 0 failed**（536 基线 + 6 h16；h16_* 6/6 ok） |
+| check | %TEMP%\v5h16\cargo-check-final.txt | `--all-targets` **0 error / 0 warning**，Finished dev 56.10s |
+| 构建 | %TEMP%\v5h16\build-debug.txt | exe mtime **2026-12-30 12:22:44**（141,468,672 B，-j 2，CARGO_TARGET_DIR=E:\rust-target） |
+| 活体 | %TEMP%\v5h16\live\results.json | **20 checks / 0 FAIL**（la 焦点 active 道+HEAD 无盘、lb 失焦 inactive 翻转、lc hover=tree-hover 且非 toolbar 道、ld 按住=pressed 红胜 hover、le commit 行=bg_hover、lf Submit=accent 无洗、lg 菜单开启 19 项无选中蓝=#5 佐证） |
+| 活体件 | %TEMP%\v5h16\live\{la..lg}.tree.json + .png + runs.json | 自属 PIDs [23844,13184,21720,13584,8940,10144,22668]；**未触碰 pid 9760**；fresh recents（每场景 GITRUNE_RECENTS_DIR），目标仓 %TEMP%\v5demo\shop-h7 |
+| 复核 | %TEMP%\v5h16\REVIEW-h16c.md | 五 hunk 逐条 verdicts + 接线现实（focus flag 四环闭合、tx.focus 死线修正）|
+| 驱动 | %TEMP%\v5h16\live\h16live.py / h16results.py | 场景与判定可重放 |
+| diffstat | %TEMP%\v5h16\diffstat-final.txt | app.rs +283/−1 · commit.rs +4/−1 · log.rs +5 · logview.rs +25/−5 · theme.rs +13/−3（含 tests_h16 模块 228 行） |
+
+- 架构师独立复验（12:4x）：`cargo test --lib -j 2` **542 passed / 0 failed** 原样（6 条 tests_h16 真 Runtime token 等式测，含 click→active 翻道写入钉）；diff 复核：#9 槽位单消费者 grep 亲验成立（skin.rs:96 唯一画费者）+ Kit::on 恒等透传论证（blend_over None）合理；#6 焦点旗标真接线（on_focus_within_change 实回调），且 hf16c 揪出死工留下的 `tx.focus("log-row-N")` 死调用（行无 focusable）改为 `tx.focus("log-list")`——真隐性缺陷修复记一笔；自建活窗三臂独立复打（12:22:44 debug exe，%TEMP%\v5h16lead\l16.py）：未焦选中 #f5f6f7 inactive 道 → 点击翻 #e9f0ff active、HEAD 行仅剩分支底色 #f8fafe、Submit rest #81b2f1（灰 wash #c1d9f8 已死）逐项吻合。#5 菜单 armed 映射与 welcome caption_button 两处挂账有据，随 #7/#8 政策包下一波；零重钉声明核批（旧测确无老色道钉）。

@@ -1,0 +1,101 @@
+﻿diff --git a/apps/desktop/src/logview.rs b/apps/desktop/src/logview.rs
+index 0d815bf..ee3fab6 100644
+--- a/apps/desktop/src/logview.rs
++++ b/apps/desktop/src/logview.rs
+@@ -515,13 +515,18 @@ fn commits_pane(s: &App, k: &Kit) -> El {
+         .grow(1.0)
+         .min_h(0.0)
+         .min_w(0.0)
+         .tab_index(0)
+         .focusable(true)
+         .scroll(rune::ScrollSpec::default())
+-        .on_key(move |a: &mut App, ev: &KeyEvent, _tx| log_key(a, ev));
++        .on_key(move |a: &mut App, ev: &KeyEvent, _tx| log_key(a, ev))
++        // Hotfix-16 #6 (STATE row #6): mirror `.list:focus-within` (GitLog.module.css:247-248) —
++        // selection rides the ACTIVE blue only while focus is on/inside the list.
++        .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
++            a.log_panel.list_focus_within = within;
++        });
+     if p.commits.is_empty() {
+         let msg = if p.loading {
+             "Loading…"
+         } else if p.head_commit.is_some() || !p.commits.is_empty() {
+             "No commits match the filters"
+         } else {
+@@ -553,24 +558,38 @@ fn commits_pane(s: &App, k: &Kit) -> El {
+             // is the row's LEFT inset; the graph <svg> is a row child, so the padding-box contains
+             // it: the whole row content (graph included) shifts +8. LANE math stays valid — lane
+             // centres are CELL-relative (GitLog.tsx:2198 x=7+14·lane; paint = row.x+8+cell.x+7).
+             .pl(8.0)
+             .pr(8.0)
+             .fill(if selected {
+-                t.bg_tree_selected
+-            } else if is_head {
+-                t.bg_tree_selected_inactive
++                // Hotfix-16 #6 (STATE row #6): GitLog.module.css:242-248 — a selected row is
++                // --bg-tree-selected-inactive; the ACTIVE blue appears only under `.list:focus-within`
++                // (tracked in p.list_focus_within). Pre-fix the lanes were swapped (always active).
++                if p.list_focus_within {
++                    t.bg_tree_selected
++                } else {
++                    t.bg_tree_selected_inactive
++                }
++            // The HEAD row gets NO background (`.headSubject` is bold-only, :294-296) — pre-fix
++            // it painted inactive blue, visual noise the reference never shows. The is_head branch
++            // is gone; is_head still feeds the graph painter below.
+             } else if p.opts.highlight_current_branch && on_branch && !log::has_filters(&p.filters) {
+                 t.bg_log_current_branch
+             } else {
+                 rune::Color::TRANSPARENT
+             })
+-            .hover(t.bg_toolbar_hover)
++            // Hotfix-16 #13 (STATE row #13): `.row:hover` = --bg-tree-hover (GitLog.module.css:
++            // 239-240), not the 9% toolbar overlay.
++            .hover(t.bg_tree_hover)
+             .on_press({
+                 let id = c.id.clone();
++                // #6 focus model: a pointer press gives the row (inside the list) focus, so the
++                // selection flips to the active lane like a real click does (`.list:focus-within`).
++                let key = format!("log-row-{i}");
+                 move |a: &mut App, tx: &mut rune::Tx| {
++                    tx.focus(key, false);
+                     let m = tx.mods();
+                     let ids: Vec<String> = a.log_panel.commits.iter().map(|x| x.id.clone()).collect();
+                     let p = &mut a.log_panel;
+                     log::pick(&ids, &mut p.selected, &mut p.anchor, &mut p.lead, &id, m.shift, m.ctrl || m.alt);
+                     p.cursor = log::index_of(&ids, &id).unwrap_or(0);
+                     p.tab_rev += 1;
+diff --git a/apps/desktop/src/theme.rs b/apps/desktop/src/theme.rs
+index 5a967cc..58cccee 100644
+--- a/apps/desktop/src/theme.rs
++++ b/apps/desktop/src/theme.rs
+@@ -466,16 +466,26 @@ pub fn gitrune_theme() -> KitTheme {
+                 layer_02: t.bg_popup,
+                 layer_03: t.bg_hover,
+                 layer_04: t.bg_popup,
+                 bg_inverse: t.fg_strong,
+                 bg_contrast: t.fg_strong,
+                 bg_button_neutral: t.bg_popup,
+-                bg_icon_button_contrast: t.bg_popup,
++                // Hotfix-16 #9 (STATE row #9): the kit's Submit variant rest fill is
++                // `bg_icon_button_contrast` (rune-kit-core controls/actions/skin.rs:96 — re-grep
++                // verified: its ONLY paint consumer at fe9b5cf). Spec REST is --bg-button-primary
++                // = accent (tokens.css:360), not bg_popup: the old feed made the rest pad a grey
++                // plate washed by the sheen (measured #c1d9f8 pre-fix). submit_highlight feeds
++                // the sheen top-stop `k.on(submit_highlight, fill)`; the CSS has NO gradient, so
++                // TRANSPARENT kills the wash. submit_hover feeds the hover overlay — spec
++                // --bg-button-primary-hover = --accent-hover = color-mix(accent 86%, fg-strong)
++                // (tokens.css:317/:361); mix(a, b, 0.14) IS that 86/14 ramp (was an alpha-0.85
++                // approximation, STATE.md:101 — now exact token math). parse_hex untouched (S-1).
++                bg_icon_button_contrast: t.accent,
+                 bg_accent: t.accent,
+-                submit_highlight: t.accent,
+-                submit_hover: t.accent.alpha(0.85),
++                submit_highlight: Color::TRANSPARENT,
++                submit_hover: t.accent.mix(t.fg_strong, 0.14),
+                 submit_fg: t.fg_button_primary,
+                 submit_icon: t.fg_button_primary,
+                 text_base: t.fg_strong,
+                 text_muted: t.fg_muted,
+                 text_faint: t.fg_faint,
+                 text_inverse: t.bg_app,

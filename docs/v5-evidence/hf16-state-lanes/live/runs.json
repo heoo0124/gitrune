@@ -1,0 +1,68 @@
+{
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": 1798604564.5888658,
+ "exe_mtime_str": "2026-12-30 12:22:44",
+ "pids": [
+  23844,
+  13184,
+  21720,
+  13584,
+  8940,
+  10144,
+  22668
+ ],
+ "runs": {
+  "la": {
+   "rc": "0",
+   "pid": 23844,
+   "tree": true,
+   "png": true,
+   "wall": 33.6
+  },
+  "lb": {
+   "rc": "0",
+   "pid": 13184,
+   "tree": true,
+   "png": true,
+   "wall": 43.2
+  },
+  "lc": {
+   "rc": "0",
+   "pid": 21720,
+   "tree": true,
+   "png": true,
+   "wall": 30.7
+  },
+  "ld": {
+   "rc": "0",
+   "pid": 13584,
+   "tree": true,
+   "png": true,
+   "wall": 17.3
+  },
+  "le": {
+   "rc": "0",
+   "pid": 8940,
+   "tree": true,
+   "png": true,
+   "wall": 16.4
+  },
+  "lf": {
+   "rc": "0",
+   "pid": 10144,
+   "tree": true,
+   "png": true,
+   "wall": 12.3
+  },
+  "lg": {
+   "rc": "0",
+   "pid": 22668,
+   "tree": true,
+   "png": true,
+   "wall": 43.0
+  }
+ },
+ "never_pids": [
+  9760
+ ]
+}

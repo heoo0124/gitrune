@@ -1,0 +1,56 @@
+{
+ "_what": "size-cutoff ledger for the hf16 live dumps: which raw --tree dumps were replaced by status-keyed digests, with raw byte size + sha256 so the archive can be reconciled against the %TEMP%\\v5h16\\live originals while they last.",
+ "_rule": "cutoff set at 300000 B, not the 600000 B in the dispatch brief: the seven raw trees are all <600KB, so a 600KB rule would have archived ~2.4MB of pure dumps plus 1.1MB of PNGs and blown the <3MB dir cap. With the 300KB rule the three oversized state-log dumps (la/lb/lc) are digested and the dir lands at ~1.9MB. PNGs are not rebuildable (real pixels) so none were pruned; raws of la/lb/lc are rebuildable via live/h16live.py.",
+ "_digest_shape": "each digest keeps every element whose key/path touches a STATE-lane family (log-row-*/log-list/log-branch-row-*/log-file-*/commit-row-*/commit-button/title-bar-close/.../menu*) with only state-relevant fields (path,key,role,rect,fill,borderColor,color,text,hover,press,focusable,focused,focusVisible,radius,cursor,disabled,expanded,truncate,label) plus the dump header (t/animating/viewport/pointer/warnings) and the raw sha256 for provenance.",
+ "cutoff_bytes": 300000,
+ "arms": [
+  {
+   "arm": "ld",
+   "raw_bytes": 151341,
+   "raw_sha256": "54956a0461eb43a93cf0b7302c53d966c5713b5c2e8ce544d8af5c8e6a046e81",
+   "archive_form": "raw tree.json kept verbatim (below cutoff)"
+  },
+  {
+   "arm": "le",
+   "raw_bytes": 196463,
+   "raw_sha256": "7207a3408cdd5d07b460796f861d45ee8795a13a1205be99d8dac2651453d23b",
+   "archive_form": "raw tree.json kept verbatim (below cutoff)"
+  },
+  {
+   "arm": "lf",
+   "raw_bytes": 196182,
+   "raw_sha256": "5d0d490a70b6dfb95fc588ac0df22a2c7da74501bb35aca729633cd293064bc0",
+   "archive_form": "raw tree.json kept verbatim (below cutoff)"
+  },
+  {
+   "arm": "lg",
+   "raw_bytes": 284709,
+   "raw_sha256": "7f296b36a4d5206ed297a2ba653e559cb775bbcf19df57b11708c81c57223b45",
+   "archive_form": "raw tree.json kept verbatim (below cutoff)"
+  },
+  {
+   "arm": "la",
+   "raw_bytes": 383438,
+   "raw_sha256": "53c7a921f1379678cbcc5d1a5549c9470383f748a7ab588a85ab8caf626b6f73",
+   "digest_bytes": 80217,
+   "archive_form": "replaced by la.tree.digest.json (>= 300000 B cutoff)"
+  },
+  {
+   "arm": "lb",
+   "raw_bytes": 383421,
+   "raw_sha256": "6967ca257f0d4c3809747024c94b7c55decc5f612785ce4412633674d6d20e08",
+   "digest_bytes": 80178,
+   "archive_form": "replaced by lb.tree.digest.json (>= 300000 B cutoff)"
+  },
+  {
+   "arm": "lc",
+   "raw_bytes": 391350,
+   "raw_sha256": "f1315ea2d4ad8270a8e2fc4f26e264df4a527f25709f90ab7fc4193846f123b7",
+   "digest_bytes": 81226,
+   "archive_form": "replaced by lc.tree.digest.json (>= 300000 B cutoff)"
+  }
+ ],
+ "total_bytes_after_archive": 2432388,
+ "total_files": 45,
+ "_size_after": "measured with this manifest + README.md in place: 45 files, 2432388 B (~2.32MB), under the 3MB dispatch cap"
+}

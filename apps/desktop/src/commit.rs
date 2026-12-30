@@ -2004,7 +2004,10 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
         .pr(8.0)
         .radius(tree::metrics::ROW_RADIUS)
         .fill(if selected { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
-        .hover(t.bg_tree_hover);
+        // Hotfix-16 #12 (STATE row #12): `.fileRow:hover` = --bg-hover SOLID (common.module.css:
+        // 58-59, #2e2f30/#ededed), not the 6%-white tree overlay — the old lane measured ~half
+        // the spec strength in light mode.
+        .hover(t.bg_hover);
     // Chevron column FIRST on every row (Tree.tsx:727-740): 16px, chevron-right/down for
     // expandables, an EMPTY 16px slot on leaves — the same pad the project tree renders
     // (`tree-chevron-pad`, menu.rs:345-350) so file labels share the dir label column.

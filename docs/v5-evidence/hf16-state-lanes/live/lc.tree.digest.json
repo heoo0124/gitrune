@@ -1,0 +1,3020 @@
+{
+ "_arm": "lc",
+ "_element_count_kept": 173,
+ "_element_count_raw": 289,
+ "_meta": {
+  "anim_t": 8.99999999999981,
+  "animating": false,
+  "pointer": {
+   "at": [
+    784.25,
+    719.0
+   ],
+   "cursor": "default"
+  },
+  "t": 9.0,
+  "title": "shop-h7",
+  "viewport": [
+   1440.0,
+   900.0
+  ],
+  "warnings": [
+   "overflow: rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-project 14.6pt past its parent",
+   "overflow: rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-commit 14.6pt past its parent",
+   "overflow: rune-frame/kit-root/workbench-root/workbench-frame/stripe-left/stripe-button-git 14.6pt past its parent",
+   "overflow: rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-left/stripe-handle-left-marker 1.8pt past its parent",
+   "overflow: rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-icon-0/#0 2.2pt past its parent",
+   "overflow: rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-meta1/#2 41.3pt past its parent",
+   "overflow: rune-frame/kit-root/workbench-root/workbench-frame/stripe-handle-right/stripe-handle-right-marker 1.8pt past its parent",
+   "overflow: rune-frame/kit-root/workbench-root/workbench-frame/stripe-right/stripe-button-notifications 14.6pt past its parent"
+  ]
+ },
+ "_source_bytes": 391350,
+ "_source_sha256": "f1315ea2d4ad8270a8e2fc4f26e264df4a527f25709f90ab7fc4193846f123b7",
+ "_source_tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h16\\live\\lc.tree.json",
+ "_what": "status-keyed digest of the worker's live --tree dump for arm 'lc': every element whose key/path touches a STATE-lane family (log rows/list, commit file rows, caption buttons, commit button, menus) kept with only the state-relevant fields (fill/borderColor/color/hover/press/focus/rect); everything else dropped. Raw tree is a rebuildable dump.",
+ "elements": [
+  {
+   "expanded": false,
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "main-menu-button",
+   "label": "Main Menu",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/main-menu-button",
+   "radius": 8.0,
+   "rect": [
+    10.0,
+    5.0,
+    30.0,
+    30.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/title-bar/main-menu-button/#0",
+   "radius": 0.0,
+   "rect": [
+    17.0,
+    12.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "project-menu-trigger",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger",
+   "radius": 0.0,
+   "rect": [
+    48.0,
+    5.0,
+    114.7,
+    30.0
+   ],
+   "role": "group"
+  },
+  {
+   "expanded": false,
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "project-widget",
+   "label": "shop-h7",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget",
+   "radius": 8.0,
+   "rect": [
+    48.0,
+    5.0,
+    114.7,
+    30.0
+   ],
+   "role": "button"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "project-avatar",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/project-avatar",
+   "radius": 4.0,
+   "rect": [
+    56.0,
+    10.0,
+    20.0,
+    20.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#ffffffff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/project-avatar/#0",
+   "radius": 0.0,
+   "rect": [
+    58.17,
+    14.0,
+    15.66,
+    12.0
+   ],
+   "role": "text",
+   "text": "SH"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "shop-h7",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/#1",
+   "radius": 0.0,
+   "rect": [
+    82.0,
+    10.0,
+    54.7,
+    20.0
+   ],
+   "role": "text",
+   "text": "shop-h7",
+   "truncate": true
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/title-bar/project-menu-trigger/project-widget/#2",
+   "radius": 0.0,
+   "rect": [
+    142.7,
+    14.0,
+    12.0,
+    12.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "workbench-gear-menu-trigger",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger",
+   "radius": 0.0,
+   "rect": [
+    1268.0,
+    5.0,
+    30.0,
+    30.0
+   ],
+   "role": "group"
+  },
+  {
+   "expanded": false,
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "gear-button",
+   "label": "IDE and Project Settings",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger/gear-button",
+   "radius": 8.0,
+   "rect": [
+    1268.0,
+    5.0,
+    30.0,
+    30.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/title-bar/workbench-gear-menu-trigger/gear-button/#0",
+   "radius": 0.0,
+   "rect": [
+    1273.0,
+    10.0,
+    20.0,
+    20.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "title-bar-minimize",
+   "label": "Minimize",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-minimize",
+   "radius": 0.0,
+   "rect": [
+    1302.0,
+    0.0,
+    46.0,
+    40.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-minimize/#0",
+   "radius": 0.0,
+   "rect": [
+    1317.0,
+    12.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "title-bar-maximize",
+   "label": "Maximize",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-maximize",
+   "radius": 0.0,
+   "rect": [
+    1348.0,
+    0.0,
+    46.0,
+    40.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-maximize/#0",
+   "radius": 0.0,
+   "rect": [
+    1363.0,
+    12.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "title-bar-close",
+   "label": "Close",
+   "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-close",
+   "radius": 0.0,
+   "rect": [
+    1394.0,
+    0.0,
+    46.0,
+    40.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/title-bar/title-bar-captions/title-bar-close/#0",
+   "radius": 0.0,
+   "rect": [
+    1409.0,
+    12.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "tw-project-title-menu-trigger",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger",
+   "radius": 0.0,
+   "rect": [
+    9.05,
+    48.0,
+    70.78,
+    24.0
+   ],
+   "role": "group"
+  },
+  {
+   "expanded": false,
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "tw-project-title",
+   "label": "Project",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title",
+   "radius": 4.0,
+   "rect": [
+    9.05,
+    48.0,
+    70.78,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "Project",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title/#0",
+   "radius": 0.0,
+   "rect": [
+    13.05,
+    50.0,
+    46.78,
+    20.0
+   ],
+   "role": "text",
+   "text": "Project"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-title-menu-trigger/tw-project-title/#1",
+   "radius": 0.0,
+   "rect": [
+    63.84,
+    54.0,
+    12.0,
+    12.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "tw-project-options-menu-trigger",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger",
+   "radius": 0.0,
+   "rect": [
+    185.05,
+    48.0,
+    24.0,
+    24.0
+   ],
+   "role": "group"
+  },
+  {
+   "expanded": false,
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "tw-project-options",
+   "label": "Options",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger/tw-project-options",
+   "radius": 4.0,
+   "rect": [
+    185.05,
+    48.0,
+    24.0,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-headerrow/tw-project-corner/tw-project-options-menu-trigger/tw-project-options/#0",
+   "radius": 0.0,
+   "rect": [
+    189.05,
+    52.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "tw-git-options-menu-trigger",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-header/tw-git-corner/tw-git-options-menu-trigger",
+   "radius": 0.0,
+   "rect": [
+    1382.95,
+    588.0,
+    24.0,
+    24.0
+   ],
+   "role": "group"
+  },
+  {
+   "expanded": false,
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "tw-git-options",
+   "label": "Options",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-header/tw-git-corner/tw-git-options-menu-trigger/tw-git-options",
+   "radius": 4.0,
+   "rect": [
+    1382.95,
+    588.0,
+    24.0,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-header/tw-git-corner/tw-git-options-menu-trigger/tw-git-options/#0",
+   "radius": 0.0,
+   "rect": [
+    1386.95,
+    592.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "tw-git-body",
+   "label": "Git",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body",
+   "radius": 0.0,
+   "rect": [
+    247.05,
+    620.0,
+    1191.89,
+    240.0
+   ],
+   "role": "region"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "git-body",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body",
+   "radius": 0.0,
+   "rect": [
+    247.05,
+    620.0,
+    1191.89,
+    240.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "git-tabs",
+   "label": "Git",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs",
+   "radius": 0.0,
+   "rect": [
+    247.05,
+    620.0,
+    1191.89,
+    28.0
+   ],
+   "role": "tablist"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "git-tab-changes",
+   "label": "Local Changes",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-changes",
+   "radius": 4.0,
+   "rect": [
+    255.05,
+    623.0,
+    85.73,
+    22.0
+   ],
+   "role": "tab"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "Local Changes",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-changes/#0",
+   "radius": 0.0,
+   "rect": [
+    263.05,
+    628.0,
+    69.73,
+    12.0
+   ],
+   "role": "text",
+   "text": "Local Changes"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "git-tab-stashes",
+   "label": "Stash",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-stashes",
+   "radius": 4.0,
+   "rect": [
+    342.79,
+    623.0,
+    41.71,
+    22.0
+   ],
+   "role": "tab"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "Stash",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-stashes/#0",
+   "radius": 0.0,
+   "rect": [
+    350.79,
+    628.0,
+    25.71,
+    12.0
+   ],
+   "role": "text",
+   "text": "Stash"
+  },
+  {
+   "fill": "#f2f6ffff",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "git-tab-log",
+   "label": "Log",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-log",
+   "radius": 4.0,
+   "rect": [
+    386.5,
+    623.0,
+    34.1,
+    22.0
+   ],
+   "role": "tab"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "Log",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-log/#0",
+   "radius": 0.0,
+   "rect": [
+    394.5,
+    628.0,
+    18.1,
+    12.0
+   ],
+   "role": "text",
+   "text": "Log"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "git-tab-console",
+   "label": "Console",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-console",
+   "radius": 4.0,
+   "rect": [
+    422.6,
+    623.0,
+    55.02,
+    22.0
+   ],
+   "role": "tab"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "Console",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-console/#0",
+   "radius": 0.0,
+   "rect": [
+    430.6,
+    628.0,
+    39.02,
+    12.0
+   ],
+   "role": "text",
+   "text": "Console"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "git-tab-worktrees",
+   "label": "Worktrees",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-worktrees",
+   "radius": 4.0,
+   "rect": [
+    479.62,
+    623.0,
+    65.31,
+    22.0
+   ],
+   "role": "tab"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "Worktrees",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/git-tabs/git-tab-worktrees/#0",
+   "radius": 0.0,
+   "rect": [
+    487.62,
+    628.0,
+    49.31,
+    12.0
+   ],
+   "role": "text",
+   "text": "Worktrees"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-split",
+   "label": "Log",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split",
+   "radius": 0.0,
+   "rect": [
+    247.05,
+    648.0,
+    1191.89,
+    212.0
+   ],
+   "role": "region"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branches-pane",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane",
+   "radius": 0.0,
+   "rect": [
+    247.05,
+    648.0,
+    213.82,
+    212.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branches-row",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row",
+   "radius": 0.0,
+   "rect": [
+    247.05,
+    648.0,
+    213.82,
+    212.0
+   ],
+   "role": "group"
+  },
+  {
+   "borderColor": "#f5f6f7ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-toolbar",
+   "label": "Branches",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar",
+   "radius": 0.0,
+   "rect": [
+    247.05,
+    648.0,
+    28.0,
+    212.0
+   ],
+   "role": "toolbar"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-tool-hide-branches",
+   "label": "Hide Branches",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-hide-branches",
+   "radius": 4.0,
+   "rect": [
+    249.05,
+    652.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-hide-branches/icon",
+   "radius": 0.0,
+   "rect": [
+    251.05,
+    654.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-tool-new-branch",
+   "label": "New Branch",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-new-branch",
+   "radius": 4.0,
+   "rect": [
+    249.05,
+    674.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-new-branch/icon",
+   "radius": 0.0,
+   "rect": [
+    251.05,
+    676.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-tool-update",
+   "label": "Update",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-update",
+   "radius": 4.0,
+   "rect": [
+    249.05,
+    696.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-update/icon",
+   "radius": 0.0,
+   "rect": [
+    251.05,
+    698.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-tool-push",
+   "label": "Push",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-push",
+   "radius": 4.0,
+   "rect": [
+    249.05,
+    718.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-push/icon",
+   "radius": 0.0,
+   "rect": [
+    251.05,
+    720.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-tool-refresh",
+   "label": "Refresh",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-refresh",
+   "radius": 4.0,
+   "rect": [
+    249.05,
+    740.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-toolbar/log-tool-refresh/icon",
+   "radius": 0.0,
+   "rect": [
+    251.05,
+    742.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branches",
+   "label": "Branches",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    648.0,
+    185.82,
+    212.0
+   ],
+   "role": "tree"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-filter",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-filter",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    648.0,
+    185.82,
+    24.0
+   ],
+   "role": "textbox"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "value",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-filter/value",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    648.0,
+    177.82,
+    24.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-filter/value/#0",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    660.0,
+    2.0,
+    0.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "input",
+   "label": "Filter branches and tags",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-filter/value/input",
+   "radius": 0.0,
+   "rect": [
+    283.05,
+    652.0,
+    169.82,
+    16.0
+   ],
+   "role": "textbox",
+   "text": ""
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-row-0",
+   "label": "HEAD (Current Branch)",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-0",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    673.0,
+    185.82,
+    24.0
+   ],
+   "role": "treeitem"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-0/#0",
+   "radius": 0.0,
+   "rect": [
+    279.05,
+    677.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-label-0",
+   "label": "HEAD (Current Branch)",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-0/log-branch-label-0",
+   "radius": 0.0,
+   "rect": [
+    299.05,
+    675.0,
+    157.82,
+    20.0
+   ],
+   "role": "text",
+   "text": "HEAD (Current Branch)",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-row-1",
+   "label": "Local",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-1",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    698.0,
+    185.82,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-1/#0",
+   "radius": 0.0,
+   "rect": [
+    279.05,
+    702.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-label-1",
+   "label": "Local",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-1/log-branch-label-1",
+   "radius": 0.0,
+   "rect": [
+    299.05,
+    700.0,
+    157.82,
+    20.0
+   ],
+   "role": "text",
+   "text": "Local",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-row-2",
+   "label": "main current",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-2",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    723.0,
+    185.82,
+    24.0
+   ],
+   "role": "treeitem"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-2/#0",
+   "radius": 0.0,
+   "rect": [
+    279.05,
+    727.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-label-2",
+   "label": "main",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-2/log-branch-label-2",
+   "radius": 0.0,
+   "rect": [
+    299.05,
+    725.0,
+    119.16,
+    20.0
+   ],
+   "role": "text",
+   "text": "main",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-detail-2",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-2/log-branch-detail-2",
+   "radius": 0.0,
+   "rect": [
+    422.21,
+    729.0,
+    34.66,
+    12.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-current-2",
+   "label": "current",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-2/log-branch-detail-2/log-branch-current-2",
+   "radius": 0.0,
+   "rect": [
+    422.21,
+    729.0,
+    34.66,
+    12.0
+   ],
+   "role": "text",
+   "text": "current"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-row-3",
+   "label": "Remote",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-3",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    748.0,
+    185.82,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-3/#0",
+   "radius": 0.0,
+   "rect": [
+    279.05,
+    752.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-label-3",
+   "label": "Remote",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-3/log-branch-label-3",
+   "radius": 0.0,
+   "rect": [
+    299.05,
+    750.0,
+    157.82,
+    20.0
+   ],
+   "role": "text",
+   "text": "Remote",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-row-4",
+   "label": "Tags",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-4",
+   "radius": 0.0,
+   "rect": [
+    275.05,
+    773.0,
+    185.82,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-4/#0",
+   "radius": 0.0,
+   "rect": [
+    279.05,
+    777.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-branch-label-4",
+   "label": "Tags",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-branches-pane/log-branches-row/log-branches/log-branch-row-4/log-branch-label-4",
+   "radius": 0.0,
+   "rect": [
+    299.05,
+    775.0,
+    157.82,
+    20.0
+   ],
+   "role": "text",
+   "text": "Tags",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-gap",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-gap",
+   "radius": 0.0,
+   "rect": [
+    460.88,
+    648.0,
+    4.0,
+    212.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-list-details",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details",
+   "radius": 0.0,
+   "rect": [
+    464.88,
+    648.0,
+    974.07,
+    212.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-commits-pane",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane",
+   "radius": 0.0,
+   "rect": [
+    464.88,
+    648.0,
+    638.83,
+    212.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-filters",
+   "label": "Log filters",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters",
+   "radius": 0.0,
+   "rect": [
+    464.88,
+    648.0,
+    638.83,
+    32.0
+   ],
+   "role": "toolbar"
+  },
+  {
+   "borderColor": "#eaebeeff",
+   "fill": "#ffffffff",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-text-filter-row",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row",
+   "radius": 4.0,
+   "rect": [
+    470.88,
+    652.0,
+    212.83,
+    24.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-text-filter",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row/log-text-filter",
+   "radius": 0.0,
+   "rect": [
+    470.88,
+    650.0,
+    172.83,
+    28.0
+   ],
+   "role": "textbox"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "value",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row/log-text-filter/value",
+   "radius": 0.0,
+   "rect": [
+    470.88,
+    650.0,
+    164.83,
+    28.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row/log-text-filter/value/#0",
+   "radius": 0.0,
+   "rect": [
+    470.88,
+    664.0,
+    2.0,
+    0.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "input",
+   "label": "Filter by message",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row/log-text-filter/value/input",
+   "radius": 0.0,
+   "rect": [
+    478.88,
+    656.0,
+    156.83,
+    16.0
+   ],
+   "role": "textbox",
+   "text": ""
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-toggle-regex",
+   "label": "Regex",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row/log-toggle-regex",
+   "radius": 4.0,
+   "rect": [
+    643.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row/log-toggle-regex/icon",
+   "radius": 0.0,
+   "rect": [
+    645.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-toggle-case",
+   "label": "Match Case",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row/log-toggle-case",
+   "radius": 4.0,
+   "rect": [
+    663.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-text-filter-row/log-toggle-case/icon",
+   "radius": 0.0,
+   "rect": [
+    665.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-chip-branch",
+   "label": "Branch",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-branch",
+   "radius": 4.0,
+   "rect": [
+    687.7,
+    652.0,
+    56.0,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-chip-branch-label",
+   "label": "Branch",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-branch/log-chip-branch-label",
+   "radius": 0.0,
+   "rect": [
+    693.7,
+    654.0,
+    39.3,
+    20.0
+   ],
+   "role": "text",
+   "text": "Branch"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-branch/#1",
+   "radius": 0.0,
+   "rect": [
+    735.01,
+    658.0,
+    12.0,
+    12.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-chip-user",
+   "label": "User",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-user",
+   "radius": 4.0,
+   "rect": [
+    747.7,
+    652.0,
+    56.0,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-chip-user-label",
+   "label": "User",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-user/log-chip-user-label",
+   "radius": 0.0,
+   "rect": [
+    753.7,
+    654.0,
+    25.77,
+    20.0
+   ],
+   "role": "text",
+   "text": "User"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-user/#1",
+   "radius": 0.0,
+   "rect": [
+    781.47,
+    658.0,
+    12.0,
+    12.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-chip-date",
+   "label": "Date",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-date",
+   "radius": 4.0,
+   "rect": [
+    807.7,
+    652.0,
+    56.0,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-chip-date-label",
+   "label": "Date",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-date/log-chip-date-label",
+   "radius": 0.0,
+   "rect": [
+    813.7,
+    654.0,
+    26.94,
+    20.0
+   ],
+   "role": "text",
+   "text": "Date"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-date/#1",
+   "radius": 0.0,
+   "rect": [
+    842.64,
+    658.0,
+    12.0,
+    12.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-chip-paths",
+   "label": "Paths",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-paths",
+   "radius": 4.0,
+   "rect": [
+    867.7,
+    652.0,
+    56.0,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-chip-paths-label",
+   "label": "Paths",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-paths/log-chip-paths-label",
+   "radius": 0.0,
+   "rect": [
+    873.7,
+    654.0,
+    30.73,
+    20.0
+   ],
+   "role": "text",
+   "text": "Paths"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-chip-paths/#1",
+   "radius": 0.0,
+   "rect": [
+    906.44,
+    658.0,
+    12.0,
+    12.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-filters-grow",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-filters-grow",
+   "radius": 0.0,
+   "rect": [
+    927.7,
+    663.5,
+    0.0,
+    1.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-btn-bookmarks",
+   "label": "Bookmarked Commits",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-bookmarks",
+   "radius": 4.0,
+   "rect": [
+    931.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-bookmarks/icon",
+   "radius": 0.0,
+   "rect": [
+    933.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-btn-new-tab",
+   "label": "Open Another Log Tab",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-new-tab",
+   "radius": 4.0,
+   "rect": [
+    955.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-new-tab/icon",
+   "radius": 0.0,
+   "rect": [
+    957.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-btn-recent",
+   "label": "Recent Filters",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-recent",
+   "radius": 4.0,
+   "rect": [
+    979.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-recent/icon",
+   "radius": 0.0,
+   "rect": [
+    981.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-btn-refresh",
+   "label": "Refresh",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-refresh",
+   "radius": 4.0,
+   "rect": [
+    1003.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-refresh/icon",
+   "radius": 0.0,
+   "rect": [
+    1005.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-btn-graph-options",
+   "label": "Graph Options",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-graph-options",
+   "radius": 4.0,
+   "rect": [
+    1027.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-graph-options/icon",
+   "radius": 0.0,
+   "rect": [
+    1029.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-btn-view-options",
+   "label": "View Options",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-view-options",
+   "radius": 4.0,
+   "rect": [
+    1051.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-view-options/icon",
+   "radius": 0.0,
+   "rect": [
+    1053.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-btn-goto",
+   "label": "Go to Hash/Branch/Tag",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-goto",
+   "radius": 4.0,
+   "rect": [
+    1075.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-filters/log-btn-goto/icon",
+   "radius": 0.0,
+   "rect": [
+    1077.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-list",
+   "label": "Commits",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list",
+   "radius": 0.0,
+   "rect": [
+    464.88,
+    680.0,
+    638.83,
+    180.0
+   ],
+   "role": "listbox"
+  },
+  {
+   "fill": "#f5f6f7ff",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-row-0",
+   "label": "ed0826f1 eol fixture ev Today 03:51 HEAD main",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0",
+   "radius": 0.0,
+   "rect": [
+    464.88,
+    680.0,
+    638.83,
+    26.0
+   ],
+   "role": "option"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-graph-0",
+   "label": "Commit graph",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0/log-graph-0",
+   "radius": 0.0,
+   "rect": [
+    472.88,
+    680.0,
+    18.0,
+    26.0
+   ],
+   "role": "img"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-subject-0",
+   "label": "eol fixture",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0/log-subject-0",
+   "radius": 0.0,
+   "rect": [
+    498.88,
+    683.0,
+    284.87,
+    20.0
+   ],
+   "role": "text",
+   "text": "eol fixture",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-refs-0",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0/log-refs-0",
+   "radius": 0.0,
+   "rect": [
+    791.74,
+    687.0,
+    37.96,
+    12.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-ref-0-0",
+   "label": "branch main",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0/log-refs-0/log-ref-0-0",
+   "radius": 0.0,
+   "rect": [
+    791.74,
+    687.0,
+    37.96,
+    12.0
+   ],
+   "role": "img"
+  },
+  {
+   "fill": "#81b2f1ff",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-ref-0-0-glyph",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0/log-refs-0/log-ref-0-0/log-ref-0-0-glyph",
+   "radius": 2.0,
+   "rect": [
+    791.74,
+    687.5,
+    11.0,
+    11.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "main",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0/log-refs-0/log-ref-0-0/#1",
+   "radius": 0.0,
+   "rect": [
+    805.74,
+    687.0,
+    23.96,
+    12.0
+   ],
+   "role": "text",
+   "text": "main",
+   "truncate": true
+  },
+  {
+   "color": "#b3b5b9ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-col-author-0",
+   "label": "ev",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0/log-col-author-0",
+   "radius": 0.0,
+   "rect": [
+    837.7,
+    683.0,
+    130.0,
+    20.0
+   ],
+   "role": "text",
+   "text": "ev",
+   "truncate": true
+  },
+  {
+   "color": "#b3b5b9ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-col-date-0",
+   "label": "Today 03:51",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-0/log-col-date-0",
+   "radius": 0.0,
+   "rect": [
+    975.7,
+    683.0,
+    120.0,
+    20.0
+   ],
+   "role": "text",
+   "text": "Today 03:51",
+   "truncate": true
+  },
+  {
+   "cursor": "default",
+   "fill": "#f8fafeff",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "hover": 1.0,
+   "key": "log-row-1",
+   "label": "170039c7 base ev Today 03:51 ",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-1",
+   "radius": 0.0,
+   "rect": [
+    464.88,
+    706.0,
+    638.83,
+    26.0
+   ],
+   "role": "option"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-graph-1",
+   "label": "Commit graph",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-1/log-graph-1",
+   "radius": 0.0,
+   "rect": [
+    472.88,
+    706.0,
+    18.0,
+    26.0
+   ],
+   "role": "img"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-subject-1",
+   "label": "base",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-1/log-subject-1",
+   "radius": 0.0,
+   "rect": [
+    498.88,
+    709.0,
+    322.83,
+    20.0
+   ],
+   "role": "text",
+   "text": "base",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-refs-1",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-1/log-refs-1",
+   "radius": 0.0,
+   "rect": [
+    829.7,
+    719.0,
+    0.0,
+    0.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#b3b5b9ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-col-author-1",
+   "label": "ev",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-1/log-col-author-1",
+   "radius": 0.0,
+   "rect": [
+    837.7,
+    709.0,
+    130.0,
+    20.0
+   ],
+   "role": "text",
+   "text": "ev",
+   "truncate": true
+  },
+  {
+   "color": "#b3b5b9ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-col-date-1",
+   "label": "Today 03:51",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-row-1/log-col-date-1",
+   "radius": 0.0,
+   "rect": [
+    975.7,
+    709.0,
+    120.0,
+    20.0
+   ],
+   "role": "text",
+   "text": "Today 03:51",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-load-newer",
+   "label": "Load Newer Commits",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-load-newer",
+   "radius": 6.0,
+   "rect": [
+    464.88,
+    732.0,
+    638.83,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "label",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-commits-pane/log-list/log-load-newer/label",
+   "radius": 0.0,
+   "rect": [
+    713.54,
+    734.0,
+    141.5,
+    20.0
+   ],
+   "role": "text",
+   "text": "Load Newer Commits"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-gap",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-gap",
+   "radius": 0.0,
+   "rect": [
+    1103.7,
+    648.0,
+    4.0,
+    212.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-details",
+   "label": "Details",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details",
+   "radius": 0.0,
+   "rect": [
+    1107.7,
+    648.0,
+    331.24,
+    212.0
+   ],
+   "role": "region"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-files",
+   "label": "Changed files",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files",
+   "radius": 0.0,
+   "rect": [
+    1107.7,
+    648.0,
+    331.24,
+    105.6
+   ],
+   "role": "tree"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-files-toolbar",
+   "label": "Changed files",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar",
+   "radius": 0.0,
+   "rect": [
+    1107.7,
+    648.0,
+    331.24,
+    32.0
+   ],
+   "role": "toolbar"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-files-show-diff",
+   "label": "Show Diff",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar/log-files-show-diff",
+   "radius": 4.0,
+   "rect": [
+    1111.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar/log-files-show-diff/icon",
+   "radius": 0.0,
+   "rect": [
+    1113.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-files-revert",
+   "label": "Revert Selected Changes",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar/log-files-revert",
+   "radius": 4.0,
+   "rect": [
+    1135.7,
+    654.0,
+    20.0,
+    20.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "icon",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar/log-files-revert/icon",
+   "radius": 0.0,
+   "rect": [
+    1137.7,
+    656.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-files-count",
+   "label": "1 file",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar/log-files-count",
+   "radius": 0.0,
+   "rect": [
+    1159.7,
+    658.0,
+    23.47,
+    12.0
+   ],
+   "role": "text",
+   "text": "1 file"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-files-stats",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar/log-files-stats",
+   "radius": 0.0,
+   "rect": [
+    1187.17,
+    655.0,
+    251.77,
+    18.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#38a1eaff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-files-added",
+   "label": "3 lines added",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar/log-files-stats/log-files-added",
+   "radius": 0.0,
+   "rect": [
+    1404.82,
+    655.0,
+    14.06,
+    18.0
+   ],
+   "role": "text",
+   "text": "+3"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-files-removed",
+   "label": "0 lines deleted",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-files-toolbar/log-files-stats/log-files-removed",
+   "radius": 0.0,
+   "rect": [
+    1424.88,
+    655.0,
+    14.06,
+    18.0
+   ],
+   "role": "text",
+   "text": "−0"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-file-0",
+   "label": "added eoltarget.txt",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-file-0",
+   "radius": 0.0,
+   "rect": [
+    1107.7,
+    680.0,
+    331.24,
+    24.0
+   ],
+   "role": "option"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-file-0/#0",
+   "radius": 0.0,
+   "rect": [
+    1111.7,
+    684.0,
+    16.0,
+    16.0
+   ],
+   "role": "icon"
+  },
+  {
+   "color": "#38a1eaff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-file-0-label",
+   "label": "eoltarget.txt",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-file-0/log-file-0-label",
+   "radius": 0.0,
+   "rect": [
+    1131.7,
+    682.0,
+    268.32,
+    20.0
+   ],
+   "role": "text",
+   "text": "eoltarget.txt",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-file-0-stats",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-file-0/log-file-0-stats",
+   "radius": 0.0,
+   "rect": [
+    1404.02,
+    686.0,
+    30.92,
+    12.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#38a1eaff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "3 lines added",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-file-0/log-file-0-stats/#0",
+   "radius": 0.0,
+   "rect": [
+    1404.02,
+    686.0,
+    13.46,
+    12.0
+   ],
+   "role": "text",
+   "text": "+3"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "0 lines deleted",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-files/log-file-0/log-file-0-stats/#1",
+   "radius": 0.0,
+   "rect": [
+    1421.48,
+    686.0,
+    13.46,
+    12.0
+   ],
+   "role": "text",
+   "text": "−0"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-details-split",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-details-split",
+   "radius": 0.0,
+   "rect": [
+    1107.7,
+    753.6,
+    331.24,
+    4.0
+   ],
+   "role": "group"
+  },
+  {
+   "borderColor": "#f5f6f7ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-message",
+   "label": "Commit message",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message",
+   "radius": 0.0,
+   "rect": [
+    1107.7,
+    757.6,
+    331.24,
+    90.4
+   ],
+   "role": "region"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-msg-subject",
+   "label": "eol fixture",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-subject",
+   "radius": 0.0,
+   "rect": [
+    1119.7,
+    767.6,
+    307.24,
+    20.0
+   ],
+   "role": "text",
+   "text": "eol fixture"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-msg-meta1",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-meta1",
+   "radius": 0.0,
+   "rect": [
+    1119.7,
+    793.6,
+    307.24,
+    24.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-msg-hash",
+   "label": "ed0826f1",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-meta1/log-msg-hash",
+   "radius": 6.0,
+   "rect": [
+    1119.7,
+    793.6,
+    85.56,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "label",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-meta1/log-msg-hash/label",
+   "radius": 0.0,
+   "rect": [
+    1131.7,
+    795.6,
+    61.56,
+    20.0
+   ],
+   "role": "text",
+   "text": "ed0826f1"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "ev ev@example.com",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-meta1/#1",
+   "radius": 0.0,
+   "rect": [
+    1209.27,
+    795.6,
+    135.62,
+    20.0
+   ],
+   "role": "text",
+   "text": "ev <ev@example.com>"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "on",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-meta1/#2",
+   "radius": 0.0,
+   "rect": [
+    1348.88,
+    795.6,
+    119.41,
+    20.0
+   ],
+   "role": "text",
+   "text": "on 2026-12-30 03:51"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-msg-parents",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-parents",
+   "radius": 0.0,
+   "rect": [
+    1119.7,
+    823.6,
+    307.24,
+    24.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "Parent",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-parents/#0",
+   "radius": 0.0,
+   "rect": [
+    1119.7,
+    825.6,
+    39.35,
+    20.0
+   ],
+   "role": "text",
+   "text": "Parent:"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": true,
+   "focused": false,
+   "key": "log-parent-0",
+   "label": "170039c7",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-parents/log-parent-0",
+   "radius": 6.0,
+   "rect": [
+    1163.05,
+    823.6,
+    87.06,
+    24.0
+   ],
+   "role": "button"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "label",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-parents/log-parent-0/label",
+   "radius": 0.0,
+   "rect": [
+    1175.05,
+    825.6,
+    63.06,
+    20.0
+   ],
+   "role": "text",
+   "text": "170039c7"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-msg-branches",
+   "label": "Containing branches: main",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-branches",
+   "radius": 0.0,
+   "rect": [
+    1119.7,
+    853.6,
+    307.24,
+    20.0
+   ],
+   "role": "text",
+   "text": "Containing branches: main"
+  },
+  {
+   "color": "#aeb1bbff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-msg-signature",
+   "label": "Signature: Unsigned",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-message/log-msg-signature",
+   "radius": 0.0,
+   "rect": [
+    1119.7,
+    879.6,
+    307.24,
+    20.0
+   ],
+   "role": "text",
+   "text": "Signature: Unsigned"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-refs-900",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-refs-900",
+   "radius": 0.0,
+   "rect": [
+    1107.7,
+    848.0,
+    220.0,
+    12.0
+   ],
+   "role": "group"
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-ref-900-0",
+   "label": "HEAD HEAD",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-refs-900/log-ref-900-0",
+   "radius": 0.0,
+   "rect": [
+    1107.7,
+    848.0,
+    42.19,
+    12.0
+   ],
+   "role": "img"
+  },
+  {
+   "fill": "#000000ff",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-ref-900-0-glyph",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-refs-900/log-ref-900-0/log-ref-900-0-glyph",
+   "radius": 2.0,
+   "rect": [
+    1107.7,
+    848.5,
+    11.0,
+    11.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "HEAD",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-refs-900/log-ref-900-0/#1",
+   "radius": 0.0,
+   "rect": [
+    1121.7,
+    848.0,
+    28.19,
+    12.0
+   ],
+   "role": "text",
+   "text": "HEAD",
+   "truncate": true
+  },
+  {
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-ref-900-1",
+   "label": "branch main",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-refs-900/log-ref-900-1",
+   "radius": 0.0,
+   "rect": [
+    1157.89,
+    848.0,
+    37.96,
+    12.0
+   ],
+   "role": "img"
+  },
+  {
+   "fill": "#81b2f1ff",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "key": "log-ref-900-1-glyph",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-refs-900/log-ref-900-1/log-ref-900-1-glyph",
+   "radius": 2.0,
+   "rect": [
+    1157.89,
+    848.5,
+    11.0,
+    11.0
+   ],
+   "role": "group"
+  },
+  {
+   "color": "#000000ff",
+   "fill": "#00000000",
+   "focusVisible": false,
+   "focusable": false,
+   "focused": false,
+   "label": "main",
+   "path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/tw-git-slot/toolwindow-git/tw-git-body/git-body/log-split/log-list-details/log-details/log-refs-900/log-ref-900-1/#1",
+   "radius": 0.0,
+   "rect": [
+    1171.89,
+    848.0,
+    23.96,
+    12.0
+   ],
+   "role": "text",
+   "text": "main",
+   "truncate": true
+  }
+ ]
+}

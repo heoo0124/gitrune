@@ -1,0 +1,24 @@
+# HANDOFF-h16 · hotfix-16 safe interaction-state lanes (rune-v5 @ a384381)
+
+Status: INVESTIGATION COMPLETE — root causes traced, edits starting. No git writes. No theme.rs parse_hex/rgba/color-mix touched (S-1 independent).
+
+## Root-cause notes (turn 1-2)
+- kit vendored @ fe9b5cf: El::press/hover_fill exist (rune-el visuals/interaction.rs:22/:53); ElementInfo.effective_fill (runtime/elements.rs ~76) composites hover/press tracks → dump-observable under pointer_move/pointer_down. Kit tests drive rt.pointer_move/down/up.
+- #10: kit caption close precedent uses press_fill (rune-el runtime_pods/titlebar caption/buttons.rs:264). Shell fix = `.press_fill(t.caption_close_pressed)` on title-bar-close (app.rs ~6367). Token EXISTS theme.rs:42/:309, zero consumers ✓.
+- #6: GitLog.module.css:239-248: .row:hover=--bg-tree-hover; .selected=--bg-tree-selected-INACTIVE; .list:focus-within .selected=--bg-tree-selected. HEAD row = NO bg (:294 .headSubject bold only). Shell logview.rs:558-567 paints inactive blue for HEAD + active blue for selected + toolbar_hover. Fix: drop is_head fill branch; selected → inactive unless list focus-within (on_focus_within_change exists rune-el el/focus.rs:582; Tx::focus_within keys.rs:294); hover → bg_tree_hover (= also #13).
+- #9: kit skin.rs:96 Submit = solid(bg_icon_button_contrast, sheen=on(submit_highlight,slot), hover=on(submit_hover,slot)). bg_icon_button_contrast grep blast-radius: EXACTLY ONE consumer (skin.rs:96). Shell theme.rs:472 feeds it t.bg_popup → sheen wash. Fix (shell-only, no vendored edit): slot → t.accent (== --bg-button-primary tokens.css:360), submit_highlight → transparent (kill sheen; CSS has none), submit_hover → accent.mix(fg_strong,0.14) == --accent-hover (tokens:317, 86/14).
+- #12/#13 (lead says "#13/#15", descriptions map to STATE rows #12/#13): commit.rs:2007 hover bg_tree_hover → bg_hover (common.module.css:58-59 SOLID); logview.rs:567 bg_toolbar_hover → bg_tree_hover (GitLog.module.css:239-240).
+- #5: kit MenuItem::selected(item.rs:207) + MenuMetrics::selected_fill default c.pressed (=bg_selected, the right blue, render.rs:103/191) — shell-side mapping armed→selected is POSSIBLE via MenuItem::on_hover(item.rs:398)+per-frame entries rebuild. Stretch item: implement only if gates stay green; else defer line in docadd (policy bundle with #7/#8).
+
+## Gate plan
+cargo test --lib -j 2 (baseline 536) → tails to %TEMP%\v5h16; cargo check --all-targets; build mtime; live dumps own-PID on %TEMP%\v5demo\shop-h7.
+## Implementation log (finisher hf16c, 2026-12-30 11:10-12:40)
+- Verified tree vs brief: 5 files, +55/-10 pre-tests. Baseline tail re-read: 536/0 green (dead worker left no failure).
+- Hunk review vs STATE rows: app.rs caption (10) PASS w/ replacement-vs-overlay reasoning confirmed at inspect.rs:348-380 + tracks.rs:192-211; commit.rs (12) PASS; log.rs (6) PASS; logview.rs (6/13) PASS with ONE FIX: tx.focus targeted non-focusable row key -> retargeted to log-list (el/tx/focus.rs:46-54; rows lack .focusable). Focus flag wiring REAL (write on_focus_within_change @524, read @567) - no fallback needed; brief fallback branch NOT taken.
+- theme.rs (9) PASS: single-consumer slot re-verified (skin.rs:96 only paint consumer at fe9b5cf); TRANSPARENT sheen stop + exact 86/14 mix; Kit::on is identity (blend_over None, neutral.rs:139) so skin probe asserts pass through.
+- #5 STRETCH: skipped entirely (multi-site, no armed index in App state; STATE#5 self-labels policy). Live lg evidence documents the gap. No half-states introduced.
+- Tests: appended app.rs mod tests_h16 (6 tests, real Runtime, token-equality, mode-before-Runtime::new). Iterations: v1 exact-equality failed on animated lanes (settle_all does not snap interaction tracks) + 1-ulp premul round-trip on .hover OVERLAY -> added settle() clock pump + eq8 8-bit painted-byte equality for overlay composites; rest fills stay exact. 6/6 green.
+- Gates: cargo test --lib -j 2 = 542/0 (cargo-test-lib-final.txt); cargo check --all-targets = 0e/0w (cargo-check-final.txt); cargo build -j 2 = exe 2026-12-30 12:22:44 (build-debug.txt). No pre-existing test repins (all 536 passed untouched).
+- Live: 7 scenarios own-PIDs on %TEMP%\v5demo\shop-h7, fresh recents, light theme pinned; results.json 20 checks / 0 FAIL; pid 9760 never touched. Notable measured lanes: HEAD row #f8fafe (tint, not old inactive plate), focused sel #e9f0ff -> blur/inactive #f5f6f7 flip, close held #da6d5a (=shift pressed #b3271a), commit hover #f7f7f7 (=shift #ededed), Submit rest #81b2f1 (= STATE#9 shift-compensated spec rest; old wash #c1d9f8 gone).
+- docadd.txt written (%TEMP%\v5h16\docadd.txt) incl #5 defer line, focus-wiring reality note, #9 single-consumer honesty note, repin list (none), evidence table, empty architect line.
+- Files for lead commit: apps/desktop/src/{app.rs,commit.rs,log.rs,logview.rs,theme.rs}. NO git writes performed by this worker.

@@ -518,7 +518,12 @@ fn commits_pane(s: &App, k: &Kit) -> El {
         .tab_index(0)
         .focusable(true)
         .scroll(rune::ScrollSpec::default())
-        .on_key(move |a: &mut App, ev: &KeyEvent, _tx| log_key(a, ev));
+        .on_key(move |a: &mut App, ev: &KeyEvent, _tx| log_key(a, ev))
+        // Hotfix-16 #6 (STATE row #6): mirror `.list:focus-within` (GitLog.module.css:247-248) —
+        // selection rides the ACTIVE blue only while focus is on/inside the list.
+        .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
+            a.log_panel.list_focus_within = within;
+        });
     if p.commits.is_empty() {
         let msg = if p.loading {
             "Loading…"
@@ -556,18 +561,33 @@ fn commits_pane(s: &App, k: &Kit) -> El {
             .pl(8.0)
             .pr(8.0)
             .fill(if selected {
-                t.bg_tree_selected
-            } else if is_head {
-                t.bg_tree_selected_inactive
+                // Hotfix-16 #6 (STATE row #6): GitLog.module.css:242-248 — a selected row is
+                // --bg-tree-selected-inactive; the ACTIVE blue appears only under `.list:focus-within`
+                // (tracked in p.list_focus_within). Pre-fix the lanes were swapped (always active).
+                if p.list_focus_within {
+                    t.bg_tree_selected
+                } else {
+                    t.bg_tree_selected_inactive
+                }
+            // The HEAD row gets NO background (`.headSubject` is bold-only, :294-296) — pre-fix
+            // it painted inactive blue, visual noise the reference never shows. The is_head branch
+            // is gone; is_head still feeds the graph painter below.
             } else if p.opts.highlight_current_branch && on_branch && !log::has_filters(&p.filters) {
                 t.bg_log_current_branch
             } else {
                 rune::Color::TRANSPARENT
             })
-            .hover(t.bg_toolbar_hover)
+            // Hotfix-16 #13 (STATE row #13): `.row:hover` = --bg-tree-hover (GitLog.module.css:
+            // 239-240), not the 9% toolbar overlay.
+            .hover(t.bg_tree_hover)
             .on_press({
                 let id = c.id.clone();
+                // #6 focus model: a pointer press gives the LIST focus (rows are not `focusable`,
+                // so `Tx::focus` would never bind on a row key — it takes the first focusable
+                // element with that key or its focusable child, tx/focus.rs:46-54), so the
+                // selection flips to the active lane like a real click does (`.list:focus-within`).
                 move |a: &mut App, tx: &mut rune::Tx| {
+                    tx.focus("log-list", false);
                     let m = tx.mods();
                     let ids: Vec<String> = a.log_panel.commits.iter().map(|x| x.id.clone()).collect();
                     let p = &mut a.log_panel;

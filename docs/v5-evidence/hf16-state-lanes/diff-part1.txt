@@ -1,0 +1,84 @@
+﻿diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
+index 331c3c0..0a1b4e1 100644
+--- a/apps/desktop/src/app.rs
++++ b/apps/desktop/src/app.rs
+@@ -6361,13 +6361,21 @@ fn caption_buttons(cx: &mut Cx<App>) -> El {
+         .w(46.0)
+         .h_full()
+         .shrink()
+         .no_window_drag()
+         .center()
+         .child(glyph(&icons::WINDOW_CLOSE, 16.0).color(t.fg_strong))
+-        .hover(t.caption_close_hover)
++        // Hotfix-16 #10 (STATE row #10): `.captionClose:active` = --caption-close-pressed
++        // #b3271a (TitleBar.module.css:198-200) — the token was parsed but had zero consumers.
++        // hover_fill + press_fill (REPLACEMENTS, not the old `.hover` overlay): a hover overlay
++        // composites over the press_fill replacement (rune-runtime elements/inspect.rs:348-380),
++        // so `.hover` + `.press_fill` would never show the pressed red; as replacements,
++        // press_fill wins while held — exactly CSS `:active` beating `:hover`, and the kit's
++        // own caption precedent (rune-el runtime_pods/titlebar caption/buttons.rs:263-264).
++        .hover_fill(t.caption_close_hover)
++        .press_fill(t.caption_close_pressed)
+         .on_press(|_a: &mut App, tx: &mut rune::Tx| tx.close_window());
+     row()
+         .key("title-bar-captions")
+         .h_full()
+         .shrink()
+         .items_center()
+diff --git a/apps/desktop/src/commit.rs b/apps/desktop/src/commit.rs
+index 0f741a2..e5c771f 100644
+--- a/apps/desktop/src/commit.rs
++++ b/apps/desktop/src/commit.rs
+@@ -2001,13 +2001,16 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
+         .items_center()
+         .gap(4.0)
+         .pl(indent)
+         .pr(8.0)
+         .radius(tree::metrics::ROW_RADIUS)
+         .fill(if selected { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+-        .hover(t.bg_tree_hover);
++        // Hotfix-16 #12 (STATE row #12): `.fileRow:hover` = --bg-hover SOLID (common.module.css:
++        // 58-59, #2e2f30/#ededed), not the 6%-white tree overlay — the old lane measured ~half
++        // the spec strength in light mode.
++        .hover(t.bg_hover);
+     // Chevron column FIRST on every row (Tree.tsx:727-740): 16px, chevron-right/down for
+     // expandables, an EMPTY 16px slot on leaves — the same pad the project tree renders
+     // (`tree-chevron-pad`, menu.rs:345-350) so file labels share the dir label column.
+     if n.ty != ch::NodeType::File {
+         content = content
+             .child(glyph(if expanded { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 16.0).color(t.fg_muted));
+diff --git a/apps/desktop/src/log.rs b/apps/desktop/src/log.rs
+index 316b05b..33dc146 100644
+--- a/apps/desktop/src/log.rs
++++ b/apps/desktop/src/log.rs
+@@ -316,12 +316,16 @@ pub struct Panel {
+     /// `loaded_rev` = the page answering `rev` landed; `tab_rev` bumps view-only state.
+     pub rev: u64,
+     pub loaded_rev: u64,
+     pub tab_rev: u64,
+     /// True once the first page landed this process (boot spawns even at rev==0).
+     pub loaded: bool,
++    /// Hotfix-16 #6 (STATE row #6): true while focus is on the commit list or inside it — the
++    /// kit `El::on_focus_within_change` mirror of CSS `.list:focus-within` (GitLog.module.css:247-248).
++    /// Selected rows ride --bg-tree-selected while it holds, --bg-tree-selected-inactive otherwise.
++    pub list_focus_within: bool,
+     /// commit id → decoration names (vcs_log_refs inverted).
+     pub refs_map: HashMap<String, Vec<String>>,
+     /// `user.email` else `user.name` (logStore.ts:166-173) — "me" + My Commits.
+     pub me: Option<String>,
+     pub users: Vec<String>,
+     pub branches: Vec<ide_vcs::Branch>,
+@@ -411,12 +415,13 @@ impl Default for Panel {
+             pending_since: 0.0,
+             now_ms: 0.0,
+             rev: 0,
+             loaded_rev: 0,
+             tab_rev: 0,
+             loaded: false,
++            list_focus_within: false,
+             refs_map: HashMap::new(),
+             me: None,
+             users: Vec::new(),
+             branches: Vec::new(),
+             tags: Vec::new(),
+             head: None,

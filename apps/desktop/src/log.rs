@@ -319,6 +319,10 @@ pub struct Panel {
     pub tab_rev: u64,
     /// True once the first page landed this process (boot spawns even at rev==0).
     pub loaded: bool,
+    /// Hotfix-16 #6 (STATE row #6): true while focus is on the commit list or inside it — the
+    /// kit `El::on_focus_within_change` mirror of CSS `.list:focus-within` (GitLog.module.css:247-248).
+    /// Selected rows ride --bg-tree-selected while it holds, --bg-tree-selected-inactive otherwise.
+    pub list_focus_within: bool,
     /// commit id → decoration names (vcs_log_refs inverted).
     pub refs_map: HashMap<String, Vec<String>>,
     /// `user.email` else `user.name` (logStore.ts:166-173) — "me" + My Commits.
@@ -414,6 +418,7 @@ impl Default for Panel {
             loaded_rev: 0,
             tab_rev: 0,
             loaded: false,
+            list_focus_within: false,
             refs_map: HashMap::new(),
             me: None,
             users: Vec::new(),
