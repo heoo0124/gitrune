@@ -1,0 +1,5 @@
+        // `--accent-soft: color-mix(in srgb, var(--accent) 16%, transparent)` (tokens.css:315) —
+        // hf17b parses the declaration (S1-PLAN §4.3): a premultiplied srgb mix against a
+        // transparent side reduces to the accent at 16% alpha — the same bytes the old
+        // `.alpha(0.16)` fake produced (equivalence pinned in the h17b tests), so pixels move 0.
+        accent_soft: lookup("accent-soft"),

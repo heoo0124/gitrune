@@ -1,0 +1,71 @@
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\probe.py start 17:39:10
+rc 0 tree True
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\probe.py rc=0 wall=14s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\vs1.py start 17:39:24
+== s1 rc=2 tree=False wall=0.4s
+== s2 rc=2 tree=False wall=0.5s
+== s3 rc=2 tree=False wall=25.3s
+== s4 rc=0 tree=True wall=24.2s
+== s5 rc=0 tree=True wall=59.2s
+== s6 rc=0 tree=True wall=12.6s
+== s7 rc=0 tree=True wall=19.6s
+== s8 rc=0 tree=True wall=23.7s
+== s9 rc=0 tree=True wall=15.8s
+== s10 rc=0 tree=True wall=16.5s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\vs1.py rc=0 wall=199s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\vs2.py start 17:42:42
+== t1 rc=2 tree=False wall=7.3s
+== t2 rc=0 tree=True wall=54.0s
+== t3 rc=0 tree=True wall=30.3s
+== t6 rc=0 tree=True wall=12.2s
+== t8 rc=0 tree=True wall=24.9s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\vs2.py rc=0 wall=129s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\vs3.py start 17:44:52
+== u1 rc=2 tree=False wall=8.9s
+== u2 rc=0 tree=True wall=23.3s
+== u2p rc=0 tree=True wall=20.2s
+== u3a rc=0 tree=True wall=13.2s
+== u3b rc=0 tree=True wall=19.0s
+== u4 rc=0 tree=True wall=11.8s
+== u4d rc=0 tree=True wall=10.5s
+== u5 rc=2 tree=False wall=10.9s
+== u6 rc=0 tree=True wall=61.0s
+== u7 rc=0 tree=True wall=29.0s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\vs3.py rc=0 wall=208s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\vs4.py start 17:48:20
+== v1tab {'rc': '0', 'tree': True, 'wall': 29.3}
+== v2stripe {'rc': '0', 'tree': True, 'wall': 23.6}
+== v3git {'rc': '0', 'tree': True, 'wall': 40.3}
+== v4welcome {'rc': '2', 'tree': False, 'wall': 0.4}
+== v5nav {'rc': '0', 'tree': True, 'wall': 18.6}
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\vs4.py rc=0 wall=113s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\post.py start 17:50:13
+== ptab rc 0 tree True
+== pstripe rc 0 tree True
+== pgit rc 0 tree True
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\post.py rc=0 wall=110s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\digest_id.py start 17:52:03
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\digest_id.py rc=0 wall=1s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\pixels_id.py start 17:52:04
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\pixels_id.py rc=0 wall=7s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\postcheck_id.py start 17:52:11
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\postcheck_id.py rc=0 wall=2s
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\sa_verdict.py start 17:52:13
+PASS tree_selected_light_dump                 obs=#d0dffe exp=#d0dffe
+PASS tree_hover_base_transparent_fixed_point  obs=#00000000 hover=1.0 exp=base #00000000 (fixed point) + hover track 1.0
+PASS tree_hover_pixel_pre_vs_post_identical   obs=#f7f7f7 exp=pre-fix px #f7f7f7
+PASS tree_idle_row_bare                       obs=#00000000 exp=#00000000
+PASS active_tab_pill_light                    obs=#e3ebfe exp=#e3ebfe
+PASS active_tab_pixel_light                   obs=#e3ebfe exp=~#e3ebfe (identity, no shift)
+PASS caption_close_u3a_pixel                  obs=#c42b1c exp=~#c42b1c
+PASS caption_close_u3b_pixel                  obs=#b3271a exp=~#b3271a
+PASS stripe_selected_overlay_light            obs=#00000020 exp=#00000020
+PASS primary_button_rest_accent               obs=#3871e1 exp=#3871e1
+PASS scrim_black_veil_17b                     obs=#00000029 exp=#00000029 (parsed --bg-scrim light)
+PASS welcome_selected_dark                    obs=#2a4371 exp=#2a4371
+PASS tree_selected_hover_dark                 obs=#2a4371ff exp=#2a4371ff
+PASS log_selected_light                       obs=#d0dffe exp=#d0dffe
+PASS ptab_active_lane                         obs=#e3ebfe exp=#e3ebfe
+PASS pgit_git_tab_pill                        obs=#e3ebfe exp=#e3ebfe
+SUMMARY checks=16 FAIL=0
+== C:\Users\heoo0124\AppData\Local\Temp\v5h17b\stateaudit\sa_verdict.py rc=0 wall=3s

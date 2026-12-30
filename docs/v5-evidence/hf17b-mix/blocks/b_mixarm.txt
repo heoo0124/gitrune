@@ -1,0 +1,16 @@
+            if let Some(target) = value.strip_prefix("var(--").and_then(|v| v.strip_suffix(')')) {
+                let target = target.trim();
+                if get(&colors, name).is_none()
+                    && let Some(c) = get(&colors, target)
+                {
+                    push(&mut colors, name.clone(), c);
+                    changed = true;
+                }
+            }
+            if value.starts_with("color-mix(")
+                && get(&colors, name).is_none()
+                && let Some(c) = parse_color_mix(value, &colors)
+            {
+                push(&mut colors, name.clone(), c);
+                changed = true;
+            }

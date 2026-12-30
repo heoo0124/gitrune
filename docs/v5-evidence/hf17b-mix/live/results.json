@@ -1,0 +1,181 @@
+{
+ "generated": "2026-12-30",
+ "hotfix": "h17b",
+ "exes": {
+  "pre": "before.exe",
+  "post": "after.exe"
+ },
+ "pre_sha": "5BC800DF33B665227E20FDB8313635C360DE8A2BC8786B5028CFD304C94D17E0",
+ "post_sha": "EF0A718389EDBDC63C42CA5EC08DAE2FD3F19DC54077098FEF5EBCC364FD7A85",
+ "pids": [
+  19568,
+  24544,
+  1224,
+  9636,
+  6124,
+  22968,
+  7696,
+  20932,
+  11260,
+  16804
+ ],
+ "never_touched": [
+  4632
+ ],
+ "checks": 16,
+ "failed": 0,
+ "results": [
+  {
+   "check": "scrim_dump_pre_d",
+   "pass": true,
+   "observed": "#26282c99",
+   "expected": "#26282c99 (17a fake: bg_popup.alpha(0.6))",
+   "note": "STATE #11 before-side evidence (light mode: WHITE wash)"
+  },
+  {
+   "check": "scrim_dump_post_d",
+   "pass": true,
+   "observed": "#00000073",
+   "expected": "#00000073 (parsed --bg-scrim rgba black veil)",
+   "note": "STATE #11 closed on the dump lane"
+  },
+  {
+   "check": "scrim_pixel_darkening_d",
+   "pass": true,
+   "observed": "pre #242629 -> post #121315",
+   "expected": "~#121314 (page under black veil) and DARKER than pre",
+   "note": "STATE #11 PNG lane: pre light-wash BRIGHTENED / no-dim, post dims"
+  },
+  {
+   "check": "scrim_dump_pre_l",
+   "pass": true,
+   "observed": "#ffffff99",
+   "expected": "#ffffff99 (17a fake: bg_popup.alpha(0.6))",
+   "note": "STATE #11 before-side evidence (light mode: WHITE wash)"
+  },
+  {
+   "check": "scrim_dump_post_l",
+   "pass": true,
+   "observed": "#00000029",
+   "expected": "#00000029 (parsed --bg-scrim rgba black veil)",
+   "note": "STATE #11 closed on the dump lane"
+  },
+  {
+   "check": "scrim_pixel_darkening_l",
+   "pass": true,
+   "observed": "pre #fcfcfd -> post #cfd0d1",
+   "expected": "~#d0d0d2 (page under black veil) and DARKER than pre",
+   "note": "STATE #11 PNG lane: pre light-wash BRIGHTENED / no-dim, post dims"
+  },
+  {
+   "check": "branch_tint_dump_pre_d",
+   "pass": true,
+   "observed": [
+    "#1d2a4b",
+    null,
+    null
+   ],
+   "expected": "contains #1d2a4b (17a linear-operand mix)",
+   "note": "before-side lane of the R-3 drift"
+  },
+  {
+   "check": "branch_tint_dump_post_d",
+   "pass": true,
+   "observed": [
+    "#1b212c",
+    null,
+    null
+   ],
+   "expected": "contains #1b212c (parsed color-mix in srgb)",
+   "note": "drift corrected on the live lane"
+  },
+  {
+   "check": "branch_tint_pixel_d",
+   "pass": true,
+   "observed": "#1b212c",
+   "expected": "~#1b212c (spec in-srgb bytes)",
+   "note": "PNG lane for row log-row-0"
+  },
+  {
+   "check": "branch_tint_dump_pre_l",
+   "pass": true,
+   "observed": [
+    "#f6f7fd",
+    null,
+    null
+   ],
+   "expected": "contains #f6f7fd (17a linear-operand mix)",
+   "note": "before-side lane of the R-3 drift"
+  },
+  {
+   "check": "branch_tint_dump_post_l",
+   "pass": true,
+   "observed": [
+    "#eff4fd",
+    null,
+    null
+   ],
+   "expected": "contains #eff4fd (parsed color-mix in srgb)",
+   "note": "drift corrected on the live lane"
+  },
+  {
+   "check": "branch_tint_pixel_l",
+   "pass": true,
+   "observed": "#eff4fd",
+   "expected": "~#eff4fd (spec in-srgb bytes)",
+   "note": "PNG lane for row log-row-0"
+  },
+  {
+   "check": "submit_rest_identical",
+   "pass": true,
+   "observed": {
+    "pre": "#3871e1ff",
+    "post": "#3871e1ff"
+   },
+   "expected": "#3871e1ff both sides (rest = accent, byte-stable control)",
+   "note": "post-h17a control lane"
+  },
+  {
+   "check": "submit_hover_reprice",
+   "pass": true,
+   "observed": {
+    "pre_hover_px": "#6888e2",
+    "post_hover_px": "#4f81e2"
+   },
+   "expected": "post hover pixel between rest #3871e1 and nearer #4f81e2 than old linear #6888e2",
+   "note": "86/14 srgb byte-space hover (STATE #9 repriced; unit pins #4f81e2)"
+  },
+  {
+   "check": "overlay_stable_d",
+   "pass": true,
+   "observed": {
+    "git-tab-log": [
+     "#233558ff",
+     "#233558ff"
+    ],
+    "stripe-button-git": [
+     "#ffffff29",
+     "#ffffff29"
+    ]
+   },
+   "expected": "identical pre/post fills (overlay family)",
+   "note": "tab pill #233558/#e3ebfe + stripe #ffffff29 lanes never moved"
+  },
+  {
+   "check": "overlay_stable_l",
+   "pass": true,
+   "observed": {
+    "git-tab-log": [
+     "#e3ebfeff",
+     "#e3ebfeff"
+    ],
+    "stripe-button-git": [
+     "#00000020",
+     "#00000020"
+    ]
+   },
+   "expected": "identical pre/post fills (overlay family)",
+   "note": "tab pill #233558/#e3ebfe + stripe #ffffff29 lanes never moved"
+  }
+ ]
+}

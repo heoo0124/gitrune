@@ -1,0 +1,142 @@
+
+/// `rgb(r, g, b)` / `rgba(r, g, b, a)` — hand-parsed in the `declarations()` style (S1-PLAN
+/// §4.2: no regex, no deps). This finally parses the ONE real rgba colour token of the counted
+/// blocks — `--bg-scrim` (tokens.css:313/:666); the shadow shorthands (:287/:289/:319/:320 —
+/// `0 6px 20px rgba(…)`) never reach here because a value must START with the function name,
+/// same silent-skip as before (they are not colours). CSS Color 4 §5.4 channel semantics: RGB
+/// takes 0-255 numbers or percentages, alpha a 0-1 number or percentage, both clamped; RGB
+/// enters through the same `srgb_decode` lane as `Color::srgba_u8` (rune-core color.rs:328-335)
+/// — linear fields, straight authored alpha (STATE #1 semantics from hf17a).
+fn parse_rgba(v: &str) -> Option<Color> {
+    let three = v.starts_with("rgb(");
+    let body = if three {
+        v[4..].strip_suffix(')')?
+    } else if let Some(b) = v.strip_prefix("rgba(") {
+        b.strip_suffix(')')?
+    } else {
+        return None;
+    };
+    let parts: Vec<&str> = body.split(',').collect();
+    if parts.len() != if three { 3 } else { 4 } {
+        return None;
+    }
+    let rgb_ch = |p: &str| -> Option<f32> {
+        let x = p.trim();
+        if let Some(pc) = x.strip_suffix('%') {
+            return Some(pc.trim().parse::<f32>().ok()?.clamp(0.0, 100.0) / 100.0);
+        }
+        Some(x.parse::<f32>().ok()?.clamp(0.0, 255.0) / 255.0)
+    };
+    let dec = rune::color::srgb_decode;
+    let a = if three {
+        1.0
+    } else {
+        let x = parts[3].trim();
+        if let Some(pc) = x.strip_suffix('%') {
+            pc.trim().parse::<f32>().ok()?.clamp(0.0, 100.0) / 100.0
+        } else {
+            x.parse::<f32>().ok()?.clamp(0.0, 1.0)
+        }
+    };
+    Some(Color {
+        r: dec(rgb_ch(parts[0])?),
+        g: dec(rgb_ch(parts[1])?),
+        b: dec(rgb_ch(parts[2])?),
+        a,
+    })
+}
+
+/// CSS `in srgb` mixing in BYTE space (the lane CSS declares): encode the linear fields back to
+/// sRGB octets (float, unrounded), lerp PREMULTIPLIED, un-premultiply, decode. A fully
+/// transparent side contributes nothing, so `color-mix(in srgb, X p%, transparent)` reduces to
+/// `{ rgb: X_rgb, a: w1 }` — exactly the `X.alpha(p)` shape the §4.3 fakes used (the equivalence
+/// the h17b tests pin). `Color::mix` (rune-core color.rs:341-345) lerps the LINEAR fields —
+/// post-17a every token operand is linear, so that lane is NOT the CSS declaration's intent
+/// (S1-PLAN R-3: measured dE8 11-47). This is the mix repair lane (hf17b).
+pub fn mix_srgb(a: Color, b: Color, t: f32) -> Color {
+    mix_srgb_weighted(a, b, 1.0 - t, t)
+}
+
+fn mix_srgb_weighted(a: Color, b: Color, w1: f32, w2: f32) -> Color {
+    let al = w1 * a.a + w2 * b.a;
+    if al <= 0.0 {
+        return Color::TRANSPARENT;
+    }
+    let m = |x: f32, y: f32| {
+        let enc = |c: f32| rune::color::srgb_encode(c) * 255.0;
+        let e = (enc(x) * a.a * w1 + enc(y) * b.a * w2) / al;
+        rune::color::srgb_decode(e.clamp(0.0, 255.0) / 255.0)
+    };
+    Color { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: al }
+}
+
+/// `color-mix(in srgb, A p%, B [q%])` — the ONLY form present in the counted blocks
+/// (tokens.css:103-107/315-317/354; the `data-color-theme` plugin block :1096+ never counts).
+/// Hand-parse in the `declarations()` style: top-level args split on commas with a paren-depth
+/// walk; a missing percentage is the complement of the other side (§4.2); operands resolve
+/// through the token table (`var(--x)` — the fixed-point rounds feed it from round one).
+/// Unparseable (other colour spaces, bad arity, unknown var) → skipped, the current behaviour.
+fn parse_color_mix(v: &str, table: &[(String, Color)]) -> Option<Color> {
+    let body = v.strip_prefix("color-mix(")?.strip_suffix(')')?;
+    let mut args: Vec<&str> = Vec::new();
+    let mut depth = 0i32;
+    let mut last = 0usize;
+    for (i, ch) in body.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                args.push(body[last..i].trim());
+                last = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if depth != 0 {
+        return None;
+    }
+    args.push(body[last..].trim());
+    if args.len() != 3 {
+        return None;
+    }
+    let space: Vec<&str> = args[0].split_whitespace().collect();
+    if space.len() != 2 || space[0] != "in" || space[1] != "srgb" {
+        return None;
+    }
+    let a = mix_side(args[1], table)?;
+    let b = mix_side(args[2], table)?;
+    let (w1, w2) = match (a.1, b.1) {
+        (Some(p1), Some(p2)) => (p1, p2),
+        (Some(p1), None) => (p1, 100.0 - p1),
+        (None, Some(p2)) => (100.0 - p2, p2),
+        (None, None) => (50.0, 50.0),
+    };
+    Some(mix_srgb_weighted(a.0, b.0, w1 / 100.0, w2 / 100.0))
+}
+
+/// One `color-mix` side: `<color> [p%]` — a trailing percentage is the last blank-separated
+/// token (no operand form present here ends in a `%` as part of the colour itself).
+fn mix_side(spec: &str, table: &[(String, Color)]) -> Option<(Color, Option<f32>)> {
+    let (c, p) = match spec.rsplit_once(' ') {
+        Some((c, p)) if p.trim_end().ends_with('%') => (c, Some(p.trim())),
+        _ => (spec, None),
+    };
+    let color = match c.trim() {
+        "transparent" => Color::TRANSPARENT,
+        v if v.starts_with("var(--") => get(table, v.strip_prefix("var(--")?.strip_suffix(')')?.trim())?,
+        v if v.starts_with('#') => parse_hex(v)?,
+        v if v.starts_with("rgba(") || v.starts_with("rgb(") => parse_rgba(v)?,
+        _ => return None,
+    };
+    let pct = match p {
+        Some(raw) => {
+            let q = raw.trim_end_matches('%').trim().parse::<f32>().ok()?;
+            if !(0.0..=100.0).contains(&q) {
+                return None;
+            }
+            Some(q)
+        }
+        None => None,
+    };
+    Some((color, pct))
+}

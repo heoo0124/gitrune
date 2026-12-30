@@ -1,0 +1,41 @@
+## Hotfix 2026-12-30-17b · rgba()/color-mix 解析 + scrim 极性 + sRGB 混色归位
+
+S-1 wave part 2 (plan §4): the two parser gaps that survived 17a — `rgba()` values and
+`color-mix(in srgb, …)` declarations — are now hand-parsed in the `declarations()` style
+(no regex, no deps), the three §4.3 fakes are replaced by the parsed tokens, every post-17a
+linear-`.mix()` site moves to CSS byte-space (`in srgb`) math, and STATE row #11 (the
+inverted WHITE dialog scrim) closes on both the unit and the live lane.
+
+### 引用表 (item → authority → site → test)
+
+| item | tokens.css 权威 | shell 落点 | 单测/证据 |
+|---|---|---|---|
+| rgba() parse arm | `--bg-scrim: rgba(0,0,0,.45)` :313 dark / `rgba(0,0,0,.16)` :666 light; 12 rgba lines 里 shadow shorthands (:287/:289/:319/:320/:646-649/:668-669) 值以 `0 …` 开头 → 天然不入口 | `parse_rgba` theme.rs:183 (CSS Color 4 §5.4: 0-255|% 通道、0-1|% alpha、clamp、`srgb_decode` RGB/straight alpha = `Color::srgba_u8` generalized) | `h17b_parse_rgba_known_pairs`: `rgba(0, 0, 0, 0.45)` → `#00000073`, `.16`→`#00000029`, `rgb(56,113,225)`→`#3871e1ff`, `rgba(100%,50%,0%,50%)`→`#ff800080`, clamp/arity/garbage rejects |
+| scrim 极性 (STATE #11) | dark #00000073 / light #00000029 | `Tokens.scrim = lookup("bg-scrim")`; `Palette::scrim: t.scrim` (was `bg_popup.alpha(0.6)` — 极性反转的浅色蒙白) | `h17b_scrim_is_the_black_veil` (both modes + kit wiring + 旧 fake 负断言); live A/B: `new-branch-dialog` fill `#26282c99`/`#ffffff99` → `#00000073`/`#00000029`; PNG 变暗 (dark #242629→#121315, light #fcfcfd→#cfd0d1) |
+| color-mix parse arm | `--accent-soft` :315 (accent 16% + transparent), `--bg-log-current-branch` :316 (accent 8% + bg-app), `--accent-hover` :317 (accent 86% + fg-strong); `--bg-button-primary-hover` :361/:691 = var → 走既有 var 不动点 | `parse_color_mix`/`mix_side` theme.rs (仅 `in srgb`、顶层逗号 depth-walk、单边 pct=补数、透明边 premul 归约) | `h17b_color_mix_tokens_are_css_byte_space`: `#1b212c`/`#eff4fd` branch, `#4f81e2` dark hover (light (48,97,194) ±1 — 193.5 半字节诚实容差), `flame-1 #72572e`, oklab/hsl reject; live dumps 同值 |
+| mix-domain repair (R-3) | CSS `in srgb` = byte-space 声明语义 | `mix_srgb(a,b,t)` = encode→premul-lerp→decode (theme.rs, pub); sites: theme.rs:368/:493 fakes → parsed tokens, app.rs:5235/5331 welcome rows → `theme::mix_srgb` (Welcome.module.css:170 70/30) | `h17b_transparent_side_reduces_to_the_old_alpha_fake` (§4.3 等价: parsed accent-soft == 旧 `.alpha(0.16)` byte lane; `#804020bf` reduction); `h17b_linear_mix_lane_drifts_from_the_token` (旧 linear 道 red 104 vs spec 79 = 25B 漂移, 修正证明) |
+
+### .mix( 站点普查 (grep apps/desktop/src → 处置)
+
+| site | before | after | painted 值变化 |
+|---|---|---|---|
+| theme.rs:368 | `lookup("bg-app").mix(lookup("accent"),0.08)` | `lookup("bg-log-current-branch")` (parsed) | dark `#1d2a4b`→`#1b212c`; light `#f6f7fd`→`#eff4fd` (live dumps 实证) |
+| theme.rs:493 | `t.accent.mix(t.fg_strong,0.14)` | `t.accent_hover` (parsed --accent-hover) | hover `#6888e2`→`#4f81e2` (live PNG 实证; rest `#3871e1` 不动 = 对照) |
+| theme.rs:342 (fake, 非 .mix) | `lookup("accent").alpha(0.16)` | `lookup("accent-soft")` (parsed) | 0 (transparent-side 归约等价, test pinned) |
+| app.rs:5235 | `t.bg_selected.mix(t.bg_island,0.3)` | `theme::mix_srgb(t.bg_selected, t.bg_island, 0.3)` | light selected #d0dffe vs island #ffffff: linear 道 `#dfe9fe` → srgb `#dee9fe`; dark `#263a61`→`#253758` (welcome rows, 无 token 断言消费者) |
+| app.rs:5331 | 同上 | 同上 | 同上 |
+| app.rs:18052/18058 (h16 tests) | `tok.accent.mix(tok.fg_strong,0.14)` RHS | `tok.accent_hover` (等式两侧同为 parsed token) | h16 套件保持绿 (token-equality 定义) |
+| theme.rs (新 drift test) | — | 有意保留一处 `.mix` 作旧道基线 | 漂移证明本身 |
+| theme.rs:487 hf17a NOTE | "repair lands with hf17b" | 更新为 landed 说明 | — |
+| 不动 (NOTE) | app.rs welcome backdrop `bg_popup.alpha(.45/.88)` D-58 host model | 按 plan §4.3 note-only | — |
+
+### 验证
+- `cargo test --lib -j 2` = **551 passed / 0 failed** (546 baseline + 5 新 h17b tests, 0 repin; raw tail: cargo-test-lib-final.txt)。
+- `cargo check --all-targets -j 2` exit 0, **0 error / 0 warning** (cargo-check-all-targets.txt)。
+- fmt: repo baseline 本来不净 (apps/desktop 独立 workspace, root rustfmt.toml 经 `cargo fmt -p` 不生效 — 17a 同状)。用 root config standalone `rustfmt --check` 对拷贝比对: theme.rs mine 0 hunks == HEAD 0 hunks; app.rs mine 29 == HEAD 29 且 hunk 内容逐字节相同 → 我的站点零新增 drift。新代码本身按 120-col root config 全净。
+- build: debug exe mtime 2026-12-30 17:03:20, sha256 EF0A718389EDBDC63C42CA5EC08DAE2FD3F19DC54077098FEF5EBCC364FD7A85 (before.exe = 13:51:36 / 5BC800DF…, 编辑前快照)。
+- LIVE A/B (before.exe vs after.exe, --tree+--snap 1440×900, dark+light): **16 checks / 0 FAIL** (live/results.json) — scrim dump 双极性 (dark+light) ×2、scrim PNG 变暗 ×2、branch tint dump pre/post ×4、tint PNG ×2、submit rest 对照、submit hover `#6888e2`→`#4f81e2`、overlay controls (git-tab pill + stripe ×2 modes) byte-stable。
+- 套件复跑 (identity, 17b exe) — **全绿**: state-audit chain **16 checks / 0 FAIL** (含新 `scrim_black_veil_17b`: u4 light dialog veil 实测 `#00000029` == parsed token; tree-hover f_light 像素 pre/post `#f7f7f7` byte-identical 复验) + h16 la..lg **20 checks / 0 FAIL** (tint 期望诚实 reprice: `la_head_row` `#f6f7fd`→`#eff4fd`, `lc_row_hover_pixel` `#eef0f5`→`#e8ecf5` = over(`#eff4fd`, black 8/255); submit rest `#3871e1` 对照不动; `lf_submit_rest_accent` 等全部 identity 绿)。结果文件 v5h17b\stateaudit-results.json / v5h17b\h16live\results.json。h16 单测两侧同 token 恒绿。
+- 事故记录 (self-own): fmt 验证时误用 `cargo fmt -- --check <files>` 触发了 WRITE 模式并把 theme.rs 复制成 64 份 → 从已验证副本 + 7 处 fmt hunk 的 node 脚本重建, 重建后 551/0 复跑 + check + build 全部重验; 后续 fmt 验证一律 standalone `rustfmt --check` on copies。
+
+- 架构师独立复验：

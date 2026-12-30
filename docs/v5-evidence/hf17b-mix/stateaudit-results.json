@@ -1,0 +1,122 @@
+{
+ "generated": "2026-12-30",
+ "hotfix": "h17b",
+ "suite": "state-audit re-capture, identity mode (17b: scrim polarity live)",
+ "exe": "17b debug 2026-12-30 17:03:20 sha EF0A7183",
+ "checks": 16,
+ "failed": 0,
+ "results": [
+  {
+   "check": "tree_selected_light_dump",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected_identity": "#d0dffe",
+   "note": "was #e9f0ffff pre-fix (shift)"
+  },
+  {
+   "check": "tree_hover_base_transparent_fixed_point",
+   "pass": true,
+   "observed": "#00000000 hover=1.0",
+   "expected_identity": "base #00000000 (fixed point) + hover track 1.0",
+   "note": ""
+  },
+  {
+   "check": "tree_hover_pixel_pre_vs_post_identical",
+   "pass": true,
+   "observed": "#f7f7f7",
+   "expected_identity": "pre-fix px #f7f7f7",
+   "note": "#00000008 overlay over white island: byte-invariant across the S-1 fix"
+  },
+  {
+   "check": "tree_idle_row_bare",
+   "pass": true,
+   "observed": "#00000000",
+   "expected_identity": "#00000000",
+   "note": "fixed point"
+  },
+  {
+   "check": "active_tab_pill_light",
+   "pass": true,
+   "observed": "#e3ebfe",
+   "expected_identity": "#e3ebfe",
+   "note": "state-audit F1 lane repriced"
+  },
+  {
+   "check": "active_tab_pixel_light",
+   "pass": true,
+   "observed": "#e3ebfe",
+   "expected_identity": "~#e3ebfe (identity, no shift)",
+   "note": "PNG lane"
+  },
+  {
+   "check": "caption_close_u3a_pixel",
+   "pass": true,
+   "observed": "#c42b1c",
+   "expected_identity": "~#c42b1c",
+   "note": "hover vs held red, exact spec bytes post-fix"
+  },
+  {
+   "check": "caption_close_u3b_pixel",
+   "pass": true,
+   "observed": "#b3271a",
+   "expected_identity": "~#b3271a",
+   "note": "hover vs held red, exact spec bytes post-fix"
+  },
+  {
+   "check": "stripe_selected_overlay_light",
+   "pass": true,
+   "observed": "#00000020",
+   "expected_identity": "#00000020",
+   "note": "overlay lane identical pre/post (alpha immunity proof)"
+  },
+  {
+   "check": "primary_button_rest_accent",
+   "pass": true,
+   "observed": "#3871e1",
+   "expected_identity": "#3871e1",
+   "note": "Submit/OK accent band exact (was #81b2f1 shift)"
+  },
+  {
+   "check": "scrim_black_veil_17b",
+   "pass": true,
+   "observed": "#00000029",
+   "expected_identity": "#00000029 (parsed --bg-scrim light)",
+   "note": "STATE #11 closed live: was #ffffff99 (17a fake) / #26282c99 dark"
+  },
+  {
+   "check": "welcome_selected_dark",
+   "pass": true,
+   "observed": "#2a4371",
+   "expected_identity": "#2a4371",
+   "note": "dark selected lane exact"
+  },
+  {
+   "check": "tree_selected_hover_dark",
+   "pass": true,
+   "observed": "#2a4371ff",
+   "expected_identity": "#2a4371ff",
+   "note": "t8 row3 selected-dark dump lane (px #374f7a = selected + tree-hover overlay composite)"
+  },
+  {
+   "check": "log_selected_light",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected_identity": "#d0dffe",
+   "note": "merge-repo lane repriced"
+  },
+  {
+   "check": "ptab_active_lane",
+   "pass": true,
+   "observed": "#e3ebfe",
+   "expected_identity": "#e3ebfe",
+   "note": "postcheck ptab lane (F1 fix re-verified post-S-1)"
+  },
+  {
+   "check": "pgit_git_tab_pill",
+   "pass": true,
+   "observed": "#e3ebfe",
+   "expected_identity": "#e3ebfe",
+   "note": "postcheck pgit"
+  }
+ ]
+}

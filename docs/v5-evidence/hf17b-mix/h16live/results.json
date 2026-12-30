@@ -1,0 +1,171 @@
+{
+ "generated": "2026-12-30",
+ "hotfix": "h17b rerun of h16 lanes (identity mode)",
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-30 17:03:20",
+ "exe_sha256": "EF0A718389EDBDC63C42CA5EC08DAE2FD3F19DC54077098FEF5EBCC364FD7A85",
+ "pids": [
+  20444,
+  11772,
+  22624,
+  3732,
+  11688,
+  15596,
+  12248
+ ],
+ "never_touched": [
+  4632
+ ],
+ "theme": "light (settings.toml)",
+ "h17b_note": "branch tint expectations repriced to the PARSED color-mix bytes #eff4fd (the h16 tests themselves stay green: they assert token equality both sides); submit hover repriced per 17b (rest lane = control)",
+ "checks": 20,
+ "failed": 0,
+ "results": [
+  {
+   "check": "la_selected_active_lane",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "#d0dffe",
+   "note": "#6 click focuses list -> active blue (:focus-within)"
+  },
+  {
+   "check": "la_head_row_no_selection_lane",
+   "pass": true,
+   "observed": "#eff4fd",
+   "expected": "~#eff4fd (17b PARSED branch tint, NOT a selection lane)",
+   "note": "#6 HEAD row: 17b repaints the tint in CSS in-srgb bytes (was 17a #f6f7fd)"
+  },
+  {
+   "check": "la_head_pixel_no_blue_plate",
+   "pass": true,
+   "observed": "#eff4fd",
+   "expected": "row padding pixel = tint family, not the old inactive plate",
+   "note": "3px inside the left pad"
+  },
+  {
+   "check": "lb_selected_inactive_lane",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#e9eaee",
+   "note": "#6 lane FLIP by focus tap"
+  },
+  {
+   "check": "lc_lead_autoselect_inactive",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#e9eaee",
+   "note": "#6 boot-selected lead row, list unfocused"
+  },
+  {
+   "check": "lc_row_hover_track",
+   "pass": true,
+   "observed": 1.0,
+   "expected": ">0.9",
+   "note": "#13 pointer on row-1"
+  },
+  {
+   "check": "lc_row_hover_pixel",
+   "pass": true,
+   "observed": "#e8ecf5",
+   "expected": "~#e8ecf5 (17b tint + tree-hover composite)",
+   "note": "tint bytes moved #f6f7fd->#eff4fd; overlay math unchanged"
+  },
+  {
+   "check": "lc_hover_not_toolbar_lane",
+   "pass": true,
+   "observed": "#e8ecf5",
+   "expected": "clear of toolbar-hover #e8e8e8",
+   "note": "#13"
+  },
+  {
+   "check": "ld_close_rest_bare",
+   "pass": true,
+   "observed": "#00000000",
+   "expected": "#00000000",
+   "note": "#10 rest bare"
+  },
+  {
+   "check": "ld_close_tracks",
+   "pass": true,
+   "observed": {
+    "hover": 1.0,
+    "press": 1.0
+   },
+   "expected": "hover>0.9 & press>0.9",
+   "note": "#10"
+  },
+  {
+   "check": "ld_close_pressed_red",
+   "pass": true,
+   "observed": "#b3271a",
+   "expected": "nearer #b3271a than #c42b1c",
+   "note": "#10 press beats hover"
+  },
+  {
+   "check": "le_commit_row_hover_track",
+   "pass": true,
+   "observed": 1.0,
+   "expected": ">0.9",
+   "note": "#12"
+  },
+  {
+   "check": "le_commit_row_hover_pixel",
+   "pass": true,
+   "observed": "#ededed",
+   "expected": "~#ededed (solid #ededed)",
+   "note": "#12"
+  },
+  {
+   "check": "le_hover_strength",
+   "pass": true,
+   "observed": "#ededed",
+   "expected": "clear of the 3% tree-hover value #f7f7f7 (lanes separated post-S-1)",
+   "note": "honest caveat per h17a"
+  },
+  {
+   "check": "lf_submit_rest_accent",
+   "pass": true,
+   "observed": "#3871e1",
+   "expected": "~#3871e1",
+   "note": "#9 rest = accent (control: 17b does not move rest)"
+  },
+  {
+   "check": "lf_submit_wash_dead",
+   "pass": true,
+   "observed": "#3871e1",
+   "expected": "far from pre-fix #c1d9f8",
+   "note": "#9"
+  },
+  {
+   "check": "lf_sheen_uniform",
+   "pass": true,
+   "observed": "#3871e1",
+   "expected": "top band == base fill",
+   "note": "#9 TRANSPARENT sheen"
+  },
+  {
+   "check": "lg_menu_open",
+   "pass": true,
+   "observed": "19 menuitems",
+   "expected": ">0",
+   "note": "#5 deferred lane"
+  },
+  {
+   "check": "lg_no_active_blue_on_items",
+   "pass": true,
+   "observed": {
+    "menuitems": 19,
+    "on_active_blue": 0
+   },
+   "expected": "blue==0",
+   "note": "#5"
+  },
+  {
+   "check": "lg_selection_lane_under_menu",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#d0dffe or #e9eaee",
+   "note": "#5"
+  }
+ ]
+}

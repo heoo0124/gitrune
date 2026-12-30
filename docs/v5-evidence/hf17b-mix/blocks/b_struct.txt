@@ -1,0 +1,13 @@
+    /// `--bg-log-current-branch: color-mix(in srgb, var(--accent) 8%, var(--bg-app))`
+    /// (tokens.css:316) — hf17b parses the declaration (color-mix arm): the CSS `in srgb`
+    /// byte-space value (#1b212c dark / #eff4fd light), not the old linear-`.mix()` fake.
+    pub bg_log_current_branch: Color,
+    /// `--accent-hover: color-mix(in srgb, var(--accent) 86%, var(--fg-strong))` (tokens.css:317)
+    /// — the Submit hover ramp (hf16 #9); `--bg-button-primary-hover` (:361/:691) resolves here
+    /// through the var loop. hf17b parses it byte-space (#4f81e2 dark).
+    pub accent_hover: Color,
+    /// `--bg-scrim`: `rgba(0, 0, 0, 0.45)` dark / `rgba(0, 0, 0, 0.16)` light (tokens.css:313/
+    /// :666) — the modal dim, parsed by the hf17b rgba arm. STATE #11 CLOSED: the pre-parse era
+    /// faked the kit scrim as `bg_popup.alpha(0.6)` — a light-family veil that BRIGHTENED
+    /// dialogs; the spec says black.
+    pub scrim: Color,

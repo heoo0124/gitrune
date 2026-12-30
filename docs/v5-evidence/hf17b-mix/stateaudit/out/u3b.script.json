@@ -1,0 +1,13 @@
+[
+ {
+  "t": 1.9,
+  "type": "move",
+  "key": "title-bar-close",
+  "wait_s": 0.4
+ },
+ {
+  "t": 2.5,
+  "type": "down",
+  "key": "title-bar-close"
+ }
+]

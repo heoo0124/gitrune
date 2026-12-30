@@ -1,0 +1,9 @@
+        if value.starts_with('#')
+            && let Some(c) = parse_hex(value)
+        {
+            push(&mut colors, name.clone(), c);
+        } else if (value.starts_with("rgba(") || value.starts_with("rgb("))
+            && let Some(c) = parse_rgba(value)
+        {
+            push(&mut colors, name.clone(), c);
+        }

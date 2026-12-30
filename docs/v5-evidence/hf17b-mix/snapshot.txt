@@ -1,0 +1,3 @@
+﻿before.exe snapshot (FIRST ACTION, pre-edit): src=E:\rust-target\debug\gitrune-desktop.exe
+mtime=2026-12-30 13:51:36 size=141464064 sha256=5BC800DF33B665227E20FDB8313635C360DE8A2BC8786B5028CFD304C94D17E0
+repo: rune-v5 HEAD 9dad717 clean; canonical debug exe = gitrune-desktop.exe (h17a post build, 2026-12-30 13:51:36)

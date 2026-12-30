@@ -5232,7 +5232,9 @@ fn project_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, m: &model::R
         .radius(8.0) // --radius-popup
         .help(path_disp.clone())
         .hover(t.bg_tree_hover)
-        .fill(if selected { t.bg_selected.mix(t.bg_island, 0.3) } else { rune::Color::TRANSPARENT })
+        // Welcome.module.css:170 --bg-list-selected 70% over --bg-island: hf17b mix_srgb keeps
+        // the CSS `in srgb` byte space (post-17a Color::mix operands are linear — R-3 drift).
+        .fill(if selected { theme::mix_srgb(t.bg_selected, t.bg_island, 0.3) } else { rune::Color::TRANSPARENT })
         .child(project_badge(k, &name_disp, format!("recent-badge-{row_i}")).mt(1.0))
         .child(text_col)
         .child(more)
@@ -5328,7 +5330,9 @@ fn group_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, name: &str, co
         .pr(10.0)
         .radius(8.0)
         .hover(t.bg_tree_hover)
-        .fill(if selected { t.bg_selected.mix(t.bg_island, 0.3) } else { rune::Color::TRANSPARENT })
+        // Welcome.module.css:170 --bg-list-selected 70% over --bg-island: hf17b mix_srgb keeps
+        // the CSS `in srgb` byte space (post-17a Color::mix operands are linear — R-3 drift).
+        .fill(if selected { theme::mix_srgb(t.bg_selected, t.bg_island, 0.3) } else { rune::Color::TRANSPARENT })
         .child(glyph(chevron, 16.0).color(t.fg_muted))
         .child(glyph(&icons::FOLDER, 16.0).color(t.fg_muted))
         .child(
@@ -18039,8 +18043,9 @@ mod tests_h16 {
     /// #9 — the Submit band: `bg_icon_button_contrast` (the kit's ONLY rest-fill consumer for
     /// the variant, skin.rs:96 — single-consumer slot, slot-repoint honesty) now feeds t.accent,
     /// `submit_highlight` feeds TRANSPARENT so the sheen's top stop washes nothing, and
-    /// `submit_hover` is the exact 86/14 ramp --accent-hover = mix(accent, fg-strong, 0.14)
-    /// (tokens.css:317/:360-361), replacing the alpha-0.85 approximation (STATE.md:101).
+    /// `submit_hover` is the exact 86/14 ramp --accent-hover (tokens.css:317/:360-361),
+    /// replacing the alpha-0.85 approximation (STATE.md:101). hf17b feeds the PARSED
+    /// color-mix token (CSS `in srgb` byte space; the old Color::mix lane is linear).
     #[test]
     fn h16_submit_palette_band_is_the_accent_ramp() {
         let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -18049,13 +18054,13 @@ mod tests_h16 {
         let kit = theme::gitrune_theme().kit(&rune_kit::KitEnv::new(true));
         assert_eq!(kit.c.bg_icon_button_contrast, tok.accent, "Submit rest slot = --bg-button-primary (accent)");
         assert_eq!(kit.c.submit_highlight, rune::Color::TRANSPARENT, "no CSS gradient → no kit sheen");
-        assert_eq!(kit.c.submit_hover, tok.accent.mix(tok.fg_strong, 0.14), "hover = the 86/14 accent ramp");
+        assert_eq!(kit.c.submit_hover, tok.accent_hover, "hover = the 86/14 accent ramp (parsed token)");
         assert_ne!(kit.c.submit_hover, tok.accent.alpha(0.85), "the old alpha approximation lane is retired");
         // Downstream skin (skin.rs:96): rest fill and hover overlay consume the slots as-is
         // (Kit::on is identity while blend_over is None — the gitrune kit's state, neutral.rs:139).
         let skin = rune_kit::ButtonSkin::for_variant(&kit, rune_kit::ButtonVariant::Submit);
         assert_eq!(skin.fill, tok.accent, "rest pad shows the brand accent (pre-fix #c1d9f8 wash)");
-        assert_eq!(skin.hover, tok.accent.mix(tok.fg_strong, 0.14), "hover overlay = --accent-hover");
+        assert_eq!(skin.hover, tok.accent_hover, "hover overlay = --accent-hover");
         let sheen_top = skin.sheen.expect("Submit keeps its sheen slot")[0];
         assert_eq!(sheen_top.a, 0.0, "sheen top stop transparent — the wash is dead");
     }

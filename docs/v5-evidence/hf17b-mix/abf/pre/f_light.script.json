@@ -1,0 +1,1 @@
+[{"t": 1.8, "type": "tap", "key": "tree-row-1", "wait_s": 0.8}, {"t": 3.0, "type": "move", "key": "tree-row-3", "wait_s": 0.8}]

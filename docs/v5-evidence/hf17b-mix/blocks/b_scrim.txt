@@ -1,0 +1,5 @@
+                // STATE #11 CLOSED (hf17b): the modal dim is the parsed --bg-scrim BLACK veil —
+                // rgba(0,0,0,.45) dark / rgba(0,0,0,.16) light (tokens.css:313/:666). The old
+                // bg_popup.alpha(0.6) stood in for the token the pre-17b parser skipped and
+                // painted a #26282c-family LIGHT wash that BRIGHTENED dialogs (polarity inverted).
+                scrim: t.scrim,

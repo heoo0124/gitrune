@@ -1,0 +1,7 @@
+                // TRANSPARENT kills the wash. submit_hover feeds the hover overlay — spec
+                // --bg-button-primary-hover = --accent-hover = color-mix(accent 86%, fg-strong)
+                // (tokens.css:317/:361). hf16 fed Color::mix (STATE.md:101 killed the alpha-0.85
+                // approximation); post-17a that lane lerps LINEAR operands, so it no longer
+                // matches the CSS byte-space declaration (S1-PLAN §4.3/R-3, dE8 ≈32 dark). hf17b
+                // feeds the PARSED token: t.accent_hover = the color-mix arm output in srgb
+                // byte space (#4f81e2 dark / #3061c2 light), byte-pinned in theme::tests.

@@ -1,0 +1,12 @@
+﻿=== build ===
+cargo :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:7 字符: 1
++ cargo build -j 2 2>&1 | Out-File C:\Users\heoo0124\AppData\Local\Temp ...
++ ~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 31s
+build exit=0
+exe mtime=12/30/2026 17:03:20 size=141474816
+EF0A718389EDBDC63C42CA5EC08DAE2FD3F19DC54077098FEF5EBCC364FD7A85

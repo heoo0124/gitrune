@@ -1,0 +1,11 @@
+        // tokens.css:316 — parsed by the hf17b color-mix arm: 8% accent over bg-app in CSS
+        // `in srgb` BYTE space (#1b212c dark), replacing the linear-`.mix()` fake (#1d2a4b
+        // post-17a: parse_hex decodes, so Color::mix no longer matches the declaration —
+        // S1-PLAN §4.3/R-3).
+        bg_log_current_branch: lookup("bg-log-current-branch"),
+        // tokens.css:317 — 86% accent + 14% fg-strong in srgb byte-space (#4f81e2 dark), the
+        // --bg-button-primary-hover source (:361/:691 resolve here through the var loop).
+        accent_hover: lookup("accent-hover"),
+        // tokens.css:313/:666 — rgba(0, 0, 0, .45/.16): STATE #11 polarity, the modal dim is a
+        // BLACK scrim. Parsed by the hf17b rgba arm; feeds Palette::scrim below.
+        scrim: lookup("bg-scrim"),

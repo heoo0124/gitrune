@@ -1,0 +1,125 @@
+
+    // ===== hf17b (S-1 wave part 2): rgba()/color-mix arms, mix_srgb, scrim polarity =====
+
+    /// §4.2 known pairs: the rgba arm reads CSS Color 4 forms — the scrim token round-trips to
+    /// `#00000073` (a=.45) dark / `#00000029` (a=.16) light; percentages, 3-arg `rgb()`, clamps
+    /// (300→255, −5→0, a=2→1) and rejections (arity/garbage) behave. rgb channels enter through
+    /// the same `srgb_decode` lane as `Color::srgba_u8` — STATE #1 semantics, straight alpha.
+    #[test]
+    fn h17b_parse_rgba_known_pairs() {
+        let q = |v: &str| parse_rgba(v).map(|c| c.hex());
+        assert_eq!(q("rgba(0, 0, 0, 0.45)").as_deref(), Some("#00000073"));
+        assert_eq!(q("rgba(0, 0, 0, .45)").as_deref(), Some("#00000073"));
+        assert_eq!(q("rgba(0,0,0,0.16)").as_deref(), Some("#00000029"));
+        assert_eq!(q("rgb(56, 113, 225)").as_deref(), Some("#3871e1ff"));
+        assert_eq!(q("rgba(100%, 50%, 0%, 50%)").as_deref(), Some("#ff800080"));
+        assert_eq!(q("rgba(300, -5, 0, 2)").as_deref(), Some("#ff0000ff"));
+        assert_eq!(q("rgb(1, 2)"), None, "bad arity");
+        assert_eq!(q("rgba(1, 2, 3, 4, 5)"), None, "bad arity");
+        assert_eq!(q("rgba(x, 2, 3, 4)"), None, "garbage channel");
+        assert_eq!(q("#3871e1"), None, "not this arm");
+        assert_eq!(q("0 6px 20px rgba(0, 0, 0, 0.45)"), None, "shadow shorthand never a colour");
+        let c = parse_rgba("rgba(56, 113, 225, 0.5)").unwrap();
+        let dec = rune::color::srgb_decode;
+        assert_eq!(c, Color { r: dec(56.0 / 255.0), g: dec(113.0 / 255.0), b: dec(225.0 / 255.0), a: 0.5 }, "srgba_u8-generalized semantics");
+    }
+
+    /// The color-mix arm byte-pins the consumed declarations in CSS byte space (hand-computed
+    /// from the tokens.css pair): dark `--bg-log-current-branch` = mix(accent 8%, bg-app) =
+    /// #1b212c, `--accent-hover` = mix(accent 86%, fg-strong) = #4f81e2; light flips fg-strong
+    /// to #000000 → (48, 97, 193.5) — the b lane is an exact ½ byte boundary so it gets an
+    /// honest ±1 tolerance there; the var-resolved `--bg-button-primary-hover` rides onto the
+    /// same value. Non-srgb spaces / hsl operands stay skipped (counted blocks have neither).
+    #[test]
+    fn h17b_color_mix_tokens_are_css_byte_space() {
+        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set_mode(true);
+        let t = tokens();
+        assert_eq!(hex_of("bg-log-current-branch"), "#1b212c");
+        // (hex-string pin, not Color equality: CSS color-mix keeps UNROUNDED float bytes — the
+        // painted 8-bit value is the byte, dec(float) ≠ dec(byte) as f32 fields.)
+        assert_eq!(t.bg_log_current_branch.hex(), "#1b212cff", "8% accent over bg-app");
+        assert_eq!(hex_of("accent-hover"), "#4f81e2");
+        assert_eq!(hex_of("bg-button-primary-hover"), "#4f81e2", "var(--accent-hover) resolves");
+        assert_eq!(hex_of("bg-button-primary"), "#3871e1", "the rest token still var(--accent)");
+        // Generality of the arm over the remaining counted mixes (no shell consumer yet —
+        // flame-1 = warning 45% over bg-elev; tokens.css:103):
+        assert_eq!(hex_of("flame-1"), "#72572e");
+        // The helper == the parsed token on the byte lane (weights differ by 1 ulp in f32, so
+        // this compares the 8-bit painted value, not raw fields):
+        let m = mix_srgb(t.accent, t.fg_strong, 0.14);
+        assert_eq!(m.hex(), format!("{}ff", hex_of("accent-hover")), "mix_srgb == --accent-hover byte-space");
+        set_mode(false);
+        assert_eq!(hex_of("bg-log-current-branch"), "#eff4fd", "8% accent over white bg-app");
+        let q = |x: f32| (rune::color::srgb_encode(x) * 255.0).round() as i32;
+        let hv = lookup("accent-hover");
+        let got = [q(hv.r), q(hv.g), q(hv.b)];
+        assert!((got[0] - 48).abs() <= 1 && (got[1] - 97).abs() <= 1 && (got[2] - 194).abs() <= 1, "light accent-hover byte-lane {got:?} vs (48, 97, 194)");
+        assert_eq!(hex_of("bg-button-primary-hover"), hex_of("accent-hover"), "var loop lands on the mix");
+        // parser-level arms (fixed tables, no mode dependency):
+        let empty: Vec<(String, Color)> = Vec::new();
+        assert_eq!(parse_color_mix("color-mix(in oklab, #ff0000 50%, #0000ff)", &empty), None, "only in srgb present/counted");
+        assert_eq!(parse_color_mix("color-mix(in srgb, hsl(230, 8%, 24%) 5%, #ffffff)", &empty), None, "no hsl operand support (never counted)");
+        assert_eq!(parse_color_mix("color-mix(in srgb, #3871e1 86%, #dfe1e5)", &empty).map(|c| c.hex()).as_deref(), Some("#4f81e2ff"));
+        assert_eq!(parse_color_mix("color-mix(in srgb, #000000, #ffffff 25%)", &empty).map(|c| c.hex()).as_deref(), Some("#404040ff"), "one-sided pct = complement");
+        set_mode(true);
+    }
+
+    /// §4.3 reduction, proven: `color-mix(in srgb, X p%, transparent)` == `X.alpha(p)` — the
+    /// parsed accent-soft equals the old fake on the byte lane (pixels move 0) and the helper
+    /// keeps the source RGB with alpha = the mix weight when the far side is transparent.
+    #[test]
+    fn h17b_transparent_side_reduces_to_the_old_alpha_fake() {
+        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set_mode(true);
+        let t = tokens();
+        let old = t.accent.alpha(0.16);
+        let q = |x: f32| (rune::color::srgb_encode(x) * 255.0).round() as u32;
+        assert_eq!((q(t.accent_soft.r), q(t.accent_soft.g), q(t.accent_soft.b), t.accent_soft.a), (q(old.r), q(old.g), q(old.b), old.a), "accent-soft == the old .alpha(0.16) fake (byte lane)");
+        assert_eq!(hex_of("accent-soft"), hex_of("accent"), "same RGB; alpha is the mix weight");
+        // 0.75 is an exact binary fraction: w1*255 = 191.25 -> 191 = 0xbf, no float-boundary risk.
+        let m = mix_srgb(Color::srgb_u8(0x80, 0x40, 0x20), Color::TRANSPARENT, 0.25);
+        assert_eq!(m.a, 0.75, "transparent side contributes nothing to alpha");
+        assert_eq!(m.hex(), "#804020bf", "premultiplied mix over a zero side keeps X verbatim");
+        assert_eq!(mix_srgb(Color::TRANSPARENT, Color::TRANSPARENT, 0.5), Color::TRANSPARENT, "zero alpha never divides");
+        set_mode(true);
+    }
+
+    /// R-3 drift proof (the reason the repair is load-bearing): the OLD `Color::mix` lane lerps
+    /// LINEAR fields, so its hover is NOT the CSS byte-space token — 24 sRGB units apart on red
+    /// (79.38 vs ~103). A collapse here would mean 17a-style gamma regression came back.
+    #[test]
+    fn h17b_linear_mix_lane_drifts_from_the_token() {
+        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set_mode(true);
+        let t = tokens();
+        let q = |x: f32| (rune::color::srgb_encode(x) * 255.0).round() as i32;
+        let old_lane = t.accent.mix(t.fg_strong, 0.14);
+        let spec = t.accent_hover;
+        let d = (q(old_lane.r) - q(spec.r)).abs();
+        assert!(d >= 8, "linear-lane red byte {d} from the spec mix — drift not corrected");
+        assert_ne!(old_lane.hex()[..7].to_string(), hex_of("accent-hover"), "the two lanes are visibly distinct");
+        set_mode(true);
+    }
+
+    /// STATE #11 CLOSED: the scrim is the parsed BLACK rgba veil in BOTH palettes
+    /// (tokens.css:313 dark .45 / :666 light .16 — the dumps read #00000073/#00000029) and the
+    /// kit wiring feeds exactly that into `Palette::scrim`, the lane ~25 `.fill(k.c.scrim)`
+    /// modal sites paint. The pre-fix fake (`bg_popup.alpha(0.6)`, a light-family wash that
+    /// BRIGHTENED dialogs) is gone — polarity verified live via PNG in the A/B (results.json).
+    #[test]
+    fn h17b_scrim_is_the_black_veil() {
+        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set_mode(true);
+        assert_eq!((lookup("bg-scrim").r, lookup("bg-scrim").g, lookup("bg-scrim").b), (0.0, 0.0, 0.0), "black family (0 is an srgb_decode fixed point)");
+        assert_eq!(lookup("bg-scrim").hex(), "#00000073", "dark a=.45");
+        assert_eq!(tokens().scrim, lookup("bg-scrim"));
+        set_mode(false);
+        assert_eq!(lookup("bg-scrim").hex(), "#00000029", "light a=.16");
+        assert_eq!(hex_of("bg-scrim"), "#000000", "hex_of lane sees the black RGB");
+        set_mode(true);
+        let kit = gitrune_theme().kit(&rune_kit::KitEnv::new(true));
+        assert_eq!(kit.c.scrim, tokens().scrim, "Palette::scrim = --bg-scrim");
+        assert_ne!(kit.c.scrim, tokens().bg_popup.alpha(0.6), "the inverted light wash is retired");
+        set_mode(true);
+    }

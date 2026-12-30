@@ -1,0 +1,35 @@
+[
+ {
+  "t": 1.8,
+  "type": "tap",
+  "key": "stripe-button-git",
+  "wait_s": 2.2
+ },
+ {
+  "t": 4.3,
+  "type": "tap",
+  "key": "git-tab-log",
+  "wait_s": 2.8
+ },
+ {
+  "t": 7.4,
+  "type": "tap",
+  "key": "log-row-1",
+  "wait_s": 0.7
+ },
+ {
+  "t": 8.4,
+  "type": "move",
+  "at": [
+   700.0,
+   300.0
+  ],
+  "wait_s": 0.5
+ },
+ {
+  "t": 9.1,
+  "type": "move",
+  "key": "log-row-2",
+  "wait_s": 0.8
+ }
+]

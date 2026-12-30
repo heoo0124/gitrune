@@ -1,0 +1,10 @@
+﻿cargo.exe :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:1 字符: 305
++ ... jects\gitrune\apps\desktop; & cargo build --release -j 2 *>&1 | Out-F ...
++                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `release` profile [optimized] target(s) in 14m 09s
+EXIT=0
+rel exe: 12/30/2026 18:33:15 size 71668736

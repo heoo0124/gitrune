@@ -1,0 +1,37 @@
+{
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "pids": [
+  15584,
+  9056,
+  23740,
+  13916,
+  5952
+ ],
+ "runs": {
+  "t1": {
+   "rc": "2",
+   "tree": false,
+   "wall": 7.3
+  },
+  "t2": {
+   "rc": "0",
+   "tree": true,
+   "wall": 54.0
+  },
+  "t3": {
+   "rc": "0",
+   "tree": true,
+   "wall": 30.3
+  },
+  "t6": {
+   "rc": "0",
+   "tree": true,
+   "wall": 12.2
+  },
+  "t8": {
+   "rc": "0",
+   "tree": true,
+   "wall": 24.9
+  }
+ }
+}

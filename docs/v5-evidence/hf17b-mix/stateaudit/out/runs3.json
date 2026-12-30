@@ -1,0 +1,67 @@
+{
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "pids": [
+  12272,
+  19840,
+  19076,
+  23844,
+  20748,
+  13908,
+  20776,
+  11140,
+  19564,
+  7420
+ ],
+ "runs": {
+  "u1": {
+   "rc": "2",
+   "tree": false,
+   "wall": 8.9
+  },
+  "u2": {
+   "rc": "0",
+   "tree": true,
+   "wall": 23.3
+  },
+  "u2p": {
+   "rc": "0",
+   "tree": true,
+   "wall": 20.2
+  },
+  "u3a": {
+   "rc": "0",
+   "tree": true,
+   "wall": 13.2
+  },
+  "u3b": {
+   "rc": "0",
+   "tree": true,
+   "wall": 19.0
+  },
+  "u4": {
+   "rc": "0",
+   "tree": true,
+   "wall": 11.8
+  },
+  "u4d": {
+   "rc": "0",
+   "tree": true,
+   "wall": 10.5
+  },
+  "u5": {
+   "rc": "2",
+   "tree": false,
+   "wall": 10.9
+  },
+  "u6": {
+   "rc": "0",
+   "tree": true,
+   "wall": 61.0
+  },
+  "u7": {
+   "rc": "0",
+   "tree": true,
+   "wall": 29.0
+  }
+ }
+}

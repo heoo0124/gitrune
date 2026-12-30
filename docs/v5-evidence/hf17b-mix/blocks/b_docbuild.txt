@@ -1,0 +1,3 @@
+/// Every colour token for one mode: `#hex` values plus `rgb()/rgba()` (hf17b — `--bg-scrim`),
+/// with `var(--other)` and `color-mix(in srgb, …)` (hf17b) resolved to a fixed point.
+/// The LAST declaration of a name wins (the CSS cascade across blocks).

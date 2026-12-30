@@ -1,0 +1,96 @@
+{
+  "generated": "2026-12-30T16:4x+08:00",
+  "repo": {
+    "branch": "rune-v5",
+    "head": "9dad717",
+    "baseline_tests": "546/0",
+    "tree": "M theme.rs, M app.rs only"
+  },
+  "before_exe": {
+    "path": "%TEMP%\\v5h17b\\before.exe",
+    "src": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+    "mtime": "2026-12-30 13:51:36",
+    "size": 141464064,
+    "sha256": "5BC800DF33B665227E20FDB8313635C360DE8A2BC8786B5028CFD304C94D17E0"
+  },
+  "rgba_census_tokens_css": {
+    "real_color_gaps_per_mode": [
+      "--bg-scrim dark :313 rgba(0,0,0,0.45)",
+      "light :666 rgba(0,0,0,0.16)"
+    ],
+    "shadow_shorthand_lines": [
+      287,
+      289,
+      319,
+      320,
+      646,
+      647,
+      659,
+      668,
+      669
+    ],
+    "hc_skipped": 929
+  },
+  "color_mix_census_counted": {
+    "dark": [
+      "flame-1..4 :103-106",
+      "flame-match :107",
+      "accent-soft :315",
+      "bg-log-current-branch :316",
+      "accent-hover :317",
+      "bg-file-tests :354"
+    ],
+    "light_redefs": true,
+    "plugin_block_skipped": "1096-1148",
+    "resolved_via_var": [
+      "bg-button-primary-hover :361/:691"
+    ]
+  },
+  "mix_sites": [
+    {
+      "site": "theme.rs:368",
+      "was": "bg-app.mix(accent,0.08)",
+      "now": "lookup(bg-log-current-branch)",
+      "value": "#1b212c dark / #eff4fd light"
+    },
+    {
+      "site": "theme.rs:493",
+      "was": "accent.mix(fg_strong,0.14)",
+      "now": "t.accent_hover",
+      "value": "#4f81e2 dark / #3061c2 light"
+    },
+    {
+      "site": "theme.rs:342",
+      "was": "accent.alpha(0.16) fake",
+      "now": "lookup(accent-soft)",
+      "value": "byte-identical (reduction)"
+    },
+    {
+      "site": "app.rs:5235/5331",
+      "was": "bg_selected.mix(bg_island,0.3)",
+      "now": "theme::mix_srgb(...,0.3)",
+      "value": "light #dfe9fe->#dee9fe; dark #263a61->#253758 (welcome rows, no token assert consumers)"
+    },
+    {
+      "site": "app.rs:18052/18058",
+      "was": "assert RHS .mix",
+      "now": "tok.accent_hover",
+      "value": "token equality both sides"
+    },
+    {
+      "site": "theme.rs:1030 (new test)",
+      "was": "n/a",
+      "now": "one intentional .mix baseline",
+      "value": "drift proof 104 vs 79"
+    }
+  ],
+  "api_reality": {
+    "blocker": false,
+    "lane": "rune::color::srgb_encode/srgb_decode pub (rune-motion value.rs:381-389); Color::hex enc=round(srgb_encode*255) (color.rs:505-521); srgba_u8 decodes RGB, alpha straight (color.rs:328-335); Color::mix lerps LINEAR fields (color.rs:342-345)"
+  },
+  "new_tests": 5,
+  "scrim_polarity": {
+    "before": "Palette.scrim = bg_popup.alpha(0.6) = #26282c-family LIGHT wash (STATE #11)",
+    "after": "--bg-scrim parsed: #00000073 dark / #00000029 light"
+  }
+}

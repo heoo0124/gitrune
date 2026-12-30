@@ -1,0 +1,10 @@
+﻿=== check ===
+cargo :     Checking gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:4 字符: 1
++ cargo check --all-targets -j 2 2>&1 | Out-File C:\Users\heoo0124\AppD ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (    Checking gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 20.40s
+check exit=0

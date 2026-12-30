@@ -1,0 +1,69 @@
+{
+ "exes": {
+  "pre": {
+   "path": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h17b\\before.exe",
+   "mtime": 1798609896.6191978
+  },
+  "post": {
+   "path": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h17b\\after.exe",
+   "mtime": 1798621400.0685089
+  }
+ },
+ "pids": [
+  19568,
+  24544,
+  1224,
+  9636,
+  6124,
+  22968,
+  7696,
+  20932,
+  11260,
+  16804
+ ],
+ "never_pids": [
+  4632
+ ],
+ "runs": {
+  "branch-d-post": {
+   "rc": "0",
+   "pid": 19568
+  },
+  "log-d-post": {
+   "rc": "0",
+   "pid": 24544
+  },
+  "branch-l-post": {
+   "rc": "0",
+   "pid": 1224
+  },
+  "log-l-post": {
+   "rc": "0",
+   "pid": 9636
+  },
+  "commit-d-post": {
+   "rc": "0",
+   "pid": 6124
+  },
+  "branch-d-pre": {
+   "rc": "0",
+   "pid": 22968
+  },
+  "log-d-pre": {
+   "rc": "0",
+   "pid": 7696
+  },
+  "branch-l-pre": {
+   "rc": "0",
+   "pid": 20932
+  },
+  "log-l-pre": {
+   "rc": "0",
+   "pid": 11260
+  },
+  "commit-d-pre": {
+   "rc": "0",
+   "pid": 16804
+  }
+ }
+}

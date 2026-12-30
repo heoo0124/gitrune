@@ -1,0 +1,773 @@
+{
+ "_what": "hf17b-mix archive ledger: tree->digest conversion (raw bytes+sha256 per tree), PNG keep/prune sha ledger, exe identities (exes NEVER archived), raw text left in %TEMP%\\v5h17b (dead after a temp sweep; rebuildable via the drivers here).",
+ "_rule": "brief line 'trees > 300KB -> status-keyed digests w/ sha manifest': applied to ALL trees, then tightened so ONLY the trees a 17b results.json lane asserts are archived as digests (others: sha+bytes in this ledger, raw deleted at temp sweep). PNGs: pixel claims of the NEW 17b lanes kept verbatim; rerun-suite (state-audit / h16 identity) PNGs -> sha ledger, their repriced claims are dump/token lanes in the archived results.json. See README §裁剪口径.",
+ "cutoff_bytes": 300000,
+ "trees": [
+  {
+   "source": "live/branch-d-post.tree.json",
+   "raw_bytes": 402264,
+   "raw_sha256": "28f47fc693893a6250c0b9917725005e56f02e53922946e755331231d853db2c",
+   "over_300kb": true,
+   "archive_form": "live/branch-d-post.tree.digest.json",
+   "digest_bytes": 32831,
+   "elements": "305->187"
+  },
+  {
+   "source": "live/branch-d-pre.tree.json",
+   "raw_bytes": 402264,
+   "raw_sha256": "4f934de5fd1622507630f34473fda5e7bbed17a915d80495c839e895013af199",
+   "over_300kb": true,
+   "archive_form": "live/branch-d-pre.tree.digest.json",
+   "digest_bytes": 32830,
+   "elements": "305->187"
+  },
+  {
+   "source": "live/branch-l-post.tree.json",
+   "raw_bytes": 402264,
+   "raw_sha256": "72118df362273e14aa9dba7063b22386d2caa425a8356ff30456c19a82077a89",
+   "over_300kb": true,
+   "archive_form": "live/branch-l-post.tree.digest.json",
+   "digest_bytes": 32831,
+   "elements": "305->187"
+  },
+  {
+   "source": "live/branch-l-pre.tree.json",
+   "raw_bytes": 402264,
+   "raw_sha256": "cabb1f899e1591b6e2c504fdf8e063a450229cfd2fac0dd58524fe992f4b6fb5",
+   "over_300kb": true,
+   "archive_form": "live/branch-l-pre.tree.digest.json",
+   "digest_bytes": 32830,
+   "elements": "305->187"
+  },
+  {
+   "source": "live/commit-d-post.tree.json",
+   "raw_bytes": 196249,
+   "raw_sha256": "c6e493ea6558599287705d276d82394d24e2e1a18d135b8f43b1d860c9b32759",
+   "over_300kb": false,
+   "archive_form": "live/commit-d-post.tree.digest.json",
+   "digest_bytes": 15790,
+   "elements": "160->92"
+  },
+  {
+   "source": "live/commit-d-pre.tree.json",
+   "raw_bytes": 196249,
+   "raw_sha256": "c7f373ceb24870939865f54b1ab9882f76b881755d2e42071c90725aac52510d",
+   "over_300kb": false,
+   "archive_form": "live/commit-d-pre.tree.digest.json",
+   "digest_bytes": 15789,
+   "elements": "160->92"
+  },
+  {
+   "source": "live/log-d-post.tree.json",
+   "raw_bytes": 383439,
+   "raw_sha256": "5af6f818f88ff612d21b364da3f886fa0b039c4306b3598c4a896042818199a6",
+   "over_300kb": true,
+   "archive_form": "live/log-d-post.tree.digest.json",
+   "digest_bytes": 30852,
+   "elements": "287->175"
+  },
+  {
+   "source": "live/log-d-pre.tree.json",
+   "raw_bytes": 383439,
+   "raw_sha256": "8e602a11833a386f0c9f139c958628880b5b172c21f9bfd4dd52dfef74c7f09c",
+   "over_300kb": true,
+   "archive_form": "live/log-d-pre.tree.digest.json",
+   "digest_bytes": 30851,
+   "elements": "287->175"
+  },
+  {
+   "source": "live/log-l-post.tree.json",
+   "raw_bytes": 383439,
+   "raw_sha256": "55787d191bd81a84d96896edd2f0a57b4f2bd96763737f4ae936de938a51f79e",
+   "over_300kb": true,
+   "archive_form": "live/log-l-post.tree.digest.json",
+   "digest_bytes": 30852,
+   "elements": "287->175"
+  },
+  {
+   "source": "live/log-l-pre.tree.json",
+   "raw_bytes": 383439,
+   "raw_sha256": "5740ecd909e62470fdaf706ab17ddd58d6048f711ca80e74b2f43aca310fe577",
+   "over_300kb": true,
+   "archive_form": "live/log-l-pre.tree.digest.json",
+   "digest_bytes": 30851,
+   "elements": "287->175"
+  },
+  {
+   "source": "h16live/la.tree.json",
+   "raw_bytes": 383438,
+   "raw_sha256": "6d3ecdea0c2d3193b1b91eb740deb875960f2d3288e3c7aa00d3ed6d86a7f5bc",
+   "over_300kb": true,
+   "archive_form": "h16live/la.tree.digest.json",
+   "digest_bytes": 30846,
+   "elements": "287->175"
+  },
+  {
+   "source": "h16live/lb.tree.json",
+   "raw_bytes": 383421,
+   "raw_sha256": "ad60bc39502676e987380d4825ae71b6ddc8a26bbae8d891fd253eb061acccb0",
+   "over_300kb": true,
+   "archive_form": "h16live/lb.tree.digest.json",
+   "digest_bytes": 30847,
+   "elements": "287->175"
+  },
+  {
+   "source": "h16live/lc.tree.json",
+   "raw_bytes": 391350,
+   "raw_sha256": "c7cccdd509d8e94d55483323a040da8af1fe83626e2b8a7a1afd0b7cc536e51c",
+   "over_300kb": true,
+   "archive_form": "h16live/lc.tree.digest.json",
+   "digest_bytes": 30977,
+   "elements": "289->176"
+  },
+  {
+   "source": "h16live/ld.tree.json",
+   "raw_bytes": 151341,
+   "raw_sha256": "77392301d6670735fa33876cf8de2c34b7c8763c7bdc779a33f8e21cd840d796",
+   "over_300kb": false,
+   "archive_form": "h16live/ld.tree.digest.json",
+   "digest_bytes": 13132,
+   "elements": "131->75"
+  },
+  {
+   "source": "h16live/le.tree.json",
+   "raw_bytes": 196463,
+   "raw_sha256": "71b688c78a92363b4e38377640626ed32df3a0fd387c0cd6421a31f87e0a7c5d",
+   "over_300kb": false,
+   "archive_form": "h16live/le.tree.digest.json",
+   "digest_bytes": 16169,
+   "elements": "160->93"
+  },
+  {
+   "source": "h16live/lf.tree.json",
+   "raw_bytes": 196182,
+   "raw_sha256": "7318559a8c3d0b198b387985d9614e34ec106f9045fd64e190fbea348e3743b2",
+   "over_300kb": false,
+   "archive_form": "h16live/lf.tree.digest.json",
+   "digest_bytes": 15993,
+   "elements": "160->92"
+  },
+  {
+   "source": "h16live/lg.tree.json",
+   "raw_bytes": 284709,
+   "raw_sha256": "39745b3aa39afa7d2be9e182f6c2f8a87eaf4d650c0cc89fb0f09cbaecadb219",
+   "over_300kb": false,
+   "archive_form": "h16live/lg.tree.digest.json",
+   "digest_bytes": 34929,
+   "elements": "360->199"
+  },
+  {
+   "source": "abf/post/f_light.tree.json",
+   "raw_bytes": 151654,
+   "raw_sha256": "fb0a32787d90ea03c64f7d20d64ec6c960fc10cc8e52b146106c5b633f2b68cd",
+   "over_300kb": false,
+   "archive_form": "abf/post/f_light.tree.digest.json",
+   "digest_bytes": 13124,
+   "elements": "131->75"
+  },
+  {
+   "source": "abf/pre/f_light.tree.json",
+   "raw_bytes": 151654,
+   "raw_sha256": "fb0a32787d90ea03c64f7d20d64ec6c960fc10cc8e52b146106c5b633f2b68cd",
+   "over_300kb": false,
+   "archive_form": "abf/pre/f_light.tree.digest.json",
+   "digest_bytes": 13123,
+   "elements": "131->75"
+  },
+  {
+   "source": "stateaudit/out/probe.tree.json",
+   "raw_bytes": 151654,
+   "raw_sha256": "574f3117d9df072df3e87c2286f4665c257379c59eb40b4a8d8037cb6ace6b5d",
+   "over_300kb": false,
+   "archive_form": "stateaudit/out/probe.tree.digest.json",
+   "digest_bytes": 13128,
+   "elements": "131->75"
+  },
+  {
+   "source": "stateaudit/out/s10.tree.json",
+   "raw_bytes": 139580,
+   "raw_sha256": "294ac029b925fe49012ffecc9322f54f0a60ce69843f4c315c098c7cde804d6b",
+   "over_300kb": false,
+   "archive_form": "stateaudit/out/s10.tree.digest.json",
+   "digest_bytes": 10875,
+   "elements": "112->62"
+  },
+  {
+   "source": "stateaudit/out/s4.tree.json",
+   "raw_bytes": 196468,
+   "raw_sha256": "ac004dd9eb44603b051db26e8eae124245fb08d4b6d6be53e026283cda3f0081",
+   "over_300kb": false,
+   "archive_form": "stateaudit/out/s4.tree.digest.json",
+   "digest_bytes": 15998,
+   "elements": "160->92"
+  },
+  {
+   "source": "stateaudit/out/s5.tree.json",
+   "raw_bytes": 415917,
+   "raw_sha256": "3393f8079f231d30573e4c9a064ee2b5c77bd131e2ddb5cee05988225f26c31d",
+   "over_300kb": true,
+   "archive_form": "stateaudit/out/s5.tree.digest.json",
+   "digest_bytes": 33078,
+   "elements": "306->188"
+  },
+  {
+   "source": "stateaudit/out/t3.tree.json",
+   "raw_bytes": 184197,
+   "raw_sha256": "ae4a0b6e76cda421499504a38ebe4b775f769d19cb6830b7f134a8da303ffd39",
+   "over_300kb": false,
+   "archive_form": "stateaudit/out/t3.tree.digest.json",
+   "digest_bytes": 15766,
+   "elements": "162->91"
+  },
+  {
+   "source": "stateaudit/out/t8.tree.json",
+   "raw_bytes": 178793,
+   "raw_sha256": "887218743538a039a5ad7d126991893a74dd17a63bd9cb6dd9681abf8400bbe7",
+   "over_300kb": false,
+   "archive_form": "stateaudit/out/t8.tree.digest.json",
+   "digest_bytes": 15106,
+   "elements": "157->87"
+  },
+  {
+   "source": "stateaudit/out/u3a.tree.json",
+   "raw_bytes": 151595,
+   "raw_sha256": "7b729359d38113cce0992f61dfdac7eaf36a4953540826ea8c3bcd4210a1cd73",
+   "over_300kb": false,
+   "archive_form": "stateaudit/out/u3a.tree.digest.json",
+   "digest_bytes": 13128,
+   "elements": "131->75"
+  },
+  {
+   "source": "stateaudit/out/u3b.tree.json",
+   "raw_bytes": 151341,
+   "raw_sha256": "bb0fa8cb22c689bbb14f5d7a06355a90cece9987d8a71480247416e0b11bdce4",
+   "over_300kb": false,
+   "archive_form": "stateaudit/out/u3b.tree.digest.json",
+   "digest_bytes": 13140,
+   "elements": "131->75"
+  },
+  {
+   "source": "stateaudit/out/u4.tree.json",
+   "raw_bytes": 170460,
+   "raw_sha256": "cbf76fce20e075b09492164cafe891ec507fd13342f369cd417764c9c579ad36",
+   "over_300kb": false,
+   "archive_form": "stateaudit/out/u4.tree.digest.json",
+   "digest_bytes": 15103,
+   "elements": "149->87"
+  },
+  {
+   "source": "stateaudit/out/u6.tree.json",
+   "raw_bytes": 415919,
+   "raw_sha256": "251e2251ebb59c67b069a365b8b519fdbfbadfa14464db38b27c446153d69bb6",
+   "over_300kb": true,
+   "archive_form": "stateaudit/out/u6.tree.digest.json",
+   "digest_bytes": 33080,
+   "elements": "306->188"
+  },
+  {
+   "source": "stateaudit/out/v3git.tree.json",
+   "raw_bytes": 445732,
+   "raw_sha256": "8b3784d4460073d41c4f2373b8134e56e7993b8a30e4caf9b546659566b0d2e9",
+   "over_300kb": true,
+   "archive_form": "stateaudit/out/v3git.tree.digest.json",
+   "digest_bytes": 34589,
+   "elements": "325->202"
+  },
+  {
+   "source": "stateaudit/outpost/pgit.tree.json",
+   "raw_bytes": 415916,
+   "raw_sha256": "6aa045ddbedd099f813984b86f5eeae3d5e3377928b3aa35ad5d462af9fd3af7",
+   "over_300kb": true,
+   "archive_form": "stateaudit/outpost/pgit.tree.digest.json",
+   "digest_bytes": 33083,
+   "elements": "306->188"
+  },
+  {
+   "source": "stateaudit/outpost/ptab.tree.json",
+   "raw_bytes": 184197,
+   "raw_sha256": "9b10eedd6b58f4e7f7e4a522bda631d882876c91b3a8c1c4d4d1ba5dcd79b41a",
+   "over_300kb": false,
+   "archive_form": "stateaudit/outpost/ptab.tree.digest.json",
+   "digest_bytes": 15772,
+   "elements": "162->91"
+  }
+ ],
+ "trees_ledger_only": [
+  {
+   "source": "live/diag.tree.json",
+   "raw_bytes": 50235,
+   "raw_sha256": "68f885e48e486c025f226555693d70048e00c632b54bd8a266cc31acf6b0f785",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "live/diag2.tree.json",
+   "raw_bytes": 51829,
+   "raw_sha256": "bba486d48581ee2bf2d2ea799b48ffe76424d179a831639cd19576f88e513f05",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/s6.tree.json",
+   "raw_bytes": 170327,
+   "raw_sha256": "6e362832079590dba6db792377122f98eb003c08854d2d1f55ccbda8d61d89c3",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/s7.tree.json",
+   "raw_bytes": 134158,
+   "raw_sha256": "d87b9fed58cec84ec1bceb94ffb6f46cd3970b8a95e0a9c57d516f01bab16e2d",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/s8.tree.json",
+   "raw_bytes": 178792,
+   "raw_sha256": "4591e957ae5d3638998ac16a8635dd220bf87f2c31e6645570d18afea78fed17",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/s9.tree.json",
+   "raw_bytes": 154381,
+   "raw_sha256": "987e98ed0d9d621113d5c7d8ff138edcb187228f2390048a40359ce305028457",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/t2.tree.json",
+   "raw_bytes": 151375,
+   "raw_sha256": "302ca4d256e0f70d54b7f2ec9c5383d580c346c7ad005efe405b05ccb6c3da8a",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/t6.tree.json",
+   "raw_bytes": 170327,
+   "raw_sha256": "f3100ce6848c2c4bc0f4666d0fe15841dd122ebb11c0620c9f037fd528c3913c",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/u2.tree.json",
+   "raw_bytes": 197318,
+   "raw_sha256": "bbe00d9fd838c8cbee237333ce1774210b474d6ca2645dfabe3dba0e7a9ce178",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/u2p.tree.json",
+   "raw_bytes": 151375,
+   "raw_sha256": "f12d131c4cc63e9869bafa3eee72578c9ff561328e28033332dbbfcee9c99ccf",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/u4d.tree.json",
+   "raw_bytes": 170000,
+   "raw_sha256": "c21ed658ae9622ade164499ffcaeaad71f9c1ef66e93c03864cbfda45f6498f6",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/u7.tree.json",
+   "raw_bytes": 184197,
+   "raw_sha256": "1a1b153ea3e4f1ee7814400d5784421e9e7c92203a30c3bc08f1aaf881f843be",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/v1tab.tree.json",
+   "raw_bytes": 184196,
+   "raw_sha256": "97fafe36e03e0204380c896e2fbd3fc12f881e83dd8469ac2d6c003bf8d92235",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/v2stripe.tree.json",
+   "raw_bytes": 196468,
+   "raw_sha256": "07e1d47acb80f3ae28742c47cedeae97366b4667b4086c440e2ee754b4cc2cd6",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/out/v5nav.tree.json",
+   "raw_bytes": 139581,
+   "raw_sha256": "739f0fe725c7a2cefa1d546d5fcec313f442fafee51136c8f192d968ceedac34",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  },
+  {
+   "source": "stateaudit/outpost/pstripe.tree.json",
+   "raw_bytes": 196468,
+   "raw_sha256": "4ff2714264514bbdc82cc1a5533d4cfcb2a638c9b431fd3d5d4e936fc5de8c60",
+   "over_300kb": false,
+   "archive_form": "ledger only (no 17b lane reads this dump; raw stays in %TEMP%\\v5h17b)"
+  }
+ ],
+ "pngs": [
+  {
+   "source": "live/branch-d-post.png",
+   "bytes": 219428,
+   "sha256": "4da87d6f1b2dded1fa6d3a520cf28533a8fbfe21d3fcef3cc2834b58ca92f7ab",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "live/branch-d-pre.png",
+   "bytes": 209504,
+   "sha256": "ca47d295a501656eee5e3b26c40c8eff60b414bb5d932a94852c6a72dfdc1949",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "live/branch-l-post.png",
+   "bytes": 224160,
+   "sha256": "5d544d97311ace44c0f1c52ab4eebb23e5449a5d428a779ab7f171f2fd9441f0",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "live/branch-l-pre.png",
+   "bytes": 202783,
+   "sha256": "da871136bfd38087ed9a425aabeb7018283cea88305c42a73435db05c6131175",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "live/commit-d-post.png",
+   "bytes": 138203,
+   "sha256": "7821471b6d67f6558ab7d9accfdce45e6a3de7a05a8dae6d39757170cc00faab",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "live/commit-d-pre.png",
+   "bytes": 137956,
+   "sha256": "436cd9e8529fc3868752d5867f13f8a1b11b1e25cca0db3ee3b006760843cdf2",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "live/diag2.png",
+   "bytes": 106564,
+   "sha256": "87c48a67f63c3a4b3c25ca3d39ce117b2d338df4d1860a2366d489f4e45020e5",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "live/log-d-post.png",
+   "bytes": 213663,
+   "sha256": "1e4dec82c885714f9c274573576732cc0db8b2a5d98b17ccd7d445bf39e1a808",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "live/log-d-pre.png",
+   "bytes": 213928,
+   "sha256": "594280091a89ae4fb55c0e3a8e40be5f1a528cabe7c77d9e2ce40fd02b0ba904",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "live/log-l-post.png",
+   "bytes": 206775,
+   "sha256": "48be3f95771f4ae4f088a1cefdaa0568c86c12a86908435a800229a15b6b9856",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "live/log-l-pre.png",
+   "bytes": 206426,
+   "sha256": "62c293822388f98afe8ba4c9aaee66cf070adf1b7f91784a6562c2cf9075b33e",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "h16live/la.png",
+   "bytes": 206678,
+   "sha256": "9cfdadb10985f7f721282c5589e6bc36dcb8fbfdfc4b72acfc771c3dbbc0fa0a",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "h16live/lb.png",
+   "bytes": 207132,
+   "sha256": "99dd0cd6a9492c3f1fb087d53269fa3b0ce16458c09ab2eabd4d084d91d699c6",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "h16live/lc.png",
+   "bytes": 205758,
+   "sha256": "19eda7b08f9743e7f827663d20e5930866fc1a8b6e9c74af9c594448e8d3131b",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "h16live/ld.png",
+   "bytes": 116246,
+   "sha256": "1215302d8fb5aa3e612cd38b0d26c930247003f0db9ec9a851b3b3bfb6372de9",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "h16live/le.png",
+   "bytes": 137537,
+   "sha256": "99c3e74eb2b8360f6e1917ae6cfe9706bffc240a263029ab6376293d1e19485c",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "h16live/lf.png",
+   "bytes": 136871,
+   "sha256": "6aabe78501c7b139aefd0f52ed70d0ceb1622cad5110e04fdf3391a25f8baccc",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "h16live/lg.png",
+   "bytes": 267812,
+   "sha256": "4508aa265cf2f7eb3206c2b1a167385ab693e37600e5d6feab209ef15f64cd2a",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "abf/post/f_light.png",
+   "bytes": 119049,
+   "sha256": "57831726270c3056e42a97ee3b4e37595454ffed425788f9fe9de7f2dc1fe9b3",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "abf/pre/f_light.png",
+   "bytes": 119049,
+   "sha256": "57831726270c3056e42a97ee3b4e37595454ffed425788f9fe9de7f2dc1fe9b3",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "stateaudit/out/s10.png",
+   "bytes": 149561,
+   "sha256": "f218a05a7547f0645559cbf665907a49e40212fe5f7a3527d080c85c72397263",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/s4.png",
+   "bytes": 139083,
+   "sha256": "07cb18e81056c6ef31eca5f1e52a1a57cf35525db407379969b94ec7d1559845",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/s5.png",
+   "bytes": 234148,
+   "sha256": "7687b48f804cb8cff169c2c6b7e6293cabc0493182e2a0dbfce0d7b2df72bc59",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/s6.png",
+   "bytes": 112752,
+   "sha256": "a28a1ba3d2f1c692f619ec756a52d06c55dc3ce8fd195171bfae0a1a806be53d",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/s7.png",
+   "bytes": 143415,
+   "sha256": "5570803cda9346dad9ca47e6b2732c4342cd9e8e7f1a28f4aba843ef6b9b857d",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/s8.png",
+   "bytes": 110227,
+   "sha256": "207d65e53de0f4fcd249a172bd807e884b54ecec4de7bee79fd438de0606b724",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/s9.png",
+   "bytes": 135035,
+   "sha256": "a995610e2c6ad5354a28a74e57edbaecda20817cc3d319142824714a9fcdc711",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/t2.png",
+   "bytes": 117062,
+   "sha256": "926c6c1658255b656d4209379a2dc87674a3fdc5d77f34d49dbbf3387d407f1b",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/t3.png",
+   "bytes": 113247,
+   "sha256": "656d6da4af57b9635ba7010a5a28aa8eb22e659a199fd8a49b844968cd52be34",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "stateaudit/out/t6.png",
+   "bytes": 112647,
+   "sha256": "7feff269efe28800bca658a15262fc24f8a429d7af99e3d46b5a9d3e69c48c94",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/t8.png",
+   "bytes": 110187,
+   "sha256": "b51a6abba30844cd304f8d58d2caab559f05b2be157387cf1c9ff2943aece14b",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/u2.png",
+   "bytes": 175921,
+   "sha256": "645a7797cc7c181c89a36a096e50a548351aa7357d7b746cab1cbb1fc8057cc2",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/u2p.png",
+   "bytes": 117250,
+   "sha256": "de8f9ce16d473c25ecefe96a2870bde1764ed27c47be2ec79ad4440043e6ea73",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/u3a.png",
+   "bytes": 117653,
+   "sha256": "179fc5534746c31e35eec528db1d0d4507d1af173593b0d10fee58aae5a29685",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "stateaudit/out/u3b.png",
+   "bytes": 116420,
+   "sha256": "1ce066388237dc8098ea65dee394d7bd9a1b2e225f79fce39abcc068582ef0f4",
+   "archive_form": "kept verbatim (17b pixel claim)"
+  },
+  {
+   "source": "stateaudit/out/u4.png",
+   "bytes": 110785,
+   "sha256": "0d856e3296b248d6afb13f1e9d681dc5531d8c50c0dedd0f4e92e566e0e8b30a",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/u4d.png",
+   "bytes": 112969,
+   "sha256": "cf80b19a016af9d5eb107e76e66d4df48352e436f0c8eb3d7a64047de3cc14c6",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/u6.png",
+   "bytes": 234277,
+   "sha256": "fa6fa6167e6dd6695318b676eb85dd8ca477707d96303e101a9234a0f67a6053",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/u7.png",
+   "bytes": 113344,
+   "sha256": "bb1550b93a2623548ccb055712a5dc1edfebd320202d8b62f58b93cd221681f8",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/v1tab.png",
+   "bytes": 113344,
+   "sha256": "bb1550b93a2623548ccb055712a5dc1edfebd320202d8b62f58b93cd221681f8",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/v2stripe.png",
+   "bytes": 138982,
+   "sha256": "063125f5fec8c8351b4f21ce231a9b51068c646849929dcae9785b8f151b36db",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/v3git.png",
+   "bytes": 246706,
+   "sha256": "a00a8f63c7f2f6d8d6e55873d22e5ff2da8d912b67bb9145727f2c14e42f5130",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/out/v5nav.png",
+   "bytes": 149561,
+   "sha256": "f218a05a7547f0645559cbf665907a49e40212fe5f7a3527d080c85c72397263",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/outpost/pgit.png",
+   "bytes": 234282,
+   "sha256": "de6cab494b3e42fd1f9bfafd62226616bdb8ba70cfc52ebec12fe965724e5c7d",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/outpost/pstripe.png",
+   "bytes": 139005,
+   "sha256": "ecd99f3e71c586f1c5d9bcb8fd5163510c62b23d95c8451b6cf89a68c63f9d7d",
+   "archive_form": "pruned to sha ledger"
+  },
+  {
+   "source": "stateaudit/outpost/ptab.png",
+   "bytes": 113394,
+   "sha256": "8f55c2f7788e942d27245905e3fd73a027a110197f0291a53be28f5b0db640ad",
+   "archive_form": "pruned to sha ledger"
+  }
+ ],
+ "exe": {
+  "debug before.exe (17a @ 9dad717, pre-edit FIRST-ACTION snapshot)": {
+   "bytes": 141464064,
+   "mtime": "2026-12-30 13:51:36",
+   "sha256": "5bc800df33b665227e20fdb8313635c360de8a2bc8786b5028cfd304c94d17e0",
+   "note": "exes are rebuildable artifacts — NEVER archived in docs/v5-evidence"
+  },
+  "debug after.exe (17b)": {
+   "bytes": 141474816,
+   "mtime": "2026-12-30 17:03:20",
+   "sha256": "ef0a718389edbdc63c42ca5ec08dae2fd3f19dc54077098fef5ebcc364fd7a85",
+   "note": "exes are rebuildable artifacts — NEVER archived in docs/v5-evidence"
+  },
+  "release 17a canonical 14:26:37 (renamed .1426.exe at swap, then deleted)": {
+   "bytes": 71660032,
+   "mtime": "2026-12-30 14:26:37",
+   "sha256": "b3b5502ed792767c132bcec3dcfb2c0e0e2c03e7d5920f82c75ec2e5e784f60e",
+   "note": "exes are rebuildable artifacts — NEVER archived in docs/v5-evidence"
+  },
+  "release 17b canonical (GITRUNE_VERSION=0.5.0-alpha1, cargo build --release -j 2)": {
+   "bytes": 71668736,
+   "mtime": "2026-12-30 18:33:15",
+   "sha256": "16f376f9910659fb9e66886c12b862fa569261d7399619a5bcd05ecfe0ae3131",
+   "note": "exes are rebuildable artifacts — NEVER archived in docs/v5-evidence"
+  }
+ },
+ "not_archived_text": {
+  "stateaudit/chain17b.log": {
+   "bytes": 314311,
+   "sha256": "7cb7c58609694b33bc056270aeffaf82b82f285e9d8207d8dba42a3f0392fdfd",
+   "note": "314KB raw run log; verdict lines -> stateaudit/chain17b-verdict.log"
+  },
+  "stateaudit/out/state-rows.json": {
+   "bytes": 1047769,
+   "sha256": "1cb9742b692a3dbfa33887ca45ab411950aa5dfe18f99d0a29e1697fd17adcff",
+   "note": "1.05MB machine row ledger (2869 rows/24 scenes); 17b lanes accounted in stateaudit-results.json"
+  },
+  "fmtbase/": {
+   "bytes": 13343440,
+   "files": 19,
+   "note": "fmt-parity byte copies (theme/app mine vs HEAD) — incident-recovery inputs, rebuildable"
+  },
+  "fmtchk/": {
+   "bytes": 9141878,
+   "files": 5,
+   "note": "standalone rustfmt --check copies — rebuildable"
+  },
+  "blocks/": {
+   "bytes": 19022,
+   "files": 11,
+   "note": "b_*.txt edit-block investigation notes (archived selectively)"
+  },
+  "theme.rs.edited": {
+   "bytes": 52745,
+   "sha256": "90e5b43e27f1e61bcf69a26018aaeedf2363cf8bfd414391711bb296cec48ab4",
+   "note": "mid-edit 16:32 snapshot of theme.rs (pre fmt-fix) — superseded by final diff"
+  }
+ },
+ "chain_verdict_log": {
+  "kept_lines": 71,
+  "total_lines": 3044,
+  "note": "raw chain17b.log (314KB, UTF-8 CRLF) = per-scenario full element dumps + verdict lines; only the flow/verdict lines kept here"
+ },
+ "_raw_disposition": "this archive run deletes nothing from %TEMP%\\v5h17b: every raw tree and PNG still sits there until the next temp sweep, with sha256+bytes in this ledger. Digested arms carry their content as *.tree.digest.json; 'ledger only' / 'pruned' entries are recoverable by replaying the archived drivers against the exe sha before that sweep.",
+ "identical_pairs": {
+  "abf f_light pre-vs-post": {
+   "png_sha256_both": "57831726270c3056e42a97ee3b4e37595454ffed425788f9fe9de7f2dc1fe9b3",
+   "png_bytes": 119049,
+   "tree_raw_note": "both raw trees shared sha fb0a32787d90ea03c64f7d20d64ec6c960fc10cc8e52b146106c5b633f2b68cd",
+   "meaning": "tree_hover_pixel_pre_vs_post_identical: before.exe and after.exe paint the SAME byte-identical image for the hovered bare row (alpha-overlay immunity); the post PNG is pruned from the archive as the twin of the kept pre PNG"
+  }
+ },
+ "archived_png_sha256": {
+  "abf/pre/f_light.png": "57831726270c3056e42a97ee3b4e37595454ffed425788f9fe9de7f2dc1fe9b3",
+  "live/branch-d-post.png": "4da87d6f1b2dded1fa6d3a520cf28533a8fbfe21d3fcef3cc2834b58ca92f7ab",
+  "live/branch-d-pre.png": "ca47d295a501656eee5e3b26c40c8eff60b414bb5d932a94852c6a72dfdc1949",
+  "live/branch-l-post.png": "5d544d97311ace44c0f1c52ab4eebb23e5449a5d428a779ab7f171f2fd9441f0",
+  "live/branch-l-pre.png": "da871136bfd38087ed9a425aabeb7018283cea88305c42a73435db05c6131175",
+  "live/commit-d-post.png": "7821471b6d67f6558ab7d9accfdce45e6a3de7a05a8dae6d39757170cc00faab",
+  "live/commit-d-pre.png": "436cd9e8529fc3868752d5867f13f8a1b11b1e25cca0db3ee3b006760843cdf2",
+  "live/log-d-post.png": "1e4dec82c885714f9c274573576732cc0db8b2a5d98b17ccd7d445bf39e1a808",
+  "live/log-l-post.png": "48be3f95771f4ae4f088a1cefdaa0568c86c12a86908435a800229a15b6b9856",
+  "stateaudit/out/t3.png": "656d6da4af57b9635ba7010a5a28aa8eb22e659a199fd8a49b844968cd52be34",
+  "stateaudit/out/u3a.png": "179fc5534746c31e35eec528db1d0d4507d1af173593b0d10fee58aae5a29685",
+  "stateaudit/out/u3b.png": "1ce066388237dc8098ea65dee394d7bd9a1b2e225f79fce39abcc068582ef0f4"
+ }
+}
