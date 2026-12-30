@@ -1,0 +1,14 @@
+[
+ {
+  "t": 2.2,
+  "type": "tap",
+  "key": "tree-row-1",
+  "wait_s": 1.0
+ },
+ {
+  "t": 3.6,
+  "type": "secondary-click",
+  "key": "tree-row-1",
+  "wait_s": 1.2
+ }
+]

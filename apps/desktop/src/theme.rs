@@ -712,7 +712,14 @@ pub fn gitrune_theme() -> KitTheme {
                 border_strong: t.border_strong,
                 border_focus: t.accent,
                 hover: t.bg_tree_hover,
-                pressed: t.bg_selected,
+                // Hotfix-19 #8 (STATE row #8): the press lane splits — kit `Palette::pressed` is
+                // now --bg-toolbar-pressed (#ffffff29 / #00000020, Button.module.css:69/:95,
+                // BarButton:18; token parsed hf14, zero paint consumers before). Consequence
+                // lanes repriced with cites: menu armed/selected keeps selection blue via
+                // `Menu::selected_fill` pins (app.rs h19 arm helpers); IconButton toggle-active
+                // keeps --bg-toolbar-selected via `k.metrics.icon_button_look.active_fill`
+                // (Button.module.css:101-102 aria-pressed) — see the look line below the kit.
+                pressed: t.bg_toolbar_pressed,
                 contrast_hover: t.fg_strong.alpha(0.12),
                 contrast_pressed: t.fg_strong.alpha(0.2),
                 // STATE #11 CLOSED (hf17b): the modal dim is the parsed --bg-scrim BLACK veil —
@@ -761,6 +768,17 @@ pub fn gitrune_theme() -> KitTheme {
         kit.ty.ui_compact = rune::TextStyle { size: fs_ui(), ..kit.ty.ui_compact };
         kit.ty.small = rune::TextStyle { size: fs_tiny(), ..kit.ty.small };
         kit.ty.small_medium = rune::TextStyle { weight: 600.0, ..kit.ty.small };
+        // Hotfix-19 #8 compensation: with `pressed` now the translucent toolbar token, an active
+        // IconButton toggle (`pressed(true)`) would ride it — but the spec pins aria-pressed
+        // toolbars to --bg-toolbar-selected (Button.module.css:101-102, #2e4d89; the shell's
+        // only toggle consumer is filter_toggle, logview.rs:388-401). The public metrics field
+        // is the theme-wide setter (icon_button.rs:206 reads look.active_fill); no per-widget
+        // setter exists on IconButton itself, so the compensation lands here.
+        kit.metrics.icon_button_look = Some(rune_kit::IconButtonLook {
+            active_fill: Some(t.bg_toolbar_selected),
+            active_hover: None,
+            active_ink: None,
+        });
         kit
     }
     KitTheme::new(build)

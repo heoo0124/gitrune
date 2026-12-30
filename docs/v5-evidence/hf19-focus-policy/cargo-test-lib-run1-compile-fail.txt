@@ -1,0 +1,52 @@
+﻿cargo :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:1 字符: 226
++ ... RGET_DIR='E:\rust-target'; $out = (cargo test --lib -j 2 2>&1 | Out-S ...
++                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+error[E0308]: mismatched types
+     --> src\app.rs:18479:28
+      |
+18479 |                 menu.build(k, &mut layer);
+      |                      ----- ^ expected `&Kit`, found `Rc<Kit>`
+      |                      |
+      |                      arguments to this method are incorrect
+      |
+      = note: expected reference `&Kit`
+                    found struct `Rc<Kit>`
+note: method defined here
+     --> C:\Users\heoo0124\.cargo\git\checkouts\rune-c9b805e9ed8a3730\fe9b5cf\crates\rune-kit-core\src\overlays\menu\mo
+d.rs:790:12
+      |
+  790 |     pub fn build(mut self, k: &Kit, layer: &mut Vec<El>) -> El {
+      |            ^^^^^
+help: consider borrowing here
+      |
+18479 |                 menu.build(&k, &mut layer);
+      |                            +
+
+error[E0308]: mismatched types
+     --> src\app.rs:18570:32
+      |
+18570 |                         .build(k)
+      |                          ----- ^ expected `&Kit`, found `Rc<Kit>`
+      |                          |
+      |                          arguments to this method are incorrect
+      |
+      = note: expected reference `&Kit`
+                    found struct `Rc<Kit>`
+note: method defined here
+     --> C:\Users\heoo0124\.cargo\git\checkouts\rune-c9b805e9ed8a3730\fe9b5cf\crates\rune-kit-core\src\controls\actions
+\icon_button.rs:162:12
+      |
+  162 |     pub fn build(mut self, k: &Kit) -> El {
+      |            ^^^^^
+help: consider borrowing here
+      |
+18570 |                         .build(&k)
+      |                                +
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `gitrune-desktop` (lib test) due to 2 previous errors
+

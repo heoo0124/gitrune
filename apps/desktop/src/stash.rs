@@ -260,6 +260,11 @@ pub struct Panel {
     pub error: Option<String>,
     /// `active` (CommitView.tsx:1167): the row the toolbar acts on (clamped at render).
     pub active: usize,
+    /// Hotfix-19 #7 (STATE row #7): focus-within of the `stash-list` host (List.module.css:62
+    /// gates `.list[tabindex="0"]:not(:focus-within) .active` — CommitView.tsx:1204 `<List>` is
+    /// focusable by default, List.tsx:194). Active row rides --bg-tree-selected while it holds,
+    /// --bg-tree-selected-inactive otherwise.
+    pub list_focus_within: bool,
     // ---- dialogs (changeOps.tsx) ----
     pub stash_dialog: Option<StashDialog>,
     pub unstash_dialog: Option<UnstashDialog>,
@@ -280,6 +285,7 @@ impl Panel {
             loaded: false,
             error: None,
             active: 0,
+            list_focus_within: false,
             stash_dialog: None,
             unstash_dialog: None,
             drop_confirm: None,
@@ -782,7 +788,12 @@ pub fn stash_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .min_h(0.0)
         .w_full()
         .scroll(ScrollSpec::default())
-        .on_key(|a: &mut App, ev: &KeyEvent, _tx: &mut rune::Tx| stash_key(a, ev));
+        .on_key(|a: &mut App, ev: &KeyEvent, _tx: &mut rune::Tx| stash_key(a, ev))
+        // Hotfix-19 #7 (STATE row #7): mirror `.list[tabindex="0"]:not(:focus-within)` gating
+        // (List.module.css:61-63; the ref list is focusable, CommitView.tsx:1204).
+        .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
+            a.stash_panel.list_focus_within = within;
+        });
     if p.stashes.is_empty() {
         // [empty-state] error ?? (loaded ? "No stashes" : "Loading…") (:1212).
         let shown = p
@@ -826,9 +837,21 @@ fn stash_row(s: &App, k: &Kit, st: &Stash, active: bool) -> El {
         .items_center()
         .gap(8.0)
         .pl(6.0)
-        .fill(if active { t.bg_selected } else { rune::Color::TRANSPARENT })
+        .fill(if active {
+            // Hotfix-19 #7: unfocused list = --bg-tree-selected-inactive (List.module.css:61-63),
+            // the active blue only under focus-within.
+            if s.stash_panel.list_focus_within {
+                t.bg_tree_selected
+            } else {
+                t.bg_tree_selected_inactive
+            }
+        } else {
+            rune::Color::TRANSPARENT
+        })
         .hover(t.bg_toolbar_hover)
-        .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+        .on_press(move |a: &mut App, tx: &mut rune::Tx| {
+            // Hotfix-19 #7: press focuses the LIST host (rows aren't focusable — hf16 #6 lane).
+            tx.focus("stash-list", false);
             // [gesture] single clicks only SELECT (:1213-1216 detail<2 guard).
             a.stash_panel.active = a.stash_panel.stashes.iter().position(|x| x.index == index).unwrap_or(0);
             a.stash_panel.rev += 1;
@@ -921,12 +944,12 @@ fn stash_menu(s: &App, k: &Kit, layer: &mut Vec<El>) {
             drop_stash(a, st.index, &st.message);
         })),
     ];
-    let menu = Menu::new("stash-context-menu")
+    let menu = Menu::new("stash-context-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
         .label("Stash")
         .at(at.0, at.1)
         .open_state(&s.stash_panel.menu, |a: &mut App| &mut a.stash_panel.menu)
         .min_width(200.0);
-    crate::app::push_entries(menu, entries).build_overlay(k, layer);
+    crate::menu::arm_menu(s, "stash-context-menu", menu, entries).build_overlay(k, layer);
 }
 
 /// [gesture] Enter activates (apply); Up/Down/Home/End move the active row — the

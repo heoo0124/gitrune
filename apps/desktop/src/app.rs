@@ -300,6 +300,14 @@ pub struct App {
     /// The row context menu (+ the owning row index), the options popup, the title menu.
     pub tree_menu: MenuState,
     pub tree_menu_row: usize,
+    /// Hotfix-19 #7 (STATE row #7): true while focus is on/inside the `project-tree` host —
+    /// mirrors `.tree:focus-within` (Tree.module.css:76-78); selected rows ride the ACTIVE blue
+    /// only while it holds (inactive shade otherwise, same lane as hf16 #6's commit list).
+    pub tree_focus_within: bool,
+    /// Hotfix-19 #5 (STATE row #5): the menu surface + item index the POINTER armed last
+    /// (context-menu roving highlight). The shared rewriter (`menu.rs::arm_menu`) rebuilds
+    /// rows with `.selected(armed)` and pins `Menu::selected_fill` to the selection blue.
+    pub menu_armed: Option<(std::rc::Rc<str>, usize)>,
     pub tree_options_menu: MenuState,
     pub tree_title_menu: MenuState,
     /// Each tool window's corner "Options" menu state (W3: the project window contributes its
@@ -663,6 +671,8 @@ impl App {
             tree_query: String::new(),
             tree_menu: MenuState::new(),
             tree_menu_row: usize::MAX,
+            tree_focus_within: false,
+            menu_armed: None,
             tree_options_menu: MenuState::new(),
             tree_title_menu: MenuState::new(),
             tw_options_menu: Vec::new(),
@@ -4898,7 +4908,7 @@ fn sidebar(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .has_popup(HasPopup::Menu)
             .expanded(s.gear_menu.is_open())
     };
-    let manage = Menu::new("welcome-gear-menu")
+    let manage = Menu::new("welcome-gear-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
         .label("Manage")
         .trigger(gear_trigger())
         .open_state(&s.gear_menu, |a: &mut App| &mut a.gear_menu)
@@ -5156,7 +5166,7 @@ fn project_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, m: &model::R
         }
         let path_reveal = m.path.clone();
         let path_copy = m.path.clone();
-        let mut menu = Menu::new(format!("recent-menu-{row_i}"))
+        let mut menu = Menu::new(format!("recent-menu-{row_i}")).selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Project actions")
             .trigger(trigger())
             .open_state(&s.recent_menu, |a: &mut App| &mut a.recent_menu)
@@ -5275,7 +5285,7 @@ fn group_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, name: &str, co
     } else {
         let rename_name = name_s.clone();
         let remove_name = name_s.clone();
-        let mut menu = Menu::new(format!("recent-group-menu-{row_i}"))
+        let mut menu = Menu::new(format!("recent-group-menu-{row_i}")).selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Group actions")
             .trigger(trigger())
             .open_state(&s.group_menu, |a: &mut App| &mut a.group_menu)
@@ -6463,8 +6473,10 @@ fn main_menu_control(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
                 }
             });
             let entries = node_entries(s, children, id);
-            let menu = push_entries(
-                Menu::new(format!("menu-popup-{id}"))
+            let menu = crate::menu::arm_menu(
+                s,
+                &format!("menu-popup-{id}"),
+                Menu::new(format!("menu-popup-{id}")).selected_fill(crate::theme::tokens().bg_tree_selected)
                     .label(title_text.clone())
                     .trigger(btn)
                     .open(true)
@@ -7766,8 +7778,10 @@ fn project_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .key("project-menu-close")
             .on_select_tx(|a: &mut App, tx: &mut rune::Tx| dispatch(a, "file.closeProject", tx)),
     ));
-    let menu = push_entries(
-        Menu::new("project-menu")
+    let menu = crate::menu::arm_menu(
+        s,
+        "project-menu",
+        Menu::new("project-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Projects")
             .trigger(button)
             .open_state(&s.project_menu, |a: &mut App| &mut a.project_menu)
@@ -7803,7 +7817,7 @@ fn branch_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .hover(t.bg_toolbar_hover)
             .child(text("Version Control".to_string()).font(k.ty.ui_medium).color(t.fg_strong))
             .child(glyph(&icons::CHEVRON_DOWN, 12.0).color(t.fg_muted));
-        let menu = Menu::new("vcs-fallback-menu")
+        let menu = Menu::new("vcs-fallback-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Version Control")
             .trigger(button)
             .open_state(&s.branch_popup, |a: &mut App| &mut a.branch_popup)
@@ -7979,7 +7993,7 @@ fn branches_popup(s: &App, k: &Kit, trigger: El, layer: &mut Vec<El>) -> El {
             .child(body),
     );
     let menu = push_entries(
-        Menu::new("branches-popup")
+        Menu::new("branches-popup").selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Git Branches")
             .trigger(trigger)
             .open_state(&s.branch_popup, |a: &mut App| &mut a.branch_popup)
@@ -8536,8 +8550,10 @@ fn gear_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     ));
     // app.checkForUpdates: absent, matching the reference when no update endpoint is configured
     // (g03-25; prepared_spec drops the row).
-    let menu = push_entries(
-        Menu::new("workbench-gear-menu")
+    let menu = crate::menu::arm_menu(
+        s,
+        "workbench-gear-menu",
+        Menu::new("workbench-gear-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("IDE and Project Settings")
             .trigger(trigger)
             .open_state(&s.workbench_gear, |a: &mut App| &mut a.workbench_gear)
@@ -8999,8 +9015,10 @@ fn stripe_context_menu(s: &App, k: &Kit, layer: &mut Vec<El>) {
                 }),
         ),
     ];
-    push_entries(
-        Menu::new("stripe-context-menu")
+    crate::menu::arm_menu(
+        s,
+        "stripe-context-menu",
+        Menu::new("stripe-context-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
             .label(tw.title)
             .open_state(&s.stripe_menu, |a: &mut App| &mut a.stripe_menu)
             .at(x, y)
@@ -9091,7 +9109,11 @@ fn stripe_button(s: &App, k: &Kit, tw: &'static model::ToolWindowSpec, named: bo
                 .a11y_hidden()
                 .label(tw.title.to_string())
         }))
-        .hover(t.bg_toolbar_hover)
+        // Hotfix-19 #16 (STATE row #16): `.stripeActive:hover` = --bg-stripe-selected ONLY
+        // (ToolWindows.module.css:271-274) — the hover overlay is suppressed while the window is
+        // open. stripe-hover ≡ toolbar-hover value (STATE.md:90), so suppressing the overlay is
+        // the exact lane, not an approximation.
+        .hover(if pressed { rune::Color::TRANSPARENT } else { t.bg_toolbar_hover })
         // STATE-AUDIT F2: the OPEN window's stripe button paints --bg-stripe-selected
         // (ToolWindows.module.css:271-274 `.stripeActive`; tokens.css:338/:675) — pre-fix the
         // button had NO active background at all (active legibility came from the glyph ink).
@@ -9318,7 +9340,7 @@ pub fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El 
     let opts_menu_id = id.to_string();
     let opts_state: MenuState =
         s.tw_options_menu.iter().find(|(i, _)| *i == id).map(|(_, m)| m.clone()).unwrap_or_default();
-    let options_menu = Menu::new(format!("tw-{id}-options-menu"))
+    let options_menu = Menu::new(format!("tw-{id}-options-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
         // aria-label "Project options" / "Commit options" (tx`${titleOf(tw)} options`, L683).
         .label(format!("{} options", tw.title))
         .trigger(
@@ -9394,24 +9416,35 @@ pub fn tw_corner_actions(s: &App, k: &Kit, layer: &mut Vec<El>, id: &str) -> El 
                 .on_select(move |a: &mut App| resize_toolwindow(a, dir)),
         ));
     }
-    let options_menu = push_entries(options_menu, own_entries)
-        .item(MenuItem::new("Move To").key(format!("tw-{id}-opt-move")).submenu_entries(move_items))
-        .item(MenuItem::new("Resize").key(format!("tw-{id}-opt-resize")).submenu_entries(resize_items))
-        .item(
-            MenuItem::new(if maximized { "Restore Size" } else { "Maximize" })
-                .key(format!("tw-{id}-opt-maximize"))
-                .on_select(move |a: &mut App| {
-                    a.tw.toggle_maximized(tw.anchor);
-                    save_tw_layout(a);
-                }),
-        )
-        .separator()
-        .item(MenuItem::new("Hide").key(format!("tw-{id}-opt-hide")).shortcut("Shift+Escape").on_select(
+    // Hotfix-19 #5: the WHOLE surface (own_entries + the four chained rows) flows through the
+    // arming helper so every direct row pointer-arms. The Move To / Resize rows are submenu
+    // PARENTS here — their child surfaces' rows arm where built (gear recents etc.); parent
+    // rows keep the kit's grey focus_highlight lane (gap declared in the helper doc).
+    let mut opt_all = own_entries;
+    opt_all.push(MenuEntry::item(
+        MenuItem::new("Move To").key(format!("tw-{id}-opt-move")).submenu_entries(move_items),
+    ));
+    opt_all.push(MenuEntry::item(
+        MenuItem::new("Resize").key(format!("tw-{id}-opt-resize")).submenu_entries(resize_items),
+    ));
+    opt_all.push(MenuEntry::item(
+        MenuItem::new(if maximized { "Restore Size" } else { "Maximize" })
+            .key(format!("tw-{id}-opt-maximize"))
+            .on_select(move |a: &mut App| {
+                a.tw.toggle_maximized(tw.anchor);
+                save_tw_layout(a);
+            }),
+    ));
+    opt_all.push(MenuEntry::Separator);
+    opt_all.push(MenuEntry::item(
+        MenuItem::new("Hide").key(format!("tw-{id}-opt-hide")).shortcut("Shift+Escape").on_select(
             move |a: &mut App| {
                 a.tw.hide(tw.id);
                 save_tw_layout(a);
             },
-        ));
+        ),
+    ));
+    let options_menu = crate::menu::arm_menu(s, &format!("tw-{id}-options-menu"), options_menu, opt_all);
     let hide = row()
         .key(format!("tw-{id}-hide"))
         .role("button")
@@ -9827,8 +9860,10 @@ fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             },
         )));
     }
-    push_entries(
-        Menu::new("tabs-overflow-menu")
+    crate::menu::arm_menu(
+        s,
+        "tabs-overflow-menu",
+        Menu::new("tabs-overflow-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Tabs")
             .open_state(&s.tabs_more_menu, |a: &mut App| &mut a.tabs_more_menu)
             .placement(Placement::BottomEnd)
@@ -10431,8 +10466,10 @@ fn eol_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         btn = btn.aria_disabled(true).aria_disabled_pressable(false);
     }
     Some(
-        push_entries(
-            Menu::new("eol-menu")
+        crate::menu::arm_menu(
+            s,
+            "eol-menu",
+            Menu::new("eol-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Line separator")
                 .trigger(btn)
                 .open_state(&s.eol_menu, |a: &mut App| &mut a.eol_menu)
@@ -10499,8 +10536,10 @@ fn encoding_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     ];
     // Same hotfix-7 anchor fix as eol_widget: the trigger must be mounted by the menu.
     Some(
-        push_entries(
-            Menu::new("encoding-menu")
+        crate::menu::arm_menu(
+            s,
+            "encoding-menu",
+            Menu::new("encoding-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("File encoding")
                 .trigger(status_trigger_button(k, "status-encoding", &enc, "File Encoding"))
                 .open_state(&s.enc_menu, |a: &mut App| &mut a.enc_menu)
@@ -10573,8 +10612,10 @@ fn indent_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     )));
     // Same hotfix-7 anchor fix (see eol_widget): the trigger must be mounted by the menu.
     Some(
-        push_entries(
-            Menu::new("indent-menu")
+        crate::menu::arm_menu(
+            s,
+            "indent-menu",
+            Menu::new("indent-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Indentation")
                 .trigger(status_trigger_button(k, "status-indent", &indent, "Indentation"))
                 .open_state(&s.indent_menu, |a: &mut App| &mut a.indent_menu)
@@ -10781,7 +10822,7 @@ fn breadcrumb_nav(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
             ),
         ));
     }
-    let mut menu = Menu::new("nav-popup")
+    let mut menu = Menu::new("nav-popup").selected_fill(crate::theme::tokens().bg_tree_selected)
         .label(crumb.label.clone())
         .open_state(&s.nav_popup, |a: &mut App| &mut a.nav_popup)
         .placement(Placement::TopStart)
@@ -10794,7 +10835,7 @@ fn breadcrumb_nav(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     if children.is_empty() {
         menu = menu.item(MenuItem::new("Nothing here").key("nav-empty").aria_disabled(true));
     }
-    push_entries(menu, children).build_overlay(k, layer);
+    crate::menu::arm_menu(s, "nav-popup", menu, children).build_overlay(k, layer);
     Some(nav)
 }
 
@@ -10855,8 +10896,10 @@ fn task_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         btn
     };
     Some(
-        push_entries(
-            Menu::new("tasks-popup")
+        crate::menu::arm_menu(
+            s,
+            "tasks-popup",
+            Menu::new("tasks-popup").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Background tasks")
                 .trigger(btn)
                 .open_state(&s.tasks_menu, |a: &mut App| &mut a.tasks_menu)
@@ -11149,8 +11192,10 @@ fn tab_context_menu(
         ),
     ));
     let (mx, my) = s.tab_menu_at.unwrap_or((700.0, 120.0));
-    push_entries(
-        Menu::new(menu_key)
+    crate::menu::arm_menu(
+        s,
+        menu_key,
+        Menu::new(menu_key).selected_fill(crate::theme::tokens().bg_tree_selected)
             .label(format!("{name} tab actions"))
             // Anchored at the press point (the W2 toolbar-menu pattern): a keyed offscreen dummy
             // trigger does NOT render the overlay, `.at(x,y)` + build_overlay does.
@@ -11612,8 +11657,10 @@ fn workbench(s: &App, k: &Kit, cx: &mut Cx<App>, layer: &mut Vec<El>) -> El {
     let title = window_title(s);
     // Title-bar right-click: the Customize Main Toolbar context menu at the pointer (g02-21).
     if let Some((x, y)) = s.menu_at {
-        push_entries(
-            Menu::new("toolbar-context-menu")
+        crate::menu::arm_menu(
+            s,
+            "toolbar-context-menu",
+            Menu::new("toolbar-context-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Main Toolbar")
                 .open_state(&s.toolbar_menu, |a: &mut App| &mut a.toolbar_menu)
                 .at(x, y)
@@ -12608,7 +12655,7 @@ fn diff_popups(s: &App, k: &Kit, layer: &mut Vec<El>, prefix: &str) {
     let (x, y) = s.diff_menu_at.unwrap_or((300.0, 150.0));
     let opts = s.diff_opts;
     if s.diff_gear_menu.is_open() {
-        let mut menu = Menu::new(format!("{prefix}-gear"))
+        let mut menu = Menu::new(format!("{prefix}-gear")).selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Diff Settings")
             .open_state(&s.diff_gear_menu, |a: &mut App| &mut a.diff_gear_menu)
             .at(x, y)
@@ -12669,7 +12716,7 @@ fn diff_popups(s: &App, k: &Kit, layer: &mut Vec<El>, prefix: &str) {
         menu.build_overlay(k, layer);
     }
     if s.diff_ignore_menu.is_open() {
-        let mut menu = Menu::new(format!("{prefix}-ignore-menu"))
+        let mut menu = Menu::new(format!("{prefix}-ignore-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Ignore whitespace")
             .open_state(&s.diff_ignore_menu, |a: &mut App| &mut a.diff_ignore_menu)
             .at(x, y)
@@ -12688,7 +12735,7 @@ fn diff_popups(s: &App, k: &Kit, layer: &mut Vec<El>, prefix: &str) {
         menu.build_overlay(k, layer);
     }
     if s.diff_highlight_menu.is_open() {
-        let mut menu = Menu::new(format!("{prefix}-highlight-menu"))
+        let mut menu = Menu::new(format!("{prefix}-highlight-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Highlighting")
             .open_state(&s.diff_highlight_menu, |a: &mut App| &mut a.diff_highlight_menu)
             .at(x, y)
@@ -18233,5 +18280,300 @@ mod tests_h18 {
         rt.frame(1.0 / 60.0);
         let (r, _) = rt.presented("h18-keep-sm").expect("small lane mounted");
         assert_eq!(r[3], 20.0, "explicit Small lane (20) still reachable — the five-size table intact");
+    }
+}
+
+// ===========================================================================
+// Hotfix-19 · STATE #7 (unfocused-selection shades, focus-within lanes), #5
+// (pointer-armed menu rows = selection blue), #8 (kit press-lane split +
+// IconButton toggle compensation) and #16 (stripe open+hover overlay off).
+// Same real-Runtime discipline as tests_h16 (fills read from the laid-out
+// tree; mode/compact set BEFORE Runtime::new; THEME_LOCK serialises the
+// process-global theme).
+// ===========================================================================
+#[cfg(test)]
+mod tests_h19 {
+    use super::tests::w3_repo;
+    use super::*;
+
+    fn fill_of(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("{key} mounted"))
+            .fill
+    }
+
+    fn ef(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("{key} mounted"))
+            .effective_fill
+            .unwrap_or(rune::Color::TRANSPARENT)
+    }
+
+    fn settle(rt: &mut rune::Runtime<App>) {
+        rt.settle_all();
+        for _ in 0..80 {
+            rt.frame(0.1);
+            if !rt.animating() {
+                break;
+            }
+        }
+        rt.frame(1.0 / 60.0);
+    }
+
+    fn eq8(a: rune::Color, b: rune::Color) -> bool {
+        let q = |c: rune::Color| {
+            (
+                (c.r * 255.0).round() as i32,
+                (c.g * 255.0).round() as i32,
+                (c.b * 255.0).round() as i32,
+                (c.a * 255.0).round() as i32,
+            )
+        };
+        q(a) == q(b)
+    }
+
+    fn assert_lane_eq8(a: rune::Color, b: rune::Color, msg: &str) {
+        assert!(eq8(a, b), "{msg}: {a:?} vs {b:?} (differ beyond one painted byte)");
+    }
+
+    /// #7 (tree) — the project-tree focus-within lane end to end: a pointer press runs
+    /// `tx.focus("project-tree")` (rows are not focusable), the host handler WRITES
+    /// `tree_focus_within`, and the selected fill flips inactive→active (Tree.module.css:
+    /// 72-78). Blur (the write standing in for the blur transition, the hf16 pattern) flips
+    /// it back.
+    #[test]
+    fn h19_tree_selection_follows_focus_within() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (t, app, _repo) = w3_repo("h19tree");
+        std::mem::forget(t);
+        fn view_tree(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer = Vec::new();
+                col().key("h19-tree-host").w(240.0).h(700.0).grow(0.0).child(menu::tree_body(s, &k, &mut layer))
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_tree, (240.0, 700.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        // Click row 1: select + host focus in the SAME press lane shipped in menu.rs.
+        let (r, _) = rt.presented("tree-row-1").expect("tree row 1 mounted");
+        let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        rt.pointer_down(px, py);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(px, py);
+        settle(&mut rt);
+        assert!(rt.state.tree_focus_within, "the on_focus_within_change WRITE lane fired");
+        assert_lane_eq8(fill_of(&rt, "tree-row-1"), tok.bg_tree_selected, "focused selection = ACTIVE blue (:focus-within)");
+        // Blur: the host handler's false-write returns the inactive shade (Tree.module.css:72-74).
+        rt.update(|a: &mut App, _tx: &mut rune::Tx| a.tree_focus_within = false);
+        settle(&mut rt);
+        assert_lane_eq8(
+            fill_of(&rt, "tree-row-1"),
+            tok.bg_tree_selected_inactive,
+            "unfocused selection = --bg-tree-selected-inactive (#33353b) — pre-fix the tree was always-active",
+        );
+    }
+
+    /// #7 (stash) — the List.module.css:61-63 gate on the stash list: a fresh panel starts
+    /// INACTIVE; a row press focuses the list host and flips the active row to the ACTIVE
+    /// blue through the write lane.
+    #[test]
+    fn h19_stash_list_gates_selection() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (t, mut app, _repo) = w3_repo("h19stash");
+        app.stash_panel.stashes = vec![ide_vcs::Stash { index: 0, message: "On main: wip".into(), time_ms: 0.0 }];
+        app.stash_panel.loaded = true;
+        std::mem::forget(t);
+        fn view_stash(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer = Vec::new();
+                col().key("h19-stash-host").w(500.0).h(600.0).grow(0.0).child(stash::stash_body(s, &k, &mut layer))
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_stash, (500.0, 600.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        assert_eq!(fill_of(&rt, "stash-row-0"), tok.bg_tree_selected_inactive, "unfocused active row = inactive shade (pre-fix: always bg_selected)");
+        let (r, _) = rt.presented("stash-row-0").expect("stash row mounted");
+        let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        rt.pointer_down(px, py);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(px, py);
+        settle(&mut rt);
+        assert!(rt.state.stash_panel.list_focus_within, "stash host WRITE lane fired");
+        assert_lane_eq8(fill_of(&rt, "stash-row-0"), tok.bg_tree_selected, "focused stash row = ACTIVE blue");
+    }
+
+    /// #7 (dialogs) — the remotes card: the chosen row starts inactive; a press focuses the
+    /// listbox host (tabindex 0, the ref `<List>` default) and the chosen row flips to the
+    /// active lane (List.module.css:61-63). Full `view` so the dialogs overlay lane is real.
+    #[test]
+    fn h19_remotes_dialog_selection_follows_focus() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (t, mut app, _repo) = w3_repo("h19rem");
+        app.dialogs.remotes = Some(dialogs::RemotesForm {
+            remotes: vec![
+                ide_vcs::Remote { name: "origin".into(), url: "https://e/origin".into() },
+                ide_vcs::Remote { name: "upstream".into(), url: "https://e/upstream".into() },
+            ],
+            selected: Some("origin".into()),
+        });
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        assert_eq!(fill_of(&rt, "remotes-row-origin"), tok.bg_tree_selected_inactive, "unfocused dialog choice = inactive shade");
+        let (r, _) = rt.presented("remotes-row-origin").expect("remotes row mounted");
+        let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        rt.pointer_down(px, py);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(px, py);
+        settle(&mut rt);
+        assert!(rt.state.dialogs.focus_within, "listbox host WRITE lane fired");
+        assert_lane_eq8(fill_of(&rt, "remotes-row-origin"), tok.bg_selected, "focused choice = ACTIVE blue (== bg_tree_selected base themes)");
+    }
+
+    /// #5 — pointer arming: hovering a menu row writes App.menu_armed and the row paints the
+    /// PINNED selection blue (Menu::selected_fill = bg_tree_selected via arm_menu) — not the
+    /// #8 translucent press lane. Leaving clears the arm (kit on_hover enter/leave, item.rs:398).
+    #[test]
+    fn h19_menu_pointer_armed_row_paints_selection_blue() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (t, app, _repo) = w3_repo("h19arm");
+        std::mem::forget(t);
+        fn h19_entries() -> Vec<MenuEntry> {
+            vec![
+                MenuEntry::item(MenuItem::new("Alpha").key("h19-item-a")),
+                MenuEntry::Separator,
+                MenuEntry::item(MenuItem::new("Beta").key("h19-item-b")),
+            ]
+        }
+        fn view_arm(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                let mut layer = Vec::new();
+                let menu = menu::arm_menu(
+                    s,
+                    "h19-menu",
+                    Menu::new("h19-menu").open(true).at(40.0, 40.0).min_width(200.0),
+                    h19_entries(),
+                );
+                menu.build(&k, &mut layer);
+                col().key("h19-arm-host").w(400.0).h(400.0).grow(0.0).children(layer)
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_arm, (400.0, 400.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        assert_eq!(rt.state.menu_armed, None, "no arm before the pointer moves");
+        let (r, _) = rt.presented("h19-item-a").expect("menu row A mounted");
+        let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        rt.pointer_move(px, py);
+        settle(&mut rt);
+        let armed = rt.state.menu_armed.clone().expect("hover armed the row");
+        assert_eq!(&*armed.0, "h19-menu", "armed host = this surface");
+        assert_eq!(armed.1, 0, "armed index = entry position (separator occupies its slot)");
+        // Armed row: the shell sets `MenuItem::selected(true)` only (never State::Hover), so
+        // the kit paints the PINNED selected_fill EXACTLY (item/render.rs:195); pre-#8 that
+        // slot was c.pressed == bg_selected by confluence, post-#8 it would drop to the
+        // translucent press token WITHOUT the pin — this pins the pin.
+        assert_lane_eq8(fill_of(&rt, "h19-item-a"), tok.bg_tree_selected, "armed row = pinned --bg-tree-selected");
+        // Leave clears the arm.
+        rt.pointer_move(392.0, 392.0);
+        settle(&mut rt);
+        assert_eq!(rt.state.menu_armed, None, "pointer leave cleared the arm");
+    }
+
+    /// #16 — the OPEN stripe button under a live pointer keeps exactly --bg-stripe-selected
+    /// (ToolWindows.module.css:271-274 `.stripeActive:hover` has no hover leg); the CLOSED
+    /// button still shows the toolbar-hover overlay. Rest fills stay F2-pinned (regression).
+    #[test]
+    fn h19_stripe_open_hover_shows_selected_only() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let mut rt = super::tests::stripe_probe(false, None); // "project" is the open stripe
+        let tok = crate::theme::tokens();
+        let (r, _) = rt.presented("stripe-button-project").expect("open stripe mounted");
+        let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        rt.pointer_move(px, py);
+        settle(&mut rt);
+        assert_eq!(fill_of(&rt, "stripe-button-project"), tok.bg_stripe_selected, "rest fill F2 lane intact");
+        assert_lane_eq8(
+            ef(&rt, "stripe-button-project"),
+            tok.bg_stripe_selected,
+            "hovered OPEN stripe = selected ONLY (pre-fix: over(bg-toolbar-hover, selected) ~+14/channel)",
+        );
+        // The closed button keeps its hover overlay (the suppression is scoped to open rows).
+        let (c, _) = rt.presented("stripe-button-commit").expect("closed stripe mounted");
+        assert_eq!(fill_of(&rt, "stripe-button-commit"), rune::Color::TRANSPARENT, "closed rest is bare");
+        rt.pointer_move(c[0] + c[2] / 2.0, c[1] + c[3] / 2.0);
+        settle(&mut rt);
+        assert!(!eq8(ef(&rt, "stripe-button-commit"), rune::Color::TRANSPARENT), "closed button DOES show the hover tint");
+    }
+
+    /// #8 — the press-lane split at the palette level + the toggle compensation: kit
+    /// `c.pressed` = --bg-toolbar-pressed (Button.module.css:69/:95, the token parsed in hf14
+    /// with ZERO paint consumers until now), and the shell's only IconButton toggle (
+    /// filter_toggle, logview.rs:388-401) keeps --bg-toolbar-selected on its active leg via
+    /// metrics.icon_button_look.active_fill (Button.module.css:101-102; icon_button.rs:206).
+    #[test]
+    fn h19_pressed_split_and_toggle_compensation() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let tok = crate::theme::tokens();
+        let kit = theme::gitrune_theme().kit(&rune_kit::KitEnv::new(true));
+        assert_eq!(kit.c.pressed, tok.bg_toolbar_pressed, "kit press lane = --bg-toolbar-pressed");
+        // Byte pin (dark): #ffffff29 — quantize the LINEAR fields back to sRGB octets.
+        let q = |c: rune::Color| {
+            (
+                (rune::color::srgb_encode(c.r) * 255.0).round() as u32,
+                (rune::color::srgb_encode(c.g) * 255.0).round() as u32,
+                (rune::color::srgb_encode(c.b) * 255.0).round() as u32,
+                (c.a * 255.0).round() as u32,
+            )
+        };
+        assert_eq!(q(kit.c.pressed), (0xff, 0xff, 0xff, 0x29), "dark pressed = #ffffff29 (Button.module.css:69)");
+        let look = kit.metrics.icon_button_look.expect("toggle compensation installed");
+        assert_eq!(look.active_fill, Some(tok.bg_toolbar_selected), "active toggle = --bg-toolbar-selected (#2e4d89)");
+        // End-to-end on the SAME builder lane as filter_toggle (Ghost + Small + pressed(true)).
+        let (t, app, _repo) = w3_repo("h19ib");
+        std::mem::forget(t);
+        fn view_ib(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                col().key("h19-ib-host").w(200.0).h(200.0).grow(0.0).child(
+                    rune_kit::IconButton::new(&icons::HISTORY)
+                        .variant(rune_kit::IconButtonVariant::Ghost)
+                        .control_size(rune_kit::ControlSize::Small)
+                        .pressed(true)
+                        .build(&k)
+                        .key("h19-toggle"),
+                )
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_ib, (200.0, 200.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(fill_of(&rt, "h19-toggle"), tok.bg_toolbar_selected, "active toggle paints the compensation token");
     }
 }

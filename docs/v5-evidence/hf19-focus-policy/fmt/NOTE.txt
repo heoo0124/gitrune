@@ -1,0 +1,14 @@
+# fmt/ rustfmt output copies NOT archived (2.62MB rebuildable artifacts).
+Protocol (hf17b rule): NEVER `cargo fmt -- --check <files>`; standalone
+`rustfmt --edition 2024 --check` on TEMP copies of the 10 changed files -> all 10 IDENTICAL
+(zero new drift). sha256/bytes account:
+app.rs  927461 B  sha256=33dbb8c3d0e8d5c48c0ede0f4e75d1db98242f993b7817ae1f711c06811e970e
+commit.rs  153694 B  sha256=263ecded6367783a39db06e729666956c28f48b493c5cc3eb8f2ddbf7aa70de6
+conflict.rs  144041 B  sha256=c23b5b33595b039c6009e72270800bbdc4cab761b4d759472247f8ea98dcd36b
+dialogs.rs  96343 B  sha256=b0d482dfd9151e6c91d5efe11195608a8736c16144751060ec2f57592853c696
+log.rs  95876 B  sha256=1e7e2d76b69876fb9fb571f4223d4d9fe56354a7fa14aaed50c2ce1c1413e589
+logview.rs  135775 B  sha256=0464f0d367e1ec6dcf49a0e44bb2ef79aab196eebfb115f7f95423a1fd1a12e3
+menu.rs  115948 B  sha256=70bae3a41ff5f979a12a6bc97afd83080ba65439dd943957a5549085101fc8a3
+notifview.rs  17802 B  sha256=1a7e66d86a01aa9e88709b5e0179ea398a8b388d6f245cd5bedd4c9ff6c35ac5
+stash.rs  95666 B  sha256=5cf992366c55f61976adb09723d1253889149e7775fcb56fef69d491ffc4164a
+theme.rs  57414 B  sha256=04352bbd3db2601c73940c81b7b83aad3ba2b224aaf4721cbc7c01ee5b38f3ef

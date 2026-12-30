@@ -1114,3 +1114,35 @@ Mirror archived at `docs/v5-evidence/hf18-button-band/`.
 - `App::new` kept inert (main.rs boot lane owns the compact seed).
 
 - 架构师独立复验（20:5x）：`cargo test --lib -j 2` **555 passed / 0 failed** 原样重跑（4 条 tests_h18：28/24/20 道几何、全工作台页脚 28、compact 收起 24、无全局覆盖钉）；机制复核核批——kit 公开 `control_size(Large)` 逐钮通道（metrics.rs:82-83 表内既有 28/24，零 vendored 编辑），Option A 全局覆盖被测试显式钉死否决，COMPACT 镜像走 DARK 同先例三写点；自建活窗 A/B 独立命中（before 17:03:20 vs after 20:14:40，%TEMP%\v5h18lead\）：new-branch Create/Cancel h **24→28**、卡高 192→**196**、标签行盒与工具条不动——与裁定纸 B1 预期逐项吻合。Census 109/19 的偏离（github 空态/settings 按参照 small 归 KEEP、merge 编辑器按 DEFAULT 归 CONVERT）有 ref 行号依据，诚实。顺带揪出并修复既有 THEME_LOCK 竞态（apply_runtime_settings 裸翻全局 DARK）——加分。
+
+## Hotfix 2026-12-30-19 · 焦点政策包（失焦选中态铺开 / 菜单 armed 蓝 / 按压道拆分 / 条带叠层）
+
+**Wave** hf19b (finisher; 前任 worker 调查完整、零 src 落地即中断 — HANDOFF-h19.md 为本波实现简报)
+· **Baseline** `rune-v5` HEAD 6fddd3a clean, **555 lib tests** → **561/0** (555+6, 零 repin)。
+before.exe 快照 20:14:40 / sha 588843774A…EE4C；新 debug 23:03:22 / 141,527,040 B。
+
+### 逐项裁定
+
+| STATE # | 面 | 结局 | 机制与引用 |
+|---|---|---|---|
+| **#7** | 失焦选中态（focus-within 政策铺开） | **fixed（6 GATE 宿主全接线）** | 模式 = hf16 #6 logview.rs:509-526：宿主 `.focusable(true).tab_index(0).on_focus_within_change` + 行 `.on_press` 内 `tx.focus(host,false)`（行不可聚焦，hf16 死线教训）+ 行 fill 双道 active/inactive。GATE：project tree（menu.rs:287 宿主；Tree.module.css:72-78 — 活体 tb 实证 old #d0dffe→new #e9eaee 翻转）、commit change-list（commit.rs:2166 宿主；ref=CommitView.tsx:703 <Tree> + Tree.tsx:638 tabIndex=0 ⇒ **GATE**（VERIFY 裁定落地））、log branches（log-branches 宿主；GitLog.tsx:545 同一 focusable Tree ⇒ GATE；原宿主无 tab_index，本波补齐=a11y 对齐）、log files（log-files 宿主；GitLog.tsx:2681 <Tree> ⇒ GATE；.fileRow 仅行内 chrome，选中道在 ref Tree 行类）、dialog select_list ×5 + remotes（dialogs.rs:948/1267 宿主；List.module.css:61-63 + List.tsx:194 默认 focusable ⇒ GATE；单 flag `Store.focus_within`，同屏仅一张卡）、stash rows（stash.rs:776 宿主；CommitView.tsx:1204 <List> ⇒ GATE；旧道 t.bg_selected 一并归一到 bg_tree_selected 族）。 |
+| **#7 EXEMPT（简报修正，cite 为准）** | 不动的宿主 | **按引用豁免** | settings sidebar：SettingsDialog.module.css:40-50 明文 "selection stays blue … NOT focused" ⇒ spec 即 always-active（**简报误列 GATE，修正**）；branches popup ×4（app.rs:8032/8071/8103/8206）与 new-popup（menu.rs:1295）：BranchWidget.tsx:472/722 + NewPopup.tsx:80 `focusable={false}` → tabindex −1 → List.module.css:62 门永不可达 ⇒ EXEMPT（**简报曾列 GATE，修正**）；PR rows（github.rs:3533）：github/list/List.module.css 无选中门（STATE.md:96 实测 EXACT）；welcome recents：Welcome.module.css:168 mix 道（STATE.md:87）。 |
+| **#5** | 菜单 pointer-armed 行 = 选中蓝 | **fixed（26 个 entry-Vec 菜单 + 全表面 40 处 selected_fill 钉）** | `menu.rs::arm_menu/arm_entries_vec`：`MenuItem::selected(armed==i)` + `.on_hover` 写/清 `App.menu_armed: Option<(Rc<str>,usize)>`（离开/点选/关幕均清）；`Menu::selected_fill(bg_tree_selected)` 钉在**每个** `Menu::new` 链头（40 处，含 .item() 构建面：welcome gear、recent×2、vcs-fallback、diff×3、conflict×2 — 无面可再走 #8 半透明 pressed 道）。kit 道证据：render.rs:103 合流、item/render.rs:195 selected-only 精确钉。活体 tc：Cut 行 armed=#d0dffe（old #00000000 无道）、PNG #c9d8f6 = pin+3.1% hover 纱；uc：无指针 = 无泄漏。**GAP 申报**：键盘 roving 索引 runtime 私有（MenuState 仅 phase/open_submenu，state.rs:56-90），键盘行保持 kit focus_highlight 灰（render.rs:196-199）— pointer-only 武装为本波边界；kit menubar 顶层 shell 零消费者。 |
+| **#8** | 按压道拆分（option a） | **fixed（全 shell 侧）** | theme.rs:715 `pressed: t.bg_selected` → `t.bg_toolbar_pressed`（Button.module.css:69/:95 = #ffffff29/#00000020；hf14 起零消费者 token 自此有 paint）。补偿链：菜单 selected 道由 #5 钉解耦；IconButton toggle-active（shell 唯一 `.pressed(` 消费者 = logview.rs:388-401 filter_toggle，grep 实证）走**公开** metrics 字段 `kit.metrics.icon_button_look.active_fill = bg_toolbar_selected`（icon_button.rs:206 读取；tokens/kit.rs metrics pub；无逐 widget setter ⇒ 主题级=正确落点，非 partial）。**filter chip 诚实重定价**：#2a4371 → #2e4d89（Button.module.css:101-102 aria-pressed = --bg-toolbar-selected；旧值本是 pressed 合流借的 bg_selected；Δ(+4,+10,+24) 变亮，spec 正确向）— 活体 tg 双值 A/B 实证 + 单测端到端。census：slider/date-picker/segmented/number-pad shell 零消费者；ListRow 零消费者。 |
+| **#16** | 条带 open+hover 叠层 | **fixed（1-liner）** | app.rs stripe_button `.hover(if pressed { TRANSPARENT } else { bg_toolbar_hover })`（ToolWindows.module.css:271-274 `.stripeActive:hover` 无 hover 腿；stripe-hover ≡ toolbar-hover 值 STATE.md:90 ⇒ 抑制即精确道）。活体 td：new 悬停像素==rest #cccdd0，old #bdbec1 被叠层加深（Δ15）；F2 rest 道字节稳定。 |
+
+### 证据
+
+| 闸 | 结果 | 文件 |
+|---|---|---|
+| cargo test --lib | **561 passed / 0 failed**（555+6，46.40s；h16 la..lg、h17b identity、h18 档位套件**原样通过 = 零 repin**：log 道字段独立、菜单 fill 此前无 lib 测、stripe F2 rest 不受影响、filter chip 无旧 fill 钉） | %TEMP%\v5h19\test-run2.log |
+| 新增 tests_h19 ×6 | tree 点击写道+blur 翻转 / stash 门 / remotes 全视图门 / menu 武装行=精确钉+leave 清 / stripe open-hover==selected+closed 保留纱 / pressed==bg_toolbar_pressed(#ffffff29 byte pin)+active_fill 端到端 | apps/desktop/src/app.rs 尾 |
+| check --all-targets | **0 error / 0 warning**（17.02s） | %TEMP%\v5h19\check-all.log |
+| rustfmt | 10 改动文件 temp 副本独立 --edition 2024 → **全部 IDENTICAL**（never cargo fmt w/ file args） | %TEMP%\v5h19\fmt\ |
+| build | debug exe 141,527,040 B mtime **2026-12-30 23:03:22** | %TEMP%\v5h19\build.log |
+| 活体 A/B（before.exe 20:14:40 vs 23:03；自属 22 PID 跑后全灭；**never_touched pid 20596**） | **18 checks / 0 FAIL**（ta 点击 active 回归、tb blur 翻转+old always-active bug 实证+hf16 log identity、tc/uc armed 蓝 vs old 无道/无泄漏、td/te stripe 抑制 old-new Δ15、tg chip #2e4d89 vs #2a4371、ua/th dialog inactive→点击 active、ub stash inactive） | %TEMP%\v5h19\live\（results.json、runs*.json、o-*/n-* tree+png、h19live*.py） |
+
+### 事故申报（透明）
+- 22:50 我的一次 PowerShell raw-string 重写把 app.rs 整文件重编码（~590 行注释 mojibake + LF 翻转）。**逻辑零损失**：`git show HEAD:…app.rs` 字节还原后，全部编辑经 node 重放（锚点 count==1 断言），diffstat 390/48 复原。教训已写 HANDOFF：源文件只走 node/edit，禁 PowerShell 文本回合。
+
+- 架构师独立复验（23:3x）：`cargo test --lib -j 2` **561 passed / 0 failed** 原样重跑（6 条 tests_h19，h16/h17b/h18 旧带零重钉）；编码事故恢复亲扫干净（全 src 无 FFFD/BOM，diff 形状 +685/−110 与账目吻合）；自建活窗双 exe A/B 独立命中核心臂：tree-row-1 选中+失焦 = 新 **#e9eaee**（inactive 规格道）vs 旧 **#d0dfffe 常亮**（本单要修的 bug 本尊）；菜单 armed 臂我坐标探针未命中行（记不确），由 h19 单测（pointer armed fill=bg_tree_selected）+ worker 活窗 tc 臂（#d0dffe + PNG #c9d8f6=pin+3.1% veil 逐字）双保险覆盖——按此申报。EXEMPT 修正（settings 常亮系参照本意等四处，均带 ref 行号）与键盘 roving 缺口诚实申报核批；chip 重定价走 Button.module.css:101-102 规格值，合理。

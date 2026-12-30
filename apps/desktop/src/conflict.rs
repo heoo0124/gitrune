@@ -2673,7 +2673,7 @@ fn compare_menu(s: &App, k: &Kit, layer: &mut Vec<El>, state: &MenuState) {
         ("Base and Result", "baseResult"),
         ("Base and Theirs", "baseTheirs"),
     ];
-    let mut menu = Menu::new("merge-compare-menu").label("Compare Contents").at(160.0, 60.0).min_width(220.0);
+    let mut menu = Menu::new("merge-compare-menu").selected_fill(crate::theme::tokens().bg_tree_selected).label("Compare Contents").at(160.0, 60.0).min_width(220.0);
     for (label, target) in items {
         let t = target;
         let kk = key.clone();
@@ -2692,7 +2692,7 @@ fn settings_menu(s: &App, k: &Kit, layer: &mut Vec<El>, state: &MenuState) {
         return;
     }
     let on = merge_auto_apply(s);
-    let menu = Menu::new("merge-settings-menu").label("Settings").at(160.0, 60.0).min_width(320.0).item(
+    let menu = Menu::new("merge-settings-menu").selected_fill(crate::theme::tokens().bg_tree_selected).label("Settings").at(160.0, 60.0).min_width(320.0).item(
         MenuItem::new("Automatically Apply Non-Conflicting Changes").key("merge-auto-apply").checked(on).on_select(
             |a: &mut App| {
                 let now = !merge_auto_apply(a);

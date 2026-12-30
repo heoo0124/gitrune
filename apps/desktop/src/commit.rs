@@ -184,6 +184,11 @@ pub struct Panel {
     pub git_tab: &'static str,
     /// The Commit window's content tab ("changes" | "shelf" | "stashes").
     pub tab: &'static str,
+    /// Hotfix-19 #7 (STATE row #7): focus-within of the changes `<Tree>` host (`commit-tree` /
+    /// `local-changes-tree`) — the ref renders a focusable Tree (CommitView.tsx:703, Tree.tsx:638
+    /// tabIndex=0) gated by Tree.module.css:76-78. Selected rows ride the active blue while focus
+    /// holds, --bg-tree-selected-inactive otherwise (same lane as hf16 #6's commit list).
+    pub focus_within: bool,
 }
 
 impl Panel {
@@ -245,6 +250,7 @@ impl Panel {
             focus_pending: 0,
             git_tab: "changes",
             tab: "changes",
+            focus_within: false,
         }
     }
 }
@@ -2003,7 +2009,18 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
         .pl(indent)
         .pr(8.0)
         .radius(tree::metrics::ROW_RADIUS)
-        .fill(if selected { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+        .fill(if selected {
+            // Hotfix-19 #7 (STATE row #7): the ref renders this as a focusable `<Tree>`
+            // (CommitView.tsx:703 → Tree.module.css:72-78) — unfocused selection rides
+            // --bg-tree-selected-inactive, active blue under focus-within.
+            if p.focus_within {
+                t.bg_tree_selected
+            } else {
+                t.bg_tree_selected_inactive
+            }
+        } else {
+            rune::Color::TRANSPARENT
+        })
         // Hotfix-16 #12 (STATE row #12): `.fileRow:hover` = --bg-hover SOLID (common.module.css:
         // 58-59, #2e2f30/#ededed), not the 6%-white tree overlay — the old lane measured ~half
         // the spec strength in light mode.
@@ -2105,7 +2122,12 @@ fn change_row(s: &App, k: &Kit, i: usize, n: &ch::ChangeNode, depth: usize, mode
     let key3 = key.clone();
     content = content
         // Single click selects (g07-40; the preview follows in `select`).
-        .on_press(move |a: &mut App, _tx: &mut rune::Tx| select(a, &key, false))
+        .on_press(move |a: &mut App, tx: &mut rune::Tx| {
+            // Hotfix-19 #7: pointer press focuses the tree host (rows aren't focusable) so the
+            // selection flips to the active lane, like a real click (hf16 #6 pattern).
+            tx.focus(if mode == Mode::Commit { "commit-tree" } else { "local-changes-tree" }, false);
+            select(a, &key, false)
+        })
         .on_double_press(move |a: &mut App, _tx: &mut rune::Tx| activate(a, &key2, mode))
         .on_secondary_press(move |a: &mut App, p0: rune::PointerPress, _tx: &mut rune::Tx| {
             // Right-click outside the selection replaces it first (Tree.tsx:580-583).
@@ -2173,7 +2195,11 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>, mode: Mode) -> El {
         .tab_index(0)
         .focusable(true)
         .scroll(ScrollSpec::default())
-        .on_key(move |a: &mut App, ev: &KeyEvent, tx: &mut rune::Tx| tree_key(a, ev, mode, tx));
+        .on_key(move |a: &mut App, ev: &KeyEvent, tx: &mut rune::Tx| tree_key(a, ev, mode, tx))
+        // Hotfix-19 #7 (STATE row #7): mirror `.tree:focus-within` (Tree.module.css:76-78).
+        .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
+            a.commit_panel.focus_within = within;
+        });
     if rows.is_empty() {
         el = el.child(
             text("No local changes")
@@ -2198,8 +2224,10 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>, mode: Mode) -> El {
             None => file_menu(s, mode),
         };
         let (x, y) = p.menu_at.unwrap_or((200.0, 200.0));
-        crate::app::push_entries(
-            Menu::new(if mode == Mode::Commit { "commit-tree-menu" } else { "local-changes-menu" })
+        crate::menu::arm_menu(
+            s,
+            if mode == Mode::Commit { "commit-tree-menu" } else { "local-changes-menu" },
+            Menu::new(if mode == Mode::Commit { "commit-tree-menu" } else { "local-changes-menu" }).selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Changes")
                 .open_state(&p.menu, |a: &mut App| &mut a.commit_panel.menu)
                 .at(x, y)
@@ -2211,8 +2239,10 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>, mode: Mode) -> El {
     // View Options popup (eye button).
     if p.view_menu.is_open() {
         let (x, y) = p.view_at.unwrap_or((300.0, 120.0));
-        crate::app::push_entries(
-            Menu::new("commit-view-menu")
+        crate::menu::arm_menu(
+            s,
+            "commit-view-menu",
+            Menu::new("commit-view-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("View Options")
                 .open_state(&p.view_menu, |a: &mut App| &mut a.commit_panel.view_menu)
                 .at(x, y)
@@ -2496,8 +2526,10 @@ fn message_field(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             })
             .collect();
         let (x, y) = p.history_at.unwrap_or((240.0, 620.0));
-        crate::app::push_entries(
-            Menu::new("commit-history-menu")
+        crate::menu::arm_menu(
+            s,
+            "commit-history-menu",
+            Menu::new("commit-history-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Recent commit messages")
                 .open_state(&p.history_menu, |a: &mut App| &mut a.commit_panel.history_menu)
                 .at(x, y)

@@ -177,6 +177,11 @@ pub fn project_name_error(name: &str) -> Option<String> {
 
 #[derive(Default)]
 pub struct Store {
+    /// Hotfix-19 #7 (STATE row #7): focus-within of a dialog's option LIST host (select_list /
+    /// remotes — the `<List>` family, inputDialogs leaves List default-focusable, List.tsx:194
+    /// → List.module.css:61-63 gate). Chosen rows ride the active blue while it holds, the
+    /// inactive shade otherwise. ONE flag: only one dialog card is open at a time.
+    pub focus_within: bool,
     /// Update Project card (vcs.update when showUpdateOptions; Ctrl+T).
     pub update: Option<UpdateForm>,
     /// Pull… card (menu.vcs.pull / Git menu row).
@@ -951,10 +956,25 @@ fn select_list(
     rows: Vec<(String, String)>,
     chosen: Option<&str>,
     k: &Kit,
+    // Hotfix-19 #7: the store's focus-within flag, read by the caller.
+    focus_within: bool,
     run: impl Fn(&mut App, &str) + Clone + 'static,
 ) -> El {
     let t = theme::tokens();
-    let mut out = col().key(key.to_string()).role("listbox").label(aria.to_string()).gap(2.0).w_full();
+    let mut out = col()
+        .key(key.to_string())
+        .role("listbox")
+        .label(aria.to_string())
+        .gap(2.0)
+        .w_full()
+        // Hotfix-19 #7 (STATE row #7): the ref listbox carries tabindex=0 (List default
+        // focusable, List.tsx:194) and gates its inactive shade on :focus-within
+        // (List.module.css:61-63) — the store's ONE flag: only one dialog card is open.
+        .tab_index(0)
+        .focusable(true)
+        .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
+            a.dialogs.focus_within = within;
+        });
     for (value, label) in rows {
         let sel = chosen == Some(value.as_str());
         out = out.child(
@@ -969,12 +989,21 @@ fn select_list(
                 .gap(6.0)
                 .items_center()
                 .radius(4.0)
-                .fill(if sel { t.bg_selected } else { rune::Color::TRANSPARENT })
+                .fill(if sel {
+                    if focus_within { t.bg_selected } else { t.bg_tree_selected_inactive }
+                } else {
+                    rune::Color::TRANSPARENT
+                })
                 .hover(t.bg_tree_hover)
                 .child(text(label).font(k.ty.ui).color(t.fg_strong).truncate())
                 .on_press({
                     let run = run.clone();
-                    move |a: &mut App, _tx: &mut rune::Tx| run(a, &value)
+                    let host = key.to_string();
+                    move |a: &mut App, tx: &mut rune::Tx| {
+                        // Hotfix-19 #7: press focuses the LIST host (rows aren't focusable).
+                        tx.focus(&host, false);
+                        run(a, &value)
+                    }
                 }),
         );
     }
@@ -1087,7 +1116,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             ));
         } else {
             let remote_rows = f.remotes.iter().map(|r| (r.name.clone(), format!("{}  {}", r.name, r.url))).collect();
-            body.push(select_list("pull-remote", "Remote", remote_rows, f.remote.as_deref(), k, |a: &mut App, v| {
+            body.push(select_list("pull-remote", "Remote", remote_rows, f.remote.as_deref(), k, a.dialogs.focus_within, |a: &mut App, v| {
                 if let Some(p) = a.dialogs.pull.as_mut() {
                     p.remote = Some(v.to_string());
                     let rb = remote_branches_of(&a.branches, v);
@@ -1104,6 +1133,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                 branch_rows,
                 f.branch.as_deref(),
                 k,
+                a.dialogs.focus_within,
                 |a: &mut App, v| {
                     if let Some(p) = a.dialogs.pull.as_mut() {
                         p.branch = Some(v.to_string());
@@ -1154,7 +1184,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
         let rows: Vec<(String, String)> = f.options.iter().map(|b| (b.clone(), b.clone())).collect();
         let mut body = vec![
             text("Branch to merge:").font(k.ty.ui).color(t.fg_strong).label("Branch to merge:"),
-            select_list("merge-select", "Branch to merge", rows, f.branch.as_deref(), k, |a: &mut App, v| {
+            select_list("merge-select", "Branch to merge", rows, f.branch.as_deref(), k, a.dialogs.focus_within, |a: &mut App, v| {
                 pick_branch(a, "merge", v)
             }),
             text("Options:").font(k.ty.ui).color(t.fg_strong).label("Options:"),
@@ -1216,7 +1246,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             if f.use_onto { format!("Rebase commits of {current} not on:") } else { format!("Rebase {current} onto:") };
         let mut body = vec![
             text(label.clone()).font(k.ty.ui).color(t.fg_strong).label(label),
-            select_list("rebase-upstream", "Upstream", rows.clone(), f.upstream.as_deref(), k, |a: &mut App, v| {
+            select_list("rebase-upstream", "Upstream", rows.clone(), f.upstream.as_deref(), k, a.dialogs.focus_within, |a: &mut App, v| {
                 pick_branch(a, "rebase-upstream", v)
             }),
             checkbox("rebase-onto", "--onto", f.use_onto, false, k, |a: &mut App| {
@@ -1226,7 +1256,7 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
             }),
         ];
         if f.use_onto {
-            body.push(select_list("rebase-newbase", "New base", rows, f.onto.as_deref(), k, |a: &mut App, v| {
+            body.push(select_list("rebase-newbase", "New base", rows, f.onto.as_deref(), k, a.dialogs.focus_within, |a: &mut App, v| {
                 pick_branch(a, "rebase-onto", v)
             }));
         }
@@ -1264,7 +1294,18 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
         }));
     }
     if let Some(f) = &d.remotes {
-        let mut list = col().key("remotes-list").role("listbox").label("Remotes").gap(2.0).w_full();
+        let mut list = col()
+            .key("remotes-list")
+            .role("listbox")
+            .label("Remotes")
+            .gap(2.0)
+            .w_full()
+            // Hotfix-19 #7: same `<List>` family lane as select_list (List.module.css:61-63).
+            .tab_index(0)
+            .focusable(true)
+            .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
+                a.dialogs.focus_within = within;
+            });
         if f.remotes.is_empty() {
             list = list.child(hint_line("No remotes".into(), k, "remotes-empty"));
         }
@@ -1281,13 +1322,19 @@ pub fn overlay(a: &App, k: &Kit, layer: &mut Vec<El>) {
                     .pt(4.0)
                     .pb(4.0)
                     .radius(4.0)
-                    .fill(if sel { t.bg_selected } else { rune::Color::TRANSPARENT })
+                    .fill(if sel {
+                        if d.focus_within { t.bg_selected } else { t.bg_tree_selected_inactive }
+                    } else {
+                        rune::Color::TRANSPARENT
+                    })
                     .hover(t.bg_tree_hover)
                     .child(text(r.name.clone()).font(k.ty.ui_medium).color(t.fg_strong).label(r.name.clone()))
                     .child(text(r.url.clone()).font(k.ty.small).color(t.fg_muted).truncate().label(r.url.clone()))
                     .on_press({
                         let name = r.name.clone();
-                        move |a: &mut App, _tx: &mut rune::Tx| {
+                        move |a: &mut App, tx: &mut rune::Tx| {
+                            // Hotfix-19 #7: press focuses the LIST host (rows aren't focusable).
+                            tx.focus("remotes-list", false);
                             if let Some(rem) = a.dialogs.remotes.as_mut() {
                                 rem.selected = Some(name.clone());
                             }

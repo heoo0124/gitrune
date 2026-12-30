@@ -1,0 +1,158 @@
+{
+ "_source": "o-te",
+ "_source_bytes": 151186,
+ "_source_sha256": "dc8a9ea89dd2a1f22a1caa72e23c560d1e30ed3545e31ac8443fff82027cc097",
+ "_kept": 12,
+ "_elements_total": 131,
+ "viewport": [
+  1440,
+  900
+ ],
+ "dark_system": true,
+ "keys": {
+  "project-menu-trigger": {
+   "rect": [
+    48,
+    5,
+    114.7,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-project": {
+   "rect": [
+    2,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    2,
+    85,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    2,
+    830,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "project-tree": {
+   "rect": [
+    40,
+    80,
+    240,
+    780
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-row-0": {
+   "rect": [
+    40,
+    80,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-1": {
+   "rect": [
+    40,
+    104,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-2": {
+   "rect": [
+    40,
+    128,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-3": {
+   "rect": [
+    40,
+    152,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-4": {
+   "rect": [
+    40,
+    176,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-5": {
+   "rect": [
+    40,
+    200,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1408,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  }
+ }
+}

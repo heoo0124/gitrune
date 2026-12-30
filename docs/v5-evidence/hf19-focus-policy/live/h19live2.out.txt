@@ -1,0 +1,8 @@
+﻿stash list: stash@{0}: On main: hf19 probe
+== old/o-ua rc=0 tree=True wall=3.8s
+== new/n-ua rc=0 tree=True wall=3.4s
+== old/o-ub rc=0 tree=True wall=7.5s
+== new/n-ub rc=0 tree=True wall=7.3s
+== old/o-uc rc=0 tree=True wall=7.8s
+== new/n-uc rc=0 tree=True wall=8.5s
+WAVE2 DONE

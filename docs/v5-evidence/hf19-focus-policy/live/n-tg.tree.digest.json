@@ -1,0 +1,554 @@
+{
+ "_source": "n-tg",
+ "_source_bytes": 391295,
+ "_source_sha256": "9ea4dc3420bdb3c4402ef23ea842e60089b7cc75799675789d000c3a258f4706",
+ "_kept": 45,
+ "_elements_total": 289,
+ "viewport": [
+  1440,
+  900
+ ],
+ "dark_system": true,
+ "keys": {
+  "project-menu-trigger": {
+   "rect": [
+    48,
+    5,
+    114.7,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-project": {
+   "rect": [
+    -14.55,
+    45,
+    30,
+    30
+   ],
+   "fill": "#ffffff29",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    -14.55,
+    85,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    -14.55,
+    830,
+    30,
+    30
+   ],
+   "fill": "#ffffff29",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "project-tree": {
+   "rect": [
+    1.05,
+    80,
+    240,
+    780
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-row-0": {
+   "rect": [
+    1.05,
+    80,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-1": {
+   "rect": [
+    1.05,
+    104,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-2": {
+   "rect": [
+    1.05,
+    128,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-3": {
+   "rect": [
+    1.05,
+    152,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-4": {
+   "rect": [
+    1.05,
+    176,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-5": {
+   "rect": [
+    1.05,
+    200,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-changes": {
+   "rect": [
+    255.05,
+    623,
+    85.73,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-stashes": {
+   "rect": [
+    342.79,
+    623,
+    41.71,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-log": {
+   "rect": [
+    386.5,
+    623,
+    34.1,
+    22
+   ],
+   "fill": "#233558ff",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-console": {
+   "rect": [
+    422.6,
+    623,
+    55.02,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-worktrees": {
+   "rect": [
+    479.62,
+    623,
+    65.31,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branches-pane": {
+   "rect": [
+    247.05,
+    648,
+    213.82,
+    212
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branches-row": {
+   "rect": [
+    247.05,
+    648,
+    213.82,
+    212
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branches": {
+   "rect": [
+    275.05,
+    648,
+    185.82,
+    212
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false,
+   "focusable": true
+  },
+  "log-branch-filter": {
+   "rect": [
+    275.05,
+    648,
+    185.82,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "textbox",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-row-0": {
+   "rect": [
+    275.05,
+    673,
+    185.82,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-label-0": {
+   "rect": [
+    299.05,
+    675,
+    157.82,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-row-1": {
+   "rect": [
+    275.05,
+    698,
+    185.82,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-label-1": {
+   "rect": [
+    299.05,
+    700,
+    157.82,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-row-2": {
+   "rect": [
+    275.05,
+    723,
+    185.82,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-label-2": {
+   "rect": [
+    299.05,
+    725,
+    119.16,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-detail-2": {
+   "rect": [
+    422.21,
+    729,
+    34.66,
+    12
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-current-2": {
+   "rect": [
+    422.21,
+    729,
+    34.66,
+    12
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-row-3": {
+   "rect": [
+    275.05,
+    748,
+    185.82,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-label-3": {
+   "rect": [
+    299.05,
+    750,
+    157.82,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-row-4": {
+   "rect": [
+    275.05,
+    773,
+    185.82,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "log-branch-label-4": {
+   "rect": [
+    299.05,
+    775,
+    157.82,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "log-toggle-regex": {
+   "rect": [
+    643.7,
+    654,
+    20,
+    20
+   ],
+   "fill": "#2e4d89ff",
+   "role": "button",
+   "focused": true,
+   "focusable": true
+  },
+  "log-toggle-case": {
+   "rect": [
+    663.7,
+    654,
+    20,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": true
+  },
+  "log-row-0": {
+   "rect": [
+    464.88,
+    680,
+    638.83,
+    26
+   ],
+   "fill": "#33353bff",
+   "role": "option",
+   "focused": false,
+   "focusable": false
+  },
+  "log-row-1": {
+   "rect": [
+    464.88,
+    706,
+    638.83,
+    26
+   ],
+   "fill": "#1b212cff",
+   "role": "option",
+   "focused": false,
+   "focusable": false
+  },
+  "log-files": {
+   "rect": [
+    1107.7,
+    648,
+    331.24,
+    105.6
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false,
+   "focusable": true
+  },
+  "log-files-toolbar": {
+   "rect": [
+    1107.7,
+    648,
+    331.24,
+    32
+   ],
+   "fill": "#00000000",
+   "role": "toolbar",
+   "focused": false,
+   "focusable": false
+  },
+  "log-files-show-diff": {
+   "rect": [
+    1111.7,
+    654,
+    20,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": true
+  },
+  "log-files-revert": {
+   "rect": [
+    1135.7,
+    654,
+    20,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": true
+  },
+  "log-files-count": {
+   "rect": [
+    1159.7,
+    658,
+    23.47,
+    12
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "log-files-stats": {
+   "rect": [
+    1187.17,
+    655,
+    251.77,
+    18
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "log-files-added": {
+   "rect": [
+    1404.82,
+    655,
+    14.06,
+    18
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "log-files-removed": {
+   "rect": [
+    1424.88,
+    655,
+    14.06,
+    18
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1424.55,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  }
+ }
+}

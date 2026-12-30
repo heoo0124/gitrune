@@ -323,6 +323,12 @@ pub struct Panel {
     /// kit `El::on_focus_within_change` mirror of CSS `.list:focus-within` (GitLog.module.css:247-248).
     /// Selected rows ride --bg-tree-selected while it holds, --bg-tree-selected-inactive otherwise.
     pub list_focus_within: bool,
+    /// Hotfix-19 #7: focus-within of the branches `<Tree>` host (`log-branches`) —
+    /// Tree.module.css:76-78 lane (the ref renders a focusable Tree there, GitLog.tsx:545).
+    pub branch_focus_within: bool,
+    /// Hotfix-19 #7: focus-within of the changed-files host (`log-files`) — same `<Tree>` family
+    /// (GitLog.tsx:2681); the shell's host carries role=tree already.
+    pub file_focus_within: bool,
     /// commit id → decoration names (vcs_log_refs inverted).
     pub refs_map: HashMap<String, Vec<String>>,
     /// `user.email` else `user.name` (logStore.ts:166-173) — "me" + My Commits.
@@ -419,6 +425,8 @@ impl Default for Panel {
             tab_rev: 0,
             loaded: false,
             list_focus_within: false,
+            branch_focus_within: false,
+            file_focus_within: false,
             refs_map: HashMap::new(),
             me: None,
             users: Vec::new(),

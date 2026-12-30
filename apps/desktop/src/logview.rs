@@ -121,7 +121,14 @@ fn branches_pane(s: &App, k: &Kit) -> El {
         .min_h(0.0)
         .min_w(0.0)
         .gap(1.0)
+        .tab_index(0)
+        .focusable(true)
         .scroll(rune::ScrollSpec::default())
+        // Hotfix-19 #7 (STATE row #7): the ref branches pane is the focusable `<Tree>` family
+        // (GitLog.tsx:545, Tree.tsx:638) — Tree.module.css:72-78 gates the inactive shade.
+        .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
+            a.log_panel.branch_focus_within = within;
+        })
         .child(
             TextInput::new(&s.log_panel.branch_field)
                 .label("Filter branches and tags")
@@ -198,11 +205,19 @@ fn branch_rows(s: &App, k: &Kit) -> Vec<El> {
             .items_center()
             .pl(4.0 + n.depth as f32 * 12.0)
             .pr(4.0)
-            .fill(if selected { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+            .fill(if selected {
+                // Hotfix-19 #7 (STATE row #7): Tree.module.css:72-78 — inactive while the
+                // branches host is unfocused.
+                if p.branch_focus_within { t.bg_tree_selected } else { t.bg_tree_selected_inactive }
+            } else {
+                rune::Color::TRANSPARENT
+            })
             .hover(t.bg_toolbar_hover)
             .on_press({
                 let key = n.key.clone();
                 move |a: &mut App, tx: &mut rune::Tx| {
+                    // Hotfix-19 #7: press focuses the TREE host (rows aren't focusable).
+                    tx.focus("log-branches", false);
                     let m = tx.mods();
                     let p = &mut a.log_panel;
                     if p.branch_selected.iter().any(|k| *k == key) && !m.shift && !m.ctrl {
@@ -862,7 +877,14 @@ fn details_pane(s: &App, k: &Kit) -> El {
         .min_h(60.0)
         .w_full()
         .shrink()
-        .scroll(rune::ScrollSpec::default());
+        .tab_index(0)
+        .focusable(true)
+        .scroll(rune::ScrollSpec::default())
+        // Hotfix-19 #7 (STATE row #7): the ref files pane is the focusable `<Tree>` family
+        // (GitLog.tsx:2681, Tree.tsx:638) — selection rides Tree.module.css:72-78 lanes.
+        .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
+            a.log_panel.file_focus_within = within;
+        });
     let count_label = format!(
         "{}{}",
         log::file_count(files.len()),
@@ -965,13 +987,21 @@ fn details_pane(s: &App, k: &Kit) -> El {
             .items_center()
             .pl(4.0 + r.depth as f32 * 12.0)
             .pr(4.0)
-            .fill(if selected { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+            .fill(if selected {
+                // Hotfix-19 #7 (STATE row #7): Tree.module.css:72-78 — inactive while the
+                // files host is unfocused.
+                if p.file_focus_within { t.bg_tree_selected } else { t.bg_tree_selected_inactive }
+            } else {
+                rune::Color::TRANSPARENT
+            })
             .hover(t.bg_toolbar_hover)
             .on_press({
                 let key = r.key.clone();
                 let dir = r.dir;
-                move |a: &mut App, _tx: &mut rune::Tx| {
+                move |a: &mut App, tx: &mut rune::Tx| {
                     if !dir {
+                        // Hotfix-19 #7: press focuses the host (rows aren't focusable).
+                        tx.focus("log-files", false);
                         a.log_panel.file_sel = Some(key.clone());
                         a.log_panel.tab_rev += 1;
                     }
@@ -1315,8 +1345,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.commit_menu.is_open() {
         let (x, y) = p.menu_at.unwrap_or((400.0, 200.0));
         let entries = commit_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-commit-menu")
+        crate::menu::arm_menu(s, "log-commit-menu", 
+            Menu::new("log-commit-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Commits")
                 .open_state(&p.commit_menu, |a: &mut App| &mut a.log_panel.commit_menu)
                 .at(x, y)
@@ -1330,8 +1360,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
         let (x, y) = p.menu_at.unwrap_or((200.0, 200.0));
         let row_key = p.branch_menu_row.clone().unwrap_or_default();
         let entries = branch_menu_entries(s, &row_key);
-        app::push_entries(
-            Menu::new("log-branch-menu")
+        crate::menu::arm_menu(s, "log-branch-menu", 
+            Menu::new("log-branch-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Branch actions")
                 .open_state(&p.branch_menu, |a: &mut App| &mut a.log_panel.branch_menu)
                 .at(x, y)
@@ -1344,8 +1374,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     if p.file_menu.is_open() {
         let (x, y) = p.menu_at.unwrap_or((600.0, 300.0));
         let entries = file_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-file-menu")
+        crate::menu::arm_menu(s, "log-file-menu", 
+            Menu::new("log-file-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Changed file")
                 .open_state(&p.file_menu, |a: &mut App| &mut a.log_panel.file_menu)
                 .at(x, y)
@@ -1357,8 +1387,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     }
     if p.graph_menu.is_open() {
         let entries = graph_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-graph-menu")
+        crate::menu::arm_menu(s, "log-graph-menu", 
+            Menu::new("log-graph-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Graph Options")
                 .open_state(&p.graph_menu, |a: &mut App| &mut a.log_panel.graph_menu)
                 .at(700.0, 90.0)
@@ -1370,8 +1400,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     }
     if p.view_menu.is_open() {
         let entries = view_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-view-menu")
+        crate::menu::arm_menu(s, "log-view-menu", 
+            Menu::new("log-view-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("View Options")
                 .open_state(&p.view_menu, |a: &mut App| &mut a.log_panel.view_menu)
                 .at(740.0, 90.0)
@@ -1383,8 +1413,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     }
     if p.bookmark_menu.is_open() {
         let entries = bookmark_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-bookmark-menu")
+        crate::menu::arm_menu(s, "log-bookmark-menu", 
+            Menu::new("log-bookmark-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Bookmarked Commits")
                 .open_state(&p.bookmark_menu, |a: &mut App| &mut a.log_panel.bookmark_menu)
                 .at(700.0, 120.0)
@@ -1396,8 +1426,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     }
     if p.user_menu.is_open() {
         let entries = user_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-user-menu")
+        crate::menu::arm_menu(s, "log-user-menu", 
+            Menu::new("log-user-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Filter by User")
                 .open_state(&p.user_menu, |a: &mut App| &mut a.log_panel.user_menu)
                 .at(320.0, 90.0)
@@ -1409,8 +1439,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     }
     if p.date_menu.is_open() {
         let entries = date_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-date-menu")
+        crate::menu::arm_menu(s, "log-date-menu", 
+            Menu::new("log-date-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Filter by Date")
                 .open_state(&p.date_menu, |a: &mut App| &mut a.log_panel.date_menu)
                 .at(400.0, 90.0)
@@ -1422,8 +1452,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     }
     if p.paths_menu.is_open() {
         let entries = paths_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-paths-menu")
+        crate::menu::arm_menu(s, "log-paths-menu", 
+            Menu::new("log-paths-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Filter by Paths")
                 .open_state(&p.paths_menu, |a: &mut App| &mut a.log_panel.paths_menu)
                 .at(470.0, 90.0)
@@ -1435,8 +1465,8 @@ pub fn log_overlays(s: &App, k: &Kit, layer: &mut Vec<El>) {
     }
     if p.recent_menu.is_open() {
         let entries = recent_menu_entries(s);
-        app::push_entries(
-            Menu::new("log-recent-menu")
+        crate::menu::arm_menu(s, "log-recent-menu", 
+            Menu::new("log-recent-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
                 .label("Recent Filters")
                 .open_state(&p.recent_menu, |a: &mut App| &mut a.log_panel.recent_menu)
                 .at(640.0, 120.0)

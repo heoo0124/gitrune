@@ -1,0 +1,15 @@
+﻿== old/o-ta rc=0 tree=True wall=6.2s
+== new/n-ta rc=0 tree=True wall=4.7s
+== old/o-tb rc=0 tree=True wall=17.6s
+== new/n-tb rc=0 tree=True wall=20.1s
+== old/o-tc rc=0 tree=True wall=16.1s
+== new/n-tc rc=0 tree=True wall=14.2s
+== old/o-td rc=0 tree=True wall=4.6s
+== new/n-td rc=0 tree=True wall=5.1s
+== old/o-te rc=0 tree=True wall=3.6s
+== new/n-te rc=0 tree=True wall=5.6s
+== old/o-tg rc=0 tree=True wall=24.1s
+== new/n-tg rc=0 tree=True wall=15.1s
+== old/o-th rc=2 tree=False wall=1.9s
+== new/n-th rc=2 tree=False wall=1.8s
+ALL DONE

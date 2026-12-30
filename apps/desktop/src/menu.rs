@@ -24,7 +24,7 @@ pub fn project_header(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let mode_label = tree::VIEW_MODES.iter().find(|(id, _)| *id == s.tree_mode).map(|(_, l)| *l).unwrap_or("Project");
     // "Project ▾": label = current mode + chevron-down 12 (useProjectTitleMenu,
     // HeaderActions.tsx:7-19; ToolWindows.tsx:723-742, menu aria-label "Project views").
-    let title_btn = Menu::new("tw-project-title-menu")
+    let title_btn = Menu::new("tw-project-title-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
         .label("Project views")
         .trigger(
             row()
@@ -52,7 +52,7 @@ pub fn project_header(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .open_state(&s.tree_title_menu, |a: &mut App| &mut a.tree_title_menu)
         .placement(Placement::BottomStart)
         .min_width(220.0);
-    let title = crate::app::push_entries(title_btn, project_title_menu(s)).build(k, layer);
+    let title = arm_menu(s, "tw-project-title-menu", title_btn, project_title_menu(s)).build(k, layer);
     // Select Opened File hides while Always Select Opened File keeps the tree in sync
     // (HeaderActions.tsx:42,45 — g04-26 note); Expand All / Collapse All always render.
     let locate = (!s.tree_options.autoscroll_from_source).then(|| {
@@ -298,6 +298,11 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         .focusable(true)
         .scroll(ScrollSpec::default())
         .on_key(|a: &mut App, ev: &KeyEvent, tx: &mut rune::Tx| tree_key_event(a, ev, tx))
+        // Hotfix-19 #7 (STATE row #7): mirror `.tree:focus-within` (Tree.module.css:76-78) —
+        // the selection rides the ACTIVE blue only while focus is on/inside the tree.
+        .on_focus_within_change(|a: &mut App, within: bool, _tx: &mut rune::Tx| {
+            a.tree_focus_within = within;
+        })
         // g04-98: right-click on the empty tree area selects the first root and opens its menu
         // (ProjectView.tsx:533-538).
         .on_secondary_press(|a: &mut App, _p, _tx: &mut rune::Tx| {
@@ -370,7 +375,14 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             // Ignored/excluded rows carry the 14% --vcs-ignored wash (excludedRow,
             // ProjectView.module.css:59-61, g04-33).
             .fill(if selected {
-                t.bg_tree_selected
+                // Hotfix-19 #7 (STATE row #7): Tree.module.css:72-78 — an unfocused tree shows
+                // --bg-tree-selected-inactive; the active blue returns under `.tree:focus-within`
+                // (tracked in s.tree_focus_within). Pre-fix the tree was always-active.
+                if s.tree_focus_within {
+                    t.bg_tree_selected
+                } else {
+                    t.bg_tree_selected_inactive
+                }
             } else if faded || n.excluded {
                 t.vcs_ignored.alpha(tree::metrics::EXCLUDED_MIX)
             } else {
@@ -423,10 +435,15 @@ pub fn tree_body(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
         let key2 = key.clone();
         let path_press = path.clone();
         content = content
-            .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+            .on_press(move |a: &mut App, tx: &mut rune::Tx| {
                 if ph.is_some() {
                     return;
                 }
+                // Hotfix-19 #7: a pointer press focuses the TREE host (rows aren't focusable,
+                // so tx.focus takes the first focusable element with that key — the host),
+                // flipping the selection to the active lane like a real click (Tree.tsx:580s
+                // container-owned focus; hf16 #6's proven pattern).
+                tx.focus("project-tree", false);
                 tree_select(a, &key_press, false);
                 // Click semantics (g04-106, ProjectView.tsx:555-568): folders toggle only with
                 // singleClickExpand; files open on single click only with singleClickOpen or
@@ -564,12 +581,68 @@ fn tree_inline_editor(s: &App, k: &Kit, i: usize) -> El {
     out
 }
 
+/// Hotfix-19 #5 (STATE row #5): rewrites a `Vec<MenuEntry>` so every enabled `Item` row carries
+/// the shell's pointer-armed selection: `.selected(armed == index)` (App.menu_armed = the last
+/// surface+row the pointer entered) plus an `.on_hover` that writes/clears it. Rebuild-on-hover
+/// is the standard shell reactive lane (the overlay surface rebuilds every frame it is open).
+/// `Label`/`Separator`/`Custom` rows are non-selectable by spec; disabled/aria-disabled rows
+/// never fire on_hover in the kit (item.rs:396 doc) — matches the reference's non-selectable
+/// rows. GAP (declared): the kit's KEYBOARD roving index is runtime-internal (MenuState exposes
+/// phase + submenu path only, state.rs:56-90; the roving highlight rides `focus_highlight`
+/// grey, item/render.rs:196-199) — keyboard-armed rows therefore stay kit-grey, pointer-only
+/// arming here.
+pub fn arm_entries_vec(s: &App, host: &str, entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
+    let armed = s.menu_armed.as_ref().filter(|(h, _)| &**h == host).map(|(_, i)| *i);
+    entries
+        .into_iter()
+        .enumerate()
+        .map(|(i, e)| match e {
+            MenuEntry::Item(item) => {
+                let hw: std::rc::Rc<str> = host.into();
+                let hc = hw.clone();
+                MenuEntry::item(
+                    // Picking a row ends the arming (the reference clears roving on select).
+                    item.selected(armed == Some(i))
+                        .on_hover(move |a: &mut App, inside: bool, _tx: &mut rune::Tx| {
+                            if inside {
+                                a.menu_armed = Some((hw.clone(), i));
+                            } else if a.menu_armed.as_ref().is_some_and(|(h2, i2)| &**h2 == &*hc && *i2 == i) {
+                                a.menu_armed = None;
+                            }
+                        })
+                        .on_select_tx(|a: &mut App, _tx: &mut rune::Tx| a.menu_armed = None),
+                )
+            }
+            other => other,
+        })
+        .collect()
+}
+
+/// [`arm_entries_vec`] folded into the kit builder PLUS the spec pin `Menu::selected_fill =
+/// --bg-tree-selected` on the surface (kit render.rs:103 conflates the selected fill with
+/// `c.pressed` unless pinned; the pin propagates to child submenu surfaces — the kit builds
+/// them with the parent's `look`, item/render.rs:985). One call replaces `push_entries` at
+/// every entry-Vec menu site.
+pub fn arm_menu(s: &App, host: &str, menu: Menu, entries: Vec<MenuEntry>) -> Menu {
+    let t = theme::tokens();
+    let mut menu = menu.selected_fill(t.bg_tree_selected).on_close_tx(|a: &mut App, _tx: &mut rune::Tx| {
+        a.menu_armed = None;
+    });
+    for e in arm_entries_vec(s, host, entries) {
+        menu = match e {
+            MenuEntry::Item(item) => menu.item(*item),
+            MenuEntry::Separator => menu.separator(),
+            MenuEntry::Label(text) => menu.item(MenuItem::new(text).aria_disabled(true)),
+            MenuEntry::Custom(el) => menu.custom(el),
+        };
+    }
+    menu
+}
+
 /// The Project-view popup menu (g04-42..93): contextMenu.ts items verbatim, every row wired to
-/// the actions.rs registry ids; rows the reference hides for this selection are hidden here too
-/// (submenu rule contextMenu.ts:129-133).
 fn tree_context_menu(s: &App, k: &Kit, layer: &mut Vec<El>, trigger: El) -> El {
     let entries = tree_context_entries(s);
-    let menu = Menu::new("tree-context-menu")
+    let menu = Menu::new("tree-context-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
         .label("Project")
         .trigger(trigger)
         // Bound to the MenuState the rows set on right-click: the kit then tracks submenu open
@@ -578,7 +651,7 @@ fn tree_context_menu(s: &App, k: &Kit, layer: &mut Vec<El>, trigger: El) -> El {
         .open_state(&s.tree_menu, |a: &mut App| &mut a.tree_menu)
         .placement(Placement::BottomStart)
         .min_width(300.0);
-    crate::app::push_entries(menu, entries).build(k, layer)
+    arm_menu(s, "tree-context-menu", menu, entries).build(k, layer)
 }
 
 /// A context row dispatching a registry id (the reference resolves { kind: "action" } through

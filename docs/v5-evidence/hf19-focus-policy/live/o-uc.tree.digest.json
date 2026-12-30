@@ -1,0 +1,326 @@
+{
+ "_source": "o-uc",
+ "_source_bytes": 193702,
+ "_source_sha256": "45f24d5b568137be9c90e29a31ad9c3fecc7045c1161ab344802874170e365b0",
+ "_kept": 26,
+ "_elements_total": 244,
+ "viewport": [
+  1440,
+  900
+ ],
+ "dark_system": true,
+ "keys": {
+  "project-menu-trigger": {
+   "rect": [
+    48,
+    5,
+    123.85,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-project": {
+   "rect": [
+    2,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    2,
+    85,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    2,
+    830,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "project-tree": {
+   "rect": [
+    40,
+    80,
+    240,
+    780
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-0": {
+   "rect": [
+    40,
+    80,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-1": {
+   "rect": [
+    40,
+    104,
+    240,
+    24
+   ],
+   "fill": "#d0dffeff",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-2": {
+   "rect": [
+    40,
+    128,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-3": {
+   "rect": [
+    40,
+    152,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-4": {
+   "rect": [
+    40,
+    176,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1408,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-menu-new": {
+   "rect": [
+    42,
+    136,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": true,
+   "focusable": true
+  },
+  "tree-menu-cut": {
+   "rect": [
+    42,
+    169,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-copy": {
+   "rect": [
+    42,
+    197,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-copy-path": {
+   "rect": [
+    42,
+    225,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-paste": {
+   "rect": [
+    42,
+    253,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-find": {
+   "rect": [
+    42,
+    286,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-replace": {
+   "rect": [
+    42,
+    314,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-refactor": {
+   "rect": [
+    42,
+    347,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-delete": {
+   "rect": [
+    42,
+    380,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-openin": {
+   "rect": [
+    42,
+    413,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-history": {
+   "rect": [
+    42,
+    446,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-reload": {
+   "rect": [
+    42,
+    474,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-git": {
+   "rect": [
+    42,
+    507,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-cmp-with": {
+   "rect": [
+    42,
+    540,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-menu-mark": {
+   "rect": [
+    42,
+    568,
+    296,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true
+  }
+ }
+}

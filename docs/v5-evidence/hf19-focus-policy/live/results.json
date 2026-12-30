@@ -1,0 +1,135 @@
+{
+ "checks": [
+  {
+   "check": "ta_tree_click_active_both",
+   "pass": true,
+   "observed": "#d0dffe / #d0dffe",
+   "expected": "#d0dffe",
+   "note": "#7 focused selection lane (click WRITE fires in old AND new \u2014 the click lane itself is unchanged)"
+  },
+  {
+   "check": "tb_tree_blur_inactive_new",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#e9eaee (shift of #e9eaee)",
+   "note": "#7 Tree.module.css:72-78 inactive lane \u2014 pre-fix always-active (old observed #d0dffe)"
+  },
+  {
+   "check": "tb_tree_old_always_active",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "#d0dffe",
+   "note": "old binary proves the BUG (selection stayed blue after focus left)"
+  },
+  {
+   "check": "tb_hf16_log_lane_identity",
+   "pass": true,
+   "observed": "#d0dffe / #d0dffe",
+   "expected": "#d0dffe",
+   "note": "h16 #6 rerun: focused log row unchanged by #7 (identity \u2014 its own field)"
+  },
+  {
+   "check": "tc_menu_armed_blue_new",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "~#d0dffe (armed = pinned bg_tree_selected)",
+   "note": "#5 pointer-arm lane; grey_old=#00000000"
+  },
+  {
+   "check": "tc_menu_old_no_arm_lane",
+   "pass": true,
+   "observed": "#00000000",
+   "expected": "NOT the selection blue (kit grey only)",
+   "note": "#5 A/B: pre-fix armed rows never entered the blue lane (h16 lg gap now closed)"
+  },
+  {
+   "check": "tc_armed_pixel_blue",
+   "pass": true,
+   "observed": "#c9d8f6",
+   "expected": "~#c9d8f6 (pinned blue + 3.1% hover veil)",
+   "note": "PNG cross-check"
+  },
+  {
+   "check": "td_stripe_hover_open_suppressed_new",
+   "pass": true,
+   "observed": "#cccdd0 vs #cccdd0",
+   "expected": "hover pixel == rest pixel (overlay OFF)",
+   "note": "#16 ToolWindows.module.css:271-274"
+  },
+  {
+   "check": "td_stripe_old_tints_under_hover",
+   "pass": true,
+   "observed": "#bdbec1 vs #cccdd0",
+   "expected": "old: hover overlay DARKENS the open stripe further",
+   "note": "A/B proves the difference is real (\u0394=45)"
+  },
+  {
+   "check": "td_stripe_rest_selected_identity",
+   "pass": true,
+   "observed": "#cccdd0 / #cccdd0",
+   "expected": "F2 rest lane byte-stable",
+   "note": "regression (h16 F2)"
+  },
+  {
+   "check": "tg_chip_active_toolbar_selected_new",
+   "pass": true,
+   "observed": "#2e4d89",
+   "expected": "#2e4d89 (shift of #2e4d89)",
+   "note": "#8 compensation: Button.module.css:101-102 aria-pressed = --bg-toolbar-selected; old=#2a4371"
+  },
+  {
+   "check": "tg_chip_old_was_bg_selected",
+   "pass": true,
+   "observed": "#2a4371",
+   "expected": "#2a4371 == old pressed=bg_selected #2a4371",
+   "note": "honest reprice \u0394=(#2a4371\u2192#2e4d89, +4/+10/+24)"
+  },
+  {
+   "check": "ua_dialog_unfocused_inactive_new",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#e9eaee",
+   "note": "#7 List.module.css:61-63 dialog gate"
+  },
+  {
+   "check": "ua_dialog_old_always_active",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "#d0dffe",
+   "note": "old proves the pre-fix always-active dialog lane"
+  },
+  {
+   "check": "ub_stash_unfocused_inactive_new",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#e9eaee",
+   "note": "#7 stash gate (old painted bg_selected #d0dffe == same hex #d0dffe)"
+  },
+  {
+   "check": "ub_stash_old_active",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "#d0dffe",
+   "note": "old: t.bg_selected rest lane, focus-blind"
+  },
+  {
+   "check": "th_dialog_click_active",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "#d0dffe",
+   "note": "#7 click focuses listbox host, active lane returns"
+  },
+  {
+   "check": "uc_menu_no_arm_leak",
+   "pass": true,
+   "observed": "#00000000",
+   "expected": "no selection-blue fill without pointer arm",
+   "note": "#5 arm is pointer-driven only (keyboard roving = declared gap)"
+  }
+ ],
+ "pass": 18,
+ "fail": 0,
+ "never_touched": [
+  20596
+ ]
+}

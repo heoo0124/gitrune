@@ -1,0 +1,381 @@
+{
+ "digest_rule": "every raw --tree dump -> status-keyed compact digest (kept keys = the hf19 #7/#5/#8/#16 claim arms: tree / stash / dialog / remotes / commit rows + menu items + stripe/chip/tab hosts with fill+key+role+focused+rect), so the #e9eaee-vs-#d0dffe / #2e4d89 / armed-blue claims stay auditable. raw sha256+bytes recorded here; raw dumps stay in %TEMP%\\v5h19\\live\\ (rebuildable run products, forbidden in docs/v5-evidence per README; the brief's >300KB digest line extended to ALL trees to hold the <3MB dir line, hf17a 口径).",
+ "kept_keys_patterns": [
+  "/^tree-row-\\d+$/",
+  "/^tree-menu-/",
+  "/^project-tree/",
+  "/^log-row-\\d+$/",
+  "/^log-branches/",
+  "/^log-files/",
+  "/^log-file-row/",
+  "/^log-branch/",
+  "/^branch-row/",
+  "/^file-row/",
+  "/^stash-row-\\d+$/",
+  "/^stash-list/",
+  "/^remotes-row-/",
+  "/^remotes-list/",
+  "/^opt-/",
+  "/-opt-\\d/",
+  "/^select-list/",
+  "/^commit-row-\\d+$/",
+  "/^commit-changes/",
+  "/^stripe-button-/",
+  "/^log-toggle-/",
+  "/^git-tab-/",
+  "/^project-menu/",
+  "/^commit-tab-/",
+  "/^dialog-/",
+  "/^tree-focus/"
+ ],
+ "trees": {
+  "n-ta": {
+   "raw_bytes": 151374,
+   "raw_sha256": "e595be78c8788925acb286c2da495dc4b201bdbab8812889991f8479577e2122",
+   "digest": "n-ta.tree.digest.json",
+   "digest_bytes": 2255,
+   "kept": 12,
+   "png": {
+    "file": "n-ta.png",
+    "bytes": 116728,
+    "sha256": "51202dde21e4a7299d8013dd7d88f87a404b1c65cfd2105a32d6e61917675dfb",
+    "archived": false
+   }
+  },
+  "n-tb": {
+   "raw_bytes": 383579,
+   "raw_sha256": "3a3b46eb4ca9026341add308a587b0ff0e1fcc66150535457fc0c685d0c0655e",
+   "digest": "n-tb.tree.digest.json",
+   "digest_bytes": 7483,
+   "kept": 42,
+   "png": {
+    "file": "n-tb.png",
+    "bytes": 206852,
+    "sha256": "7ba7a3b598a21c9a654a2c1935a101c10dc4727effc70ca2bf2bc3b27a999988",
+    "archived": false
+   }
+  },
+  "n-tc": {
+   "raw_bytes": 215054,
+   "raw_sha256": "8842607b39e9e4fa9ae7353d39256f4a93cd998cf610eed6c6753b711a1207a7",
+   "digest": "n-tc.tree.digest.json",
+   "digest_bytes": 6882,
+   "kept": 39,
+   "png": {
+    "file": "n-tc.png",
+    "bytes": 176803,
+    "sha256": "29da44160cfcd4bc02f5c514690153024919b5cd1610e967e895374c4a2a9dfe",
+    "archived": true
+   }
+  },
+  "n-td": {
+   "raw_bytes": 151586,
+   "raw_sha256": "45885aa577ea9d9b3db29e62306b210e5058d8a44d9cca2735319384099fad1b",
+   "digest": "n-td.tree.digest.json",
+   "digest_bytes": 2256,
+   "kept": 12,
+   "png": {
+    "file": "n-td.png",
+    "bytes": 117629,
+    "sha256": "a99651ee4f3a9814da2814f977b6d388f3ea862c7a9b2acf174c6b18901a43a9",
+    "archived": true
+   }
+  },
+  "n-te": {
+   "raw_bytes": 151186,
+   "raw_sha256": "dc8a9ea89dd2a1f22a1caa72e23c560d1e30ed3545e31ac8443fff82027cc097",
+   "digest": "n-te.tree.digest.json",
+   "digest_bytes": 2256,
+   "kept": 12,
+   "png": {
+    "file": "n-te.png",
+    "bytes": 116394,
+    "sha256": "d6b10b402575df4c892fe3f1b8e6eb418c17abd0a8ccc1ba65d7253755a07f2b",
+    "archived": true
+   }
+  },
+  "n-tg": {
+   "raw_bytes": 391295,
+   "raw_sha256": "9ea4dc3420bdb3c4402ef23ea842e60089b7cc75799675789d000c3a258f4706",
+   "digest": "n-tg.tree.digest.json",
+   "digest_bytes": 8020,
+   "kept": 45,
+   "png": {
+    "file": "n-tg.png",
+    "bytes": 211807,
+    "sha256": "afc9a6ae70af9f5d3a97abbcf0d96a4b7a5b419a2c0defa2b651ba12784bae1f",
+    "archived": false
+   }
+  },
+  "n-th": {
+   "raw_bytes": 165979,
+   "raw_sha256": "17850f998a58829ba5f297b3b75cad57c0eb847fb4ad7a68ec12736f82cc7a63",
+   "digest": "n-th.tree.digest.json",
+   "digest_bytes": 2603,
+   "kept": 14,
+   "png": {
+    "file": "n-th.png",
+    "bytes": 111638,
+    "sha256": "048b71e93e7bd4d87a091fa9d3002703309ffffa85aaaf738f9d49f54c01d19b",
+    "archived": false
+   }
+  },
+  "o-ta": {
+   "raw_bytes": 151374,
+   "raw_sha256": "e595be78c8788925acb286c2da495dc4b201bdbab8812889991f8479577e2122",
+   "digest": "o-ta.tree.digest.json",
+   "digest_bytes": 2255,
+   "kept": 12,
+   "png": {
+    "file": "o-ta.png",
+    "bytes": 116728,
+    "sha256": "51202dde21e4a7299d8013dd7d88f87a404b1c65cfd2105a32d6e61917675dfb",
+    "archived": false
+   }
+  },
+  "o-tb": {
+   "raw_bytes": 383439,
+   "raw_sha256": "290ec85bb9f55f40a1e28d89bcb61cb6559737a97a6a6647c4efbe27ee71037b",
+   "digest": "o-tb.tree.digest.json",
+   "digest_bytes": 7485,
+   "kept": 42,
+   "png": {
+    "file": "o-tb.png",
+    "bytes": 206958,
+    "sha256": "f5a4ce627efd7521413b2dd9d3122fbd66e72534e46f320dfc04ada2a4e7662f",
+    "archived": false
+   }
+  },
+  "o-tc": {
+   "raw_bytes": 197647,
+   "raw_sha256": "ea1243e76cea3d0439fdf9814293579ea1d05e62a7cd56e2abeb00e36305416d",
+   "digest": "o-tc.tree.digest.json",
+   "digest_bytes": 4799,
+   "kept": 27,
+   "png": {
+    "file": "o-tc.png",
+    "bytes": 176449,
+    "sha256": "c92238a8ce53f77243e2516682987bafed14cd12814dce4394152dace2f968b0",
+    "archived": false
+   }
+  },
+  "o-td": {
+   "raw_bytes": 151606,
+   "raw_sha256": "6fe23dd40c93c57c80a57aa59d9af62752acaf0b26376265977f5e4870f91b4b",
+   "digest": "o-td.tree.digest.json",
+   "digest_bytes": 2256,
+   "kept": 12,
+   "png": {
+    "file": "o-td.png",
+    "bytes": 117703,
+    "sha256": "700a4dc76ced80961f1887f38b24480b034b97edea0bf6ca936a4617531170ff",
+    "archived": true
+   }
+  },
+  "o-te": {
+   "raw_bytes": 151186,
+   "raw_sha256": "dc8a9ea89dd2a1f22a1caa72e23c560d1e30ed3545e31ac8443fff82027cc097",
+   "digest": "o-te.tree.digest.json",
+   "digest_bytes": 2256,
+   "kept": 12,
+   "png": {
+    "file": "o-te.png",
+    "bytes": 116394,
+    "sha256": "d6b10b402575df4c892fe3f1b8e6eb418c17abd0a8ccc1ba65d7253755a07f2b",
+    "archived": true
+   }
+  },
+  "o-tg": {
+   "raw_bytes": 391155,
+   "raw_sha256": "1a7e81cb1a0a48823172c730434246ba08aa4acce8621ef94fae789ab9ff45ad",
+   "digest": "o-tg.tree.digest.json",
+   "digest_bytes": 8022,
+   "kept": 45,
+   "png": {
+    "file": "o-tg.png",
+    "bytes": 211807,
+    "sha256": "42c7629932ecd4a0738f6fc0643fe11829860cd9ad63e309c8070940c31922e5",
+    "archived": false
+   }
+  },
+  "o-th": {
+   "raw_bytes": 165784,
+   "raw_sha256": "d9327033fda81131985b22f6e0767d9a78f881d2441d36a61003069665e48c6c",
+   "digest": "o-th.tree.digest.json",
+   "digest_bytes": 2605,
+   "kept": 14,
+   "png": {
+    "file": "o-th.png",
+    "bytes": 111638,
+    "sha256": "048b71e93e7bd4d87a091fa9d3002703309ffffa85aaaf738f9d49f54c01d19b",
+    "archived": false
+   }
+  },
+  "n-ua": {
+   "raw_bytes": 165745,
+   "raw_sha256": "25aed372b78d71b76dacbfea86901de9677a91f24b1044a1969ed6a30d2c008b",
+   "digest": "n-ua.tree.digest.json",
+   "digest_bytes": 2604,
+   "kept": 14,
+   "png": null
+  },
+  "n-ub": {
+   "raw_bytes": 128756,
+   "raw_sha256": "1ef58ae0de9c7b9cbfc22dae19d72f848c61c57b1be6449134f9b3728c97e6f5",
+   "digest": "n-ub.tree.digest.json",
+   "digest_bytes": 1953,
+   "kept": 10,
+   "png": null
+  },
+  "n-uc": {
+   "raw_bytes": 211101,
+   "raw_sha256": "7f5ef88e0c807596800daad51d0a60055b4caff63126d2eb19862ae84d73076f",
+   "digest": "n-uc.tree.digest.json",
+   "digest_bytes": 6718,
+   "kept": 38,
+   "png": null
+  },
+  "o-ua": {
+   "raw_bytes": 165648,
+   "raw_sha256": "d1fb7ee5e2e795b20802cc85142b7adffbf7e71ad642a3292ad69560b0d52821",
+   "digest": "o-ua.tree.digest.json",
+   "digest_bytes": 2605,
+   "kept": 14,
+   "png": null
+  },
+  "o-ub": {
+   "raw_bytes": 128756,
+   "raw_sha256": "fe864b2e97b8c7666f34aeb88e0278d68594ce93740646f48a0ff0cd8ecd7296",
+   "digest": "o-ub.tree.digest.json",
+   "digest_bytes": 1953,
+   "kept": 10,
+   "png": null
+  },
+  "o-uc": {
+   "raw_bytes": 193702,
+   "raw_sha256": "45f24d5b568137be9c90e29a31ad9c3fecc7045c1161ab344802874170e365b0",
+   "digest": "o-uc.tree.digest.json",
+   "digest_bytes": 4635,
+   "kept": 26,
+   "png": null
+  }
+ },
+ "pngs": {
+  "n-ta.png": {
+   "bytes": 116728,
+   "sha256": "51202dde21e4a7299d8013dd7d88f87a404b1c65cfd2105a32d6e61917675dfb",
+   "archived": false
+  },
+  "n-tb.png": {
+   "bytes": 206852,
+   "sha256": "7ba7a3b598a21c9a654a2c1935a101c10dc4727effc70ca2bf2bc3b27a999988",
+   "archived": false
+  },
+  "n-tc.png": {
+   "bytes": 176803,
+   "sha256": "29da44160cfcd4bc02f5c514690153024919b5cd1610e967e895374c4a2a9dfe",
+   "archived": true
+  },
+  "n-td.png": {
+   "bytes": 117629,
+   "sha256": "a99651ee4f3a9814da2814f977b6d388f3ea862c7a9b2acf174c6b18901a43a9",
+   "archived": true
+  },
+  "n-te.png": {
+   "bytes": 116394,
+   "sha256": "d6b10b402575df4c892fe3f1b8e6eb418c17abd0a8ccc1ba65d7253755a07f2b",
+   "archived": true
+  },
+  "n-tg.png": {
+   "bytes": 211807,
+   "sha256": "afc9a6ae70af9f5d3a97abbcf0d96a4b7a5b419a2c0defa2b651ba12784bae1f",
+   "archived": false
+  },
+  "n-th.png": {
+   "bytes": 111638,
+   "sha256": "048b71e93e7bd4d87a091fa9d3002703309ffffa85aaaf738f9d49f54c01d19b",
+   "archived": false
+  },
+  "n-ua.png": {
+   "bytes": 111401,
+   "sha256": "1e79ae9a3d0a40ba6a1160d7ac7df2b2569cf1cc9f327612fccf33f0adfc4f8a",
+   "archived": false
+  },
+  "n-ub.png": {
+   "bytes": 106164,
+   "sha256": "e41f37573e2f34c052aea45ad8727d671c39adff24b864996bc446e6c2912f22",
+   "archived": false
+  },
+  "n-uc.png": {
+   "bytes": 174582,
+   "sha256": "69698dd0daa35918da322f82ccade6a38e8926a1dfebb1056abad05a88e4f7c9",
+   "archived": false
+  },
+  "o-ta.png": {
+   "bytes": 116728,
+   "sha256": "51202dde21e4a7299d8013dd7d88f87a404b1c65cfd2105a32d6e61917675dfb",
+   "archived": false
+  },
+  "o-tb.png": {
+   "bytes": 206958,
+   "sha256": "f5a4ce627efd7521413b2dd9d3122fbd66e72534e46f320dfc04ada2a4e7662f",
+   "archived": false
+  },
+  "o-tc.png": {
+   "bytes": 176449,
+   "sha256": "c92238a8ce53f77243e2516682987bafed14cd12814dce4394152dace2f968b0",
+   "archived": false
+  },
+  "o-td.png": {
+   "bytes": 117703,
+   "sha256": "700a4dc76ced80961f1887f38b24480b034b97edea0bf6ca936a4617531170ff",
+   "archived": true
+  },
+  "o-te.png": {
+   "bytes": 116394,
+   "sha256": "d6b10b402575df4c892fe3f1b8e6eb418c17abd0a8ccc1ba65d7253755a07f2b",
+   "archived": true
+  },
+  "o-tg.png": {
+   "bytes": 211807,
+   "sha256": "42c7629932ecd4a0738f6fc0643fe11829860cd9ad63e309c8070940c31922e5",
+   "archived": false
+  },
+  "o-th.png": {
+   "bytes": 111638,
+   "sha256": "048b71e93e7bd4d87a091fa9d3002703309ffffa85aaaf738f9d49f54c01d19b",
+   "archived": false
+  },
+  "o-ua.png": {
+   "bytes": 111483,
+   "sha256": "b112f83579cad4c9518bf02270a26c371d717f2bb1521f9981b94eeced1e0828",
+   "archived": false
+  },
+  "o-ub.png": {
+   "bytes": 106214,
+   "sha256": "a338158118b06eaf7360648321cbd6fca6eb7cd64d870e2d1e4b2c2e6b86ae7c",
+   "archived": false
+  },
+  "o-uc.png": {
+   "bytes": 174641,
+   "sha256": "c80160623eecc5eb92879876858feddb405e71977bde01fb18cb5b8571a7f5c2",
+   "archived": false
+  }
+ },
+ "exe_mirrors_not_archived": {
+  "before_exe": {
+   "path": "%TEMP%\\v5h19\\before.exe",
+   "bytes": 141476864,
+   "mtime": "2026-12-30 20:14:40",
+   "sha256": "588843774A0A4D006EADFB1B6F32D0FF4F205BD99267B6DB87877071F498EE4C",
+   "note": "hf18 canonical debug mirror = before snapshot (FIRST ACTION); sha verified vs before.exe.sha256.txt"
+  },
+  "after_exe": {
+   "path": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+   "bytes": 141527040,
+   "mtime": "2026-12-30 23:03:22",
+   "note": "post-hf19 debug build (build-debug.txt); rebuildable from this commit"
+  }
+ },
+ "digest_note_correction": "first pass used an [on]-t* glob and skipped the ua/ub/uc arms; corrected — all 20 raw trees are digested (the missing 6 appended in a second pass, sha account complete)."
+}

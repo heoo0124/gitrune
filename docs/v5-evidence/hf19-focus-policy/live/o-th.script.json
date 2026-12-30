@@ -1,0 +1,8 @@
+[
+ {
+  "t": 2.6,
+  "type": "tap",
+  "key": "remotes-row-upstream",
+  "wait_s": 1.6
+ }
+]

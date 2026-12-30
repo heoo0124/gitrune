@@ -22,7 +22,7 @@
 use rune::{Align, Cx, El, Side, col, row, text};
 use rune_kit::{ButtonVariant, Kit, Menu, MenuEntry, MenuItem};
 
-use crate::app::{self, App, glyph, push_entries};
+use crate::app::{self, App, glyph};
 use crate::icons;
 use crate::notify;
 use crate::theme;
@@ -294,8 +294,10 @@ pub fn status_widgets_menu(s: &App, k: &Kit, layer: &mut Vec<El>, x: f32, y: f32
             ))
         })
         .collect();
-    push_entries(
-        Menu::new("statusbar-widgets-menu")
+    crate::menu::arm_menu(
+        s,
+        "statusbar-widgets-menu",
+        Menu::new("statusbar-widgets-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
             .label("Status Bar Widgets")
             .at(x, y)
             .open_state(&s.widgets_menu, |a: &mut App| &mut a.widgets_menu)

@@ -1,0 +1,134 @@
+{
+ "_source": "o-ub",
+ "_source_bytes": 128756,
+ "_source_sha256": "fe864b2e97b8c7666f34aeb88e0278d68594ce93740646f48a0ff0cd8ecd7296",
+ "_kept": 10,
+ "_elements_total": 115,
+ "viewport": [
+  1440,
+  900
+ ],
+ "dark_system": true,
+ "keys": {
+  "project-menu-trigger": {
+   "rect": [
+    48,
+    5,
+    123.85,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-project": {
+   "rect": [
+    2,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    2,
+    85,
+    30,
+    30
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    2,
+    830,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "commit-tab-changes": {
+   "rect": [
+    48,
+    83,
+    54.6,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "commit-tab-stashes": {
+   "rect": [
+    104.6,
+    83,
+    51.64,
+    22
+   ],
+   "fill": "#e3ebfeff",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "commit-tab-stashes-count": {
+   "rect": [
+    142.31,
+    88,
+    5.93,
+    12
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "stash-list": {
+   "rect": [
+    40,
+    140,
+    240,
+    720
+   ],
+   "fill": "#00000000",
+   "role": "listbox",
+   "focused": false,
+   "focusable": true
+  },
+  "stash-row-0": {
+   "rect": [
+    40,
+    140,
+    240,
+    22
+   ],
+   "fill": "#d0dffeff",
+   "role": "option",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1408,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  }
+ }
+}
