@@ -1,0 +1,397 @@
+# V5 EDSTATE audit - ORACLE cites (raw lines, reference = same repo Tauri/React frontend).
+# tokens.css: Islands Dark :17-395, Islands Light :450-734, HC :735+, plugin fallbacks :994+.
+# NOTE post-hf17a: tokens enter the shell via rune::hex (decoded) so MEASURED pixels now read
+# spec hex directly (S-1 closed 9dad717/2518730); no gamma shift to compensate (unlike state-audit era).
+
+==== src/styles/tokens.css - editor/diff/console color tokens ====
+:37   --bg-current-line: #1f2024;
+:58   --fg-gutter: #4b5059;
+:70   --danger: #f57e84;
+:71   --warning: #d59637;
+:79   --vcs-modified: #70aeff;
+:80   --vcs-added: #73bd79;
+:85   --gutter-modified: #375fad;
+:86   --gutter-added: #549159;
+:87   --gutter-deleted: #868a91;
+:89   --diff-modified: #385570;
+:90   --diff-inserted: #294436;
+:91   --diff-deleted: #484a4a;
+:93   --diff-modified-stripe: #43698d;
+:94   --diff-inserted-stripe: #447152;
+:95   --diff-deleted-stripe: #656e76;
+:96   --diff-conflict-stripe: #8f5247;
+:169  --fg-editor: #bcbec4;
+:170  --caret: #ced0d6;
+:171  --fg-line-number: #4b5059;
+:172  --fg-line-number-current: #a1a3ab;
+:173  --border-gutter: #26282c;
+:174  --border-indent-guide: #323438;
+:175  --border-indent-guide-active: #4e5157;
+:177  --bg-editor-selection: #214283;
+:178  --bg-editor-selection-inactive: #1d3460;
+:179  --bg-text-search-result: #114957;
+:180  --bg-text-search-result-current: #165e70;
+:181  --bg-matched-brace: #43454a;
+:182  --matched-brace-weight: var(--fw-code-bold);
+:187  --fg-whitespace: #6f737a;
+:189  --bg-identifier-under-caret: #373b39;
+:190  --bg-identifier-under-caret-write: #402f33;
+:193  --wave-error: #fa6675;
+:194  --wave-warning: #f2c55c;
+:195  --editor-error-decoration: underline wavy #fa6675;
+:199  --fg-completion-match: #538af9;
+:200  --bg-editor-inline: #212326;
+:376  --scrollbar-thumb: #ffffff33;
+:378  --bg-search-match: #ba9752;
+:379  --bg-search-match-current: #f2c55c;
+:380  --fg-search-match: #191a1c;
+:395  --bg-editor: var(--bg-island);
+:396  --bg-editor-gutter: var(--bg-editor);
+:451  --bg-elev: #f7f8f9;
+:457  --bg-current-line: #f5f8fe;
+:464  --border: #e9eaee;
+:478  --fg-gutter: #aeb3c2;
+:490  --danger: #c54e58;
+:498  --vcs-modified: #0033b3;
+:504  --gutter-modified: #88adf7;
+:505  --gutter-added: #7fc784;
+:506  --gutter-deleted: #767a8a;
+:507  --diff-modified: #c2d8f2;
+:508  --diff-inserted: #bee6be;
+:509  --diff-deleted: #d6d6d6;
+:510  --diff-modified-stripe: #b6d2f2;
+:511  --diff-inserted-stripe: #aadeaa;
+:512  --diff-deleted-stripe: #c8c8c8;
+:513  --diff-conflict-stripe: #ffc8bd;
+:573  --fg-editor: #080808;
+:574  --caret: #000000;
+:575  --fg-line-number: #aeb3c2;
+:576  --fg-line-number-current: #767a8a;
+:577  --border-gutter: #ebecf0;
+:578  --border-indent-guide: #ebecf0;
+:579  --border-indent-guide-active: #aeb3c2;
+:581  --bg-editor-selection: #a6d2ff;
+:582  --bg-editor-selection-inactive: #c9e3ff;
+:583  --bg-text-search-result: #fcd47e;
+:584  --bg-text-search-result-current: #f2bf57;
+:585  --bg-matched-brace: #93d9d9;
+:586  --matched-brace-weight: inherit;
+:591  --fg-whitespace: #b5b7bd;
+:593  --bg-identifier-under-caret: #edebfc;
+:594  --bg-identifier-under-caret-write: #fce8f4;
+:604  --bg-editor-inline: #f7f8f9;
+:605  --bg-editor-banner: #f7f8ff;
+:705  --scrollbar-thumb: #00000033;
+:707  --bg-search-match: #fee6b1;
+:708  --bg-search-match-current: #fcd47e;
+:709  --fg-search-match: #000000;
+:743  --bg-current-line: #131418;
+:749  --border: #45474d;
+:762  --fg-gutter: #8b8e95;
+:771  --danger: #ff9b9f;
+:784  --gutter-modified: #6e95e8;
+:785  --gutter-added: #6fb875;
+:786  --gutter-deleted: #a5a8ae;
+:787  --diff-modified: #000099;
+:788  --diff-inserted: #00400f;
+:789  --diff-deleted: #4d2e08;
+:790  --diff-modified-stripe: #1aabff;
+:791  --diff-inserted-stripe: #009924;
+:792  --diff-deleted-stripe: #a66a32;
+:793  --diff-conflict-stripe: #ff0d25;
+:851  --caret: #ffffff;
+:852  --fg-line-number: #8b8e95;
+:853  --fg-line-number-current: #e3e4e8;
+:854  --border-gutter: #45474d;
+:855  --border-indent-guide: #45474d;
+:856  --border-indent-guide-active: #8b8e95;
+:858  --bg-editor-selection: #2a5bb8;
+:859  --bg-editor-selection-inactive: #1f3f7a;
+:860  --bg-text-search-result: #146a7d;
+:861  --bg-text-search-result-current: #1d8aa3;
+:862  --bg-matched-brace: #55585f;
+:864  --bg-fold-placeholder: #33353b;
+:867  --fg-whitespace: #8b8e95;
+:869  --bg-identifier-under-caret: #3f4a44;
+:870  --bg-identifier-under-caret-write: #553840;
+:880  --bg-editor-inline: #1a1b1e;
+:881  --bg-editor-banner: #1b2c52;
+
+==== src/editor/core/cm/theme.ts (CodeMirror theme rules) ====
+:12   export const findLocals = {
+:13   "--editor-search": "var(--bg-search-match, color-mix(in srgb, var(--warning) 30%, transparent))",
+:14   "--editor-search-current": "var(--bg-search-match-current, color-mix(in srgb, var(--warning) 48%, transparent))",
+:19   ".cm-openidea-findMatch": {
+:20   backgroundColor: "var(--editor-search)",
+:21   color: "var(--fg-search-match, inherit)",
+:29   backgroundColor: "var(--editor-selection-inactive, var(--bg-editor-selection-inactive))",
+:31   ".cm-openidea-findMatch-current": {
+:32   backgroundColor: "var(--editor-search-current)",
+:34   outline: "1px solid color-mix(in srgb, var(--editor-search-current) 60%, var(--fg-strong))",
+:40   ".cm-cursor, .cm-dropCursor": {
+:41   borderLeft: "2px solid var(--caret, var(--fg-strong))",
+:53   animationTimingFunction: "cubic-bezier(0.7, 0, 0.3, 1)",
+:126  backgroundColor: "var(--bg-editor, var(--bg-island, var(--bg-app)))",
+:127  color: "var(--fg-editor, var(--fg))",
+:128  "--editor-line-number": "var(--fg-line-number, var(--fg-gutter))",
+:129  "--editor-line-number-current": "var(--fg-line-number-current, var(--fg-muted))",
+:130  "--editor-gutter-border": "var(--border-gutter, var(--border))",
+:131  "--editor-caret-row": "var(--bg-current-line)",
+:132  "--editor-selection": "var(--bg-editor-selection, color-mix(in srgb, var(--accent) 24%, transparent))",
+:133  "--editor-selection-inactive":
+:134  "var(--bg-editor-selection-inactive, color-mix(in srgb, var(--accent) 14%, transparent))",
+:135  "--editor-indent-guide": "var(--border-indent-guide, var(--border))",
+:138  "--editor-brace": "var(--bg-matched-brace, color-mix(in srgb, var(--accent) 22%, transparent))",
+:153  caretColor: "var(--caret, var(--fg-strong))",
+:179  ".cm-selectionBackground": { background: "var(--editor-selection-inactive)" },
+:180  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
+:181  background: "var(--editor-selection)",
+:182  },
+:184  ".cm-activeLine": { backgroundColor: "transparent", "--openidea-line-bg": "var(--editor-caret-row)" },
+:191  background: "var(--openidea-line-bg)",
+:194  ".cm-selectionMatch": {
+:195  backgroundColor: "var(--bg-identifier-under-caret, color-mix(in srgb, var(--fg) 9%, transparent))",
+:198  ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": {
+:199  backgroundColor: "var(--editor-brace)",
+:200  color: "inherit",
+:205  backgroundColor: "var(--bg-matched-tag, var(--editor-brace))",
+:215  ".cm-gutters": {
+:217  backgroundColor: "var(--bg-editor-gutter, var(--bg-editor, var(--bg-island, var(--bg-app))))",
+:218  color: "var(--editor-line-number)",
+:220  borderRight: "1px solid var(--editor-gutter-border)",
+:230  ".cm-activeLineGutter": { backgroundColor: "var(--editor-caret-row)" },
+:231  ".cm-lineNumbers .cm-activeLineGutter": { color: "var(--editor-line-number-current)" },
+:239  width: "3px",
+:241  background: "var(--lane-color)",
+:251  borderLeft: "6px solid var(--lane-color)",
+:280  ".cm-openidea-guides, .cm-openidea-guidesOn .cm-openidea-lens": { position: "relative" },
+:286  backgroundImage: "var(--openidea-guide-images, none)",
+:306  ".cm-highlightSpace": {
+:307  backgroundImage: "radial-gradient(circle at 50% 55%, var(--fg-whitespace, var(--fg-faint)) 11%, transparent 12%)",
+:311  ".cm-highlightTab::before": {
+:315  color: "var(--fg-whitespace, var(--fg-faint))",
+
+==== src/editor/core/cm/highlight.ts (tag -> --syn-* mapping) ====
+:2    * Syntax colours: lezer highlight tags → `--syn-*` tokens (PyCharm Islands
+:22   color: defaults.color ? variable("", "inherit") : `var(--syn-${name})`,
+:34   token(t.link, "link", { effect: "underline" }),
+:49   ),
+:51   token([t.string, t.special(t.string), t.character, t.attributeValue], "string"),
+:55   token([t.number, t.integer, t.float], "number"),
+:56   token([t.typeName, t.className, t.namespace, t.definition(t.typeName)], "type"),
+:57   token([t.standard(t.typeName), t.standard(t.variableName), t.standard(t.function(t.variableName))], "builtin"),
+:67   token([t.comment, t.lineComment, t.blockComment], "comment", { italic: "var(--syn-comment-style)" }),
+:69   token([t.meta, t.annotation, t.macroName], "decorator"),
+:79   token([t.tagName, t.angleBracket], "tag"),
+:80   token([t.punctuation, t.bracket, t.separator, t.operator, t.derefOperator], "punct"),
+:85   token(t.heading, "markup-heading", { bold: "var(--fw-code-bold, 700)" }),
+:94   { tag: logWarning, color: "var(--warning)" },
+:95   { tag: t.inserted, color: "var(--vcs-added)" },
+:96   { tag: t.deleted, color: "var(--danger)" },
+:97   { tag: t.changed, color: "var(--vcs-modified)" },
+
+==== src/features/vcs/cm.ts (diff viewer theme) ====
+:44   export type DiffKind = "modified" | "inserted" | "deleted";
+:46   const kindOf = (hasA: boolean, hasB: boolean): DiffKind => (hasA && hasB ? "modified" : hasA ? "deleted" : "inserted");
+:49   export const chunkKind = (chunk: Chunk): DiffKind => kindOf(chunk.fromA !== chunk.toA, chunk.fromB !== chunk.toB);
+:61   const diffTint = (kind: DiffKind, pct: number) => `color-mix(in srgb, var(--diff-${kind}) ${pct}%, transparent)`;
+:64   const lineDecos = byKind((kind) => ({
+:65   coarse: Decoration.line({ class: `cm-diffLine cm-diffLine-${kind}` }),
+:66   fine: Decoration.line({ class: `cm-diffLine cm-diffLine-${kind} cm-diffLine-fine` }),
+:69   const wordDecos = byKind((kind) => Decoration.mark({ class: `cm-diffWord cm-diffWord-${kind}` }));
+:94   function forChangedLines(
+:129  const decos = lineDecos[unified ? "inserted" : kind];
+:184  coarse: new LineClassMarker(`cm-diffChangedGutter cm-diffGutter-${kind}`),
+:185  fine: new LineClassMarker(`cm-diffChangedGutter cm-diffGutter-${kind} cm-diffGutter-fine`),
+:229  const stripeColor = byKind((kind) => `var(--diff-${kind}-stripe)`);
+:318  backgroundColor: "var(--bg-app)",
+:319  color: "var(--fg)",
+:330  ".cm-content": { caretColor: "var(--caret, var(--fg-strong))", WebkitUserSelect: "text", userSelect: "text" },
+:332  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection, .cm-openidea-selected, &.cm-focused .cm-openidea-selected":
+:334  backgroundColor: "var(--bg-selected-strong)",
+:336  ".cm-activeLine": { backgroundColor: "var(--bg-current-line)" },
+:337  ".cm-gutters": {
+:338  backgroundColor: "var(--bg-app)",
+:339  color: "var(--fg-gutter)",
+:343  ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--fg-secondary)" },
+:347  ".cm-inlineChangedLine": { backgroundColor: diffTint("inserted", 70) },
+:348  ".cm-line.cm-diffLine-modified": { backgroundColor: diffTint("modified", 70) },
+:349  ".cm-line.cm-diffLine-inserted": { backgroundColor: diffTint("inserted", 70) },
+:350  ".cm-line.cm-diffLine-deleted": { backgroundColor: diffTint("deleted", 70) },
+:351  ".cm-diffGutter-modified": { backgroundColor: "var(--diff-modified)" },
+:352  ".cm-diffGutter-inserted": { backgroundColor: "var(--diff-inserted)" },
+:353  ".cm-diffGutter-deleted": { backgroundColor: "var(--diff-deleted)" },
+:360  [`.cm-line.cm-diffLine-fine.cm-diffLine-${k}`]: {
+:361  backgroundColor: `color-mix(in srgb, var(--diff-${k}) 28%, transparent)`,
+:365  [`.cm-diffGutter-fine.cm-diffGutter-${k}`]: {
+:366  backgroundColor: `color-mix(in srgb, var(--diff-${k}) 40%, var(--bg-app))`,
+:374  ".cm-diffWord-modified": { backgroundColor: diffTint("modified", 85) },
+:375  ".cm-diffWord-inserted": { backgroundColor: diffTint("inserted", 85) },
+:376  ".cm-diffWord-deleted": { backgroundColor: diffTint("deleted", 85) },
+:377  ".cm-diffWordEmpty": {
+:385  ".cm-deletedChunk": { backgroundColor: diffTint("deleted", 70) },
+:386  "&.cm-diffWords .cm-deletedChunk": { backgroundColor: diffTint("deleted", 28) },
+:387  ".cm-deletedChunk .cm-deletedText": { background: diffTint("deleted", 85) },
+:388  "&.cm-merge-a .cm-changedText": { background: diffTint("deleted", 85) },
+:389  "&.cm-merge-b .cm-changedText": { background: diffTint("inserted", 85) },
+:390  ".cm-changeGutter": { width: "3px", paddingLeft: "0" },
+:391  "&.cm-merge-a .cm-changedLineGutter, .cm-deletedLineGutter": { background: "var(--gutter-deleted)" },
+:392  "&.cm-merge-b .cm-changedLineGutter": { background: "var(--gutter-modified)" },
+:395  background: "var(--bg-elev)",
+:396  color: "var(--fg-subtle)",
+:416  ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--accent) 22%, transparent)" },
+
+==== src/features/vcs/GitLog.module.css (console block) ====
+:490  .consoleWrap {
+:495  .consoleBar {
+:497  width: 28px;
+:502  border-right: 1px solid var(--border);
+:504  .console {
+:509  font-family: var(--font-mono);
+:510  font-size: var(--fs-small);
+:511  line-height: 18px;
+:517  .line {
+:520  color: var(--fg-secondary);
+:523  .line-cmd {
+:524  color: var(--fg-emphasis);
+:525  margin-top: 4px;
+:527  .line-err {
+:528  color: var(--danger);
+:530  .line-info {
+:531  color: var(--success);
+:533  .time {
+:534  color: var(--fg-faint);
+
+==== src/ui/LogPane.module.css (generic output pane) ====
+:35   color: var(--fg-editor);
+:36   background: var(--bg-editor);
+:49   .stderr {
+:50   color: var(--danger);
+:52   .dim {
+:53   color: var(--fg-subtle);
+
+==== src/features/vcs/DiffEditor.module.css (diff chrome colors) ====
+:87   background: var(--bg-editor-inline, var(--bg-elev));
+:88   border-bottom: 1px solid var(--border-editor-tabs, var(--border));
+:151  .host :global(.cm-merge-revert button) {
+:154  color: var(--fg-subtle);
+:158  .host :global(.cm-merge-revert button:hover) {
+:159  color: var(--fg-strong);
+:184  .host :global(.cm-diffHoverRevert) {
+:193  border: 1px solid var(--border-strong);
+:195  background: var(--bg-elev);
+:196  color: var(--fg-secondary);
+:201  .host :global(.cm-diffHoverRevert:hover) {
+:203  background: var(--bg-hover);
+:233  .host :global(.cm-diffDivider) {
+:236  width: 30px;
+:238  background: var(--bg-app);
+:239  border-left: 1px solid var(--border);
+:240  border-right: 1px solid var(--border);
+:247  .host :global(.cm-diffBand-inserted) {
+:248  --band: var(--diff-inserted);
+:250  .host :global(.cm-diffBand-deleted) {
+:251  --band: var(--diff-deleted);
+:253  .host :global(.cm-diffBand-modified) {
+:254  --band: var(--diff-modified);
+:257  fill: var(--band);
+:259  .host :global(.cm-diffBandLine) {
+:260  fill: none;
+:261  stroke: var(--band);
+:289  .host :global(.cm-diffGap-inserted) {
+:290  box-shadow: inset 0 1px 0 var(--gutter-added);
+:292  .host :global(.cm-diffGap-deleted) {
+:293  box-shadow: inset 0 1px 0 var(--gutter-deleted);
+
+==== src/styles/global.css ::selection ====
+:164  ::selection {
+:165  background: var(--bg-editor-selection);
+
+==== SHELL side anchors (apps/desktop/src, HEAD 78d5ddb pre-fix line numbers) ====
+app.rs:9921   
+app.rs:9963   .pl(12.0)
+app.rs:9983   // EDSTATE F-A: caret + selection lanes from tokens.css (see `editor_lanes`).
+app.rs:12945  r = r.child(band(format!("{egkey}-band"), label, expand, key_s));
+app.rs:12972  /// One full-width unified row: stripe + BOTH side numbers (g10 [field] "line numbers both
+app.rs:12977  let nold = format!("{key}-nold");
+app.rs:13006  let t = &theme::tokens();
+app.rs:13017  .h(diff_metrics::ROW_H)
+app.rs:13043  }
+app.rs:13051  fn diff_text(k: &Kit, l: &diff::DiffLine, word: rune::Color) -> El {
+app.rs:13089  out
+app.rs:13097  diff::LineKind::Removed => t.diff_deleted.alpha(0.28),
+stash.rs:569   
+stash.rs:614   text(console::EMPTY).key("git-console-empty").font(k.ty.mono).color(t.fg_subtle).label(console::EMPTY),
+stash.rs:660   )
+stash.rs:668   let color = match l.kind {
+stash.rs:669   Kind::Cmd => t.fg_emphasis,
+stash.rs:670   Kind::Err => t.danger,
+stash.rs:671   Kind::Info => t.success,
+stash.rs:672   Kind::Out => t.fg_secondary,
+stash.rs:684   // [field] time span: --fg-faint, trailing space kept INSIDE the span.
+
+==== KIT side (vendored rune @fe9b5cf checkout E:/AIProjects/rune) ====
+kit helpers.rs:210  /// The text selection highlight of the kit's fields. Pass it to `El::selection_color` on
+kit helpers.rs:212  pub fn selection(&self) -> Color {
+kit helpers.rs:213  self.alpha(self.c.text_accent, 0.3)
+kit helpers.rs:214  }
+kit gutter.rs:186  /// Subtle layer tint used for the active-line band across both light and dark themes.
+kit gutter.rs:187  pub(super) fn active_line_bg(k: &Kit) -> Color {
+kit gutter.rs:188  let c = &k.c;
+kit gutter.rs:189  c.hover.alpha(if k.dark { (c.hover.a * 1.1).clamp(0.05, 0.14) } else { (c.hover.a * 1.1).clamp(0.04, 0.10) })
+kit gutter.rs:431  let number_colors = resolve_gutter_number_colors(&plan, active_vis, k.c.text_base, gutter_fills);
+kit gutter.rs:439  .color(if has_aligned { Color::TRANSPARENT } else { k.c.text_faint })
+kit gutter.rs:460  .fill(k.c.layer_01)
+kit gutter.rs:461  .border_sides([0.0, 1.0, 0.0, 0.0], k.c.border_muted);
+kit view.rs:405  self.caret_color => caret_color,
+kit view.rs:408  self.surface.selection_color => selection_color,
+kit view.rs:417  if let Some((open, close)) = bracket_pair {
+kit view.rs:418  let bg = c.border_focus.alpha(if k.dark { 0.24 } else { 0.16 });
+kit view.rs:419  let ring = c.border_focus.alpha(if k.dark { 0.55 } else { 0.45 });
+kit view.rs:531  active_bg: (self.highlight_active_line && !disabled).then(|| active_line_bg(k)),
+kit view.rs:659  if let Some(bg) = b.active_bg {
+kit view.rs:664  .fill(bg)
+kit surface.rs:331  pub fn syntax_theme(mut self, theme: crate::syntax::SyntaxTheme) -> Self {
+kit surface.rs:583  pub fn selection_color(mut self, color: rune::Color) -> Self {
+kit surface.rs:589  pub fn selection_style(mut self, style: rune::SelectionStyle) -> Self {
+kit mod.rs:348  pub fn caret_color(mut self, color: Color) -> Self {
+kit mod.rs:354  pub fn caret_blink(mut self, on: bool) -> Self {
+kit mod.rs:360  pub fn caret_style(mut self, style: CaretStyle) -> Self {
+kit source.rs:310  code = code.selectable(true).selection_color(self.surface.selection_color.unwrap_or_else(|| k.selection()));
+kit source.rs:394  root = root.radius(radius).fill(c.bg_base);
+kit syntax/theme.rs:43  pub fn from_kit(k: &Kit) -> SyntaxTheme {
+kit syntax/theme.rs:44  let c = &k.c;
+kit syntax/theme.rs:45  let text_l = c.text_base.to_oklab()[0];
+kit syntax/theme.rs:46  let (l, chroma) =
+kit syntax/theme.rs:47  if k.dark { ((text_l - 0.16).clamp(0.62, 0.84), 0.1) } else { ((text_l + 0.3).clamp(0.38, 0.52), 0.12) };
+kit syntax/theme.rs:48  let paint = |h: f32| oklch(l, chroma, h);
+kit syntax/theme.rs:49  let mut s = [c.text_base; Syntax::COUNT];
+kit syntax/theme.rs:50  s[Syntax::Keyword as usize] = paint(305.0);
+kit syntax/theme.rs:51  s[Syntax::String as usize] = paint(145.0);
+kit syntax/theme.rs:52  s[Syntax::Number as usize] = paint(60.0);
+kit syntax/theme.rs:53  s[Syntax::Comment as usize] = c.text_muted.mix(c.text_faint, 0.4);
+kit syntax/theme.rs:54  s[Syntax::Type as usize] = paint(195.0);
+kit syntax/theme.rs:55  s[Syntax::Function as usize] = paint(255.0);
+kit syntax/theme.rs:56  s[Syntax::Property as usize] = paint(15.0);
+kit syntax/theme.rs:57  s[Syntax::Punctuation as usize] = c.text_muted;
+kit syntax/theme.rs:58  s[Syntax::Inserted as usize] = k.role_color(crate::TextRole::Added);
+kit syntax/theme.rs:59  s[Syntax::Deleted as usize] = k.role_color(crate::TextRole::Removed);
+kit syntax/theme.rs:60  s[Syntax::Heading as usize] = paint(335.0);
+kit syntax/theme.rs:61  s[Syntax::Link as usize] = paint(225.0);
+kit syntax/theme.rs:62  s[Syntax::Operator as usize] = c.text_muted.mix(c.text_base, 0.5);
+kit syntax/theme.rs:63  s[Syntax::Regex as usize] = paint(170.0);
+kit syntax/theme.rs:64  s[Syntax::Attribute as usize] = paint(40.0);
+kit syntax/theme.rs:65  s[Syntax::Variable as usize] = c.text_base.mix(c.text_contrast, 0.25);
+kit syntax/theme.rs:66  let floor = k.text_floor();
+kit syntax/theme.rs:67  let surfaces = k.text_surfaces();
+kit syntax/theme.rs:68  for color in &mut s {
+kit syntax/theme.rs:69  *color = legible_on_all(opaque_over(*color, c.bg_base), &surfaces, floor);
+kit syntax/theme.rs:70  }
+kit syntax/theme.rs:71  SyntaxTheme { colors: s, weights: [0; Syntax::COUNT] }
+rune-el selection_style.rs:11  pub struct SelectionStyle {
+rune-el selection_style.rs:23  pub fn chromium() -> Self {
+rune-el selection_style.rs:29  pub const fn new(highlight: Color) -> Self {
+rune-el selection_style.rs:40  pub const fn inactive(mut self, highlight: Color, ink: Option<Color>) -> Self {
+rune-el selection_style.rs:47  #[doc(hidden)] pub fn pick(&self, active: bool) -> (Color, Option<Color>) {
+rune-el selection_style.rs:48  if active { (self.active, self.active_ink) } else { (self.inactive, self.inactive_ink) }
+rune-el selection_style.rs:97  pub const DEFAULT_WIDTH: f32 = 1.5;

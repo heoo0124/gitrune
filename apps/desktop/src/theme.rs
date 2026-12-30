@@ -111,6 +111,25 @@ pub struct Tokens {
     /// `--bg-control` — the badge chip background (ProjectView.module.css .badge; no provider
     /// renders one in this build, vendored for parity).
     pub bg_control: Color,
+    /// `--bg-editor-selection` (#214283 dark / #a6d2ff light, tokens.css:177/:581) — the
+    /// CodeMirror selection lane (cm/theme.ts:132/:179-182; global.css:164 `::selection`).
+    /// EDSTATE audit: the kit default `k.selection()` (accent @ 30%) stood in for it.
+    pub bg_editor_selection: Color,
+    /// `--bg-editor-selection-inactive` (#1d3460 dark / #c9e3ff light, tokens.css:178/:582) —
+    /// the same lane while the window is inactive (cm/theme.ts:133/:179; the kit's
+    /// `SelectionStyle::pick(window_active)` already routes this half — no bookkeeping needed).
+    pub bg_editor_selection_inactive: Color,
+    /// `--caret` (#ced0d6 dark / #000000 light / #ffffff HC, tokens.css:170/:574/:851) — the
+    /// editor insertion caret (cm/theme.ts:40-41 `border-left: 2px solid var(--caret)`;
+    /// `.cm-content { caretColor }` :153). EDSTATE audit: the kit default caret inked the
+    /// text ink (`text_base`), which only coincides with `--caret` in the light mode.
+    pub caret: Color,
+    /// `--fg-gutter` (#4b5059 dark / #aeb3c2 light, tokens.css:58/:478) — the diff viewer's
+    /// line-number ink (cm.ts:337-339 `.cm-gutters { color: var(--fg-gutter) }`; the editor's
+    /// `--fg-line-number` :171/:575 carries the identical pair). EDSTATE audit: the shell's
+    /// diff gutter painted `--fg-faint` (#5f6269 / #9fa2a8) instead.
+    pub fg_gutter: Color,
+
     /// VCS label colours, the exact tokens.css pair per mode (tokens.css:79-84/498-503):
     /// `--vcs-modified` / `--vcs-added` / `--vcs-deleted` / `--vcs-untracked` / `--vcs-ignored`
     /// / `--vcs-conflict` (features/vcs/model.ts:27-35 maps the kinds onto these).
@@ -540,16 +559,23 @@ pub fn tokens() -> Tokens {
         vcs_untracked: lookup("vcs-untracked"),
         vcs_ignored: lookup("vcs-ignored"),
         vcs_conflict: lookup("vcs-conflict"),
-        // cm.ts:344-399 paints the changed LINE with these bases; the word tint is the stripe
-        // colour (the reference dims whole lines to `--diff-*` and marks inner fragments
-        // brighter; the shell maps lines onto `--diff-*-stripe`-mixed approximations — the
-        // exact cm.ts alpha math is NOTE in coverage).
+        // cm.ts:344-399 paints the changed LINE with these bases and the WORD fragments as
+        // `diffTint(kind, 85)` = the same base at 85% (cm.ts:374-376; EDSTATE F-B moved the
+        // pills off the stripe family). The `--diff-*-stripe` trio is the scrollbar/overview
+        // lane (cm.ts:229 `stripeColor` -> marks) — the shell additionally rides it on the
+        // 3px current-chunk gutter bar (app.rs `diff_stripe`); the reference paints that bar
+        // as the FULL `--diff-*` (fine: 40% over bg-app) on EVERY changed row
+        // (`.cm-diffGutter-*`, cm.ts:351-353/:365-366) — a lane+gating defect row, see EDDIT.
         diff_modified: lookup("diff-modified"),
         diff_inserted: lookup("diff-inserted"),
         diff_deleted: lookup("diff-deleted"),
         diff_modified_stripe: lookup("diff-modified-stripe"),
         diff_inserted_stripe: lookup("diff-inserted-stripe"),
         diff_deleted_stripe: lookup("diff-deleted-stripe"),
+        bg_editor_selection: lookup("bg-editor-selection"),
+        bg_editor_selection_inactive: lookup("bg-editor-selection-inactive"),
+        caret: lookup("caret"),
+        fg_gutter: lookup("fg-gutter"),
         bg_toolbar_selected: lookup("bg-toolbar-selected"),
         fg_stripe_label: lookup("fg-stripe-label"),
         syn_annotation: lookup("syn-annotation"),

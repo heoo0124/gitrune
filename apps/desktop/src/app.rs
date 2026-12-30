@@ -9980,9 +9980,13 @@ fn editor_host(s: &App, k: &Kit) -> El {
     let read_only = meta.read_only;
     let lang = meta.language.clone();
     let tabs = (meta.tab_size, meta.indent_with_tabs);
+    // EDSTATE F-A: caret + selection lanes from tokens.css (see `editor_lanes`).
+    let (caret_lane, sel_lane) = editor_lanes(&t);
     let editor_el = CodeEditor::new(&meta.buffer)
         .key("code-editor")
         .label(format!("Code editor {name}"))
+        .caret_color(caret_lane)
+        .selection_style(sel_lane)
         .line_numbers(true)
         // Whole-line selection by dragging the gutter (cm/gutterDrag.ts behaviour; the kit
         // exposes it as gutter_line_selection).
@@ -13038,9 +13042,10 @@ fn diff_stripe(t: &theme::Tokens, current: bool, kind: diff::LineKind) -> El {
     row().w(diff_metrics::STRIPE_W).h(diff_metrics::ROW_H).shrink().fill(c)
 }
 
-/// `.cm-gutterElement` (cm.ts:342): minWidth 32, padding 0 8/12, `--fg-gutter` ink → fg_faint.
+/// `.cm-gutterElement` (cm.ts:342): minWidth 32, padding 0 8/12, `--fg-gutter` ink (cm.ts:339,
+/// tokens.css:58/:478 — EDSTATE F-C; fg_faint #5f6269/#9fa2a8 was the nearest wrong lane).
 fn diff_num(k: &Kit, t: &theme::Tokens, key: String, value: String) -> El {
-    text(value).key(key).font(k.ty.mono).color(t.fg_faint).w(diff_metrics::NUM_W).shrink().pl(12.0).pr(8.0)
+    text(value).key(key).font(k.ty.mono).color(t.fg_gutter).w(diff_metrics::NUM_W).shrink().pl(12.0).pr(8.0)
 }
 
 fn diff_text(k: &Kit, l: &diff::DiffLine, word: rune::Color) -> El {
@@ -13095,11 +13100,26 @@ fn line_bg(t: &theme::Tokens, kind: diff::LineKind) -> rune::Color {
 }
 
 fn word_bg(t: &theme::Tokens, kind: diff::LineKind) -> rune::Color {
+    // EDSTATE F-B: the reference's word fragments are the FULL change colour at 85%
+    // (`diffTint(kind, 85)` over the 28% line tint, cm.ts:374-376/:387-389) — NOT the
+    // overview-stripe family (`--diff-*-stripe`, cm.ts:229 feeds only the scrollbar lane).
     match kind {
-        diff::LineKind::Added => t.diff_inserted_stripe,
-        diff::LineKind::Removed => t.diff_deleted_stripe,
-        diff::LineKind::Context => t.diff_modified_stripe,
+        diff::LineKind::Added => t.diff_inserted.alpha(0.85),
+        diff::LineKind::Removed => t.diff_deleted.alpha(0.85),
+        diff::LineKind::Context => t.diff_modified.alpha(0.85),
     }
+}
+
+/// EDSTATE F-A: the editor text-state lanes the kit fields take verbatim — the caret ink
+/// (`--caret`, cm/theme.ts:40-41 + `.cm-content { caretColor }` :153) and the window-active /
+/// window-inactive selection pair (`--bg-editor-selection[-inactive]`, cm/theme.ts:132-134,
+/// :179-182; global.css:164). The kit default `k.selection()` (accent @ 30%) and the
+/// text-ink caret stood in for all three (measured light band #bbcae7 = enc(accent) @ 30%).
+/// The pane-focused half of the reference lane (`:not(.cm-focused)`) needs the hf19
+/// focus-within policy wave — declared in the ledger, not here.
+pub(crate) fn editor_lanes(t: &theme::Tokens) -> (rune::Color, rune::SelectionStyle) {
+    let sel = rune::SelectionStyle::new(t.bg_editor_selection).inactive(t.bg_editor_selection_inactive, None);
+    (t.caret, sel)
 }
 
 /// Pane keys (DiffEditor.tsx:843-875): F7/Shift+F7 step, Up/Down move the caret line the counter
@@ -18745,5 +18765,112 @@ mod tests_h20 {
         assert_eq!(armed.1, 5, "chain position counts the keyed separator slot 4");
         assert_eq!(fill_of(&rt, "recent-menu-0-move"), tok.bg_tree_selected, "move row now armed");
         assert_ne!(fill_of(&rt, "recent-menu-0-reveal"), tok.bg_tree_selected, "reveal disarmed as the pointer moved");
+    }
+}
+
+// ===========================================================================
+// EDSTATE audit fixes (editor/diff text-state colors). Token-equality pins,
+// gamma-proof post-S-1: every assert compares shell paint inputs against
+// theme::Tokens fields parsed from tokens.css, never against a repinned hex.
+// ===========================================================================
+#[cfg(test)]
+mod tests_eddit {
+    use super::tests::{w6_display, w6_repo};
+    use super::*;
+
+    /// A real Runtime on w6's a.txt diff in UNIFIED mode (rows + both number labels mount).
+    fn ed_unified_probe(tag: &str) -> rune::Runtime<App> {
+        let (t, mut app, _repo) = w6_repo(tag);
+        let path = w6_display(&app, "a.txt");
+        open_diff_for_path(&mut app, &path, None);
+        let key = app.tabs.active_tab().expect("diff tab opened").input.key.clone();
+        let data = app.diff_data.get(&key).cloned().expect("input stored");
+        let left = diff_side_text(&mut app, &data, &data.left).unwrap();
+        let right = diff_side_text(&mut app, &data, &data.right).unwrap();
+        app.diff_opts.mode = diff::DiffMode::Unified;
+        let m = diff::DiffModel::build(&left, &right, app.diff_opts);
+        app.diffs.insert(key, m);
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    }
+
+    /// F-A: the editor caret + selection lanes are the dedicated --caret /
+    /// --bg-editor-selection[-inactive] tokens, and the kit selection style routes
+    /// the window-inactive half through pick(false) (rune-el selection_style.rs:47-49).
+    #[test]
+    fn eddit_editor_lanes_are_the_text_state_tokens() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let tok = crate::theme::tokens();
+        let (caret, sel) = editor_lanes(&tok);
+        assert_eq!(caret, tok.caret, "caret lane = --caret (cm/theme.ts:40-41)");
+        assert_eq!(sel.pick(true).0, tok.bg_editor_selection, "active = --bg-editor-selection (cm/theme.ts:179-182)");
+        assert_eq!(sel.pick(false).0, tok.bg_editor_selection_inactive, "inactive = --bg-editor-selection-inactive");
+        assert_ne!(tok.caret, tok.fg_strong, "the dark caret token is NOT the text ink the kit default used");
+        // The pre-fix kit default lane was text_accent @ 30% (rune-kit helpers.rs:212-214):
+        // a translucent shade, never equal to the opaque spec lane.
+        assert_ne!(tok.bg_editor_selection, tok.link.alpha(0.3), "off the k.selection() fake");
+        crate::theme::set_mode(false);
+        let ltok = crate::theme::tokens();
+        let (lcaret, lsel) = editor_lanes(&ltok);
+        assert_eq!(lcaret, ltok.caret, "light caret lane = --caret #000000");
+        assert_eq!(lsel.pick(true).0, ltok.bg_editor_selection, "light active lane");
+        assert_eq!(lsel.pick(false).0, ltok.bg_editor_selection_inactive, "light inactive lane");
+        crate::theme::set_mode(true);
+    }
+
+    /// F-B: word fragments ride the FULL change colors at the reference's 85%
+    /// (cm.ts:374-376) over the 28% fine line tint (cm.ts:360-362) — NOT the
+    /// --diff-*-stripe scrollbar/overview family (cm.ts:229).
+    #[test]
+    fn eddit_diff_word_pills_use_the_change_color_family() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let t = crate::theme::tokens();
+        assert_eq!(word_bg(&t, diff::LineKind::Added), t.diff_inserted.alpha(0.85), "--diff-inserted @85");
+        assert_eq!(word_bg(&t, diff::LineKind::Removed), t.diff_deleted.alpha(0.85), "--diff-deleted @85");
+        assert_eq!(word_bg(&t, diff::LineKind::Context), t.diff_modified.alpha(0.85), "--diff-modified @85");
+        assert_ne!(word_bg(&t, diff::LineKind::Added), t.diff_inserted_stripe, "off the stripe lane");
+        assert_ne!(word_bg(&t, diff::LineKind::Removed), t.diff_deleted_stripe, "off the stripe lane");
+        assert_ne!(word_bg(&t, diff::LineKind::Context), t.diff_modified_stripe, "off the stripe lane");
+        // Line tint stays fine@28 (the declared W6 approximation is now CLOSED: it IS the spec):
+        assert_eq!(line_bg(&t, diff::LineKind::Added), t.diff_inserted.alpha(0.28), "fine line = @28 (cm.ts:361)");
+        assert_eq!(line_bg(&t, diff::LineKind::Removed), t.diff_deleted.alpha(0.28));
+        // The pill is strictly stronger than its line band (IDEA getMarkerColor vs getIgnoredColor).
+        assert!(word_bg(&t, diff::LineKind::Added).a > line_bg(&t, diff::LineKind::Added).a);
+        crate::theme::set_mode(true);
+    }
+
+    /// F-C: the diff number columns ink --fg-gutter (cm.ts:337-339), read back from the
+    /// laid-out number labels in both modes (the fg_faint lane is retired).
+    #[test]
+    fn eddit_diff_gutter_numbers_ink_fg_gutter() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let tok = crate::theme::tokens();
+        let rt = ed_unified_probe("ednum");
+        let ink = |rt: &rune::Runtime<App>, key: &str| {
+            rt.elements()
+                .into_iter()
+                .find(|e| e.key.as_deref() == Some(key))
+                .and_then(|e| e.text_color)
+        };
+        assert_eq!(ink(&rt, "editor-host-tab-l0-nold"), Some(tok.fg_gutter), "dark --fg-gutter #4b5059");
+        assert_ne!(ink(&rt, "editor-host-tab-l0-nold"), Some(tok.fg_faint), "fg_faint lane retired");
+        drop(rt);
+        crate::theme::set_mode(false);
+        let ltok = crate::theme::tokens();
+        let rt2 = ed_unified_probe("ednumL");
+        let got = rt2
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("editor-host-tab-l0-nold"))
+            .and_then(|e| e.text_color);
+        assert_eq!(got, Some(ltok.fg_gutter), "light --fg-gutter #aeb3c2");
+        drop(rt2);
+        crate::theme::set_mode(true);
     }
 }

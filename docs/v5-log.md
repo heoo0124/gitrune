@@ -1241,3 +1241,12 @@ lesson 的复刻，已在 runs.json 留档）。
 | 改动面 | apps/desktop/src/{app.rs,conflict.rs,menu.rs}（420+/174-；diff --numstat 331/161 + 35/13 + 54/0；零 untracked） |
 
 - 架构师独立复验（00:4x）：`cargo test --lib -j 2` **563 passed / 0 failed** 原样重跑（2 条 tests_h20 真 Runtime：armed 位置含 sep 计数、fill 等式、leave 清除）；menu.rs 纯增量（+54/0）且复用 hf19 单一带宽（arm_entries_vec），无第二实现——架构好评；`.open(true)` 留 helper 后、toggle 槽位不占（会踩行内 on_toggle）两处细节判断核批。自建活窗独立命中：welcome-gear 弹出后 move 到 About 行 = 新 **#d0dffe** 规格蓝 / 旧无底（before.exe 对照）。普查修正（nav-empty 系误列、github/dialogs 零站点）诚实到位；残留申报（submenu 子表走 kit 内部渲染、键盘 roving、menubar 带）与 hf19 一致，随 W14 chrome pass。
+
+## Hotfix 2026-12-31-21 · 编辑器/diff/console 文本状态色审计（34 带）+ 3 修
+
+- 动机：几何批（hf12）与交互批（state-audit）双双明确排除的最后一块色域盲区——编辑器/diff/console 内部文本态（选区、caret、当前行、查找高亮、diff 词级、console 级别、语法着色）。oracle=cm/theme.ts + cm.ts 行钉 + tokens.css 编辑器带，明暗双板真窗 dump + 像素双车道。
+- 结果 34 带：10 逐字 · 14 排名行（含 6 缺位功能行、4 n/a）· 本批修 3：**F-A 编辑器选区/caret 走错道**（kit 默认 accent@30%/#dfe1e5 → --bg-editor-selection #a6d2ff/#214283 与 --caret，SelectionStyle 原生带窗口失焦半，像素逐字命中）· **F-B diff 词药丸错族**（stripe 三件套 → --diff-*@85，#c5e9c5 逐字）· **F-C diff 行号墨色**（--fg-faint → --fg-gutter #aeb3c2/#4b5059，活体复打命中）。
+- 排名头名**申报不修**：#1 语法着色整套 oklch 派生（kit SyntaxTheme::from_kit，壳从未挂 .syntax_theme()）——feature 波（from_tokens+15 token 解析），非一常量；#2 编辑器岛整体一档色偏（bg_base vs --bg-editor，kit 共用槽）与 #3 当前行带（kit overlay 语义）同挂 kit 上游带；#13 编辑器失焦选区=hf19 同款焦点波；#10 查找场高亮可 shell-side（El::text_highlights）后续单。
+- 门：566/566（+3 tests_eddit token 等式）、check 0e/0w、post 02:00:21；W6 时代"diff alpha 近似 NOTE"随本批升级为逐字节定案（28% 混合 == cm.ts fine）。
+- 证据：docs/v5-evidence/edstate-audit/（EDDIT.md/eddit.json/oracle/drivers/dumps.zip）。
+- 架构师独立复验：`cargo test --lib -j 2` **566 passed / 0 failed** 原样（3 条 tests_eddit 真 Runtime token 等式）；活窗 diff 视图独立 A/B（before 00:24:35 vs post 02:00:21，%TEMP%\veditlead\lv.py）：行号墨 #9fa2a8→**#aeb3c2** 逐字命中 F-C；caret/选区墨系 PNG 车道（单元等式 + worker 像素臂覆盖，申报从实）。根 workspace `cargo test --lib` 的 ide-fonts::lists_installed_families 环境性预失败（机器字体表增长，与 diff 无关）如实记录。#1 语法族挂 feature 波不硬修、#13 焦点波并入后续——排名表核批。
