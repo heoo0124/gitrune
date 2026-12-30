@@ -1,0 +1,19 @@
+﻿seed: README=8c9b4e659a36381b new.txt=e63cddbcca6d1924 ncommits=8
+== j1 rc=0 wall=4.1s
+PASS J1 rc=0  | 0
+PASS J1 welcome frame at t=1.0: recent-0 row w/ project name + branch chip (txt lane)  | ('repo', 'main')
+PASS J1 workbench after tap recent-0: project tree rows (README.md among labels)  | ['.gitrune', 'CHANGELOG.md', 'README.md', 'loose', 'repo', 'src']
+FAIL J1 status-bar clock HH:MM  | 
+PASS J1 branch-widget (toolbar) shows main  | main
+PASS J1 stripe buttons mounted  | ['stripe-button-project', 'stripe-button-commit', 'stripe-button-git', 'stripe-button-notifications']
+== probe rc=0 wall=1.1s
+== j2 rc=0 wall=11.8s
+PASS J2 rc=0  | 0
+PASS J2 log rows >=8 adopted with NO input after ~t=10 (hf9 wake lane, release)  | rows=8 last_event=9.9s dump@12 final@44
+PASS J2 graph lanes mounted (merge visible)  | 8
+PASS J2 top-3 subjects verbatim (seed order)  | ['chore: add CHANGELOG', "Merge branch 'feature'", 'fix: rounding drift']
+PASS J2 date buckets: relative + Today/Yesterday/absolute all render (4-day seed)  | ['4 min ago', '10 min ago', '14 min ago', '22 min ago', 'Today 13:14', 'Today 05:04', 'Yesterday 12:34', '26.12.2026']
+PASS J2 ref labels branch main + branch feature + tag v1.0 render  | ['HEAD HEAD', 'branch feature', 'branch main', 'tag v1.0']
+PASS J2 no loading placeholder at final  | ['log-split', 'log-branches-pane', 'log-branches-row']
+J2QUICK SUMMARY 12/13
+ALL DONE

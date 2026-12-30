@@ -1,0 +1,8 @@
+﻿== a_dark rc=0 tree=True wall=95.1s
+== a_light rc=0 tree=True wall=51.3s
+== b_light rc=0 tree=True wall=54.9s
+== c_light rc=0 tree=True wall=14.2s
+== d_light rc=0 tree=True wall=44.7s
+== e_dark rc=0 tree=True wall=10.0s
+ALL DONE
+EXIT=0

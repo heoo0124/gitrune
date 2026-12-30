@@ -1,0 +1,46 @@
+[
+ {
+  "t": 1.8,
+  "type": "tap",
+  "key": "tree-row-1",
+  "wait_s": 0.9
+ },
+ {
+  "t": 3.0,
+  "type": "secondary-click",
+  "key": "tree-row-2",
+  "wait_s": 1.1
+ },
+ {
+  "t": 4.4,
+  "type": "key",
+  "name": "Escape",
+  "wait_s": 0.5
+ },
+ {
+  "t": 5.1,
+  "drag_files": {
+   "paths": [
+    "C:/Users/heoo0124/AppData/Local/Temp/v5h17a/stateaudit/out/drop-me.txt"
+   ],
+   "key": "tree-row-4"
+  }
+ },
+ {
+  "t": 5.5,
+  "type": "move",
+  "key": "tree-row-3",
+  "wait_s": 0.5
+ },
+ {
+  "t": 6.2,
+  "type": "down",
+  "key": "tree-row-5"
+ },
+ {
+  "t": 6.9,
+  "type": "up",
+  "key": "tree-row-5",
+  "wait_s": 0.5
+ }
+]

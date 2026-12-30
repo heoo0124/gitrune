@@ -1,0 +1,26 @@
+[
+ {
+  "t": 2.1,
+  "type": "tap",
+  "key": "new-branch-name",
+  "wait_s": 0.6
+ },
+ {
+  "t": 2.9,
+  "type": "type",
+  "text": "x",
+  "wait_s": 0.5
+ },
+ {
+  "t": 3.6,
+  "type": "key",
+  "name": "Backspace",
+  "wait_s": 0.5
+ },
+ {
+  "t": 4.4,
+  "type": "move",
+  "key": "new-branch-create",
+  "wait_s": 0.7
+ }
+]

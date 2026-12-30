@@ -1,0 +1,38 @@
+{
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime_str": "2026-12-30 13:51:36",
+ "pids": [
+  21512,
+  18208,
+  24080,
+  19172,
+  11384
+ ],
+ "runs": {
+  "v1tab": {
+   "rc": "0",
+   "tree": true,
+   "wall": 8.5
+  },
+  "v2stripe": {
+   "rc": "0",
+   "tree": true,
+   "wall": 7.0
+  },
+  "v3git": {
+   "rc": "0",
+   "tree": true,
+   "wall": 11.3
+  },
+  "v4welcome": {
+   "rc": "2",
+   "tree": false,
+   "wall": 0.2
+  },
+  "v5nav": {
+   "rc": "0",
+   "tree": true,
+   "wall": 5.2
+  }
+ }
+}

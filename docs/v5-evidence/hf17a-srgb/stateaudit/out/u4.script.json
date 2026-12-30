@@ -1,0 +1,20 @@
+[
+ {
+  "t": 2.2,
+  "type": "tap",
+  "key": "new-branch-name",
+  "wait_s": 0.5
+ },
+ {
+  "t": 2.9,
+  "type": "type",
+  "text": "topic",
+  "wait_s": 0.5
+ },
+ {
+  "t": 3.7,
+  "type": "move",
+  "key": "new-branch-create",
+  "wait_s": 0.7
+ }
+]

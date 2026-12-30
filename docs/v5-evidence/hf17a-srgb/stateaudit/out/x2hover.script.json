@@ -1,0 +1,8 @@
+[
+ {
+  "t": 2.0,
+  "type": "move",
+  "key": "new-branch-create",
+  "wait_s": 0.8
+ }
+]

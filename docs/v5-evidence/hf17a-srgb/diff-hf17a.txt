@@ -1,0 +1,258 @@
+﻿diff --git a/apps/desktop/src/github.rs b/apps/desktop/src/github.rs
+index b03a6e0..077395a 100644
+--- a/apps/desktop/src/github.rs
++++ b/apps/desktop/src/github.rs
+@@ -3202,15 +3202,26 @@ pub fn label_hex(p: &Panel, name: &str) -> String {
+ 
+ /// An sRGB colour from 0..=255 channels (rune's `Color` carries float fields; `theme.rs`
+ /// parses tokens the same way).
++///
++/// S-1 family fix (hotfix-17a): decode through `Color::srgb_u8` — the old struct literal stored
++/// raw/255 in LINEAR fields (same bug as parse_hex), so `--gh-unread` #548af7 / `GH_TAG_FG_DARK`
++/// #868a91 painted shifted. No test pins these values (plan §2/§1.5 — free sites).
+ pub fn rgba(r: u32, g: u32, b: u32) -> rune::Color {
+-    rune::Color { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a: 1.0 }
++    rune::Color::srgb_u8(r as u8, g as u8, b as u8)
+ }
+ 
+ /// `#RRGGBB` → a rune colour (unknown digits fall back to grey, like `labelForeground`'s NaN arm).
++///
++/// S-1 family fix (hotfix-17a): route via `rune::hex` (decode-on-entry, parity with `theme.rs`
++/// and the API's CSS label colors); the 2-digit-fallback arm keeps the old grey default for
++/// malformed values.
+ pub fn gh_color(hex: &str) -> rune::Color {
++    if let Some(c) = rune::hex(hex) {
++        return c;
++    }
+     let h = hex.trim_start_matches('#');
+     let byte = |i: usize| u8::from_str_radix(h.get(i..i + 2).unwrap_or("88"), 16).unwrap_or(136);
+-    rune::Color { r: byte(0) as f32 / 255.0, g: byte(2) as f32 / 255.0, b: byte(4) as f32 / 255.0, a: 1.0 }
++    rune::Color::srgb_u8(byte(0), byte(2), byte(4))
+ }
+ 
+ /// A DOM-safe key fragment.
+diff --git a/apps/desktop/src/logview.rs b/apps/desktop/src/logview.rs
+index 684e575..cf4f395 100644
+--- a/apps/desktop/src/logview.rs
++++ b/apps/desktop/src/logview.rs
+@@ -2801,9 +2801,11 @@ mod tests_view {
+     #[test]
+     fn w7_lane_palette_order_matches_spec() {
+         let p = lane_palette();
+-        let hex = |c: rune::Color| {
+-            format!("{:02x}{:02x}{:02x}", (c.r * 255.0) as u32, (c.g * 255.0) as u32, (c.b * 255.0) as u32)
+-        };
++        // S-1 (hotfix-17a): encode through rune's sRGB read-back (the --tree dump lane's own
++        // Color::hex, quantized on its first 6 chars) — the old raw (c.r*255) closure quantized
++        // LINEAR fields and re-broke parity inside the test. The "3871e1/73bd79/f57e84" pins are
++        // the authored tokens.css hexes again (graph.ts:577-586 cycle order, unchanged).
++        let hex = |c: rune::Color| c.hex()[1..7].to_string();
+         assert_eq!(hex(p[0]), "3871e1", "--accent leads the cycle (graph.ts:577)");
+         assert_eq!(hex(p[1]), "73bd79", "--vcs-added second");
+         assert_eq!(hex(p[7]), "f57e84", "--danger last");
+diff --git a/apps/desktop/src/theme.rs b/apps/desktop/src/theme.rs
+index 58cccee..3e94b14 100644
+--- a/apps/desktop/src/theme.rs
++++ b/apps/desktop/src/theme.rs
+@@ -146,19 +146,19 @@ pub struct Tokens {
+     pub bg_log_current_branch: Color,
+ }
+ 
+-/// `#rgb` / `#rrggbb` / `#rrggbbaa` → Color.
++/// `#rgb` / `#rrggbb` / `#rrggbbaa` → Color — rune's own decoder (S-1 fix, hotfix-17a).
++///
++/// STATE.md row #1 closed. The old body stored raw `x/255` in the fields, but `rune::Color`
++/// carries **linear sRGB with straight alpha** (rune-core color.rs:6-12) — so every token
++/// entered the kit through the inverse-gamma "shift" lane and painted lighter than tokens.css.
++/// `rune::hex` (color.rs:526-541, facade `rune/src/lib.rs:307`, already used shell-side at
++/// app.rs:5686) is exactly the `Color::srgb`/`srgba_u8` entry semantics (color.rs:329-336):
++/// RGB gets IEC 61966-2-1 `srgb_decode`, alpha stays the raw authored fraction — the semantics
++/// the tokens.css sRGB hexes carry. This RESTORES parity with the reference (tokens.css +
++/// rune-svg decodes CSS itself); it is not a deviation and gets no D-declaration. It is also
++/// stricter than the old filter-based body: non-hexdigits reject instead of silently dropping.
+ fn parse_hex(v: &str) -> Option<Color> {
+-    let digits: Vec<u32> = v.chars().filter_map(|c| c.to_digit(16)).collect();
+-    let ch = |x: u32| x as f32 / 255.0;
+-    Some(match digits.as_slice() {
+-        [r, g, b] => Color { r: ch(r * 17), g: ch(g * 17), b: ch(b * 17), a: 1.0 },
+-        [r, g, b, a] => Color { r: ch(r * 17), g: ch(g * 17), b: ch(b * 17), a: ch(a * 17) },
+-        [r1, r0, g1, g0, b1, b0] => Color { r: ch(r1 * 16 + r0), g: ch(g1 * 16 + g0), b: ch(b1 * 16 + b0), a: 1.0 },
+-        [r1, r0, g1, g0, b1, b0, a1, a0] => {
+-            Color { r: ch(r1 * 16 + r0), g: ch(g1 * 16 + g0), b: ch(b1 * 16 + b0), a: ch(a1 * 16 + a0) }
+-        }
+-        _ => return None,
+-    })
++    rune::hex(v)
+ }
+ 
+ /// The theme currently in effect for this process (`view.toggleTheme` flips it; the single window
+@@ -370,10 +370,15 @@ pub fn tokens() -> Tokens {
+ }
+ 
+ /// A token as `#rrggbb` (for the settings' accent string comparison).
++///
++/// S-1 companion (hotfix-17a): read-side twin of the decode-on-entry `parse_hex` — this is
++/// rune's own encoder (`Color::hex()`: srgb_encode + round, color.rs:506-522), the exact lane
++/// the `--tree` dumps use, so `hex_of` and dump `fill` fields are now the SAME measurement.
++/// Keeps `hex_of("accent") == "#3871e1"`, which the settings accent radio matches
++/// (app.rs:603-604 seeds `pending_accent`, app.rs:5685/`eq_ignore_ascii_case`, settings.rs:1483
++/// ACCENTS) — raw-quantizing the linear fields would print `#0a2ac0` and show nothing selected.
+ pub fn hex_of(name: &str) -> String {
+-    let c = lookup(name);
+-    let q = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u32;
+-    format!("#{:02x}{:02x}{:02x}", q(c.r), q(c.g), q(c.b))
++    lookup(name).hex()[..7].to_string()
+ }
+ 
+ /// A project-avatar colour slot: `--project-color-{n}` / `-end` (tokens.css 406-423), 1-based.
+@@ -478,7 +483,10 @@ pub fn gitrune_theme() -> KitTheme {
+                 // TRANSPARENT kills the wash. submit_hover feeds the hover overlay — spec
+                 // --bg-button-primary-hover = --accent-hover = color-mix(accent 86%, fg-strong)
+                 // (tokens.css:317/:361); mix(a, b, 0.14) IS that 86/14 ramp (was an alpha-0.85
+-                // approximation, STATE.md:101 — now exact token math). parse_hex untouched (S-1).
++                // approximation, STATE.md:101 — now exact token math). NOTE post-S-1 (hf17a)
++                // parse_hex decodes, so the .mix() operands are LINEAR and the ramp is no longer
++                // CSS `in srgb` byte-space — the mix_srgb repair lands with hf17b (S1-PLAN
++                // §4.3 / R-3); the h16 test compares both sides with the same call, gamma-proof.
+                 bg_icon_button_contrast: t.accent,
+                 bg_accent: t.accent,
+                 submit_highlight: Color::TRANSPARENT,
+@@ -563,8 +571,12 @@ mod tests {
+         set_mode(true);
+         let t = tokens();
+         // Exact Islands Dark values (src/styles/tokens.css:30-62, 333, 350-356, 362, 364, 377-379).
++        // S-1 (hotfix-17a): the quantizer encodes first — the fields are LINEAR since parse_hex
++        // went through rune::hex, so raw *255 here reproduced the read-side bug inside the test.
++        // With srgb_encode the 9 octet pins survive verbatim and honestly say "token == authored
++        // sRGB". Alpha compares unchanged: authored straight a/255, never decoded.
+         let eq = |c: Color, r: u32, g: u32, b: u32, a: f32| {
+-            let q = |x: f32| (x * 255.0).round() as u32;
++            let q = |x: f32| (rune::color::srgb_encode(x) * 255.0).round() as u32;
+             assert_eq!((q(c.r), q(c.g), q(c.b), c.a), (r, g, b, a), "colour mismatch");
+         };
+         eq(t.bg_app, 0x19, 0x1a, 0x1c, 1.0);
+@@ -619,4 +631,124 @@ mod tests {
+         assert_eq!(h_titlebar(), 40.0);
+         assert_eq!(h_field(), 28.0);
+     }
++
++    // ===== S-1 (hotfix-17a): decode-on-entry parity guards, S1-PLAN §5.1 =====
++
++    /// (a) Roundtrip property: for every token whose winning declaration is a CSS hex literal,
++    /// `parse_hex`→`Color::hex` reads back EXACTLY the authored `#rrggbbaa` — RGB through
++    /// decode/encode and alpha through the straight authored fraction. This is the f32-exhaustive
++    /// claim of S1-PLAN §2(b) (489 values, 0 failures) as a test, and it is the "no hex literal
++    /// needs repinning" proof: a drift anywhere would surface HERE, not in the pins.
++    #[test]
++    fn s1_hex_of_reads_back_every_authored_hex() {
++        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
++        for dark in [true, false] {
++            set_mode(dark);
++            // The WINNING declaration per name (later blocks override earlier ones — the same
++            // "last wins" `push` applies), so a token redefined from 6- to 8-digit form is judged
++            // against its final value, exactly as painted.
++            let mut last: std::collections::HashMap<String, String> = std::collections::HashMap::new();
++            for (name, value) in declarations(dark) {
++                last.insert(name, value.to_ascii_lowercase());
++            }
++            let table = colors(dark);
++            let mut checked = 0;
++            for (name, literal) in &last {
++                let want = match literal.len() {
++                    7 => format!("{literal}ff"),
++                    9 => literal.clone(),
++                    _ => continue,
++                };
++                if !literal.starts_with('#') {
++                    continue;
++                }
++                // Judge only what the parser accepts; unparseable declarations keep the previous
++                // winning value (unchanged behaviour from before the fix).
++                if rune::hex(literal).is_none() {
++                    continue;
++                }
++                if let Some(c) = get(table, name) {
++                    assert_eq!(c.hex(), want, "token {name} roundtrip (dark={dark})");
++                    checked += 1;
++                }
++            }
++            // tokens-scan.json counts 273 dark / 275 light hex-parsed tokens; a collapse here
++            // would mean the parser stopped feeding the table.
++            assert!(checked > 200, "only {checked} roundtrips checked (dark={dark})");
++        }
++        set_mode(true);
++    }
++
++    /// (b) Known pairs (STATE.md row #1): the headline lanes hold the SPEC colors, decoded to
++    /// linear like every `Color::srgb` entry (rune-core color.rs:6-12, :329-336) — not the old
++    /// raw/255 "shift" values (#e3725d close-red, #0a2ac0 accent) the pre-fix parser produced.
++    #[test]
++    fn s1_known_pairs_are_the_spec_colors() {
++        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
++        set_mode(true);
++        let t = tokens();
++        assert_eq!(t.caption_close_hover, rune::hex("#c42b1c").unwrap(), "g02-3 caption red is exact");
++        assert_eq!(t.caption_close_pressed, rune::hex("#b3271a").unwrap());
++        assert_eq!(t.accent, Color::srgb_u8(0x38, 0x71, 0xe1), "the one cool accent enters via srgb decode");
++        assert_eq!(t.bg_tree_selected, rune::hex("#2a4371").unwrap(), "focused selection blue (dark)");
++        let raw = Color { r: 56.0 / 255.0, g: 113.0 / 255.0, b: 225.0 / 255.0, a: 1.0 };
++        assert_ne!(t.accent, raw, "the old raw/255 storage is gone");
++        // The settings-radio string lane (app.rs:5685 vs settings.rs:1483).
++        assert_eq!(hex_of("accent"), "#3871e1");
++    }
++
++    /// (c) Overlay invariance: every translucent pure-white/pure-black control lane
++    /// (`#ffffff10/17/29/33/59` dark, `#00000008/12/20/80/b3` light) parses to the SAME bytes
++    /// pre- and post-fix — 0 and 1 are `srgb_decode` fixed points and alpha is the straight
++    /// authored fraction, so hover/press/stripe/scrollbar overlays never move (S1-PLAN §1.3).
++    #[test]
++    fn s1_overlay_lanes_are_gamma_invariant() {
++        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
++        let eq_raw = |c: Color, rgb: f32, a: u32| {
++            assert_eq!((c.r, c.g, c.b), (rgb, rgb, rgb), "pure channel stays raw-fixed");
++            assert_eq!((c.a * 255.0).round() as u32, a, "alpha is the authored straight fraction");
++        };
++        set_mode(true);
++        let table = colors(true);
++        for (name, a) in [
++            ("bg-tree-hover", 16u32),
++            ("bg-tab-hover", 23),
++            ("bg-toolbar-hover", 23),
++            ("bg-stripe-hover", 23),
++            ("bg-toolbar-pressed", 41),
++            ("bg-stripe-selected", 41),
++            ("scrollbar-thumb", 51),
++            ("scrollbar-thumb-hover", 89),
++        ] {
++            eq_raw(get(table, name).unwrap_or_else(|| panic!("{name} parsed")), 1.0, a);
++        }
++        set_mode(false);
++        let table = colors(false);
++        for (name, a) in [
++            ("bg-tree-hover", 8u32),
++            ("bg-inlay", 18),
++            ("bg-tab-hover", 18),
++            ("bg-toolbar-hover", 18),
++            ("bg-stripe-hover", 18),
++            ("bg-toolbar-pressed", 32),
++            ("bg-stripe-selected", 32),
++            ("scrollbar-thumb", 128),
++            ("scrollbar-thumb-hover", 179),
++        ] {
++            eq_raw(get(table, name).unwrap_or_else(|| panic!("{name} parsed")), 0.0, a);
++        }
++        set_mode(true);
++    }
++
++    /// (d) Strictness upside: the old body silently FILTERED non-hex digits ("#12 3456" parsed);
++    /// rune's decoder rejects garbage and keeps the short forms (dead weight per the tokens.css
++    /// census — zero 3/4-digit hexes) exactly as CSS does.
++    #[test]
++    fn s1_parse_hex_rejects_garbage_rune_style() {
++        assert_eq!(parse_hex("#12 3456"), None);
++        assert_eq!(parse_hex("#12345"), None);
++        assert_eq!(parse_hex("#zzzzzz"), None);
++        assert_eq!(parse_hex("#f0a"), rune::hex("#f0a"));
++        assert_eq!(parse_hex("#f0a8"), rune::hex("#f0a8"));
++    }
+ }

@@ -1,0 +1,170 @@
+{
+ "generated": "2026-12-30",
+ "hotfix": "h16",
+ "exe_mtime": "2026-12-30 13:51:36",
+ "pids": [
+  21012,
+  19032,
+  11760,
+  15936,
+  14172,
+  20276,
+  20796,
+  3732
+ ],
+ "never_touched": [
+  9760
+ ],
+ "theme": "light (settings.toml)",
+ "s1_note": "all expectations = shift(spec hex) per STATE.md S-1; deltas vs raw hex are systemic, not re-flagged",
+ "checks": 20,
+ "failed": 0,
+ "results": [
+  {
+   "check": "la_selected_active_lane",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "#d0dffe (shift of #d0dffe)",
+   "note": "#6 click focuses list -> active blue (:focus-within)"
+  },
+  {
+   "check": "la_head_row_no_selection_lane",
+   "pass": true,
+   "observed": "#f6f7fd",
+   "expected": "~#f6f7fd (linear branch tint, R-3 until hf17b; NOT a selection lane)",
+   "note": "#6 HEAD row: is_head inactive-blue arm dead (pre-fix measured #f5f6f7)"
+  },
+  {
+   "check": "la_head_pixel_no_blue_plate",
+   "pass": true,
+   "observed": "#f6f7fd",
+   "expected": "row padding pixel = tint family #eff4ff, not the old inactive plate",
+   "note": "3px inside the left pad: subject glyph area excluded"
+  },
+  {
+   "check": "lb_selected_inactive_lane",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#e9eaee (shift of #e9eaee)",
+   "note": "#6 lane FLIP by focus tap, opposite of la"
+  },
+  {
+   "check": "lc_lead_autoselect_inactive",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#e9eaee",
+   "note": "#6 boot-selected lead row with no list focus = inactive lane"
+  },
+  {
+   "check": "lc_row_hover_track",
+   "pass": true,
+   "observed": 1.0,
+   "expected": ">0.9",
+   "note": "#13 pointer on row-1"
+  },
+  {
+   "check": "lc_row_hover_pixel",
+   "pass": true,
+   "observed": "#eef0f5",
+   "expected": "~#eeeff5 (R-3 tint + tree-hover, identity hexes)",
+   "note": "6% family, NOT toolbar 9% over white"
+  },
+  {
+   "check": "lc_hover_not_toolbar_lane",
+   "pass": true,
+   "observed": "#eef0f5",
+   "expected": "clear of toolbar-hover #e8e8e8",
+   "note": "#13 old lane was STRONGER than spec"
+  },
+  {
+   "check": "ld_close_rest_bare",
+   "pass": true,
+   "observed": "#00000000",
+   "expected": "#00000000",
+   "note": "#10 rest fill untouched (fills live in the replacement tracks)"
+  },
+  {
+   "check": "ld_close_tracks",
+   "pass": true,
+   "observed": {
+    "hover": 1.0,
+    "press": 1.0
+   },
+   "expected": "hover>0.9 & press>0.9",
+   "note": "#10 held pointer lights BOTH tracks (kit buttons.rs:263-264 precedent)"
+  },
+  {
+   "check": "ld_close_pressed_red",
+   "pass": true,
+   "observed": "#b3271a",
+   "expected": "nearer #b3271a (pressed) than #c42b1c (hover)",
+   "note": "#10 press_fill BEATS hover_fill while held \u2014 dead token now observable"
+  },
+  {
+   "check": "le_commit_row_hover_track",
+   "pass": true,
+   "observed": 1.0,
+   "expected": ">0.9",
+   "note": "#12 pointer on file row"
+  },
+  {
+   "check": "le_commit_row_hover_pixel",
+   "pass": true,
+   "observed": "#ededed",
+   "expected": "~#ededed (solid #ededed, identity hex)",
+   "note": "old lane painted ~#fbfbfb here (white@6% overlay) \u2014 \u0394 is unmistakable"
+  },
+  {
+   "check": "le_hover_strength",
+   "pass": true,
+   "observed": "#ededed",
+   "expected": "clear of the 3% tree-hover overlay value #f7f7f7 (post-fix the lanes separate: #ededed vs #f7f7f7, dsum 30 \u2014 archived coincidence gone)",
+   "note": "S-1 acceptance side-effect: the light-mode numeric collision is resolved"
+  },
+  {
+   "check": "lf_submit_rest_accent",
+   "pass": true,
+   "observed": "#3871e1",
+   "expected": "~#3871e1 = STATE.md #9 shift-compensated rest",
+   "note": "#9 slot repoint live"
+  },
+  {
+   "check": "lf_submit_wash_dead",
+   "pass": true,
+   "observed": "#3871e1",
+   "expected": "far from the pre-fix #c1d9f8 grey plate",
+   "note": "#9 sheen+popup-grey wash killed"
+  },
+  {
+   "check": "lf_sheen_uniform",
+   "pass": true,
+   "observed": "#3871e1",
+   "expected": "button top band == base fill (no gradient)",
+   "note": "#9 TRANSPARENT sheen stop"
+  },
+  {
+   "check": "lg_menu_open",
+   "pass": true,
+   "observed": "19 menuitems",
+   "expected": ">0",
+   "note": "#5 deferred: armed rows ride hover (grey) only \u2014 no selected-blue on armed"
+  },
+  {
+   "check": "lg_no_active_blue_on_items",
+   "pass": true,
+   "observed": {
+    "menuitems": 19,
+    "on_active_blue": 0
+   },
+   "expected": "blue==0",
+   "note": "#5 deferred: no menu item reaches the selected lane (armed state stays hover-grey; no half-state implemented)"
+  },
+  {
+   "check": "lg_selection_lane_under_menu",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "#d0dffe or #e9eaee",
+   "note": "right-click kept focus lane bookkeeping sane (secondary press does not steal focus)"
+  }
+ ]
+}

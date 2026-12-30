@@ -1,0 +1,5 @@
+rune: GPU "Intel(R) UHD Graphics 630" (wgpu; Dx12, IntegratedGpu): the GPU driving the primary display
+rune: `poll` blocked 8 ms (CPU 0 ms) on the main thread: move IO off it with `rune::Latest` or a thread. (debug builds only; RUNE_PERF_WARN=0 silences)
+rune: 2161 frames at 240 fps, gpu init 6196.3 ms, first frame 784.90 ms, frame cpu mean 26.728 ms p50 1.959 p95 150.246 max 1107.028, 650 instances
+rune: frame cpu p99 240.223 ms, over budget 618 of 2160 frames after the first (4.17 ms a frame at 240 fps)
+rune: animating frames 510 (cpu p50 77.861 p95 232.770 ms), at-rest frames 1650 (the window draws none; forced cpu p50 1.284 p95 4.604 ms), layout nodes 287, glyphs 526

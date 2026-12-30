@@ -1,0 +1,26 @@
+[
+ {
+  "t": 1.8,
+  "type": "tap",
+  "key": "gear-button",
+  "wait_s": 1.1
+ },
+ {
+  "t": 3.2,
+  "type": "key",
+  "name": "ArrowDown",
+  "wait_s": 0.4
+ },
+ {
+  "t": 3.9,
+  "type": "key",
+  "name": "ArrowDown",
+  "wait_s": 0.4
+ },
+ {
+  "t": 4.6,
+  "type": "key",
+  "name": "ArrowDown",
+  "wait_s": 0.6
+ }
+]

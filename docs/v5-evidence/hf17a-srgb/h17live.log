@@ -1,0 +1,7 @@
+﻿== la rc=0 tree=True wall=15.8s
+== lb rc=0 tree=True wall=18.3s
+== lc rc=2 tree=False wall=13.6s
+== ld rc=0 tree=True wall=8.3s
+== le rc=0 tree=True wall=7.4s
+== lf rc=0 tree=True wall=5.9s
+ALL DONE

@@ -1,0 +1,48 @@
+{
+ "variant": "rpost",
+ "exe": "E:\\rust-target\\release\\gitrune-desktop.exe",
+ "exe_mtime_str": "2026-12-30 14:26:37",
+ "pids": [
+  17200,
+  20624,
+  16616,
+  19612
+ ],
+ "runs": {
+  "a_dark": {
+   "rc": "0",
+   "pid": 17200,
+   "theme": "dark",
+   "tree": true,
+   "png": true,
+   "wall": 1.2
+  },
+  "a_light": {
+   "rc": "0",
+   "pid": 20624,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 1.3
+  },
+  "c_light": {
+   "rc": "0",
+   "pid": 16616,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 0.5
+  },
+  "e_dark": {
+   "rc": "0",
+   "pid": 19612,
+   "theme": "dark",
+   "tree": true,
+   "png": true,
+   "wall": 0.5
+  }
+ },
+ "never_pids": [
+  13004
+ ]
+}

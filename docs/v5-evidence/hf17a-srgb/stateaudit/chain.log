@@ -1,0 +1,141 @@
+== probe.py start 14:23:48
+rc 0 tree True
+pointer {'at': [160.0, 164.0], 'cursor': 'default'}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0", "rect": [40.0, 80.0, 240.0, 24.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/#0", "rect": [44.0, 84.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-icon-0", "rect": [64.0, 84.0, 11.59, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-icon-0/#0", "rect": [61.8, 84.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-label-0", "rect": [81.59, 82.0, 39.62, 20.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-0/tree-detail-0", "rect": [125.21, 86.0, 146.79, 12.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1", "rect": [40.0, 104.0, 240.0, 24.0], "fill": "#d0dffeff", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/#0", "rect": [64.0, 108.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-icon-1", "rect": [84.0, 108.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-icon-1/#0", "rect": [84.0, 108.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-1/tree-label-1", "rect": [106.0, 106.0, 44.06, 20.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2", "rect": [40.0, 128.0, 240.0, 24.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/#0", "rect": [64.0, 132.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-icon-2", "rect": [84.0, 132.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-icon-2/#0", "rect": [84.0, 132.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-2/tree-label-2", "rect": [106.0, 130.0, 16.05, 20.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3", "rect": [40.0, 152.0, 240.0, 24.0], "fill": "#00000000", "hover": 1.0, "opacity": 1.0, "focused": false, "focusVisible": false, "cursor": "default"}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-chevron-pad-3", "rect": [64.0, 152.0, 16.0, 24.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-icon-3", "rect": [84.0, 156.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-icon-3/#0", "rect": [84.0, 156.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-3/tree-label-3", "rect": [106.0, 154.0, 69.56, 20.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4", "rect": [40.0, 176.0, 240.0, 24.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4/tree-chevron-pad-4", "rect": [64.0, 176.0, 16.0, 24.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4/tree-icon-4", "rect": [84.0, 180.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4/tree-icon-4/#0", "rect": [84.0, 180.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-4/tree-label-4", "rect": [106.0, 178.0, 49.29, 20.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-5", "rect": [40.0, 200.0, 240.0, 24.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-5/tree-chevron-pad-5", "rect": [64.0, 200.0, 16.0, 24.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-5/tree-icon-5", "rect": [84.0, 204.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-5/tree-icon-5/#0", "rect": [84.0, 204.0, 16.0, 16.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+{"path": "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/side-left/slot-project/toolwindow-project/tw-project-body/project-tree/tree-row-5/tree-label-5", "rect": [106.0, 202.0, 71.77, 20.0], "fill": "#00000000", "opacity": 1.0, "focused": false, "focusVisible": false}
+== probe.py rc=0 wall=6s
+== vs1.py start 14:23:54
+== s1 rc=2 tree=False wall=0.2s
+== s2 rc=2 tree=False wall=0.2s
+== s3 rc=2 tree=False wall=14.3s
+== s4 rc=0 tree=True wall=12.4s
+== s5 rc=0 tree=True wall=25.0s
+== s6 rc=0 tree=True wall=5.4s
+== s7 rc=0 tree=True wall=9.2s
+== s8 rc=0 tree=True wall=21.3s
+== s9 rc=0 tree=True wall=11.9s
+== s10 rc=0 tree=True wall=12.3s
+ALL DONE
+== vs1.py rc=0 wall=113s
+== vs2.py start 14:25:47
+== t1 rc=2 tree=False wall=5.4s
+== t2 rc=0 tree=True wall=27.9s
+== t3 rc=0 tree=True wall=13.7s
+== t6 rc=0 tree=True wall=5.3s
+== t8 rc=0 tree=True wall=7.8s
+ALL DONE
+== vs2.py rc=0 wall=60s
+== vs3.py start 14:26:47
+== u1 rc=2 tree=False wall=3.1s
+== u2 rc=0 tree=True wall=7.2s
+== u2p rc=0 tree=True wall=6.2s
+== u3a rc=0 tree=True wall=4.4s
+== u3b rc=0 tree=True wall=5.9s
+== u4 rc=0 tree=True wall=3.8s
+== u4d rc=0 tree=True wall=3.3s
+== u5 rc=2 tree=False wall=3.7s
+== u6 rc=0 tree=True wall=17.1s
+== u7 rc=0 tree=True wall=8.7s
+ALL DONE
+== vs3.py rc=0 wall=64s
+== vs4.py start 14:27:51
+== v1tab {'rc': '0', 'tree': True, 'wall': 8.5}
+== v2stripe {'rc': '0', 'tree': True, 'wall': 7.0}
+== v3git {'rc': '0', 'tree': True, 'wall': 11.3}
+== v4welcome {'rc': '2', 'tree': False, 'wall': 0.2}
+== v5nav {'rc': '0', 'tree': True, 'wall': 5.2}
+ALL DONE
+== vs4.py rc=0 wall=32s
+== post.py start 14:28:23
+== ptab rc 0 tree True
+== pstripe rc 0 tree True
+== pgit rc 0 tree True
+DONE
+== post.py rc=0 wall=32s
+== digest_id.py start 14:28:56
+== digest_id.py rc=0 wall=0s
+== pixels_id.py start 14:28:56
+--- tree rows (light) ---
+probe tree-row-1               NO ARTIFACT
+probe tree-row-3               NO ARTIFACT
+probe tree-row-2               NO ARTIFACT
+--- tabs (light) ---
+t3   editor-tab-tab3            rect(419,46,129,28) fill=#e3ebfeff hover=None press=None -> px #e3ebfe | shift=#e3ebfeff
+t3   editor-tab-tab2            rect(290,46,127,28) fill=#00000000 hover=None press=None -> px #f9f9fa | shift=#00000000
+u7   editor-tab-tab2            rect(290,46,127,28) fill=#00000000 hover=None press=None -> px #f9f9fa | shift=#00000000
+--- caption close (light) ---
+u3a  title-bar-close            rect(1394,0,46,40) fill=#00000000 hover=1.0 press=None -> px #c42b1c | shift=#00000000
+u3b  title-bar-close            rect(1394,0,46,40) fill=#00000000 hover=1.0 press=1.0 -> px #b3271a | shift=#00000000
+probe title-bar-close          NO ARTIFACT
+--- stripe (light) ---
+s4   stripe-button-project      rect(2,45,30,30) fill=#00000000 hover=1.0 press=None -> px #d9d9dd | shift=#00000000
+s4   stripe-button-commit       rect(2,85,30,30) fill=#00000020 hover=None press=None -> px #2b2b2b | shift=#00000020
+probe stripe-button-project    NO ARTIFACT
+--- menu items (light) ---
+u2   tree-menu-cut              rect(42,193,296,28) fill=#00000000 hover=1.0 press=None -> px #eff0f1 | shift=#00000000
+u2   tree-menu-new              rect(42,160,296,28) fill=#00000000 hover=None press=None -> px #f7f8f9 | shift=#00000000
+u2   tree-menu-copy             rect(42,221,296,28) fill=#00000000 hover=None press=None -> px #f7f8f9 | shift=#00000000
+--- primary button (light) ---
+u4d  new-branch-create          rect(846,506,67,24) fill=#3871e1ff hover=1.0 press=None -> px #3469d2 | shift=#3871e1ff
+u4   new-branch-create          rect(846,506,67,24) fill=#3871e1ff hover=1.0 press=None -> px #3469d2 | shift=#3871e1ff
+u4   new-branch-cancel          rect(770,506,67,24) fill=#00000000 hover=None press=None -> px #ffffff | shift=#00000000
+--- dialog scrim (light) ---
+u4   new-branch-dialog          rect(0,0,1440,900) fill=#ffffff99 hover=None press=None -> px #ffffff | shift=#ffffff99
+--- log rows (light, merge repo) ---
+u6   log-row-1                  rect(464,706,639,26) fill=#d0dffeff hover=None press=None -> px #000000 | shift=#d0dffeff
+u6   log-row-2                  rect(464,732,639,26) fill=#f6f7fdff hover=1.0 press=None -> px #eef0f5 | shift=#f6f7fdff
+u6   log-row-0                  rect(464,680,639,26) fill=#f6f7fdff hover=None press=None -> px #ffffff | shift=#f6f7fdff
+--- welcome dark (s10) ---
+s10  welcome-nav-customize      rect(12,183,216,34) fill=#2a4371ff hover=None press=None -> px #2a4371 | shift=#2a4371ff
+s10  welcome-nav-projects       rect(12,147,216,34) fill=#00000000 hover=1.0 press=None -> px #2f3134 | shift=#00000000
+--- tree dark (t8) ---
+t8   tree-row-1                 rect(40,104,240,24) fill=#00000000 hover=None press=None -> px #191a1c | shift=#00000000
+t8   tree-row-3                 rect(40,152,240,24) fill=#2a4371ff hover=1.0 press=None -> px #374f7a | shift=#2a4371ff
+--- commit rows (light) ---
+s9   commit-row-1             NO ELEMENT
+--- ORACLE shifted table ---
+  bg-tree-hover L          css #ffffff08 -> shell-render-if-raw #ffffff08
+  bg-tree-hover D          css #ffffff10 -> shell-render-if-raw #ffffff10
+  bg-tree-selected L       css #d0dffe -> shell-render-if-raw #d0dffe
+  bg-tree-selected D       css #2a4371 -> shell-render-if-raw #2a4371
+  bg-tab-selected L        css #e3ebfe -> shell-render-if-raw #e3ebfe
+  bg-tab-selected D        css #233558 -> shell-render-if-raw #233558
+  border-tab-selected D    css #2e4d89 -> shell-render-if-raw #2e4d89
+  bg-hover L               css #ededed -> shell-render-if-raw #ededed
+  bg-toolbar-pressed D     css #ffffff29 -> shell-render-if-raw #ffffff29
+  caption-close-hover      css #c42b1c -> shell-render-if-raw #c42b1c
+  caption-close-pressed    css #b3271a -> shell-render-if-raw #b3271a
+  accent                   css #3871e1 -> shell-render-if-raw #3871e1
+  bg-scrim                 css #00000073 -> shell-render-if-raw #00000073
+== pixels_id.py rc=0 wall=2s
+== postcheck_id.py start 14:28:58
+== postcheck_id.py rc=0 wall=0s

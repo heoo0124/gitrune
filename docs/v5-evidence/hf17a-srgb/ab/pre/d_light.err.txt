@@ -1,0 +1,4 @@
+rune: GPU "Intel(R) UHD Graphics 630" (wgpu; Dx12, IntegratedGpu): the GPU driving the primary display
+rune: 1009 frames at 240 fps, gpu init 703.6 ms, first frame 638.22 ms, frame cpu mean 29.149 ms p50 22.744 p95 82.102 max 1394.952, 302 instances
+rune: frame cpu p99 97.992 ms, over budget 533 of 1008 frames after the first (4.17 ms a frame at 240 fps)
+rune: animating frames 42 (cpu p50 65.217 p95 84.009 ms), at-rest frames 966 (the window draws none; forced cpu p50 16.024 p95 81.883 ms), layout nodes 131, glyphs 262

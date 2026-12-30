@@ -1,0 +1,14 @@
+[
+ {
+  "t": 1.9,
+  "type": "double-click",
+  "key": "tree-label-3",
+  "wait_s": 1.7
+ },
+ {
+  "t": 3.8,
+  "type": "double-click",
+  "key": "tree-label-5",
+  "wait_s": 1.6
+ }
+]

@@ -2801,9 +2801,11 @@ mod tests_view {
     #[test]
     fn w7_lane_palette_order_matches_spec() {
         let p = lane_palette();
-        let hex = |c: rune::Color| {
-            format!("{:02x}{:02x}{:02x}", (c.r * 255.0) as u32, (c.g * 255.0) as u32, (c.b * 255.0) as u32)
-        };
+        // S-1 (hotfix-17a): encode through rune's sRGB read-back (the --tree dump lane's own
+        // Color::hex, quantized on its first 6 chars) — the old raw (c.r*255) closure quantized
+        // LINEAR fields and re-broke parity inside the test. The "3871e1/73bd79/f57e84" pins are
+        // the authored tokens.css hexes again (graph.ts:577-586 cycle order, unchanged).
+        let hex = |c: rune::Color| c.hex()[1..7].to_string();
         assert_eq!(hex(p[0]), "3871e1", "--accent leads the cycle (graph.ts:577)");
         assert_eq!(hex(p[1]), "73bd79", "--vcs-added second");
         assert_eq!(hex(p[7]), "f57e84", "--danger last");

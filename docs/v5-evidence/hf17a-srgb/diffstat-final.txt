@@ -1,0 +1,4 @@
+﻿ apps/desktop/src/github.rs  |  15 +++-
+ apps/desktop/src/logview.rs |   8 ++-
+ apps/desktop/src/theme.rs   | 166 +++++++++++++++++++++++++++++++++++++++-----
+ 3 files changed, 167 insertions(+), 22 deletions(-)

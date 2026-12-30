@@ -1,0 +1,66 @@
+{
+ "variant": "post",
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime_str": "2026-12-30 13:51:36",
+ "pids": [
+  21852,
+  13176,
+  13772,
+  22500,
+  11828,
+  13732
+ ],
+ "runs": {
+  "a_dark": {
+   "rc": "0",
+   "pid": 21852,
+   "theme": "dark",
+   "tree": true,
+   "png": true,
+   "wall": 95.1
+  },
+  "a_light": {
+   "rc": "0",
+   "pid": 13176,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 51.3
+  },
+  "b_light": {
+   "rc": "0",
+   "pid": 13772,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 54.9
+  },
+  "c_light": {
+   "rc": "0",
+   "pid": 22500,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 14.2
+  },
+  "d_light": {
+   "rc": "0",
+   "pid": 11828,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 44.7
+  },
+  "e_dark": {
+   "rc": "0",
+   "pid": 13732,
+   "theme": "dark",
+   "tree": true,
+   "png": true,
+   "wall": 10.0
+  }
+ },
+ "never_pids": [
+  13004
+ ]
+}

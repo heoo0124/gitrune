@@ -1,0 +1,70 @@
+{
+ "exe": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "exe_mtime": 1798609896.6191978,
+ "exe_mtime_str": "2026-12-30 13:51:36",
+ "pids": [
+  21012,
+  19032,
+  11760,
+  15936,
+  14172,
+  20276,
+  20796,
+  3732
+ ],
+ "runs": {
+  "la": {
+   "rc": "0",
+   "pid": 21012,
+   "tree": true,
+   "png": true,
+   "wall": 15.8
+  },
+  "lb": {
+   "rc": "0",
+   "pid": 19032,
+   "tree": true,
+   "png": true,
+   "wall": 18.3
+  },
+  "lc": {
+   "rc": "0",
+   "pid": 20796,
+   "tree": true,
+   "png": true,
+   "wall": 13.0
+  },
+  "ld": {
+   "rc": "0",
+   "pid": 15936,
+   "tree": true,
+   "png": true,
+   "wall": 8.3
+  },
+  "le": {
+   "rc": "0",
+   "pid": 14172,
+   "tree": true,
+   "png": true,
+   "wall": 7.4
+  },
+  "lf": {
+   "rc": "0",
+   "pid": 20276,
+   "tree": true,
+   "png": true,
+   "wall": 5.9
+  },
+  "lg": {
+   "rc": "0",
+   "pid": 3732,
+   "tree": true,
+   "png": true,
+   "wall": 16.2
+  }
+ },
+ "never_pids": [
+  13004
+ ],
+ "lc_lg_note": "lc/lg re-run pass 2 (lc pass 1 used a nonexistent log-row-2 key; steps now match the archived h16live.py)"
+}

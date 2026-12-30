@@ -1,0 +1,25 @@
+[
+ {
+  "t": 2.0,
+  "type": "tap",
+  "key": "recent-name-0",
+  "wait_s": 0.7
+ },
+ {
+  "t": 3.0,
+  "type": "drag_files",
+  "paths": [
+   "C:/Users/heoo0124/AppData/Local/Temp/v5h17a/stateaudit/out/rec-v4wel/../x.txt"
+  ],
+  "at": [
+   900,
+   500
+  ]
+ },
+ {
+  "t": 3.6,
+  "type": "move",
+  "key": "recent-name-0",
+  "wait_s": 0.9
+ }
+]

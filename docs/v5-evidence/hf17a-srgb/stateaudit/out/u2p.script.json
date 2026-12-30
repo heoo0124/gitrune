@@ -1,0 +1,13 @@
+[
+ {
+  "t": 1.9,
+  "type": "tap",
+  "key": "tree-row-1",
+  "wait_s": 0.7
+ },
+ {
+  "t": 2.9,
+  "type": "down",
+  "key": "tree-row-3"
+ }
+]

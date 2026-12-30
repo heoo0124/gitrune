@@ -1,0 +1,8 @@
+[
+ {
+  "t": 1.8,
+  "type": "tap",
+  "key": "stripe-button-commit",
+  "wait_s": 1.6
+ }
+]

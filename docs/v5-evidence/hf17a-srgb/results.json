@@ -1,0 +1,197 @@
+{
+ "generated": "2026-12-30",
+ "hotfix": "h17a",
+ "plan": "S1-PLAN 5.2 LIVE A/B",
+ "pre_exe": "before.exe (HEAD a49e6bf, mtime 2026-12-30 12:22:44, sha B9B716D8...65085)",
+ "post_exe": "E:\\rust-target\\debug\\gitrune-desktop.exe (mtime 2026-12-30 13:51:36, sha 5BC800DF...D17E0)",
+ "checks": 20,
+ "failed": 0,
+ "results": [
+  {
+   "check": "tree_selected_dark",
+   "pass": true,
+   "pre": "#718cb2ff",
+   "post": "#2a4371ff",
+   "expected_pre": "#718cb2 (shift)",
+   "expected_post": "#2a4371 (spec)",
+   "note": "S1-PLAN 3.4 row 1: dump fill lane"
+  },
+  {
+   "check": "tree_selected_light",
+   "pass": true,
+   "pre": "#e9f0ffff",
+   "post": "#d0dffeff",
+   "expected_pre": "#e9f0ff (shift)",
+   "expected_post": "#d0dffe (spec)",
+   "note": "S1-PLAN 3.4 row 2 (h16 acceptance lane)"
+  },
+  {
+   "check": "tree_selected_inactive_light",
+   "pass": true,
+   "pre": "#f5f6f7ff",
+   "post": "#e9eaeeff",
+   "expected_pre": "#f5f6f7 (shift of #e9eaee)",
+   "expected_post": "#e9eaee (spec)",
+   "note": "inactive lane follows the same law"
+  },
+  {
+   "check": "editor_tab_pill_light",
+   "pass": true,
+   "pre": "#f2f6ffff",
+   "post": "#e3ebfeff",
+   "expected_pre": "#f2f6ff (shift)",
+   "expected_post": "#e3ebfe (spec)",
+   "note": "S1-PLAN 3.4 row 4 (light tab lane)"
+  },
+  {
+   "check": "editor_tab_pill_dark",
+   "pass": true,
+   "pre": "#687e9fff",
+   "post": "#233558ff",
+   "expected_pre": "#687e9f (shift)",
+   "expected_post": "#233558 (spec)",
+   "note": "S1-PLAN 3.4 dark tab lane"
+  },
+  {
+   "check": "caption_close_hover_pixel",
+   "pass": true,
+   "pre": "#e3725d",
+   "post": "#c42b1c",
+   "expected_pre": "~#e3725d (shifted red)",
+   "expected_post": "~#c42b1c (spec red)",
+   "note": "PNG lane: headline user-visible red"
+  },
+  {
+   "check": "caption_close_press_pixel",
+   "pass": true,
+   "pre": "#da6d5a",
+   "post": "#b3271a",
+   "expected_pre": "~#da6d5a (shifted pressed)",
+   "expected_post": "~#b3271a (spec pressed)",
+   "note": "press lane beats hover (hf16 wiring, repriced by S-1)"
+  },
+  {
+   "check": "overlay_stripe_fill_identical_dark",
+   "pass": true,
+   "pre": "#ffffff29",
+   "post": "#ffffff29",
+   "expected_pre": "#ffffff29",
+   "expected_post": "byte-identical",
+   "note": "S1-PLAN 1.3 overlay invariance: alpha lane immune (dark #ffffff29)"
+  },
+  {
+   "check": "overlay_stripe_fill_identical_light",
+   "pass": true,
+   "pre": "#00000020",
+   "post": "#00000020",
+   "expected_pre": "#00000020",
+   "expected_post": "byte-identical",
+   "note": "overlay invariance (light #00000020)"
+  },
+  {
+   "check": "frame_bg_frame_dark",
+   "pass": true,
+   "pre": "#6c6e73ff",
+   "post": "#26282cff",
+   "expected_pre": "#6c6e73 (shift)",
+   "expected_post": "#26282c (spec)",
+   "note": "S1-PLAN 3.4: the page/frame chrome reprices too"
+  },
+  {
+   "check": "status_bar_bg_elev_dark",
+   "pass": true,
+   "pre": "#65686cff",
+   "post": "#212326ff",
+   "expected_pre": "#65686c (shift)",
+   "expected_post": "#212326 (spec)",
+   "note": "the exact hex_of('bg-elev') pin value paints now"
+  },
+  {
+   "check": "branch_tint_r3_moves",
+   "pass": true,
+   "pre": "#5c6573ff",
+   "post": "#1d2a4bff",
+   "expected_pre": "shifted raw mix",
+   "expected_post": "linear mix (NOT yet spec: hf17b mix_srgb, R-3 declared)",
+   "note": "expected-to-move row: the .mix() operand repricing, bounded by R-3"
+  },
+  {
+   "check": "stripe_pixel_frame_reprice",
+   "pass": true,
+   "pre": "#6c6e73",
+   "post": "#26282c",
+   "expected_pre": "#6c6e73 (shifted bg-frame)",
+   "expected_post": "#26282c (spec bg-frame)",
+   "note": "PNG lane moves exactly with the dump lane (pixel-vs-dump cross-check, plan 5.2)"
+  },
+  {
+   "check": "transparent_rest_immutable",
+   "pass": true,
+   "pre": "#00000000",
+   "post": "#00000000",
+   "expected_pre": "#00000000",
+   "expected_post": "#00000000",
+   "note": "TRANSPARENT fixed point unaffected"
+  },
+  {
+   "check": "REL_tree_selected_dark",
+   "pass": true,
+   "pre": "#718cb2ff",
+   "post": "#2a4371ff",
+   "expected_pre": "#718cb2ff",
+   "expected_post": "#2a4371ff",
+   "note": "release arm (lesson 4-15): debug law reproduces on release"
+  },
+  {
+   "check": "REL_tab_pill_dark",
+   "pass": true,
+   "pre": "#687e9fff",
+   "post": "#233558ff",
+   "expected_pre": "#687e9fff",
+   "expected_post": "#233558ff",
+   "note": "release arm"
+  },
+  {
+   "check": "REL_tree_selected_light",
+   "pass": true,
+   "pre": "#e9f0ffff",
+   "post": "#d0dffeff",
+   "expected_pre": "#e9f0ffff",
+   "expected_post": "#d0dffeff",
+   "note": "release arm (h16 acceptance lane on release)"
+  },
+  {
+   "check": "REL_frame_bg_frame_dark",
+   "pass": true,
+   "pre": "#6c6e73ff",
+   "post": "#26282cff",
+   "expected_pre": "#6c6e73ff",
+   "expected_post": "#26282cff",
+   "note": "release arm"
+  },
+  {
+   "check": "REL_caption_hover_pixel",
+   "pass": true,
+   "pre": "#e3725d",
+   "post": "#c42b1c",
+   "expected_pre": "~#e3725d",
+   "expected_post": "~#c42b1c",
+   "note": "release arm PNG lane: caption red converges on spec"
+  },
+  {
+   "check": "REL_overlay_stripe_identical",
+   "pass": true,
+   "pre": "#ffffff29",
+   "post": "#ffffff29",
+   "expected_pre": "byte-identical",
+   "expected_post": "byte-identical",
+   "note": "release arm alpha immunity"
+  }
+ ],
+ "note": "pre=archived shift expectations from STATE.md/h16 table; post=raw spec per plan 3.4; overlay rows byte-identical prove alpha-lane immunity",
+ "release": {
+  "pre_exe": "%TEMP%\\v5h17a\\before-release.exe (canonical 12:58:27, sha 08DC263D...A466D8)",
+  "post_exe": "E:\\rust-target\\release\\gitrune-desktop.exe (2026-12-30 14:26:37, GITRUNE_VERSION=0.5.0-alpha1, build-release.txt)",
+  "note": "v5-lessons 4-15: async/UI regressions re-run on release; headless --script uses virtual clock, --fps 240 applied"
+ }
+}

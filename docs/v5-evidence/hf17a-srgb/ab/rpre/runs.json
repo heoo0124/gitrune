@@ -1,0 +1,48 @@
+{
+ "variant": "rpre",
+ "exe": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h17a\\before-release.exe",
+ "exe_mtime_str": "2026-12-30 12:58:27",
+ "pids": [
+  7528,
+  24520,
+  13212,
+  11152
+ ],
+ "runs": {
+  "a_dark": {
+   "rc": "0",
+   "pid": 7528,
+   "theme": "dark",
+   "tree": true,
+   "png": true,
+   "wall": 2.8
+  },
+  "a_light": {
+   "rc": "0",
+   "pid": 24520,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 1.3
+  },
+  "c_light": {
+   "rc": "0",
+   "pid": 13212,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 0.3
+  },
+  "e_dark": {
+   "rc": "0",
+   "pid": 11152,
+   "theme": "dark",
+   "tree": true,
+   "png": true,
+   "wall": 0.5
+  }
+ },
+ "never_pids": [
+  13004
+ ]
+}

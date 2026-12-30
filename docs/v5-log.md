@@ -868,3 +868,76 @@ rune-v5 @ a384381 · finisher worker hf16c（前两名 worker 会话中断，主
 | diffstat | %TEMP%\v5h16\diffstat-final.txt | app.rs +283/−1 · commit.rs +4/−1 · log.rs +5 · logview.rs +25/−5 · theme.rs +13/−3（含 tests_h16 模块 228 行） |
 
 - 架构师独立复验（12:4x）：`cargo test --lib -j 2` **542 passed / 0 failed** 原样（6 条 tests_h16 真 Runtime token 等式测，含 click→active 翻道写入钉）；diff 复核：#9 槽位单消费者 grep 亲验成立（skin.rs:96 唯一画费者）+ Kit::on 恒等透传论证（blend_over None）合理；#6 焦点旗标真接线（on_focus_within_change 实回调），且 hf16c 揪出死工留下的 `tx.focus("log-row-N")` 死调用（行无 focusable）改为 `tx.focus("log-list")`——真隐性缺陷修复记一笔；自建活窗三臂独立复打（12:22:44 debug exe，%TEMP%\v5h16lead\l16.py）：未焦选中 #f5f6f7 inactive 道 → 点击翻 #e9f0ff active、HEAD 行仅剩分支底色 #f8fafe、Submit rest #81b2f1（灰 wash #c1d9f8 已死）逐项吻合。#5 菜单 armed 映射与 welcome caption_button 两处挂账有据，随 #7/#8 政策包下一波；零重钉声明核批（旧测确无老色道钉）。
+
+## Hotfix 2026-12-30-17a · S-1 色彩管线归位（parse_hex/hex_of 走 rune::hex 解码）
+
+rune-v5 @ a49e6bf · worker hf17a-srgb · 用户已批准的 S-1 修复 = PLAN COMMIT-1 范围
+（rgba()/color-mix 解析器 = 下一波 17b，未触碰）。theme.rs 是纯生产面 2 函数改动，其余为测试侧
+闭合与 github.rs 同族站点的一致性修复。
+
+### 变更清单（cite 表）
+| 面 | 位置 | 改动 | 依据 |
+|---|---|---|---|
+| 生产 | theme.rs:150 `parse_hex` | 旧体（filter_map 十六进制位 + raw/255 存 LINEAR 字段）→ `rune::hex(v)` | STATE row #1 关闭。rune `Color` 文档即「linear sRGB, straight alpha」(rune-core color.rs:6-12)；`rune::hex` = `Color::srgb/srgba_u8` 入口语义 (color.rs:329-336)：**RGB 走 srgb_decode，alpha 保持原始分数**（= tokens.css 的 sRGB 语义）。这是 parity 修复不是偏差，无 D-declaration；shell 侧早有先例 app.rs:5686 用 `rune::hex` 绘 swatch。顺带获得严格化：非十六进制字符拒绝而非静默滤除 |
+| 生产 | theme.rs:373 `hex_of` | 旧体 raw 量化 LINEAR 字段 → `lookup(name).hex()[..7]` | 读侧孪生。`Color::hex()` (color.rs:506-522) 即 `--tree` dump 用的 srgb_encode 通道 ⇒ `hex_of` 与 dump `fill` 从此同一测量。保住 `hex_of("accent")=="#3871e1"` → 设置页 accent 单选匹配链 (app.rs:603-604 播种、app.rs:5685 `eq_ignore_ascii_case`、settings.rs:1483 ACCENTS) 不再断（naive 版会印 `#0a2ac0`，默认色高亮显示为「未选中」） |
+| 生产 | github.rs:3205 `rgba()` / :3210 `gh_color()` | 结构体字面量 → `Color::srgb_u8` / `rune::hex` 优先 + 保留旧 2 位回退灰 | 同 bug 家族（plan §1.5 标 free：零测试钉值）。GitHub 未读点 #548af7、tag 墨色 #868a91、API label 色从此按 CSS sRGB 解码 |
+| 测试 | theme.rs:566 `eq` 闭包 | `q = x*255 round` → `q = srgb_encode(x)*255 round` | 计划 §2 的两条一行闭合编辑之一。encode-first 后 9 个 octet 钉值原文不动且变成诚实的「token ==  authored sRGB」检查；`c.a` 比较不变（alpha 永不解码） |
+| 测试 | logview.rs:2804 `hex` 闭包 | raw 量化 → `c.hex()[1..7]` | 闭合编辑之二；"3871e1/73bd79/f57e84" 三条钉值原文不动 |
+| 测试 | theme.rs `mod tests` +4 | s1_hex_of_reads_back_every_authored_hex（两模式全表 #rrggbbaa 精确回读，即「0 字面量重钉」的机器证明）· s1_known_pairs_are_the_spec_colors（#c42b1c/#b3271a/#2a4371/#3871e1 + raw/255 反钉）· s1_overlay_lanes_are_gamma_invariant（dark 8 + light 9 条纯白/黑 overlay 逐字节钉，含 alpha 原始分数）· s1_parse_hex_rejects_garbage_rune_style（严格化上行 + 短式） | plan §5.1 (a)(b)(c) + 严格性 |
+| 注释 | theme.rs:486 hf16 提交带注释 | 「parse_hex untouched (S-1)」尾句更新为 R-3 声明 | decode 之后 `.mix()` 操作数变 LINEAR ⇒ 不再等于 CSS `in srgb` 字节空间；mix_srgb 修复随 17b（plan §4.3/R-3）。h16 单测两侧同式，gamma-proof，不受影响 |
+
+### Repin 预算兑现：0 个 hex 字面量改动
+542 基线测试仅凭上述两条闭包编辑全绿（= 计划 §2 的核心断言）：`enc(srgb_decode(v/255))·255 round == v`
+对全部 489 个 token 值成立，本运行时实证成立 —— 新 s1 全表回读测试在两模式通过，无一字面量需要改。
+（诚实记录：首轮我自己的回读测试因过滤逻辑错拿「6 位声明配 8 位获胜声明」的 bg-inlay 而红过一次，
+修正的是测试的级联取获胜声明逻辑，生产代码零改动 —— 恰好演示了该测试能抓住字面量漂移。）
+
+### 叠加不变性（overlay controls note）
+dark 8 / light 9 条半透明控制层全是纯白/纯黑 RGB + 原始 alpha（tokens-scan `translucent` 清单），
+0/1 是 decode 不动点 ⇒ hover/press/stripe/scrollbar 叠层逐字节不变。活体 A/B 实证：
+`stripe-button-project` fill `#ffffff29`(dark)/`#00000020`(light) pre==post 原样。
+
+### 活体 A/B before/after 表（1440×900 scale2, --tree dump fill 通道 + PNG 像素通道各验）
+| 通道 | before（shift 态） | after（=spec） | 判定 |
+|---|---|---|---|
+| dark 树/列表选中 (log-row-1) | #718cb2ff | #2a4371ff | PASS |
+| light 树/列表选中 | #e9f0ffff | #d0dffeff | PASS |
+| light 失焦选中 (inactive) | #f5f6f7ff | #e9eaeeff | PASS |
+| light 活动 tab 药丸 (git-tab-log) | #f2f6ffff | #e3ebfeff | PASS |
+| dark 活动 tab 药丸 | #687e9fff | #233558ff | PASS |
+| caption close hover 像素 (light) | #e3725d | #c42b1c | PASS（头条红） |
+| caption close 按住 像素 (light) | #da6d5a | #b3271a | PASS |
+| dark 窗框 (workbench-root=bg-frame) | #6c6e73ff | #26282cff | PASS |
+| dark 状态栏 (=bg-elev，theme.rs:588 钉值) | #65686cff | #212326ff | PASS |
+| stripe 叠层 dark/light | #ffffff29 / #00000020 | 逐字节相同 | PASS（alpha 通道免疫证明） |
+| 透明 rest 槽 (title-bar-close fill) | #00000000 | #00000000 | PASS（不动点） |
+| log HEAD 分支淡色 (R-3 .mix 站点) | #5c6573ff | #1d2a4bff | 预期移动；spec in-srgb 值等 17b mix_srgb（声明） |
+| 条纹像素=bg-frame 重定价像素侧对照 | #6c6e73 | #26282c | PASS（dump↔像素同律） |
+
+（诚实修正两处首版预期：log-row-0 在演示仓库并不裸 —— HEAD 在 current branch 上淡色照绘，
+TRANSPARENT 不动点改用 title-bar-close rest 验证；空闲 stripe 像素采样点落在 bg-frame 铬下，
+「不变」预期改为「与 dump 同律重定价」对照行。均为驱动器预期修正，非产品问题。）
+
+### 证据表
+| 项 | 路径 | 结果 |
+|---|---|---|
+| 基线 | %TEMP%\v5h17a\cargo-test-lib-baseline.txt | **542 passed / 0 failed**（改前，HEAD a49e6bf） |
+| lib 测试 | %TEMP%\v5h17a\cargo-test-lib-final.txt | **546 passed / 0 failed**（542 原绿 + 4 新 s1） |
+| check | %TEMP\v5h17a\cargo-check-all-targets.txt | `--all-targets` **0 error / 0 warning** |
+| fmt | %TEMP\v5h17a\cargo-fmt-baseline.txt + 现场核对 | 基线本就不 clean（apps/desktop 独立 workspace，15 文件既有 diff，hf16 同状落地）；本次编辑站点 fmt-clean，唯一残留 logview.rs:564 在 stash HEAD 复现 —— parity |
+| 改前 exe | %TEMP\v5h17a\before.exe | HEAD a49e6bf 调试构建，mtime 2026-12-30 12:22:44，141,468,672 B，sha256 B9B716D84ED1C36060CE80E2007EC3784EBE00F19E26A69642B8641B36F65085（任何编辑前 FIRST ACTION 拷贝） |
+| 改后 exe | E:\rust-target\debug\gitrune-desktop.exe | mtime 2026-12-30 13:51:36，141,464,064 B，sha256 5BC800DF33B665227E20FDB8313635C360DE8A2BC8786B5028CFD304C94D17E0；release 重编 %TEMP\v5h17a\build-release.txt |
+| 活体 A/B | %TEMP\v5h17a\results.json (+ab\pre,ab\post 全套 tree/png/runs) | **14 checks / 0 FAIL**（上表）；双 exe 各 6 场景，fresh recents，OWN pids，未触 pid 13004 |
+| h16 复跑 | %TEMP\v5h17a\h16live\results.json + h16results-id.log | 拷贝驱动 shift()→identity 重捕（docs/ 存档驱动零改动）：**20 checks / 0 FAIL** = S-1 活体验收（#d0dffe/#e9eaee/#c42b1c 直接命中，le 数值巧合行升级为分离证明） |
+| state-audit 复跑 | %TEMP\v5h17a\stateaudit\chain.log + stateaudit-results.json + stateaudit-verdict.log | 拷贝驱动 probe+vs1..vs4+post 全量重捕（25 场景树 json/png，docs/ 存档零改动），pixels_id/digest_id/postcheck_id = shift()→identity 判定 + sa_verdict：**16 checks / 0 FAIL**。关键行：light 选中 #d0dffe、dark 选中 #2a4371、tab 药丸 #e3ebfe（dump+像素双通道）、caption #c42b1c/#b3271a 逐像素精确、accent rest #3871e1、scrim #ffffff99 原样（D-58 声明行，17b 处理）、**树 hover 像素 pre(before.exe) vs post 逐字节相同（#f7f7f7==#f7f7f7，f_light 双 exe 对照）** = overlay 免疫的活体像素证明 |
+| 几何旁证 | %TEMP\v5h17a\journey_j2.log（post-fix）+ journey-j2-pre.log（before.exe） | J1+J2 geom/text 套件：**12/13，唯一 FAIL（J1 status-bar clock 文本行）在 before.exe 上同样 FAIL** —— 双跑对照证明是驱动文本键位漂移（hf15 时钟 item 化后文本挪到 status-clock-text 元素，驱动仍读 status-clock），与本修复无关、非色彩、非回归。其余 12 行（log 行序/图道/日期桶/ref 标签/loading 消失）双 exe 全绿 → 零附带损伤 |
+| release A/B | %TEMP\v5h17a\ab\rpre + ab\rpost + results.json REL_* 行 | v5-lessons §4-15 纪律：改前 release 快照先存（before-release.exe，canonical 12:58:27 sha 08DC263D…A466D8），改后 release 14:26:37（GITRUNE_VERSION=0.5.0-alpha1，build-release.txt）；四场景 release 重跑 **6/6 PASS**，shift→spec 定律与 debug 完全一致（#718cb2→#2a4371、#e9f0ff→#d0dffe、caption #e3725d→#c42b1c 像素、#ffffff29 不变） |
+| 驱动 | %TEMP\v5h17a\{ab_run,ab_compare,h17live,h17live2,h16results_id,stateaudit\chain}.py | 可重放；只杀自属 PID（一次自伤：build 命令 $(...) 笔误拉起 13:51 新 exe 窗口 pid 2864，即杀；用户窗口 13004 全程未触） |
+| diffstat | %TEMP\v5h17a\diffstat-final.txt / diff-hf17a.txt | theme.rs +166/-22 域 · github.rs +15 · logview.rs +8（3 files, +167/-22） |
+
+### 后续（同波）
+**17b = rgba()/color-mix 解析器 + scrim 极性** 走同一波：`--bg-scrim` rgba() 实装（STATE #11 极性修复
+popup 白纱→黑纱）、`--accent-soft`/`--bg-log-current-branch`/`--accent-hover`+app.rs welcome mix
+的 mix_srgb 归位（本波 R-3 已声明的三处 .mix 站点即它负责）。17a 落地后 h16 的 mix 断言两侧同式仍绿。
+
+- 架构师独立复验（15:0x）：`cargo test --lib -j 2` **546 passed / 0 failed** 原样重跑（4 条 s1_* 新测；**0 个字面量重钉**——计划 enc(decode(v))==v 恒等式实战成立，仅 2 处测试闭包一行化编辑（encode-first / c.hex()），诚实且最小）；worker 收尾时中断在 final 测试文件落盘中途（PS 噪声），以上为我亲跑门为准。自建活窗双 exe A/B（before 12:22:44 vs post 13:51:36，%TEMP%\v5h17alead\l17.py）：git-tab 药丸 #f2f6ff→**#e3ebfe**、workbench-root #f5f6f7→#e9eaee（spec 值逐一命中），stripe 叠层 #00000020 **逐字节不变**——alpha 道免疫实证。R-3（Color::mix 线性域漂移）随 17b mix_srgb 归位、scrim 极性（#11）同挂 17b——边界清晰核批。j2 唯一 FAIL 双 exe 对照定性为驱动陈旧键（hf15 时钟 item 化遗留），非产品非回归——取证方法好评。

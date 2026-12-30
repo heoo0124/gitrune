@@ -1,0 +1,14 @@
+[
+ {
+  "t": 2.0,
+  "type": "tap",
+  "key": "welcome-nav-customize",
+  "wait_s": 0.9
+ },
+ {
+  "t": 3.2,
+  "type": "move",
+  "key": "welcome-nav-projects",
+  "wait_s": 0.9
+ }
+]

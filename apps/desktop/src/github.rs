@@ -3202,15 +3202,26 @@ pub fn label_hex(p: &Panel, name: &str) -> String {
 
 /// An sRGB colour from 0..=255 channels (rune's `Color` carries float fields; `theme.rs`
 /// parses tokens the same way).
+///
+/// S-1 family fix (hotfix-17a): decode through `Color::srgb_u8` — the old struct literal stored
+/// raw/255 in LINEAR fields (same bug as parse_hex), so `--gh-unread` #548af7 / `GH_TAG_FG_DARK`
+/// #868a91 painted shifted. No test pins these values (plan §2/§1.5 — free sites).
 pub fn rgba(r: u32, g: u32, b: u32) -> rune::Color {
-    rune::Color { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a: 1.0 }
+    rune::Color::srgb_u8(r as u8, g as u8, b as u8)
 }
 
 /// `#RRGGBB` → a rune colour (unknown digits fall back to grey, like `labelForeground`'s NaN arm).
+///
+/// S-1 family fix (hotfix-17a): route via `rune::hex` (decode-on-entry, parity with `theme.rs`
+/// and the API's CSS label colors); the 2-digit-fallback arm keeps the old grey default for
+/// malformed values.
 pub fn gh_color(hex: &str) -> rune::Color {
+    if let Some(c) = rune::hex(hex) {
+        return c;
+    }
     let h = hex.trim_start_matches('#');
     let byte = |i: usize| u8::from_str_radix(h.get(i..i + 2).unwrap_or("88"), 16).unwrap_or(136);
-    rune::Color { r: byte(0) as f32 / 255.0, g: byte(2) as f32 / 255.0, b: byte(4) as f32 / 255.0, a: 1.0 }
+    rune::Color::srgb_u8(byte(0), byte(2), byte(4))
 }
 
 /// A DOM-safe key fragment.

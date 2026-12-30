@@ -1,0 +1,66 @@
+{
+ "variant": "pre",
+ "exe": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h17a\\before.exe",
+ "exe_mtime_str": "2026-12-30 12:22:44",
+ "pids": [
+  11036,
+  19172,
+  4220,
+  5380,
+  7648,
+  6168
+ ],
+ "runs": {
+  "a_dark": {
+   "rc": "0",
+   "pid": 11036,
+   "theme": "dark",
+   "tree": true,
+   "png": true,
+   "wall": 74.5
+  },
+  "a_light": {
+   "rc": "0",
+   "pid": 19172,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 71.2
+  },
+  "b_light": {
+   "rc": "0",
+   "pid": 4220,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 113.1
+  },
+  "c_light": {
+   "rc": "0",
+   "pid": 5380,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 22.8
+  },
+  "d_light": {
+   "rc": "0",
+   "pid": 7648,
+   "theme": "light",
+   "tree": true,
+   "png": true,
+   "wall": 42.6
+  },
+  "e_dark": {
+   "rc": "0",
+   "pid": 6168,
+   "theme": "dark",
+   "tree": true,
+   "png": true,
+   "wall": 15.8
+  }
+ },
+ "never_pids": [
+  13004
+ ]
+}

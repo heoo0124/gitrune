@@ -1,0 +1,25 @@
+[
+ {
+  "t": 2.0,
+  "type": "move",
+  "key": "recent-row-0",
+  "wait_s": 0.7
+ },
+ {
+  "t": 3.2,
+  "type": "drag_files",
+  "paths": [
+   "C:/Users/heoo0124/AppData/Local/Temp/v5h17a/stateaudit/out/drop-me.txt"
+  ],
+  "at": [
+   900,
+   500
+  ]
+ },
+ {
+  "t": 4.0,
+  "type": "move",
+  "key": "recent-row-0",
+  "wait_s": 0.8
+ }
+]
