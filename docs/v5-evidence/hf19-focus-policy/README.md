@@ -83,11 +83,26 @@ h18 档位套件原样通过 = **零重钉**）· `cargo check --all-targets` 0e
 - 两枚 exe（before.exe 141,476,864 B / post 141,527,040 B）**不入档**（可重编；sha+mtime 在 manifest
   与 `build-debug.txt`）。`__pycache__` 与 `rec-*` 隔离目录未入档。
 
+## 换装后 release sanity（本目录 `results-release-sanity.json`，**4 checks / 0 FAIL**）
+
+canonical release exe 换装后（**23:35:30 / 71,705,600 B / `--version` 0.5.0-alpha1**，旧 hf18 镜改名
+`.2058.exe` 后删除，用户旧窗 pid **20596 仅在新窗存活后才 taskkill**），用**自属 pid** 在 release 镜上复跑：
+
+- `r1` tree-row-1 tap → stripe-git tap（夺焦）⇒ dump fill **`#e9eaeeff`** + 同点像素 **`#e9eaee`**
+  ⇒ **hf19 #7 inactive 规格道在 release 镜像里成立**（判据图 `r1-release.png`，树 `r1.tree.digest.json`）。
+- `r2` `--evidence-action vcs.newBranch` ⇒ `new-branch-create`/`cancel` h 仍 **28.0/28.0**（hf18 档位存活）、
+  `new-branch-dialog` scrim 仍 **`#00000029`**（hf17b 黑纱未被本波碰）、卡高 **196** 未动（`r2.tree.digest.json`）。
+- 架次 `never_pids:[20596]`，own pids 22228/22596 自尽；驱动 `rel21sanity.py`，构建账 `build-release.txt`。
+- **换装账**：release 镜 sha256 与两枚 png 的 sha 均在 `live/_digest-manifest.json`（exe 不入档）。
+- 目录根新增本轮件：`rel21sanity.py` · `results-release-sanity.json` · `r1-release.png` ·
+  `r{1,2}.tree.digest.json` · `r{1,2}.script.json` · `r{1,2}.err.txt` · `build-release.txt`
+  （**本目录 1.02MB / 106 件**，仍在 <3MB 硬线内）。
+
 ## 复现
 
 ```
 cargo build -p gitrune-desktop            # CARGO_TARGET_DIR=E:\rust-target -> debug 镜
 $env:GITRUNE_RECENTS_DIR=<fresh rec>; .\gitrune-desktop.exe --open <repo> --size 1440x900 \
-    --script n-tb.script.json --tree n-tb.json --at 12 --screenshot n-tb.png
+    --script n-tb.script.json --tree n-tb.tree.json --at 12 --snap n-tb.png
 python live/h19results.py                 # 组账 -> results.json 18/0（identity 预言机）
 ```

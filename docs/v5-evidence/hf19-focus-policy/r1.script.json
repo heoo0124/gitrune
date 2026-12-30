@@ -1,0 +1,14 @@
+[
+ {
+  "t": 2.2,
+  "type": "tap",
+  "key": "tree-row-1",
+  "wait_s": 1.2
+ },
+ {
+  "t": 4.0,
+  "type": "tap",
+  "key": "stripe-button-git",
+  "wait_s": 2.2
+ }
+]

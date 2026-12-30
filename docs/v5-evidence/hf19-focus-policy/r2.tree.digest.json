@@ -1,0 +1,211 @@
+{
+ "_source": "r2",
+ "_source_bytes": 170053,
+ "_source_sha256": "67bbde6e735a8cf9c8d1d245e4c6255d0b8530c273aac55a8b5cac45f4348e3d",
+ "_kept": 18,
+ "_elements_total": 149,
+ "viewport": [
+  1440,
+  900
+ ],
+ "keys": {
+  "stripe-button-project": {
+   "rect": [
+    2,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    2,
+    85,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    2,
+    830,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false
+  },
+  "project-tree": {
+   "rect": [
+    40,
+    80,
+    240,
+    780
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": true
+  },
+  "tree-row-0": {
+   "rect": [
+    40,
+    80,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-1": {
+   "rect": [
+    40,
+    104,
+    240,
+    24
+   ],
+   "fill": "#d0dffeff",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-2": {
+   "rect": [
+    40,
+    128,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-3": {
+   "rect": [
+    40,
+    152,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-4": {
+   "rect": [
+    40,
+    176,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-5": {
+   "rect": [
+    40,
+    200,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1408,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false
+  },
+  "new-branch-dialog": {
+   "rect": [
+    0,
+    0,
+    1440,
+    900
+   ],
+   "fill": "#00000029",
+   "role": "dialog",
+   "focused": false
+  },
+  "new-branch-card": {
+   "rect": [
+    510,
+    352,
+    420,
+    196
+   ],
+   "fill": "#ffffffff",
+   "role": "button",
+   "focused": false
+  },
+  "new-branch-name": {
+   "rect": [
+    526,
+    400,
+    388,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "textbox",
+   "focused": false
+  },
+  "new-branch-checkout": {
+   "rect": [
+    526,
+    440,
+    388,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "checkbox",
+   "focused": false
+  },
+  "new-branch-overwrite": {
+   "rect": [
+    526,
+    472,
+    388,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "checkbox",
+   "focused": false
+  },
+  "new-branch-cancel": {
+   "rect": [
+    762.84,
+    504,
+    71.98,
+    28
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false
+  },
+  "new-branch-create": {
+   "rect": [
+    842.81,
+    504,
+    71.19,
+    28
+   ],
+   "fill": "#3871e1ff",
+   "role": "button",
+   "focused": false
+  }
+ }
+}

@@ -1,0 +1,60 @@
+{
+ "exe": "E:\\rust-target\\release\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-30 23:35:30",
+ "exe_bytes": 71705600,
+ "checks": [
+  {
+   "check": "r1_tree_blur_inactive_release",
+   "pass": true,
+   "observed": "#e9eaeeff",
+   "expected": "#e9eaeeff",
+   "note": "hf19 #7 inactive lane in the RELEASE image (Tree.module.css:72-78)"
+  },
+  {
+   "check": "r1_tree_blur_pixel_release",
+   "pass": true,
+   "observed": "#e9eaee",
+   "expected": "~#e9eaee",
+   "note": "PNG cross-check of the same row"
+  },
+  {
+   "check": "r2_dialog_buttons_still_28",
+   "pass": true,
+   "observed": "28.0 / 28.0",
+   "expected": "28.0",
+   "note": "hf18 Option B lane survives the swap (regression)"
+  },
+  {
+   "check": "r2_scrim_still_29",
+   "pass": true,
+   "observed": "#00000029",
+   "expected": "#00000029",
+   "note": "hf17b light scrim (rgba(0,0,0,.16)) unchanged by hf19"
+  }
+ ],
+ "pass": 4,
+ "fail": 0,
+ "pids": [
+  22228,
+  22596
+ ],
+ "runs": {
+  "r1": {
+   "rc": "0",
+   "pid": 22228,
+   "tree": true,
+   "png": true,
+   "wall": 0.5
+  },
+  "r2": {
+   "rc": "0",
+   "pid": 22596,
+   "tree": true,
+   "png": true,
+   "wall": 0.4
+  }
+ },
+ "never_pids": [
+  20596
+ ]
+}

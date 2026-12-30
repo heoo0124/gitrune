@@ -1,0 +1,376 @@
+{
+ "_source": "r1",
+ "_source_bytes": 253019,
+ "_source_sha256": "848c272d5d841f5f9c165688fee13242c74f0b0fd4df97d76a2c97db28513e4a",
+ "_kept": 33,
+ "_elements_total": 200,
+ "viewport": [
+  1440,
+  900
+ ],
+ "keys": {
+  "stripe-button-project": {
+   "rect": [
+    2,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    2,
+    85,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    2,
+    830,
+    30,
+    30
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false
+  },
+  "project-tree": {
+   "rect": [
+    40,
+    80,
+    240,
+    780
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false
+  },
+  "tree-row-0": {
+   "rect": [
+    40,
+    80,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-1": {
+   "rect": [
+    40,
+    104,
+    240,
+    24
+   ],
+   "fill": "#e9eaeeff",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-2": {
+   "rect": [
+    40,
+    128,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-3": {
+   "rect": [
+    40,
+    152,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-4": {
+   "rect": [
+    40,
+    176,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "tree-row-5": {
+   "rect": [
+    40,
+    200,
+    240,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "git-tab-changes": {
+   "rect": [
+    294,
+    623,
+    85.73,
+    22
+   ],
+   "fill": "#e3ebfeff",
+   "role": "tab",
+   "focused": false
+  },
+  "git-tab-stashes": {
+   "rect": [
+    381.73,
+    623,
+    41.71,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false
+  },
+  "git-tab-log": {
+   "rect": [
+    425.45,
+    623,
+    34.1,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false
+  },
+  "git-tab-console": {
+   "rect": [
+    461.55,
+    623,
+    55.02,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false
+  },
+  "git-tab-worktrees": {
+   "rect": [
+    518.56,
+    623,
+    65.31,
+    22
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false
+  },
+  "commit-toolbar-local": {
+   "rect": [
+    286,
+    648,
+    632.95,
+    32
+   ],
+   "fill": "#00000000",
+   "role": "toolbar",
+   "focused": false
+  },
+  "commit-toolbar-local-sep": {
+   "rect": [
+    424,
+    656,
+    1,
+    16
+   ],
+   "fill": "#e9eaeeff",
+   "role": "group",
+   "focused": false
+  },
+  "commit-row-0": {
+   "rect": [
+    286,
+    680,
+    632.95,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "commit-label-0": {
+   "rect": [
+    310,
+    682,
+    56.35,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false
+  },
+  "commit-count-0": {
+   "rect": [
+    370.35,
+    686,
+    28.14,
+    12
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false
+  },
+  "commit-row-1": {
+   "rect": [
+    286,
+    704,
+    632.95,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "commit-chevron-pad-1": {
+   "rect": [
+    310,
+    704,
+    16,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false
+  },
+  "commit-icon-1": {
+   "rect": [
+    330,
+    708,
+    16,
+    16
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false
+  },
+  "commit-label-1": {
+   "rect": [
+    350,
+    706,
+    69.56,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false
+  },
+  "commit-row-2": {
+   "rect": [
+    286,
+    728,
+    632.95,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "commit-chevron-pad-2": {
+   "rect": [
+    310,
+    728,
+    16,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false
+  },
+  "commit-icon-2": {
+   "rect": [
+    330,
+    732,
+    16,
+    16
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false
+  },
+  "commit-label-2": {
+   "rect": [
+    350,
+    730,
+    41.17,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false
+  },
+  "commit-detail-2": {
+   "rect": [
+    395.17,
+    734,
+    13.58,
+    12
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false
+  },
+  "commit-row-3": {
+   "rect": [
+    286,
+    752,
+    632.95,
+    24
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false
+  },
+  "commit-label-3": {
+   "rect": [
+    310,
+    754,
+    117.45,
+    20
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false
+  },
+  "commit-count-3": {
+   "rect": [
+    431.45,
+    758,
+    28.14,
+    12
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1408,
+    45,
+    30,
+    30
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false
+  }
+ }
+}

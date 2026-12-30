@@ -360,6 +360,18 @@
    "bytes": 174641,
    "sha256": "c80160623eecc5eb92879876858feddb405e71977bde01fb18cb5b8571a7f5c2",
    "archived": false
+  },
+  "r2.png": {
+   "bytes": 114140,
+   "sha256": "e454e947c4ca0a93177b1b282232c10f21494420778b8014b032a3486363b776",
+   "archived": false,
+   "note": "release new-branch card shot; judgment carried by r1-release.png + the digest keys"
+  },
+  "r1.png": {
+   "bytes": 160037,
+   "sha256": "7d60127e9402157458f2bc8a39962b4ee1c789803f7aead742d6f2f9d6ee99b5",
+   "archived": true,
+   "note": "archived as r1-release.png (release-in-image proof of the #e9eaee lane)"
   }
  },
  "exe_mirrors_not_archived": {
@@ -377,5 +389,14 @@
    "note": "post-hf19 debug build (build-debug.txt); rebuildable from this commit"
   }
  },
- "digest_note_correction": "first pass used an [on]-t* glob and skipped the ua/ub/uc arms; corrected — all 20 raw trees are digested (the missing 6 appended in a second pass, sha account complete)."
+ "digest_note_correction": "first pass used an [on]-t* glob and skipped the ua/ub/uc arms; corrected — all 20 raw trees are digested (the missing 6 appended in a second pass, sha account complete).",
+ "release_exe_after_swap": {
+  "path": "E:\\rust-target\\release\\gitrune-desktop.exe",
+  "bytes": 71705600,
+  "mtime": "2026-12-30 23:35:30",
+  "sha256": "28a33227633dae1520b4dcf6c0473443ff10ce78d1125657603ef688e4b231ec",
+  "version": "gitrune-desktop 0.5.0-alpha1",
+  "build_log": "build-release.txt (3m54s, warm cache; GITRUNE_VERSION=0.5.0-alpha1, CARGO_TARGET_DIR=E:\\rust-target, -j 2)",
+  "replaced": "gitrune-desktop.2058.exe (hf18 mirror, 2026-12-30 20:58:05, 71,668,736 B) — renamed first, killed the old window (pid 20596) only after the new one was alive, then deleted"
+ }
 }
