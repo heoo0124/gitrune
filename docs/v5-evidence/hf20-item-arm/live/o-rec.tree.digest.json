@@ -1,0 +1,209 @@
+{
+ "_source": "o-rec",
+ "_source_bytes": 105024,
+ "_source_sha256": "474d2462278390ad4db68a12a43f689d4ca320db7c549888633c5e6796d3cf0a",
+ "_kept": 15,
+ "_elements_total": 111,
+ "viewport": [
+  1440.0,
+  900.0
+ ],
+ "dark_system": true,
+ "keys": {
+  "welcome-brand": {
+   "rect": [
+    12.0,
+    68.0,
+    216.0,
+    44.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false,
+   "path": "welcome-brand"
+  },
+  "welcome-gear": {
+   "rect": [
+    16.0,
+    862.0,
+    24.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": true,
+   "path": "welcome-gear"
+  },
+  "recent-menu-0-trigger": {
+   "rect": [
+    1390.0,
+    138.0,
+    24.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false,
+   "path": "recent-menu-0-trigger"
+  },
+  "recent-row-0-menu": {
+   "rect": [
+    1390.0,
+    138.0,
+    24.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": true,
+   "path": "recent-row-0-menu"
+  },
+  "recent-row-1-menu": {
+   "rect": [
+    1390.0,
+    214.0,
+    24.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": true,
+   "path": "recent-row-1-menu"
+  },
+  "recent-menu-0-menu": {
+   "rect": [
+    1134.0,
+    168.0,
+    280.0,
+    182.0
+   ],
+   "fill": "#f7f8f9ff",
+   "role": "menu",
+   "focused": false,
+   "focusable": false,
+   "path": "recent-menu-0-menu"
+  },
+  "recent-menu-0-scroll-area": {
+   "rect": [
+    1134.0,
+    168.0,
+    280.0,
+    182.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false,
+   "path": "recent-menu-0-scroll-area"
+  },
+  "recent-menu-0-open": {
+   "rect": [
+    1136.0,
+    170.0,
+    276.0,
+    28.0
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true,
+   "path": "recent-menu-0-open"
+  },
+  "recent-menu-0-new-window": {
+   "rect": [
+    1136.0,
+    198.0,
+    276.0,
+    28.0
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true,
+   "path": "recent-menu-0-new-window"
+  },
+  "recent-menu-0-reveal": {
+   "rect": [
+    1136.0,
+    226.0,
+    276.0,
+    28.0
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": true,
+   "focusable": true,
+   "path": "recent-menu-0-reveal"
+  },
+  "recent-menu-0-copy": {
+   "rect": [
+    1136.0,
+    254.0,
+    276.0,
+    28.0
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true,
+   "path": "recent-menu-0-copy"
+  },
+  "recent-menu-0-sep-1": {
+   "rect": [
+    1134.0,
+    284.0,
+    280.0,
+    1.0
+   ],
+   "fill": "#e9eaeeff",
+   "role": "separator",
+   "focused": false,
+   "focusable": false,
+   "path": "recent-menu-0-sep-1"
+  },
+  "recent-menu-0-move": {
+   "rect": [
+    1136.0,
+    287.0,
+    276.0,
+    28.0
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true,
+   "path": "recent-menu-0-move"
+  },
+  "recent-menu-0-sep-2": {
+   "rect": [
+    1134.0,
+    317.0,
+    280.0,
+    1.0
+   ],
+   "fill": "#e9eaeeff",
+   "role": "separator",
+   "focused": false,
+   "focusable": false,
+   "path": "recent-menu-0-sep-2"
+  },
+  "recent-menu-0-remove": {
+   "rect": [
+    1136.0,
+    320.0,
+    276.0,
+    28.0
+   ],
+   "fill": "#00000000",
+   "role": "menuitem",
+   "focused": false,
+   "focusable": true,
+   "path": "recent-menu-0-remove"
+  }
+ }
+}

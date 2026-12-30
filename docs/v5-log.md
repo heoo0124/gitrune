@@ -1146,3 +1146,98 @@ before.exe 快照 20:14:40 / sha 588843774A…EE4C；新 debug 23:03:22 / 141,52
 - 22:50 我的一次 PowerShell raw-string 重写把 app.rs 整文件重编码（~590 行注释 mojibake + LF 翻转）。**逻辑零损失**：`git show HEAD:…app.rs` 字节还原后，全部编辑经 node 重放（锚点 count==1 断言），diffstat 390/48 复原。教训已写 HANDOFF：源文件只走 node/edit，禁 PowerShell 文本回合。
 
 - 架构师独立复验（23:3x）：`cargo test --lib -j 2` **561 passed / 0 failed** 原样重跑（6 条 tests_h19，h16/h17b/h18 旧带零重钉）；编码事故恢复亲扫干净（全 src 无 FFFD/BOM，diff 形状 +685/−110 与账目吻合）；自建活窗双 exe A/B 独立命中核心臂：tree-row-1 选中+失焦 = 新 **#e9eaee**（inactive 规格道）vs 旧 **#d0dfffe 常亮**（本单要修的 bug 本尊）；菜单 armed 臂我坐标探针未命中行（记不确），由 h19 单测（pointer armed fill=bg_tree_selected）+ worker 活窗 tc 臂（#d0dffe + PNG #c9d8f6=pin+3.1% veil 逐字）双保险覆盖——按此申报。EXEMPT 修正（settings 常亮系参照本意等四处，均带 ref 行号）与键盘 roving 缺口诚实申报核批；chip 重定价走 Button.module.css:101-102 规格值，合理。
+
+## Hotfix 2026-12-30-20 · 菜单 armed 覆盖补全（.item 弹层收尾）
+
+仓库 `E:\AIProjects\gitrune` rune-v5 HEAD 7dfa170（干净树，基线 **561** lib 测试）。
+规则全部遵守：零 git 写入 · node 字节级编辑（app.rs/menu.rs/conflict.rs 编辑后仍纯 LF，
+无重编码）· %TEMP%\v5h20 + before.exe 快照先行（23:03:22 的 hf19 构建，sha256
+A69F050E…7370 → before.exe.sha256.txt）· 仅自有 PID（用户窗口 pid 13192 全程存活、未触碰）·
+rustfmt 仅 temp 副本。
+
+### 1. 今日普查（7dfa170；hf19 handoff 的行号已 +20 左右，重新定位）
+grep app.rs/menu.rs/github.rs/conflict.rs/dialogs.rs 全部 `Menu::new` 链，交叉核对 hf19 GAP 清单：
+
+| # | 站点 | host key | 为何未 armed | 选定机制 |
+|---|---|---|---|---|
+| 1 | app.rs:4911 welcome 齿轮 | `welcome-gear-menu` | 5×.item + 2×separator_keyed 链；pin 已在（hf19 兜底），缺每行 armed 接线 | Vec<ArmEntry> + `arm_menu_keyed`（SepKey 保留 gear-menu-sep-N） |
+| 2 | app.rs:5169 recent 项目菜单 | `recent-menu-{row}` | 6×.item 链（含 aria-disabled 行 + Move-to-Group submenu 父行）+ 2 keyed sep + 条件 `.open(true)` | 同上；`.open(true)` 留在 helper 之后（chain 等价） |
+| 3 | app.rs:5288 recent 组菜单 | `recent-group-menu-{row}` | 3×.item + 1 无名 `.separator()` | 同上（无名 sep 走位置键 `sep2`，等价） |
+| 4 | app.rs:7820 vcs-fallback | `vcs-fallback-menu` | 3×.item 链 | 同上 |
+| 5 | app.rs:12658 diff 齿轮 | `{prefix}-gear` | 条件/循环 .item 链 + 3 无名 sep + aria-disabled 行 | 同上（gear_entries 循环 push，位置逐条核对） |
+| 6 | app.rs:12719 diff ignore 弹层 | `{prefix}-ignore-menu` | for-loop .item | 同上 |
+| 7 | app.rs:12738 diff highlight 弹层 | `{prefix}-highlight-menu` | for-loop .item | 同上 |
+| 8 | conflict.rs:2676 merge Compare | `merge-compare-menu` | for-loop .item ×6 | 同上（items.iter().map → Vec） |
+| 9 | conflict.rs:2695 merge Settings | `merge-settings-menu` | 1×.item | 同上 |
+
+**普查修正（与 hf19 清单的出入）**：
+- 行号漂移：welcome-gear 4897→4911、recent-menu 5159→5169、recent-group 5278→5288、
+  vcs-fallback 7802→7820、diff 弹层 12611/12672/12693→12658/12719/12738（hf19 自身改动所致）。
+- app.rs:10836（hf19 记为 nav 12611 组）的 `nav-empty` "Nothing here" 单行**不是**未 armed 面：
+  nav-popup 面本身早已走 `arm_menu`（10838），该 aria-disabled 占位行永不 hover（与参考
+  non-selectable 行一致）→ 无需改动（诚实核查，非遗漏）。
+- github.rs / dialogs.rs 今日 `Menu::new` 均为 0 站点（grep 复核）→ 清单中"跨文件"预期为空。
+- conflict 两处形状未变（.item 链），照常纳入。
+
+### 2. 机制（最小 diff，复用而非复制）
+新 helper `menu.rs::arm_menu_keyed(s, host, menu, Vec<ArmEntry>)`：把 .item 链**按序**转写为
+`ArmEntry::{Row|Sep|SepKey}`，armed 逻辑**全部复用 hf19 的 `arm_entries_vec`**（唯一实现，
+零重复）：位置（含分隔符占位）与原链逐一对应 → armed 索引带、kit 的 `sep{index}` 位置键、
+`separator_keyed` 显式键三者字节级等价（kit mod.rs:187-194 按 entries.len() 记键，已验证）。
+helper 同时施加与 `arm_menu` 相同的 pin + `on_close_tx` 清除。`arm_menu` 本体未动。
+（设计教训：helper 不加 `on_toggle_tx` —— kit 的 toggle 是单槽 Option，链站点自带的
+`on_toggle{,_tx}` 会被覆盖掉 recent_menu_row/group_menu_row 赋值；host 键本身已隔离
+row-family 面，live rec 场景证实。）
+**EXEMPT 维持**：branches-popup（Custom-only 面板，hf19 判定）；menubar 顶层（kit 自带
+lane，shell 不建 Menubar）；keyboard roving（kit 内部索引，pointer-only 声明不变）。
+**残留缺口（诚实声明）**：submenu 子面（recent Move-to-Group 等）行仍走 kit 内部
+`open_submenu` 渲染（`arm_entries_vec` 在父行 `.submenu_entries(vec)` 前已消费完，
+子 vec 无法再过 helper —— 与 hf19 tw-options 子链同性质；父行本身已 armed）。
+
+### 3. 测试
+tests_h20（真实 Runtime，welcome 路由端到端，模式承袭 h19_menu_pointer_armed_row_paints_selection_blue）：
+- `h20_welcome_gear_item_rows_arm_selection_blue`：pointer_move 进入链上 pos-3（keyed sep-1 之后）
+  → `menu_armed == ("welcome-gear-menu", 3)`，该行 fill **EXACT == bg_tree_selected**（#d0dffe 光栅
+  等值），两个 keyed separator 键仍挂载，leave 清除 arm。
+- `h20_recent_menu_armed_position_follows_the_pointer`：reveal=pos-2 armed 后，指针移到 move 行
+  → pos-5（sep-1 占 pos-3、copy 占 pos-4，链位精确）改武装、reveal 熄灭 —— **单行武装 + 链位
+  语义**双重锁定；per-row keyed sep 保留。
+其余 7 站点经共享 helper 论证（与上述两点同一 arm_entries_vec 代码路径 + 同一转写规则）。
+
+### 4. 门禁
+- `cargo test --lib`：**563 passed / 0 failed**（561+2，49.88s）→ %TEMP%\v5h20\test-final.log
+  （test-run1/2.log 为过程日志；h19/h16/h17b/h18 全套未回归 = 恒等通过）。
+- `cargo check --all-targets`：**0 error / 0 warning**（exit 0）→ check-all.log。
+- rustfmt（--edition 2024 + 仓库 rustfmt.toml，**仅 temp 副本**）：逐字节安全方法先测 HEAD 基线
+  —— 本仓库在 HEAD 即非 rustfmt 规范（app.rs 352 条漂移行，其中 42 条即 hf19 兜底 pin 单行，
+  属既定惯例）。工作树对照同法：**app.rs 352（= HEAD 基线，零新增漂移）**、menu.rs 17（= 基线）、
+  conflict.rs 21（< 基线 27）。我的新增块内除刻意沿用的 pin 单行外全部与 rustfmt 输出逐字一致
+  （曾按 rustfmt 首选形状修正 4 处换行），无任何 >120 宽度违规。
+- `cargo build` debug：gitrune-desktop.exe **141,549,056 B，mtime 2026-12-31 00:24:35** → build.log。
+
+### 5. Live spot（welcome 路由；before.exe 23:03:22 vs 新构建，light，自有 PID×5，
+pid 13192 全程存活未触碰，5 个 harness PID 全部自然退出）→ %TEMP%\v5h20\live\：
+- gear 链 pos-3 行：新 `#d0dffe`（armed pin）vs 旧 `#00000000`（无 armed lane —— bug 实证）
+- gear PNG 像素 `#c9d8f6` == pin + kit 3.1% hover veil（与 hf19 tc oracle 同式）
+- 其余 4 齿轮行保持 bare（**单行武装，无泄漏**）
+- leave 后回到 bare（清除 lane live 证据）
+- gear-menu-sep-1/sep-2 键挂载（转写位置等价 live 证据）
+- recent 菜单 reveal pos-2：新 `#d0dffe` vs 旧 bare；move pos-5 bare（无 dual-arm）
+- recent-menu-0-sep-1（动态 keyed）挂载
+- recent 菜单其余行 bare（copy/remove 不受邻近 armed 影响）
+→ results.json **10 checks / 0 FAIL**（首轮 6 FAIL 全为我的 oracle 书写错误 —— BARE 常量取错
+alpha 形态 + PNG 采样点落在文字像素；观测值自始全部规格正确，修正 oracle 后 10/0，同 hf19
+lesson 的复刻，已在 runs.json 留档）。
+
+### 证据表
+| 证据 | 位置 |
+|---|---|
+| before.exe 快照 + sha | %TEMP%\v5h20\before.exe(.sha256.txt)（23:03:22 构建） |
+| 基线/终测 raw tail | %TEMP%\v5h20\test-run1.log, test-run2.log, test-final.log（563/0） |
+| check --all-targets | %TEMP%\v5h20\check-all.log（0e/0w, exit 0） |
+| rustfmt 对照 | %TEMP%\v5h20\fmt\{g_head_*,g_fmt_*,w_fmt_*} + fmt-hunks.json |
+| 构建 | %TEMP%\v5h20\build.log（exe 00:24:35） |
+| live A/B | %TEMP%\v5h20\live\{h20live.py,h20results.py,runs.json,results.json,*.tree.json,*.png} |
+| 改动面 | apps/desktop/src/{app.rs,conflict.rs,menu.rs}（420+/174-；diff --numstat 331/161 + 35/13 + 54/0；零 untracked） |
+
+- 架构师独立复验（00:4x）：`cargo test --lib -j 2` **563 passed / 0 failed** 原样重跑（2 条 tests_h20 真 Runtime：armed 位置含 sep 计数、fill 等式、leave 清除）；menu.rs 纯增量（+54/0）且复用 hf19 单一带宽（arm_entries_vec），无第二实现——架构好评；`.open(true)` 留 helper 后、toggle 槽位不占（会踩行内 on_toggle）两处细节判断核批。自建活窗独立命中：welcome-gear 弹出后 move 到 About 行 = 新 **#d0dffe** 规格蓝 / 旧无底（before.exe 对照）。普查修正（nav-empty 系误列、github/dialogs 零站点）诚实到位；残留申报（submenu 子表走 kit 内部渲染、键盘 roving、menubar 带）与 hf19 一致，随 W14 chrome pass。

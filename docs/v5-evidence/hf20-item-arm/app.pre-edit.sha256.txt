@@ -1,0 +1,2 @@
+app.pre-edit.rs (HEAD 7dfa170 baseline, captured pre-edit, 2026-12-30 22:58:18) — bulk copy NOT archived: `git show HEAD:apps/desktop/src/app.rs` reproduces it byte-identical.
+bytes=867077 sha256=22d071cbf809e77d7a5a917c0ffc7e99dc4ee8e98142d0a2b4607279dcf494c3

@@ -1,0 +1,48 @@
+{
+ "old": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h20\\before.exe",
+ "new": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+ "old_mtime": "2026-12-30 23:03:22",
+ "new_mtime": "2026-12-31 00:24:35",
+ "pids": [
+  12248,
+  21128,
+  24204,
+  18716,
+  15088
+ ],
+ "runs": {
+  "old:o-gear": {
+   "rc": "0",
+   "pid": 12248,
+   "tree": true,
+   "wall": 5.8
+  },
+  "new:n-gear": {
+   "rc": "0",
+   "pid": 21128,
+   "tree": true,
+   "wall": 4.6
+  },
+  "new:n-gleave": {
+   "rc": "0",
+   "pid": 24204,
+   "tree": true,
+   "wall": 5.4
+  },
+  "old:o-rec": {
+   "rc": "0",
+   "pid": 18716,
+   "tree": true,
+   "wall": 4.8
+  },
+  "new:n-rec": {
+   "rc": "0",
+   "pid": 15088,
+   "tree": true,
+   "wall": 4.7
+  }
+ },
+ "never_pids": [
+  13192
+ ]
+}

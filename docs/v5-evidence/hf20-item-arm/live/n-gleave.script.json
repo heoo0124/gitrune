@@ -1,0 +1,20 @@
+[
+ {
+  "t": 1.8,
+  "type": "tap",
+  "key": "welcome-gear",
+  "wait_s": 1.6
+ },
+ {
+  "t": 3.8,
+  "type": "move",
+  "key": "gear-menu-keymap-reference",
+  "wait_s": 1.6
+ },
+ {
+  "t": 6.0,
+  "type": "move",
+  "key": "welcome-brand",
+  "wait_s": 1.4
+ }
+]

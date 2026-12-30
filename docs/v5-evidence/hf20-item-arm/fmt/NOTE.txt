@@ -1,0 +1,40 @@
+# fmt/ rustfmt output copies NOT archived (7.52MB rebuildable artifacts).
+Protocol (hf17b rule): NEVER `cargo fmt -- --check <files>`; standalone
+`rustfmt --edition 2024 --config-path <repo rustfmt.toml> --check` on TEMP copies of the 3
+changed files. Repo is NOT rustfmt-canonical at HEAD (hf19 pin one-liners are established
+convention), so parity is measured as drift-LINE counts HEAD-vs-worktree, same method both
+sides: app.rs 352 -> 352 (zero new drift; 42 of them are the hf19 pin one-liners),
+menu.rs 17 -> 17, conflict.rs 27 -> 21 (improved). Worker account: docs/v5-log.md hf20 §4.
+sha256/bytes account of every temp artifact (kept in %TEMP%\v5h20\fmt\):
+
+app.rs  877723 B  sha256=c992be11a0b2cf75d9bc1cefd1b481aef3098b52455388454e413f948d25c4ae
+app.rs.err  0 B  sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+conflict.rs  136598 B  sha256=617f2ac08338f9ab0b318829d0490920faac6ceaf06488f8084f6fd7123742c1
+conflict.rs.err  0 B  sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+diff_app.txt  38811 B  sha256=b3b6e5e649119f0ed979bc32f768dd5b5f935fb2d40686f05840977c01d10c50
+diff_conflict.txt  2194 B  sha256=a31b2a44a3e1eef7a62527e6ef125acf445d9146793531f3abc4341deef3d240
+diff_menu.txt  3181 B  sha256=fc508bda258b372b377904bcb0f58e4db139e194d1c6f83a29f2730a90cd5e3e
+g_fmt_app.rs  868356 B  sha256=6519033cb89ab3c609379e5c3841359e7de93f66408ff537ced62ab77bf97454
+g_fmt_conflict.rs  136007 B  sha256=04b5ee58a9e5fdf5af88c2fa4f3e78da235cd336cbb1aa4dd1b90b0d370e5bb1
+g_fmt_menu.rs  106855 B  sha256=9e6341847e801e3956baea13d9835f9ed47bbbdfef7e0c047a6e421f45122035
+g_head_app.rs  867077 B  sha256=22d071cbf809e77d7a5a917c0ffc7e99dc4ee8e98142d0a2b4607279dcf494c3
+g_head_conflict.rs  135898 B  sha256=5b7fc4d0d15abf713c59ae9619b12035ab7df9e80e3f4928316cd92c3dd70087
+g_head_menu.rs  106862 B  sha256=9a3606286c59f67dae599618cddf661cd0ae8a04ca4c136e08ce8e9a5292e4ee
+hb_app.rs  868356 B  sha256=6519033cb89ab3c609379e5c3841359e7de93f66408ff537ced62ab77bf97454
+hb_conflict.rs  136007 B  sha256=04b5ee58a9e5fdf5af88c2fa4f3e78da235cd336cbb1aa4dd1b90b0d370e5bb1
+hb_menu.rs  106855 B  sha256=9e6341847e801e3956baea13d9835f9ed47bbbdfef7e0c047a6e421f45122035
+hd_app.rs  868356 B  sha256=6519033cb89ab3c609379e5c3841359e7de93f66408ff537ced62ab77bf97454
+hd_conflict.rs  136007 B  sha256=04b5ee58a9e5fdf5af88c2fa4f3e78da235cd336cbb1aa4dd1b90b0d370e5bb1
+hd_menu.rs  106855 B  sha256=9e6341847e801e3956baea13d9835f9ed47bbbdfef7e0c047a6e421f45122035
+head_app.rs  867077 B  sha256=22d071cbf809e77d7a5a917c0ffc7e99dc4ee8e98142d0a2b4607279dcf494c3
+head_conflict.rs  135898 B  sha256=5b7fc4d0d15abf713c59ae9619b12035ab7df9e80e3f4928316cd92c3dd70087
+head_menu.rs  106862 B  sha256=9a3606286c59f67dae599618cddf661cd0ae8a04ca4c136e08ce8e9a5292e4ee
+menu.rs  109256 B  sha256=2d65de6e1f1acbec92e459bd3402a0df1aa3507f052e4dacc60dd8b89743f2bf
+menu.rs.err  0 B  sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rustfmt.toml  47 B  sha256=e27d70e4fa1a9ff63a14b5e53a26bc35c5a277a25fc967a4252cb3866a0e1394
+w_fmt_app.rs  877723 B  sha256=c992be11a0b2cf75d9bc1cefd1b481aef3098b52455388454e413f948d25c4ae
+w_fmt_conflict.rs  136598 B  sha256=617f2ac08338f9ab0b318829d0490920faac6ceaf06488f8084f6fd7123742c1
+w_fmt_menu.rs  109256 B  sha256=2d65de6e1f1acbec92e459bd3402a0df1aa3507f052e4dacc60dd8b89743f2bf
+wdiff_app.txt  38671 B  sha256=f1c3a5cab7eb8a3046d1b0843edfc28032bbf4d4d39467a5fcc634ae6e3cc18e
+wdiff_conflict.txt  2044 B  sha256=54e3d107b29371ad2cfe33388fabce711c7220d82119742c115ee48143d80c23
+wdiff_menu.txt  3147 B  sha256=df472fbce5261103ad8795a5bbc3833ef757e191abb2bb1becf9a2dcabd6eabc

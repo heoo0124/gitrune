@@ -1,0 +1,202 @@
+{
+ "digest_rule": "every raw --tree dump -> status-keyed compact digest (kept keys = the hf20 .item-chain armed arms: gear-menu rows + gear-menu-sep-N keyed separators + menu/scrim hosts, recent-menu-0-* rows + recent-menu-0-sep-N, row triggers, welcome gear/brand hosts; each entry keeps fill+role+rect+focused+focusable, path tail kept for chain position), so the #d0dffe-armed vs #00000000-bare A/B, the single-arm (siblings bare), the leave-clears and the keyed-sep-preservation claims stay auditable. raw sha256+bytes recorded here; raw dumps stay in %TEMP%\\v5h20\\live\\ (rebuildable run products, forbidden in docs/v5-evidence per README). All 5 trees digested to hold the <3MB dir line — hf17a/hf19 口径, extended to all trees.",
+ "kept_keys_patterns": [
+  "^gear-menu-",
+  "^recent-menu-0-",
+  "^recent-row-\\d+-menu$",
+  "^welcome-gear$",
+  "^welcome-brand$"
+ ],
+ "trees": {
+  "n-gear": {
+   "raw_bytes": 77733,
+   "raw_sha256": "7d7e87bfcd6ba23c4b9f3b8954e923c2670567ef5e5382e1be875b7298b5a781",
+   "digest": "n-gear.tree.digest.json",
+   "digest_bytes": 2773,
+   "kept": 12,
+   "png": {
+    "file": "n-gear.png",
+    "bytes": 117830,
+    "sha256": "fe65bc186f82a6e991b7c92851eb3b825c3a2c485d3dd375803d595269459d37",
+    "archived": true,
+    "pixel_claim": true
+   },
+   "err": {
+    "file": "live/n-gear.err.txt",
+    "bytes": 516,
+    "sha256": "6b35c7d951b3528d6758ca5758844ed1760c4c3b8d8f25348eb1ffc812be349e"
+   },
+   "out": {
+    "file": "live/n-gear.out.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "script": "live/n-gear.script.json"
+  },
+  "n-gleave": {
+   "raw_bytes": 77685,
+   "raw_sha256": "f0163f5f026e1fccb2e45a0beaf1aec7c54af767e775cbd4b27b291d6a85f8e9",
+   "digest": "n-gleave.tree.digest.json",
+   "digest_bytes": 2775,
+   "kept": 12,
+   "png": {
+    "file": "n-gleave.png",
+    "bytes": 117489,
+    "sha256": "c67587b614247d30695b1c1ef9e2b49ad665bf179b6e3f868ca75aa8a2e9daa0",
+    "archived": false,
+    "pixel_claim": false
+   },
+   "err": {
+    "file": "live/n-gleave.err.txt",
+    "bytes": 516,
+    "sha256": "ea2db27930979be3cec6dbcdd9fa27787c271a248789259f15ed4c70cc981a27"
+   },
+   "out": {
+    "file": "live/n-gleave.out.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "script": "live/n-gleave.script.json"
+  },
+  "o-gear": {
+   "raw_bytes": 77733,
+   "raw_sha256": "ed7d1f9a151b5f4a7d21697b293748132f2c7da4b11e50560822351033f0af64",
+   "digest": "o-gear.tree.digest.json",
+   "digest_bytes": 2773,
+   "kept": 12,
+   "png": {
+    "file": "o-gear.png",
+    "bytes": 117767,
+    "sha256": "47a4fb4582aa21a425f2c458322d173a5ebf501db265125380c3666a6c78e2e3",
+    "archived": false,
+    "pixel_claim": false
+   },
+   "err": {
+    "file": "live/o-gear.err.txt",
+    "bytes": 517,
+    "sha256": "4f6deb1f2527641979ecc429649e9082ecc04ef3397bf3411f60629bca5be971"
+   },
+   "out": {
+    "file": "live/o-gear.out.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "script": "live/o-gear.script.json"
+  },
+  "n-rec": {
+   "raw_bytes": 88536,
+   "raw_sha256": "6953dc9158e9ad2eb524c9595704f63bcc661663b6b76efef02c7e54ae781223",
+   "digest": "n-rec.tree.digest.json",
+   "digest_bytes": 3684,
+   "kept": 16,
+   "png": {
+    "file": "n-rec.png",
+    "bytes": 119394,
+    "sha256": "aa4fa523af2e36ce2066ca295523d3fe96beffea4b7289ff9abf83b76907762b",
+    "archived": false,
+    "pixel_claim": false
+   },
+   "err": {
+    "file": "live/n-rec.err.txt",
+    "bytes": 518,
+    "sha256": "65c14e0d6925e2a4feda457e7e350274177a873b7fafd0f67b95d4a8446e5a53"
+   },
+   "out": {
+    "file": "live/n-rec.out.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "script": "live/n-rec.script.json"
+  },
+  "o-rec": {
+   "raw_bytes": 105024,
+   "raw_sha256": "474d2462278390ad4db68a12a43f689d4ca320db7c549888633c5e6796d3cf0a",
+   "digest": "o-rec.tree.digest.json",
+   "digest_bytes": 3471,
+   "kept": 15,
+   "png": {
+    "file": "o-rec.png",
+    "bytes": 119319,
+    "sha256": "2d5da4e6a5223dd2e9090b35b7542ec18d633fa10492e222133fd6c5e3476874",
+    "archived": false,
+    "pixel_claim": false
+   },
+   "err": {
+    "file": "live/o-rec.err.txt",
+    "bytes": 517,
+    "sha256": "8f4a6ec6c93d426204f0345b27f50331819355f639419fbe8ee56066844b4f73"
+   },
+   "out": {
+    "file": "live/o-rec.out.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "script": "live/o-rec.script.json"
+  }
+ },
+ "exe_mirrors": {
+  "before.exe": {
+   "path": "%TEMP%\\v5h20\\before.exe",
+   "bytes": 141527040,
+   "mtime": "2026-12-30 23:03:22",
+   "sha256": "A69F050E9A8885CB47B23BA315DB14A68C29BAB921BECEB10BFC5CCBD7137370",
+   "note": "canonical hf19 build = snapshot pre-edit; NOT archived (rebuildable); sha line stored as-is at before.exe.sha256.txt (UTF-8-sig+CRLF, no re-encode)"
+  },
+  "post.debug.exe": {
+   "path": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+   "bytes": 141549056,
+   "mtime": "2026-12-31 00:24:35",
+   "sha256": null,
+   "note": "built this session (build.log); no sha mirror taken; NOT archived; NO release build/swap in this wave (hf20 batches with next wave)"
+  }
+ },
+ "pre_edit_snapshot": {
+  "file": "%TEMP%\\v5h20\\app.pre-edit.rs",
+  "bytes": 867077,
+  "sha256": "22d071cbf809e77d7a5a917c0ffc7e99dc4ee8e98142d0a2b4607279dcf494c3",
+  "note": "app.rs at HEAD 7dfa170 (= git show HEAD baseline, 867,077 B) captured before edits; bulk copy NOT archived (git blob reproduces it byte-identical), sha recorded at app.pre-edit.sha256.txt"
+ },
+ "fixture": {
+  "rec/rec-n-gear/recent.json": {
+   "bytes": 196,
+   "sha256": "d9944bc55111c2940ca0e45a8b0bbad53c25c3ce39fbc8396467b1f0d6c7ddb1"
+  },
+  "rec/rec-n-gear/settings.toml": {
+   "bytes": 29,
+   "sha256": "224afd8c5a5884e983dc9469ab4331ab7269c4f7ea61192dfcaaa65d825425c5"
+  },
+  "rec/rec-n-gleave/recent.json": {
+   "bytes": 196,
+   "sha256": "1ec6a43158e5766796048b39d831a96e12755e4d54d899f3ba665c401642680c"
+  },
+  "rec/rec-n-gleave/settings.toml": {
+   "bytes": 29,
+   "sha256": "224afd8c5a5884e983dc9469ab4331ab7269c4f7ea61192dfcaaa65d825425c5"
+  },
+  "rec/rec-n-rec/recent.json": {
+   "bytes": 196,
+   "sha256": "7d7e07ef9a5c481842eeb0082a1924de0714deb7877b502ddd5cefa983d88847"
+  },
+  "rec/rec-n-rec/settings.toml": {
+   "bytes": 29,
+   "sha256": "224afd8c5a5884e983dc9469ab4331ab7269c4f7ea61192dfcaaa65d825425c5"
+  },
+  "rec/rec-o-gear/recent.json": {
+   "bytes": 196,
+   "sha256": "1c17fa044ed212ddecceed3eaa9321acf6d87398f1ad8ee337bf7639c4fef3d7"
+  },
+  "rec/rec-o-gear/settings.toml": {
+   "bytes": 29,
+   "sha256": "224afd8c5a5884e983dc9469ab4331ab7269c4f7ea61192dfcaaa65d825425c5"
+  },
+  "rec/rec-o-rec/recent.json": {
+   "bytes": 196,
+   "sha256": "b9c9270b3b990f4a313e4531e8d629d1fca8c5e59c9439fe252fd202148a8871"
+  },
+  "rec/rec-o-rec/settings.toml": {
+   "bytes": 29,
+   "sha256": "224afd8c5a5884e983dc9469ab4331ab7269c4f7ea61192dfcaaa65d825425c5"
+  }
+ },
+ "pngs": {}
+}

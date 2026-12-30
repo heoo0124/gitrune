@@ -1,0 +1,79 @@
+{
+ "checks": [
+  {
+   "check": "gear_armed_blue_new",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "#d0dffe",
+   "note": "#5 chain pos-3 (past keyed sep-1) arms pinned blue"
+  },
+  {
+   "check": "gear_old_bare_bug",
+   "pass": true,
+   "observed": "#00000000",
+   "expected": "#00000000 (pre-fix: no pointer-arm lane on .item surfaces)",
+   "note": "A/B proves the gap hf19 declared is closed only in NEW"
+  },
+  {
+   "check": "gear_armed_pixel_blue",
+   "pass": true,
+   "observed": "#c9d8f6",
+   "expected": "~#c9d8f6 (pin + hover veil)",
+   "note": "PNG cross-check"
+  },
+  {
+   "check": "gear_only_one_armed",
+   "pass": true,
+   "observed": "#00000000,#00000000,#00000000,#00000000",
+   "expected": "all bare except pos-3",
+   "note": "arm follows the single pointer-entered row"
+  },
+  {
+   "check": "gear_keyed_seps_present",
+   "pass": true,
+   "observed": "both mounted",
+   "expected": "sep-1 + sep-2",
+   "note": "SepKey slots kept their explicit keys (position-identical fold)"
+  },
+  {
+   "check": "gear_leave_clears",
+   "pass": true,
+   "observed": "#00000000",
+   "expected": "#00000000",
+   "note": "hover-leave fires the arm clear (on_hover inside=false)"
+  },
+  {
+   "check": "rec_armed_blue_new",
+   "pass": true,
+   "observed": "#d0dffe",
+   "expected": "#d0dffe",
+   "note": "#5 recent chain pos-2 arms pinned blue"
+  },
+  {
+   "check": "rec_old_bare_bug",
+   "pass": true,
+   "observed": "#00000000",
+   "expected": "#00000000",
+   "note": "A/B: pre-fix recent menu never armed"
+  },
+  {
+   "check": "rec_next_row_bare",
+   "pass": true,
+   "observed": "#00000000",
+   "expected": "#00000000 (only reveal armed; sep-1 occupies pos-3/4)",
+   "note": "no dual-arm, keyed sep-1 still mounted between rows"
+  },
+  {
+   "check": "rec_keyed_sep_present",
+   "pass": true,
+   "observed": "mounted",
+   "expected": "recent-menu-0-sep-1",
+   "note": "per-row dynamic keyed separator preserved"
+  }
+ ],
+ "pass": 10,
+ "fail": 0,
+ "never_touched": [
+  13192
+ ]
+}

@@ -618,6 +618,60 @@ pub fn arm_entries_vec(s: &App, host: &str, entries: Vec<MenuEntry>) -> Vec<Menu
         .collect()
 }
 
+/// Hotfix-20 #5 tail: a chain step as `.item()`-built menu surfaces are transcribed to a Vec
+/// (Row = the old `.item(MenuItem…)`, Sep = `.separator()`, SepKey = `.separator_keyed(k)`).
+pub enum ArmEntry {
+    Row(MenuItem),
+    /// Plain separator — the kit keys it by position (`sep{index}`), like `Menu::separator`.
+    Sep,
+    /// Separator that had its own key (`Menu::separator_keyed`); owned because some surfaces
+    /// key theirs per-row (`format!("recent-menu-{i}-sep-1")`).
+    SepKey(String),
+}
+
+/// Hotfix-20 #5 tail: [`arm_menu`] for surfaces built as `.item()`/`.separator*()` CHAINS
+/// (the gap HANDOFF-h19 declares: those surfaces rode the kit default selected fill and never
+/// got the pointer-armed blue). Transcribe the chain IN ORDER to `Vec<ArmEntry>` — every step
+/// (separators included) keeps the position it had in the chain, so the ARMED lane runs through
+/// [`arm_entries_vec`] (the single shared rewriter — no second implementation here) and the
+/// kit's position-keyed separators (`sep{index}`, mod.rs:187-194) plus explicit `SepKey` slots
+/// stay byte-identical to the old chain.
+pub fn arm_menu_keyed(s: &App, host: &str, menu: Menu, entries: Vec<ArmEntry>) -> Menu {
+    let t = theme::tokens();
+    let mut menu = menu.selected_fill(t.bg_tree_selected).on_close_tx(|a: &mut App, _tx: &mut rune::Tx| {
+        a.menu_armed = None;
+    });
+    let sep_keys: Vec<Option<String>> = entries
+        .iter()
+        .map(|e| match e {
+            ArmEntry::SepKey(k) => Some(k.clone()),
+            _ => None,
+        })
+        .collect();
+    let armed_all = arm_entries_vec(s, host, entries.into_iter().map(ArmEntry::into_entry).collect());
+    for (i, e) in armed_all.into_iter().enumerate() {
+        menu = match e {
+            MenuEntry::Item(item) => menu.item(*item),
+            MenuEntry::Separator => match &sep_keys[i] {
+                Some(key) => menu.separator_keyed(key.clone()),
+                None => menu.separator(),
+            },
+            MenuEntry::Label(text) => menu.item(MenuItem::new(text).aria_disabled(true)),
+            MenuEntry::Custom(el) => menu.custom(el),
+        };
+    }
+    menu
+}
+
+impl ArmEntry {
+    fn into_entry(self) -> MenuEntry {
+        match self {
+            ArmEntry::Row(item) => MenuEntry::item(item),
+            ArmEntry::Sep | ArmEntry::SepKey(_) => MenuEntry::Separator,
+        }
+    }
+}
+
 /// [`arm_entries_vec`] folded into the kit builder PLUS the spec pin `Menu::selected_fill =
 /// --bg-tree-selected` on the surface (kit render.rs:103 conflates the selected fill with
 /// `c.pressed` unless pinned; the pin propagates to child submenu surfaces — the kit builds

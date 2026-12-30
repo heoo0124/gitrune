@@ -4908,45 +4908,57 @@ fn sidebar(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .has_popup(HasPopup::Menu)
             .expanded(s.gear_menu.is_open())
     };
-    let manage = Menu::new("welcome-gear-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
-        .label("Manage")
-        .trigger(gear_trigger())
-        .open_state(&s.gear_menu, |a: &mut App| &mut a.gear_menu)
-        .placement(Placement::TopStart)
-        .min_width(280.0)
-        .item(
-            MenuItem::new("Settings…")
-                .key("gear-menu-settings")
-                .icon(&icons::SETTINGS)
-                .shortcut("Ctrl+Alt+S")
-                .on_select(|a: &mut App| {
-                    a.status_message = "Settings open in the workbench window (later W slice)".into()
+    // hf20 #5 tail: the .item() chain transcribed IN ORDER into the shared armed lane
+    // (positions incl. both keyed separators stay chain-identical for the rewriter).
+    let manage = crate::menu::arm_menu_keyed(
+        s,
+        "welcome-gear-menu",
+        Menu::new("welcome-gear-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
+            .label("Manage")
+            .trigger(gear_trigger())
+            .open_state(&s.gear_menu, |a: &mut App| &mut a.gear_menu)
+            .placement(Placement::TopStart)
+            .min_width(280.0),
+        vec![
+            crate::menu::ArmEntry::Row(
+                MenuItem::new("Settings…")
+                    .key("gear-menu-settings")
+                    .icon(&icons::SETTINGS)
+                    .shortcut("Ctrl+Alt+S")
+                    .on_select(|a: &mut App| {
+                        a.status_message = "Settings open in the workbench window (later W slice)".into()
+                    }),
+            ),
+            crate::menu::ArmEntry::Row(
+                MenuItem::new("Keymap…").key("gear-menu-keymap").icon(&icons::KEYBOARD).on_select(|a: &mut App| {
+                    a.status_message = "Keymap settings open in the workbench window (later W slice)".into()
                 }),
-        )
-        .item(MenuItem::new("Keymap…").key("gear-menu-keymap").icon(&icons::KEYBOARD).on_select(|a: &mut App| {
-            a.status_message = "Keymap settings open in the workbench window (later W slice)".into()
-        }))
-        .separator_keyed("gear-menu-sep-1")
-        .item(
-            MenuItem::new("Keymap Reference")
-                .key("gear-menu-keymap-reference")
-                .icon(&icons::KEYBOARD)
-                .on_select(|a: &mut App| a.status_message = "Keymap Reference (later W slice)".into()),
-        )
-        .item(MenuItem::new("Show Log in Explorer").key("gear-menu-show-log").icon(&icons::FOLDER_OPEN).on_select_tx(
-            |a: &mut App, tx: &mut rune::Tx| {
-                let dir = a.engine.app_log_dir();
-                let _ = std::fs::create_dir_all(&dir);
-                let _ = tx.open_path(&dir);
-            },
-        ))
-        .separator_keyed("gear-menu-sep-2")
-        .item(
-            MenuItem::new("About GitRune")
-                .key("gear-menu-about")
-                .on_select(|a: &mut App| a.status_message = format!("About GitRune — version {}", a.version.clone())),
-        )
-        .build(k, layer);
+            ),
+            crate::menu::ArmEntry::SepKey("gear-menu-sep-1".to_string()),
+            crate::menu::ArmEntry::Row(
+                MenuItem::new("Keymap Reference")
+                    .key("gear-menu-keymap-reference")
+                    .icon(&icons::KEYBOARD)
+                    .on_select(|a: &mut App| a.status_message = "Keymap Reference (later W slice)".into()),
+            ),
+            crate::menu::ArmEntry::Row(
+                MenuItem::new("Show Log in Explorer").key("gear-menu-show-log").icon(&icons::FOLDER_OPEN).on_select_tx(
+                    |a: &mut App, tx: &mut rune::Tx| {
+                        let dir = a.engine.app_log_dir();
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = tx.open_path(&dir);
+                    },
+                ),
+            ),
+            crate::menu::ArmEntry::SepKey("gear-menu-sep-2".to_string()),
+            crate::menu::ArmEntry::Row(
+                MenuItem::new("About GitRune").key("gear-menu-about").on_select(|a: &mut App| {
+                    a.status_message = format!("About GitRune — version {}", a.version.clone())
+                }),
+            ),
+        ],
+    )
+    .build(k, layer);
 
     col()
         .key("welcome-sidebar")
@@ -5166,29 +5178,26 @@ fn project_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, m: &model::R
         }
         let path_reveal = m.path.clone();
         let path_copy = m.path.clone();
-        let mut menu = Menu::new(format!("recent-menu-{row_i}")).selected_fill(crate::theme::tokens().bg_tree_selected)
-            .label("Project actions")
-            .trigger(trigger())
-            .open_state(&s.recent_menu, |a: &mut App| &mut a.recent_menu)
-            .on_toggle(move |a: &mut App| {
-                a.recent_menu_row = row_i;
-            })
-            .min_width(280.0)
-            .item(
+        // hf20 #5 tail: the .item() chain transcribed IN ORDER into the shared armed lane.
+        // Positions (rows AND separators) are chain-identical, so the rewriter's armed index
+        // and the kit's sep-key slots land exactly where the chain had them. The submenu child
+        // vec stays un-armed (kit builds child surfaces internally — declared hf19 gap).
+        let menu_entries = vec![
+            crate::menu::ArmEntry::Row(
                 MenuItem::new("Open")
                     .key(format!("recent-menu-{row_i}-open"))
                     .icon(&icons::FOLDER_OPEN)
                     .on_select(move |a: &mut App| open_recent(a, store)),
-            )
-            .item(
+            ),
+            crate::menu::ArmEntry::Row(
                 MenuItem::new("Open in New Window")
                     .key(format!("recent-menu-{row_i}-new-window"))
                     .icon(&icons::FOLDER_OPEN)
                     .aria_disabled(true)
                     .help("window_open_project(newWindow) arrives with the workbench slices")
                     .on_select(|_a: &mut App| {}),
-            )
-            .item(
+            ),
+            crate::menu::ArmEntry::Row(
                 MenuItem::new("Show in Finder")
                     .key(format!("recent-menu-{row_i}-reveal"))
                     .icon(&icons::EXTERNAL_LINK)
@@ -5197,22 +5206,24 @@ fn project_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, m: &model::R
                         // revealItemInDir parity (RecentList.tsx:141-146); failures swallow.
                         let _ = tx.reveal_path(PathBuf::from(&path_reveal));
                     }),
-            )
-            .item(MenuItem::new("Copy Path").key(format!("recent-menu-{row_i}-copy")).icon(&icons::COPY).on_select_tx(
-                move |a: &mut App, tx: &mut rune::Tx| {
-                    let _ = a;
-                    tx.copy(path_copy.clone());
-                },
-            ))
-            .separator_keyed(format!("recent-menu-{row_i}-sep-1"))
-            .item(
+            ),
+            crate::menu::ArmEntry::Row(
+                MenuItem::new("Copy Path").key(format!("recent-menu-{row_i}-copy")).icon(&icons::COPY).on_select_tx(
+                    move |a: &mut App, tx: &mut rune::Tx| {
+                        let _ = a;
+                        tx.copy(path_copy.clone());
+                    },
+                ),
+            ),
+            crate::menu::ArmEntry::SepKey(format!("recent-menu-{row_i}-sep-1")),
+            crate::menu::ArmEntry::Row(
                 MenuItem::new("Move to Group")
                     .key(format!("recent-menu-{row_i}-move"))
                     .icon(&icons::FOLDER)
                     .submenu_entries(move_entries),
-            )
-            .separator_keyed(format!("recent-menu-{row_i}-sep-2"))
-            .item(
+            ),
+            crate::menu::ArmEntry::SepKey(format!("recent-menu-{row_i}-sep-2")),
+            crate::menu::ArmEntry::Row(
                 MenuItem::new("Remove from Recent Projects…")
                     .key(format!("recent-menu-{row_i}-remove"))
                     .icon(&icons::CLOSE)
@@ -5220,7 +5231,21 @@ fn project_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, m: &model::R
                     .on_select(move |a: &mut App| {
                         a.remove_dialog = Some(store);
                     }),
-            );
+            ),
+        ];
+        let mut menu = crate::menu::arm_menu_keyed(
+            s,
+            &format!("recent-menu-{row_i}"),
+            Menu::new(format!("recent-menu-{row_i}")).selected_fill(crate::theme::tokens().bg_tree_selected)
+                .label("Project actions")
+                .trigger(trigger())
+                .open_state(&s.recent_menu, |a: &mut App| &mut a.recent_menu)
+                .on_toggle(move |a: &mut App| {
+                    a.recent_menu_row = row_i;
+                })
+                .min_width(280.0),
+            menu_entries,
+        );
         if owns_menu {
             menu = menu.open(true);
         }
@@ -5285,13 +5310,10 @@ fn group_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, name: &str, co
     } else {
         let rename_name = name_s.clone();
         let remove_name = name_s.clone();
-        let mut menu = Menu::new(format!("recent-group-menu-{row_i}")).selected_fill(crate::theme::tokens().bg_tree_selected)
-            .label("Group actions")
-            .trigger(trigger())
-            .open_state(&s.group_menu, |a: &mut App| &mut a.group_menu)
-            .on_toggle(move |a: &mut App| a.group_menu_row = row_i)
-            .min_width(260.0)
-            .item(
+        // hf20 #5 tail: the .item() chain transcribed in order into the shared armed lane
+        // (the unnamed .separator() keeps its position-keyed `sep2` slot).
+        let menu_entries = vec![
+            crate::menu::ArmEntry::Row(
                 MenuItem::new("Rename Group…")
                     .key(format!("recent-group-menu-{row_i}-rename"))
                     .icon(&icons::EDIT)
@@ -5302,23 +5324,35 @@ fn group_row(s: &App, k: &Kit, layer: &mut Vec<El>, row_i: usize, name: &str, co
                             move_path: None,
                         });
                     }),
-            )
-            .item(
+            ),
+            crate::menu::ArmEntry::Row(
                 MenuItem::new("New Project Group…")
                     .key(format!("recent-group-menu-{row_i}-new"))
                     .icon(&icons::PLUS)
                     .on_select(|a: &mut App| {
                         a.group_prompt = Some(GroupPrompt { rename: None, edit: TextEdit::default(), move_path: None });
                     }),
-            )
-            .separator()
-            .item(
+            ),
+            crate::menu::ArmEntry::Sep,
+            crate::menu::ArmEntry::Row(
                 MenuItem::new("Remove Group")
                     .key(format!("recent-group-menu-{row_i}-remove"))
                     .icon(&icons::CLOSE)
                     .danger(true)
                     .on_select(move |a: &mut App| remove_group(a, &remove_name)),
-            );
+            ),
+        ];
+        let mut menu = crate::menu::arm_menu_keyed(
+            s,
+            &format!("recent-group-menu-{row_i}"),
+            Menu::new(format!("recent-group-menu-{row_i}")).selected_fill(crate::theme::tokens().bg_tree_selected)
+                .label("Group actions")
+                .trigger(trigger())
+                .open_state(&s.group_menu, |a: &mut App| &mut a.group_menu)
+                .on_toggle(move |a: &mut App| a.group_menu_row = row_i)
+                .min_width(260.0),
+            menu_entries,
+        );
         if owns_menu {
             menu = menu.open(true);
         }
@@ -7817,27 +7851,34 @@ fn branch_widget(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .hover(t.bg_toolbar_hover)
             .child(text("Version Control".to_string()).font(k.ty.ui_medium).color(t.fg_strong))
             .child(glyph(&icons::CHEVRON_DOWN, 12.0).color(t.fg_muted));
-        let menu = Menu::new("vcs-fallback-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
-            .label("Version Control")
-            .trigger(button)
-            .open_state(&s.branch_popup, |a: &mut App| &mut a.branch_popup)
-            .placement(Placement::BottomStart)
-            .min_width(240.0)
-            .item(
-                MenuItem::new("Clone…")
-                    .key("vcs-fallback-clone")
-                    .on_select_tx(|a: &mut App, tx: &mut rune::Tx| dispatch(a, "vcs.clone", tx)),
-            )
-            .item(
-                MenuItem::new("Local History")
-                    .key("vcs-fallback-local-history")
-                    .on_select_tx(|a: &mut App, tx: &mut rune::Tx| dispatch(a, "vcs.localHistory", tx)),
-            )
-            .item(
-                MenuItem::new("Show Git Log")
-                    .key("vcs-fallback-show-log")
-                    .on_select_tx(|a: &mut App, tx: &mut rune::Tx| dispatch(a, "vcs.showLog", tx)),
-            );
+        // hf20 #5 tail: the .item() chain transcribed in order into the shared armed lane.
+        let menu = crate::menu::arm_menu_keyed(
+            s,
+            "vcs-fallback-menu",
+            Menu::new("vcs-fallback-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
+                .label("Version Control")
+                .trigger(button)
+                .open_state(&s.branch_popup, |a: &mut App| &mut a.branch_popup)
+                .placement(Placement::BottomStart)
+                .min_width(240.0),
+            vec![
+                crate::menu::ArmEntry::Row(
+                    MenuItem::new("Clone…")
+                        .key("vcs-fallback-clone")
+                        .on_select_tx(|a: &mut App, tx: &mut rune::Tx| dispatch(a, "vcs.clone", tx)),
+                ),
+                crate::menu::ArmEntry::Row(
+                    MenuItem::new("Local History")
+                        .key("vcs-fallback-local-history")
+                        .on_select_tx(|a: &mut App, tx: &mut rune::Tx| dispatch(a, "vcs.localHistory", tx)),
+                ),
+                crate::menu::ArmEntry::Row(
+                    MenuItem::new("Show Git Log")
+                        .key("vcs-fallback-show-log")
+                        .on_select_tx(|a: &mut App, tx: &mut rune::Tx| dispatch(a, "vcs.showLog", tx)),
+                ),
+            ],
+        );
         return menu.build(k, layer);
     }
     let info = s.engine.vcs_branch_info().ok();
@@ -12655,74 +12696,78 @@ fn diff_popups(s: &App, k: &Kit, layer: &mut Vec<El>, prefix: &str) {
     let (x, y) = s.diff_menu_at.unwrap_or((300.0, 150.0));
     let opts = s.diff_opts;
     if s.diff_gear_menu.is_open() {
-        let mut menu = Menu::new(format!("{prefix}-gear")).selected_fill(crate::theme::tokens().bg_tree_selected)
-            .label("Diff Settings")
-            .open_state(&s.diff_gear_menu, |a: &mut App| &mut a.diff_gear_menu)
-            .at(x, y)
-            .min_width(250.0)
-            .item(MenuItem::new("Viewer").key("diff-set-header-viewer").aria_disabled(true));
-        menu = menu.item(
-            MenuItem::new("Side-by-side Viewer")
-                .key("diff-set-split")
-                .checked(opts.mode == diff::DiffMode::Split)
-                .on_select(|a: &mut App| diff_set_opts(a, |o| o.mode = diff::DiffMode::Split)),
-        );
-        menu = menu.item(
-            MenuItem::new("Unified Viewer")
-                .key("diff-set-unified")
-                .checked(opts.mode == diff::DiffMode::Unified)
-                .on_select(|a: &mut App| diff_set_opts(a, |o| o.mode = diff::DiffMode::Unified)),
-        );
-        menu = menu.separator();
+        // hf20 #5 tail: the conditional/loop .item() chain transcribed IN ORDER into the
+        // shared armed lane (positions incl. the three separators stay chain-identical).
+        let mut gear_entries = vec![
+            crate::menu::ArmEntry::Row(MenuItem::new("Viewer").key("diff-set-header-viewer").aria_disabled(true)),
+            crate::menu::ArmEntry::Row(
+                MenuItem::new("Side-by-side Viewer")
+                    .key("diff-set-split")
+                    .checked(opts.mode == diff::DiffMode::Split)
+                    .on_select(|a: &mut App| diff_set_opts(a, |o| o.mode = diff::DiffMode::Split)),
+            ),
+            crate::menu::ArmEntry::Row(
+                MenuItem::new("Unified Viewer")
+                    .key("diff-set-unified")
+                    .checked(opts.mode == diff::DiffMode::Unified)
+                    .on_select(|a: &mut App| diff_set_opts(a, |o| o.mode = diff::DiffMode::Unified)),
+            ),
+            crate::menu::ArmEntry::Sep,
+        ];
         for p in diff::IgnorePolicy::ALL {
-            menu = menu.item(
+            gear_entries.push(crate::menu::ArmEntry::Row(
                 MenuItem::new(p.label())
                     .key(format!("diff-ignore-{}", p.as_str()))
                     .checked(opts.ignore == p)
                     .on_select(move |a: &mut App| diff_set_opts(a, |o| o.ignore = p)),
-            );
+            ));
         }
-        menu = menu.separator();
+        gear_entries.push(crate::menu::ArmEntry::Sep);
         for h in diff::HighlightPolicy::ALL {
-            menu = menu.item(
+            gear_entries.push(crate::menu::ArmEntry::Row(
                 MenuItem::new(h.label())
                     .key(format!("diff-highlight-{}", h.as_str()))
                     .checked(opts.highlight == h)
                     .on_select(move |a: &mut App| diff_set_opts(a, |o| o.highlight = h)),
-            );
+            ));
         }
-        menu = menu
-            .separator()
-            .item(
-                MenuItem::new("Collapse Unchanged Fragments")
-                    .key("diff-set-collapse")
-                    .checked(opts.collapse)
-                    .on_select(|a: &mut App| diff_set_opts(a, |o| o.collapse = !o.collapse)),
-            )
-            .item(
-                MenuItem::new("Synchronize Scrolling")
-                    .key("diff-set-sync")
-                    .checked(opts.sync_scroll)
-                    .aria_disabled(opts.mode != diff::DiffMode::Split)
-                    .on_select(|a: &mut App| diff_set_opts(a, |o| o.sync_scroll = !o.sync_scroll)),
-            )
-            .item(
-                MenuItem::new("Align Changes")
-                    .key("diff-set-align")
-                    .checked(opts.align_changes)
-                    .aria_disabled(opts.mode != diff::DiffMode::Split)
-                    .on_select(|a: &mut App| diff_set_opts(a, |o| o.align_changes = !o.align_changes)),
-            );
-        menu.build_overlay(k, layer);
+        gear_entries.push(crate::menu::ArmEntry::Sep);
+        gear_entries.push(crate::menu::ArmEntry::Row(
+            MenuItem::new("Collapse Unchanged Fragments")
+                .key("diff-set-collapse")
+                .checked(opts.collapse)
+                .on_select(|a: &mut App| diff_set_opts(a, |o| o.collapse = !o.collapse)),
+        ));
+        gear_entries.push(crate::menu::ArmEntry::Row(
+            MenuItem::new("Synchronize Scrolling")
+                .key("diff-set-sync")
+                .checked(opts.sync_scroll)
+                .aria_disabled(opts.mode != diff::DiffMode::Split)
+                .on_select(|a: &mut App| diff_set_opts(a, |o| o.sync_scroll = !o.sync_scroll)),
+        ));
+        gear_entries.push(crate::menu::ArmEntry::Row(
+            MenuItem::new("Align Changes")
+                .key("diff-set-align")
+                .checked(opts.align_changes)
+                .aria_disabled(opts.mode != diff::DiffMode::Split)
+                .on_select(|a: &mut App| diff_set_opts(a, |o| o.align_changes = !o.align_changes)),
+        ));
+        crate::menu::arm_menu_keyed(
+            s,
+            &format!("{prefix}-gear"),
+            Menu::new(format!("{prefix}-gear")).selected_fill(crate::theme::tokens().bg_tree_selected)
+                .label("Diff Settings")
+                .open_state(&s.diff_gear_menu, |a: &mut App| &mut a.diff_gear_menu)
+                .at(x, y)
+                .min_width(250.0),
+            gear_entries,
+        )
+        .build_overlay(k, layer);
     }
     if s.diff_ignore_menu.is_open() {
-        let mut menu = Menu::new(format!("{prefix}-ignore-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
-            .label("Ignore whitespace")
-            .open_state(&s.diff_ignore_menu, |a: &mut App| &mut a.diff_ignore_menu)
-            .at(x, y)
-            .min_width(250.0);
+        let mut ig_entries: Vec<crate::menu::ArmEntry> = Vec::new();
         for p in diff::IgnorePolicy::ALL {
-            menu = menu.item(
+            ig_entries.push(crate::menu::ArmEntry::Row(
                 MenuItem::new(p.label())
                     .key(format!("diff-ignorepop-{}", p.as_str()))
                     .checked(opts.ignore == p)
@@ -12730,18 +12775,25 @@ fn diff_popups(s: &App, k: &Kit, layer: &mut Vec<El>, prefix: &str) {
                         diff_set_opts(a, |o| o.ignore = p);
                         a.diff_ignore_menu.close();
                     }),
-            );
+            ));
         }
-        menu.build_overlay(k, layer);
+        // hf20 #5 tail: the .item() chain transcribed in order into the shared armed lane.
+        crate::menu::arm_menu_keyed(
+            s,
+            &format!("{prefix}-ignore-menu"),
+            Menu::new(format!("{prefix}-ignore-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
+                .label("Ignore whitespace")
+                .open_state(&s.diff_ignore_menu, |a: &mut App| &mut a.diff_ignore_menu)
+                .at(x, y)
+                .min_width(250.0),
+            ig_entries,
+        )
+        .build_overlay(k, layer);
     }
     if s.diff_highlight_menu.is_open() {
-        let mut menu = Menu::new(format!("{prefix}-highlight-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
-            .label("Highlighting")
-            .open_state(&s.diff_highlight_menu, |a: &mut App| &mut a.diff_highlight_menu)
-            .at(x, y)
-            .min_width(200.0);
+        let mut hl_entries: Vec<crate::menu::ArmEntry> = Vec::new();
         for h in diff::HighlightPolicy::ALL {
-            menu = menu.item(
+            hl_entries.push(crate::menu::ArmEntry::Row(
                 MenuItem::new(h.label())
                     .key(format!("diff-highlightpop-{}", h.as_str()))
                     .checked(opts.highlight == h)
@@ -12749,9 +12801,20 @@ fn diff_popups(s: &App, k: &Kit, layer: &mut Vec<El>, prefix: &str) {
                         diff_set_opts(a, |o| o.highlight = h);
                         a.diff_highlight_menu.close();
                     }),
-            );
+            ));
         }
-        menu.build_overlay(k, layer);
+        // hf20 #5 tail: the .item() chain transcribed in order into the shared armed lane.
+        crate::menu::arm_menu_keyed(
+            s,
+            &format!("{prefix}-highlight-menu"),
+            Menu::new(format!("{prefix}-highlight-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
+                .label("Highlighting")
+                .open_state(&s.diff_highlight_menu, |a: &mut App| &mut a.diff_highlight_menu)
+                .at(x, y)
+                .min_width(200.0),
+            hl_entries,
+        )
+        .build_overlay(k, layer);
     }
 }
 
@@ -18575,5 +18638,112 @@ mod tests_h19 {
         rt.frame(1.0 / 60.0);
         rt.frame(1.0 / 60.0);
         assert_eq!(fill_of(&rt, "h19-toggle"), tok.bg_toolbar_selected, "active toggle paints the compensation token");
+    }
+}
+
+/// Hotfix-20 (STATE row #5 tail): the `.item()`-chain surfaces from the hf19 census now ride
+/// the SAME armed lane as the entry-Vec menus through `menu::arm_menu_keyed`. Both tests run
+/// the REAL welcome route (`App::new` default) so the converted chains are exercised end-to-end:
+/// arming, the CHAIN positions (a separator — keyed or not — occupies its slot), the pinned
+/// blue paint, and the hover-leave clear.
+#[cfg(test)]
+mod tests_h20 {
+    use super::*;
+
+    fn fill_of(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+        rt.elements().iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("{key} mounted")).fill
+    }
+
+    fn settle(rt: &mut rune::Runtime<App>) {
+        rt.settle_all();
+        for _ in 0..80 {
+            rt.frame(0.1);
+            if !rt.animating() {
+                break;
+            }
+        }
+        rt.frame(1.0 / 60.0);
+    }
+
+    /// #5 (welcome gear, the representative `.item()` surface): pointer-enter writes
+    /// `App.menu_armed("welcome-gear-menu", 3)` — CHAIN position, so the keyed separator at
+    /// slot 2 counts — and the armed row paints the PINNED selection blue exactly (hf19
+    /// arm_entries_vec lane, now reaching a chain surface). Both keyed separators stay mounted
+    /// (the transcription is position-identical) and leaving the row clears the arm.
+    #[test]
+    fn h20_welcome_gear_item_rows_arm_selection_blue() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = App::new(tmp.path().to_path_buf());
+        std::mem::forget(tmp);
+        assert_eq!(app.route, Route::Welcome, "the default route renders the welcome gear");
+        app.gear_menu.open();
+        let mut rt = rune::Runtime::new(app, view, (1280.0, 800.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        assert_eq!(rt.state.menu_armed, None, "no arm before the pointer moves");
+        assert_ne!(fill_of(&rt, "gear-menu-keymap-reference"), tok.bg_tree_selected, "row rests un-armed");
+        let (r, _) = rt.presented("gear-menu-keymap-reference").expect("gear row mounted");
+        rt.pointer_move(r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        settle(&mut rt);
+        let armed = rt.state.menu_armed.clone().expect("hover armed the chain row");
+        assert_eq!(&*armed.0, "welcome-gear-menu", "armed host = the gear surface");
+        assert_eq!(armed.1, 3, "chain position counts the keyed separator slot");
+        assert_eq!(
+            fill_of(&rt, "gear-menu-keymap-reference"),
+            tok.bg_tree_selected,
+            "armed row = pinned --bg-tree-selected"
+        );
+        assert!(rt.presented("gear-menu-sep-1").is_some(), "gear-menu-sep-1 still mounted");
+        assert!(rt.presented("gear-menu-sep-2").is_some(), "gear-menu-sep-2 still mounted");
+        let (bg, _) = rt.presented("welcome-brand").expect("brand row");
+        rt.pointer_move(bg[0] + 4.0, bg[1] + 4.0);
+        settle(&mut rt);
+        assert_eq!(rt.state.menu_armed, None, "pointer leave cleared the arm");
+    }
+
+    /// #5 (recent row menu — the second welcome chain): the armed index is a CHAIN position,
+    /// so the keyed separator slot counts (reveal = 2, copy = 3, sep-1 = 4, Move to Group = 5).
+    /// Moving the pointer from one row to the next repaints exactly one row blue (no
+    /// dual-armed surface), and the per-row keyed separator survives the transcription.
+    #[test]
+    fn h20_recent_menu_armed_position_follows_the_pointer() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = App::new(tmp.path().to_path_buf());
+        std::mem::forget(tmp);
+        app.recents = vec![ide_workspace::RecentProject {
+            path: "C:/h20-probe/alpha".into(),
+            name: "alpha".into(),
+            opened_at_ms: 2.0,
+            branch: None,
+        }];
+        app.recent_menu_row = 0;
+        app.recent_menu.open();
+        let mut rt = rune::Runtime::new(app, view, (1280.0, 800.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        let (r, _) = rt.presented("recent-menu-0-reveal").expect("reveal row mounted");
+        rt.pointer_move(r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        settle(&mut rt);
+        let armed = rt.state.menu_armed.clone().expect("hover armed the row");
+        assert_eq!(&*armed.0, "recent-menu-0", "armed host = this row's menu");
+        assert_eq!(armed.1, 2, "chain position = third row (Open, New Window, Show in Finder)");
+        assert_eq!(fill_of(&rt, "recent-menu-0-reveal"), tok.bg_tree_selected, "armed chain row = pinned blue");
+        assert_ne!(fill_of(&rt, "recent-menu-0-move"), tok.bg_tree_selected, "the next row stays un-armed");
+        assert!(rt.presented("recent-menu-0-sep-1").is_some(), "per-row keyed separator preserved");
+        let (m, _) = rt.presented("recent-menu-0-move").expect("move row mounted");
+        rt.pointer_move(m[0] + m[2] / 2.0, m[1] + m[3] / 2.0);
+        settle(&mut rt);
+        let armed = rt.state.menu_armed.clone().expect("hover armed the move row");
+        assert_eq!(armed.1, 5, "chain position counts the keyed separator slot 4");
+        assert_eq!(fill_of(&rt, "recent-menu-0-move"), tok.bg_tree_selected, "move row now armed");
+        assert_ne!(fill_of(&rt, "recent-menu-0-reveal"), tok.bg_tree_selected, "reveal disarmed as the pointer moved");
     }
 }

@@ -2673,14 +2673,28 @@ fn compare_menu(s: &App, k: &Kit, layer: &mut Vec<El>, state: &MenuState) {
         ("Base and Result", "baseResult"),
         ("Base and Theirs", "baseTheirs"),
     ];
-    let mut menu = Menu::new("merge-compare-menu").selected_fill(crate::theme::tokens().bg_tree_selected).label("Compare Contents").at(160.0, 60.0).min_width(220.0);
-    for (label, target) in items {
-        let t = target;
-        let kk = key.clone();
-        menu = menu.item(
-            MenuItem::new(label).key(format!("merge-cmp-{t}")).on_select(move |a: &mut App| merge_compare(a, &kk, t)),
-        );
-    }
+    // hf20 #5 tail: the .item() loop transcribed in order into the shared armed lane.
+    let cmp_entries: Vec<crate::menu::ArmEntry> = items
+        .iter()
+        .map(|(label, target)| {
+            let t = *target;
+            let kk = key.clone();
+            crate::menu::ArmEntry::Row(
+                MenuItem::new(*label)
+                    .key(format!("merge-cmp-{t}"))
+                    .on_select(move |a: &mut App| merge_compare(a, &kk, t)),
+            )
+        })
+        .collect();
+    let menu = crate::menu::arm_menu_keyed(
+        s,
+        "merge-compare-menu",
+        Menu::new("merge-compare-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
+            .label("Compare Contents")
+            .at(160.0, 60.0)
+            .min_width(220.0),
+        cmp_entries,
+    );
     let _ = state;
     menu.build_overlay(k, layer);
 }
@@ -2692,13 +2706,21 @@ fn settings_menu(s: &App, k: &Kit, layer: &mut Vec<El>, state: &MenuState) {
         return;
     }
     let on = merge_auto_apply(s);
-    let menu = Menu::new("merge-settings-menu").selected_fill(crate::theme::tokens().bg_tree_selected).label("Settings").at(160.0, 60.0).min_width(320.0).item(
-        MenuItem::new("Automatically Apply Non-Conflicting Changes").key("merge-auto-apply").checked(on).on_select(
-            |a: &mut App| {
+    // hf20 #5 tail: the .item() chain transcribed in order into the shared armed lane.
+    let menu = crate::menu::arm_menu_keyed(
+        s,
+        "merge-settings-menu",
+        Menu::new("merge-settings-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
+            .label("Settings")
+            .at(160.0, 60.0)
+            .min_width(320.0),
+        vec![crate::menu::ArmEntry::Row(MenuItem::new("Automatically Apply Non-Conflicting Changes")
+            .key("merge-auto-apply")
+            .checked(on)
+            .on_select(|a: &mut App| {
                 let now = !merge_auto_apply(a);
                 set_merge_auto_apply(a, now);
-            },
-        ),
+            }))],
     );
     let _ = state;
     menu.build_overlay(k, layer);

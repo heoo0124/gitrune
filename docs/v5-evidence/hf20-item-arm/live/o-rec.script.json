@@ -1,0 +1,14 @@
+[
+ {
+  "t": 1.8,
+  "type": "tap",
+  "key": "recent-row-0-menu",
+  "wait_s": 1.6
+ },
+ {
+  "t": 3.8,
+  "type": "move",
+  "key": "recent-menu-0-reveal",
+  "wait_s": 1.6
+ }
+]
