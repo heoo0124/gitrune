@@ -1369,3 +1369,145 @@ var(--fg-strong))`。EDDIT 判词：bar 组件精确但场内从不绘制（`fin
   snapshot 色读；本轮复核 4 个 h22 测试在最终源码全绿。
 
 - 架构师独立复验（05:1x）：`cargo test --lib -j 2` **570 passed / 0 failed** 原样重跑（4 条 h22_*，含 paint-snapshot 道与 host 写入钉）；我独立复读归档 dump 全部命中：pre 五臂 6 色全 0（缺陷本尊）→ post a2 #c9e3ff×1 / a3 #1d3460×1（pane 失焦替身=inactive 规格道）、a1 聚焦臂零替身（回归守卫）、b1 #fee6b1×34+current #fcd47e×1、b2 #ba9752×34+#f2c55c×1（三道共存=residual-2 行为实测）。机制核批：stand-in 四边形走 text_highlights 而非 SelectionStyle（kit 编辑器不暴露 pane 级样式切换，HANDOFF 探针实据）；find_lanes 纯函数落 app.rs:13195 而非 HANDOFF 所述 editor.rs——实况为准修正记录在案；"Return"/"Enter" 脚本键名表分岔记 v5-lessons 一条为宜。rustfmt 0 新增漂移、双 exe sha 在账。
+
+## Hotfix 2026-12-31-23 · 语法着色接参照 token 表（EDDIT #1 关闭）
+
+**Repo** `E:\AIProjects\gitrune` @ `rune-v5` HEAD `a3030e5`（开工时干净树，570 lib 基线）。
+**Vendored kit** rune `fe9b5cfd54`（`E:\AIProjects\rune` 干净；`apps/desktop/Cargo.toml:14-15` 锁定）。
+**Exe** before `%TEMP%\v5h23\before.exe` 141,574,656 B mtime 2026-12-31 04:50:57；after
+`E:\rust-target\debug\gitrune-desktop.exe` mtime 2026-12-31 06:51:09（`GITRUNE_VERSION=a3030e5+hf23`，
+快照 `%TEMP%\v5h23\after.exe` 141,581,312 B）。**Harness** `%TEMP%\v5h23\`（driver.py / pixels_h23.py /
+results.json；own-PID taskkill only，用户窗口 pid 10852 从未触碰）。
+
+### Phase 0（API 现实核验 — 无需改 kit，无需 fork）
+- (a) `SyntaxTheme`（`rune-kit-core/src/syntax/theme.rs:29-33`）是**闭合结构体**（`colors`/`weights`
+  = `pub(super)`），但暴露 `pub with(kind, color)`（:84）+ `pub with_weight(kind, weight)`（:90）构造链，
+  `#[derive(Clone, Copy)]`。故可在 `from_kit` 之上逐 kind 覆盖，完全 shell-side。
+- (b) `CodeEditor::syntax_theme(theme)` 为 **pub**（`code_editor/surface.rs:331`；消费点 :237/:261，
+  默认回落 `SyntaxTheme::from_kit`）。shell 唯一 CodeEditor 站点 `app.rs:10022`。
+- (c) 编辑器消费的 token role = `enum Syntax` 的 **17 个 kind**（`syntax.rs:90-127`，COUNT=17）：
+  Keyword, String, Number, Comment, Type, Function, Property, Punctuation, Inserted, Deleted,
+  Parameter, Heading, Link, Operator, Regex, Attribute, Variable。参照里的 `atom/meta/definition/
+  tag/invalid` **不是独立 kind**，被 kit 自己的 capture 表折叠（`syntax.rs:239-287`：`tag→Keyword`、
+  `constant|boolean|label|namespace|escape→Number`、`docComment→Comment`、`type|constructor|enum→Type`）。
+- **额外**：paint dump 暴露每个 text run 的 ink（`PaintCommand::Text(PaintTextRun).color`，
+  `rune-runtime/.../snapshot/types.rs:100`；editable CodeEditor 的 run key = `"input"`），
+  所以除 token 相等外还有一条真实 paint 通道（见测试 3）。
+
+### Token 表（tokens.css：dark :111-166 / light :516-570）
+每块 55 条声明 = **28 条本波解析**（4 条 hf13-era graph lane `--syn-annotation/number/string/type` +
+24 条新增）+ 26 条声明未映射 + 1 条非颜色（`--syn-comment-style`）。列「→ kit kind」= `syntax_theme()`
+实际接到哪个 Syntax kind；「(折叠)」= 参照有独立 lane 但 kit 无对应 kind，被并进括号内的 kind。
+
+| token | dark | light | → kit kind | 参照 cite（highlight.ts） |
+|---|---|---|---|---|
+| --syn-keyword | #cf8e6d | #0033b3 | Keyword | :36-49 |
+| --syn-string | #6aab73 | #067d17 | String | :51 |
+| --syn-number | #2aacb8 | #1750eb | Number | :55 |
+| --syn-comment | #7a7e85 | #8c8c8c | Comment | :67 |
+| --syn-type | #bcbec4 | #000000 | Type | :56 |
+| --syn-function | #56a8f5 | #00627a | Function | :59-66 |
+| --syn-function-call | #bcbec4 | #080808 | (→Function，同 lane) | :58 |
+| --syn-property | #c77dbb | #871094 | Property | :75 |
+| --syn-punct | #bcbec4 | #080808 | Punctuation + Operator | :80 |
+| --syn-variable | #bcbec4 | #080808 | Variable + Parameter | :74 |
+| --syn-global | (var→variable) | (var→variable) | 无独立 lane | :74 |
+| --syn-namespace | (var→fg-editor) | (var→fg-editor) | 无独立 lane | :56 |
+| --syn-param | #bcbec4 | #080808 | 无独立 lane（见「映射决定」） | :76 |
+| --syn-doc-comment | #5f826b | #8c8c8c | (→Comment，折叠) | :68 |
+| --syn-docstring | #5f826b | #067d17 | (→Comment/String，折叠) | :52 |
+| --syn-annotation | #b3ae60 | #9e880d | 无（graph lane, hf13） | :69 |
+| --syn-decorator | #b3ae60 | #9e880d | (→Keyword meta 折叠) | :69 |
+| --syn-constant | #c77dbb | #871094 | (→Number atom 折叠) | :72 |
+| --syn-builtin | #8888c6 | #000080 | 无独立 lane | :57 |
+| --syn-self | #94558d | #94558d | 无独立 lane | :50 |
+| --syn-escape | #cf8e6d | #0037a6 | (→Number，折叠) | :53 |
+| --syn-regexp | #42c3d4 | #264eff | Regex | :54 |
+| --syn-tag | #d5b778 | #0033b3 | (→Keyword，折叠) | :79 |
+| --syn-attribute | #bcbec4 | #174ad4 | Attribute | :77 |
+| --syn-link | #548af7 | #006dcc | Link | :34 |
+| --syn-markup-heading | #cf8e6d | #871094 | Heading（+weight 700） | :85 |
+| --syn-markup-code | #6aab73 | #067d17 | (→String，折叠) | :92 |
+| --syn-invalid | #f75464 | #f50000 | 无独立 lane | :83 |
+| --vcs-added | #73bd79 | #067d17 | Inserted | :95 |
+| --danger | #f57e84 | #c54e58 | Deleted | :96 |
+
+\* Inserted/Deleted 走 `--vcs-added`/`--danger`（非 `--syn-*` 家族）：highlight.ts:95-96 正是这两 kind
+的参照 lane（`t.inserted→--vcs-added`、`t.deleted→--danger`）；`--diff-inserted`（#bee6be）是另一条
+diff 线底着色，不能混。dark 值取 bare `:root`（tokens.css:80/:70），light 取 `data-theme="light"`
+块（:499/:490）；red-green 覆盖块（:1483/:1474）需 `data-red-green` 属性，不计入基线。
+
+### 映射决定（附 cite）
+- **`Parameter = --syn-variable`（非 `--syn-param`）**：参照自定义 `parameter` tag（highlight.ts:11）在
+  kit 的 TextMate-ish capture 表里**从不触发**；kit 的 `variable.parameter→Parameter` 在参照实际经
+  `variableName` 上色（:74）。所以 `--syn-param` 是 pinned-but-dead（解析、双调色板等式测到，但不接进
+  任何 kit kind）。
+- **`Operator = --syn-punct`（声明 fallback）**：参照把 `operator/derefOperator` 与 `punctuation/bracket/
+  separator` 同归 punct lane（:80），kit 才有独立 Operator kind，故复用 punct；`--syn-keyword-arg`
+  （`operatorKeyword` 的更细 lane）无对应 kind。
+- **`Heading = --syn-markup-heading` + `with_weight(Heading, 700)`**：highlight.ts:85 `bold:
+  var(--fw-code-bold,700)`，tokens.css:15 = 700；等宽粗体不改 advance，无回流（kit theme.rs 文档 25-27）。
+- **`Link = --syn-link`**（:34）；kit 表把 `link_uri→Keyword`、参照 url lane 另有 function-italic（:91）——
+  声明为收敛偏差（link kind 取 --syn-link 蓝）。
+
+### 无法映射的行（显式声明，双向；对账 55 = 13 接 + 8 折叠 + 7 无 lane + 26 未解析 + 1 非颜色）
+- **参照有独立 lane、kit 无对应 kind → 折叠进更粗的 kind（8 条，已解析）**：`--syn-function-call`→Function、
+  `--syn-doc-comment`→Comment、`--syn-docstring`→Comment/String、`--syn-decorator`→Keyword、
+  `--syn-constant`→Number、`--syn-escape`→Number、`--syn-tag`→Keyword、`--syn-markup-code`→String。
+  （kit 17 kind 比参照 33 lane 粗，`syntax.rs:239-287` 的 capture 表已如此折叠。）
+- **已解析但无任何 kit kind 可挂（7 条）**：`--syn-param`（见「映射决定」）、`--syn-builtin`、
+  `--syn-self`、`--syn-invalid`、`--syn-global`、`--syn-namespace`、`--syn-annotation`
+  （annotation 仅走 hf13 的 graph lane，非编辑器 token）。
+- **本波不解析为字段（26 条声明）**：`--syn-python-*`（12）与 `--syn-php-*`（2）是
+  `.cm-editor[data-language=…]` 的 per-language 覆盖（tokens.css:1491-1495），kit 单 lexer 无该通道；
+  `--syn-rainbow-1..5` + `--syn-bracket-1..3`（8）属彩虹括号扩展（EDDIT #11/#12 feature 行，
+  theme.ts:297 的 depth cycle）；`--syn-keyword-arg`、`--syn-predefined`、`--syn-todo`、
+  `--syn-inline-value`（4）在参照映射到 builtin/constant/keyword 之外无独立 kind。
+  插件调色板（:1004-1213）按设计仍跳过。
+- **文本效果类（kit 无位点）**：`--syn-comment-style`（italic：dark `normal` / light `italic`，
+  highlight.ts:67）、link underline（:34 `effect:"underline"`）、以及全部
+  `--syn-*-{bold,italic,bg,effect}` 用户覆盖通道（token() 的 variable() 展开，:18-29）——
+  kit `SyntaxTheme` 只有 color + weight，无 italic/bg/decoration lane。
+- **反向（kit 有 kind、参照缺 token）**：仅 Inserted/Deleted 两 kind 不由 `--syn-*` 供色，改走
+  `--vcs-added`/`--danger`（见上表 cite）；其余 15 kind 都有 `--syn-*` 来源。
+
+### 证据表（live A/B，es-demo app.py，1440×900 scale 2；PNG mode-of-stroke-core，剔除岛底 + dark 当前行带 #313335）
+| lane | palette | spec | before.exe | after.exe | 结论 |
+|---|---|---|---|---|---|
+| keyword `def` | light | #0033b3 | #522d74（EDDIT 原证） | **#0033b3** | 精确 |
+| number `1+12` | light | #1750eb | #6e2d00 | **#1750eb** | 精确 |
+| comment | light | #8c8c8c | #6f727a | **#8c8c8c** | 精确 |
+| function `func_1` | light | #00627a | #064180 | **#00627a** | 精确 |
+| variable `value` | light | #080808 | #000000 | **#080808** | 精确 |
+| keyword `def` | dark | #cf8e6d | #bc9ee1 | **#cf8e6d** | 精确 |
+| number | dark | #2aacb8 | #dd9f6b | **#2aacb8** | 精确 |
+| comment | dark | #7a7e85 | #878a90 | **#7a7e85** | 精确 |
+| function | dark | #56a8f5 | #82b1ec | **#56a8f5** | 精确 |
+| variable `value` | dark | #bcbec4 | #dfe1e5 | **#bcbec4** | 精确 |
+
+before.exe **0/10** 精确、after.exe **10/10** 精确（pixels3.log / results.json 20 checks, FAIL=0）。
+`pre-c1 keyword = #522d74` 与 EDDIT 行 #1 的 light-keyword 实测完全一致 —— 证明抓的是同一条 lane。
+
+**测试（+3）**：
+1. `theme::tests::h23_syn_family_parses_in_both_palettes` —— 28 lane × 双调色板 pinned 表 literal 相等。
+2. `app::tests_h23::h23_syntax_theme_lanes_are_the_syn_tokens` —— 17 kit kind token 相等 + Heading 权重
+   700 + 旧 `from_kit` 默认 off-lane 见证（light Keyword≠#0033b3）。
+3. `app::tests_h23::h23_editor_text_runs_paint_the_syn_tokens` —— 真 Runtime：mounted .rs 的 keyword/comment/
+   number/string 四条 text run 的 `PaintTextRun.color` == token，且旧 oklch ink 全域消失（PNG-arm 等价）。
+
+**Gates**：`cargo test --lib -j 2` **573 passed / 0 failed**（570 基线 + 3；raw tail `test-full-r1..r4.log`，
+四遍并行全绿：61.32/64.74/61.06/64.14s）、`cargo check --all-targets` **0 error / 0 warning**（`check-final.log`）、
+rustfmt temp-copy 新增 churn **0**（app 57=57 HEAD 基线，theme 0=0；`fmt/post` temp 副本，从不 in-place）、
+build debug mtime 06:51:09、U+FFFD 新增行 0。
+
+**并行测试 flake 教训（本波顺带修复）**：新测试首轮在**完整并行套件**里红（`--lib h23` 过滤跑却绿），
+两个 light 断言读到 dark 值。根因**不是漏锁**——三个测试都已持 `THEME_LOCK`——而是 `tokens()` 的
+结构性 TOCTOU：槽位由 `is_dark()` 选，但闭包内每条 `lookup()` 又各自重读全局；一个**不加锁的产品码
+写者**（`toggle_theme` app.rs:4675 / `gear-theme-*` 菜单闭包 app.rs:8550，可被不加锁的 runtime 测试经
+action id 间接触发）在初始化窗口里翻调色板，于是 dark 值被永久缓存进 light 槽（`OnceLock`，进程级污染）。
+修复＝把 bundle 构造抽成按**钉住的 mode** 解析的 `build_tokens(dark)`（`tokens()`→`tokens_for(is_dark())`，
+一次全局读；测试直接读 `tokens_for`/`colors(dark)`，全程不碰 live global）。行为不变（同一 mode 解析同一
+张表）。**教训：凡断言由主题派生的常量，仅持 `THEME_LOCK` 不足以挡住产品码里不加锁的写者——读取路径
+本身要按钉住的 mode 解析（pinned read），或在写侧也上锁。**
+
+- 架构师独立复验（07:1x）：`cargo test --lib -j 2` **573 passed / 0 failed** 亲跑全绿（3 条 h23_*，含 PaintTextRun.color 真 paint 道测——引擎 dump 暴露逐 run 墨色这一发现在账，比 PNG 车道更强）；并行稳定性复核 = 我另跑一轮全量单跑绿 + worker r1~r4 四轮在档。**flake 根因判定核批**：非缺锁（三测本就持 THEME_LOCK），是 tokens() 的结构性 TOCTOU——slot 选模式后闭包再读全局、无锁产品写者（toggle_theme/gear-theme）可把暗值永久缓存进亮 OnceLock；修复=按钉定模式构束（tokens_for/build_tokens），教训入档（主题派生断言需锁 + 钉定读路双保险）。活体像素我独立复读：before 0/10（#522d74 与 EDDIT 本尊同值）、after 10/10 逐字（两板各五 lane）。55=13+8+7+26+1 映射算术与不可映射申报核批。

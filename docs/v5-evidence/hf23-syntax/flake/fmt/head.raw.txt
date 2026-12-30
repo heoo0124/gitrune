@@ -1,0 +1,764 @@
+﻿Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:3486:
+     }
+ }
+ 
+-
+ /// Arms the next done-task removal (tasks.ts:54 `DONE_LINGER_MS`).
+ pub fn arm_task_wake(s: &mut App) {
+     if s.tasks.list.iter().any(|t| t.done) && s.task_due.is_none() {
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:3983:
+     let n = name.to_string();
+     spawn_git_notice(s, &format!("Delete branch {n}"), move |e, _on| {
+         let deleted = e.vcs_delete_branch_info(&n)?;
+-        let mut actions = vec![notify::Action {
+-            label: "Restore".into(),
+-            run: notify::ActionRun::RestoreBranch(deleted.clone()),
+-        }];
++        let mut actions =
++            vec![notify::Action { label: "Restore".into(), run: notify::ActionRun::RestoreBranch(deleted.clone()) }];
+         if deleted.unmerged {
+             actions.push(notify::Action::runs("View Commits", "vcs.showLog"));
+         }
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:4926:
+     let manage = crate::menu::arm_menu_keyed(
+         s,
+         "welcome-gear-menu",
+-        Menu::new("welcome-gear-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++        Menu::new("welcome-gear-menu")
++            .selected_fill(crate::theme::tokens().bg_tree_selected)
+             .label("Manage")
+             .trigger(gear_trigger())
+             .open_state(&s.gear_menu, |a: &mut App| &mut a.gear_menu)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:5249:
+         let mut menu = crate::menu::arm_menu_keyed(
+             s,
+             &format!("recent-menu-{row_i}"),
+-            Menu::new(format!("recent-menu-{row_i}")).selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new(format!("recent-menu-{row_i}"))
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Project actions")
+                 .trigger(trigger())
+                 .open_state(&s.recent_menu, |a: &mut App| &mut a.recent_menu)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:5358:
+         let mut menu = crate::menu::arm_menu_keyed(
+             s,
+             &format!("recent-group-menu-{row_i}"),
+-            Menu::new(format!("recent-group-menu-{row_i}")).selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new(format!("recent-group-menu-{row_i}"))
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Group actions")
+                 .trigger(trigger())
+                 .open_state(&s.group_menu, |a: &mut App| &mut a.group_menu)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:6523:
+             let menu = crate::menu::arm_menu(
+                 s,
+                 &format!("menu-popup-{id}"),
+-                Menu::new(format!("menu-popup-{id}")).selected_fill(crate::theme::tokens().bg_tree_selected)
++                Menu::new(format!("menu-popup-{id}"))
++                    .selected_fill(crate::theme::tokens().bg_tree_selected)
+                     .label(title_text.clone())
+                     .trigger(btn)
+                     .open(true)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:7828:
+     let menu = crate::menu::arm_menu(
+         s,
+         "project-menu",
+-        Menu::new("project-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++        Menu::new("project-menu")
++            .selected_fill(crate::theme::tokens().bg_tree_selected)
+             .label("Projects")
+             .trigger(button)
+             .open_state(&s.project_menu, |a: &mut App| &mut a.project_menu)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:7868:
+         let menu = crate::menu::arm_menu_keyed(
+             s,
+             "vcs-fallback-menu",
+-            Menu::new("vcs-fallback-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new("vcs-fallback-menu")
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Version Control")
+                 .trigger(button)
+                 .open_state(&s.branch_popup, |a: &mut App| &mut a.branch_popup)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:7976:
+     }
+     if let Some(err) = &s.branches_error {
+         let label = format!("Cannot read branches: {err}");
+-        let err_el =
+-            text(label.clone()).key("branch-error").font(k.ty.small).color(t.fg_faint).pl(12.0).label(label);
++        let err_el = text(label.clone()).key("branch-error").font(k.ty.small).color(t.fg_faint).pl(12.0).label(label);
+         body = body.child(err_el);
+     }
+ 
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:8037:
+         panel = panel.child(branch_options_rows(s, k));
+     }
+     panel = panel.child(
+-        col()
+-            .key("branches-listwrap")
+-            .w_full()
+-            .max_h(440.0)
+-            .scroll(ScrollSpec::default())
+-            .pt(4.0)
+-            .pb(4.0)
+-            .child(body),
++        col().key("branches-listwrap").w_full().max_h(440.0).scroll(ScrollSpec::default()).pt(4.0).pb(4.0).child(body),
+     );
+     let menu = push_entries(
+-        Menu::new("branches-popup").selected_fill(crate::theme::tokens().bg_tree_selected)
++        Menu::new("branches-popup")
++            .selected_fill(crate::theme::tokens().bg_tree_selected)
+             .label("Git Branches")
+             .trigger(trigger)
+             .open_state(&s.branch_popup, |a: &mut App| &mut a.branch_popup)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:8100:
+                 .fill(if active { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
+                 .child(action_label(k, t, prows));
+             let item = match model::shortcut_label(&id) {
+-                Some(h) => item
+-                    .grow(1.0)
+-                    .child(
+-                        text(h.to_string())
+-                            .key(format!("branch-action-keys-{id}"))
+-                            .font(k.ty.small)
+-                            .color(t.fg_subtle)
+-                            .label(h.to_string()),
+-                    ),
++                Some(h) => item.grow(1.0).child(
++                    text(h.to_string())
++                        .key(format!("branch-action-keys-{id}"))
++                        .font(k.ty.small)
++                        .color(t.fg_subtle)
++                        .label(h.to_string()),
++                ),
+                 None => item,
+             };
+             let action = id.clone();
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:8141:
+             if prows.depth > 0 {
+                 el = el.child(glyph(&fileicons::FOLDER, 14.0).color(t.fg_subtle));
+             }
+-            el.child(branch_label_text(k, prows, t.fg_secondary, false))
+-                .on_press(move |a: &mut App, _tx: &mut rune::Tx| {
++            el.child(branch_label_text(k, prows, t.fg_secondary, false)).on_press(
++                move |a: &mut App, _tx: &mut rune::Tx| {
+                     // BranchWidget.tsx:392-393: while searching the group rows are inert
+                     // (every group is force-open; a collapse would be a lie). Otherwise
+                     // setOpen(key, !prows.expanded): flip the EFFECTIVE state.
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:8149:
+                     if a.branch_query.text.trim().is_empty() {
+                         a.branch_expanded.insert(key.clone(), !was);
+                     }
+-                })
++                },
++            )
+         }
+         Kind::Branch => {
+             let name = prows.name.clone().unwrap_or_default();
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:8185:
+             let nm = name.clone();
+             let base = base.child(
+                 glyph(icon, 14.0)
+-                    .color(if prows.current { t.accent } else if fav { t.accent } else { t.fg_subtle })
++                    .color(if prows.current {
++                        t.accent
++                    } else if fav {
++                        t.accent
++                    } else {
++                        t.fg_subtle
++                    })
+                     .key(format!("branch-star-{rk}"))
+                     .role(if is_current { "img" } else { "button" })
+                     .label(if is_current {
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:8397:
+ /// Indices of the selectable (non-section) rows — the reference's `firstSelectable` /
+ /// `listNavigate` domain (BranchWidget.tsx:363-364, List.tsx:56-63).
+ fn branch_selectable(rows: &[crate::branches::PopupRow]) -> Vec<usize> {
+-    rows.iter()
+-        .enumerate()
+-        .filter(|(_, r)| r.kind != crate::branches::PopupRowKind::Section)
+-        .map(|(i, _)| i)
+-        .collect()
++    rows.iter().enumerate().filter(|(_, r)| r.kind != crate::branches::PopupRowKind::Section).map(|(i, _)| i).collect()
+ }
+ 
+ /// The action row's label (`BranchRowView` :843 HighlightedText of `tx(a.label)`).
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:8607:
+     let menu = crate::menu::arm_menu(
+         s,
+         "workbench-gear-menu",
+-        Menu::new("workbench-gear-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++        Menu::new("workbench-gear-menu")
++            .selected_fill(crate::theme::tokens().bg_tree_selected)
+             .label("IDE and Project Settings")
+             .trigger(trigger)
+             .open_state(&s.workbench_gear, |a: &mut App| &mut a.workbench_gear)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:8954:
+         .justify_center()
+         .cursor(rune::Cursor::ResizeColumn)
+         .tab_index(0)
+-        .child(
+-            col()
+-                .key(format!("stripe-handle-{side}-marker"))
+-                .w(2.0)
+-                .h(24.0)
+-                .shrink()
+-                .fill(t.border),
+-        )
++        .child(col().key(format!("stripe-handle-{side}-marker")).w(2.0).h(24.0).shrink().fill(t.border))
+         .on_drag(move |a: &mut App, d: &mut rune::Drag, _tx| {
+             let named = stripe_side_names(a, side_static);
+             let width = stripe_width(a, side_static);
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:9041:
+         }),
+     ));
+     let items = vec![
+-        MenuEntry::item(
+-            MenuItem::new("Hide").key(format!("stripe-menu-{id}-hide")).on_select(move |a: &mut App| {
+-                // removeFromStripe (store.ts:438-442): hide + stripeButtons[id] = false.
+-                a.tw.hide(tw.id);
+-                a.tw.stripe_buttons.insert(tw.id.to_string(), false);
+-                a.stripe_menu.close();
+-                save_tw_layout(a);
+-            }),
+-        ),
++        MenuEntry::item(MenuItem::new("Hide").key(format!("stripe-menu-{id}-hide")).on_select(move |a: &mut App| {
++            // removeFromStripe (store.ts:438-442): hide + stripeButtons[id] = false.
++            a.tw.hide(tw.id);
++            a.tw.stripe_buttons.insert(tw.id.to_string(), false);
++            a.stripe_menu.close();
++            save_tw_layout(a);
++        })),
+         MenuEntry::Separator,
+-        MenuEntry::item(
+-            MenuItem::new("Move To").key(format!("stripe-menu-{id}-move")).submenu_entries(move_items),
+-        ),
++        MenuEntry::item(MenuItem::new("Move To").key(format!("stripe-menu-{id}-move")).submenu_entries(move_items)),
+         MenuEntry::Separator,
+         MenuEntry::item(
+-            MenuItem::new("Show Tool Window Names")
+-                .key(format!("stripe-menu-{id}-names"))
+-                .checked(show)
+-                .on_select(move |a: &mut App| {
++            MenuItem::new("Show Tool Window Names").key(format!("stripe-menu-{id}-names")).checked(show).on_select(
++                move |a: &mut App| {
+                     // :133-136: resetStripeNames() (no per-side override survives the menu)
+                     // + setShowToolWindowNames(!showNames) through the settings store.
+                     a.stripe_drag = None;
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:9066:
+                     a.stripe_drag_names = None;
+                     set_setting(a, "appearance.showToolWindowNames", serde_json::json!(!stripe_names_on(a)));
+                     a.stripe_menu.close();
+-                }),
++                },
++            ),
+         ),
+     ];
+     crate::menu::arm_menu(
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:9073:
+         s,
+         "stripe-context-menu",
+-        Menu::new("stripe-context-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++        Menu::new("stripe-context-menu")
++            .selected_fill(crate::theme::tokens().bg_tree_selected)
+             .label(tw.title)
+             .open_state(&s.stripe_menu, |a: &mut App| &mut a.stripe_menu)
+             .at(x, y)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:9394:
+     let opts_menu_id = id.to_string();
+     let opts_state: MenuState =
+         s.tw_options_menu.iter().find(|(i, _)| *i == id).map(|(_, m)| m.clone()).unwrap_or_default();
+-    let options_menu = Menu::new(format!("tw-{id}-options-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
++    let options_menu = Menu::new(format!("tw-{id}-options-menu"))
++        .selected_fill(crate::theme::tokens().bg_tree_selected)
+         // aria-label "Project options" / "Commit options" (tx`${titleOf(tw)} options`, L683).
+         .label(format!("{} options", tw.title))
+         .trigger(
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:9475:
+     // PARENTS here — their child surfaces' rows arm where built (gear recents etc.); parent
+     // rows keep the kit's grey focus_highlight lane (gap declared in the helper doc).
+     let mut opt_all = own_entries;
++    opt_all
++        .push(MenuEntry::item(MenuItem::new("Move To").key(format!("tw-{id}-opt-move")).submenu_entries(move_items)));
+     opt_all.push(MenuEntry::item(
+-        MenuItem::new("Move To").key(format!("tw-{id}-opt-move")).submenu_entries(move_items),
+-    ));
+-    opt_all.push(MenuEntry::item(
+         MenuItem::new("Resize").key(format!("tw-{id}-opt-resize")).submenu_entries(resize_items),
+     ));
+     opt_all.push(MenuEntry::item(
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:9773:
+             // tokens.css:344/:345 dark, :678/:679 light). Pre-fix: bg-tree-selected +
+             // border-strong (the tree/legacy lane).
+             .fill(if is_active { t.bg_tab_selected } else { rune::Color::TRANSPARENT })
+-            .border_sides([1.0, 1.0, 1.0, 1.0], if is_active { t.border_tab_selected } else { rune::Color::TRANSPARENT })
++            .border_sides(
++                [1.0, 1.0, 1.0, 1.0],
++                if is_active { t.border_tab_selected } else { rune::Color::TRANSPARENT },
++            )
+             .hover(t.bg_toolbar_hover)
+             .on_press(move |a: &mut App, _tx: &mut rune::Tx| activate_tab_id(a, &tab_id))
+             .on_double_press(move |a: &mut App, _tx: &mut rune::Tx| {
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:9917:
+     crate::menu::arm_menu(
+         s,
+         "tabs-overflow-menu",
+-        Menu::new("tabs-overflow-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++        Menu::new("tabs-overflow-menu")
++            .selected_fill(crate::theme::tokens().bg_tree_selected)
+             .label("Tabs")
+             .open_state(&s.tabs_more_menu, |a: &mut App| &mut a.tabs_more_menu)
+             .placement(Placement::BottomEnd)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:10553:
+         crate::menu::arm_menu(
+             s,
+             "eol-menu",
+-            Menu::new("eol-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new("eol-menu")
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Line separator")
+                 .trigger(btn)
+                 .open_state(&s.eol_menu, |a: &mut App| &mut a.eol_menu)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:10623:
+         crate::menu::arm_menu(
+             s,
+             "encoding-menu",
+-            Menu::new("encoding-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new("encoding-menu")
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("File encoding")
+                 .trigger(status_trigger_button(k, "status-encoding", &enc, "File Encoding"))
+                 .open_state(&s.enc_menu, |a: &mut App| &mut a.enc_menu)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:10699:
+         crate::menu::arm_menu(
+             s,
+             "indent-menu",
+-            Menu::new("indent-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new("indent-menu")
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Indentation")
+                 .trigger(status_trigger_button(k, "status-indent", &indent, "Indentation"))
+                 .open_state(&s.indent_menu, |a: &mut App| &mut a.indent_menu)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:10906:
+             ),
+         ));
+     }
+-    let mut menu = Menu::new("nav-popup").selected_fill(crate::theme::tokens().bg_tree_selected)
++    let mut menu = Menu::new("nav-popup")
++        .selected_fill(crate::theme::tokens().bg_tree_selected)
+         .label(crumb.label.clone())
+         .open_state(&s.nav_popup, |a: &mut App| &mut a.nav_popup)
+         .placement(Placement::TopStart)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:10965:
+         .radius(4.0)
+         .hover(t.bg_toolbar_hover)
+         .child(text(cur.title.clone()).font(k.ty.ui).color(t.fg_secondary).label(cur.title.clone()).truncate())
+-        .child(row().key("status-tasks-bar").w(statusw::TASK_BAR_W).h(4.0).shrink().radius(2.0).fill(t.bg_input).child(
+-            row().key("status-tasks-bar-fill").w(statusw::TASK_BAR_W * frac).h(4.0).shrink().radius(2.0).fill(t.accent),
+-        ));
++        .child(
++            row().key("status-tasks-bar").w(statusw::TASK_BAR_W).h(4.0).shrink().radius(2.0).fill(t.bg_input).child(
++                row()
++                    .key("status-tasks-bar-fill")
++                    .w(statusw::TASK_BAR_W * frac)
++                    .h(4.0)
++                    .shrink()
++                    .radius(2.0)
++                    .fill(t.accent),
++            ),
++        );
+     let btn = if more > 0 {
+         btn.child(
+             text(format!("+{more}"))
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:10983:
+         crate::menu::arm_menu(
+             s,
+             "tasks-popup",
+-            Menu::new("tasks-popup").selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new("tasks-popup")
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Background tasks")
+                 .trigger(btn)
+                 .open_state(&s.tasks_menu, |a: &mut App| &mut a.tasks_menu)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:11279:
+     crate::menu::arm_menu(
+         s,
+         menu_key,
+-        Menu::new(menu_key).selected_fill(crate::theme::tokens().bg_tree_selected)
++        Menu::new(menu_key)
++            .selected_fill(crate::theme::tokens().bg_tree_selected)
+             .label(format!("{name} tab actions"))
+             // Anchored at the press point (the W2 toolbar-menu pattern): a keyed offscreen dummy
+             // trigger does NOT render the overlay, `.at(x,y)` + build_overlay does.
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:11744:
+         crate::menu::arm_menu(
+             s,
+             "toolbar-context-menu",
+-            Menu::new("toolbar-context-menu").selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new("toolbar-context-menu")
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Main Toolbar")
+                 .open_state(&s.toolbar_menu, |a: &mut App| &mut a.toolbar_menu)
+                 .at(x, y)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:12798:
+         crate::menu::arm_menu_keyed(
+             s,
+             &format!("{prefix}-gear"),
+-            Menu::new(format!("{prefix}-gear")).selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new(format!("{prefix}-gear"))
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Diff Settings")
+                 .open_state(&s.diff_gear_menu, |a: &mut App| &mut a.diff_gear_menu)
+                 .at(x, y)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:12824:
+         crate::menu::arm_menu_keyed(
+             s,
+             &format!("{prefix}-ignore-menu"),
+-            Menu::new(format!("{prefix}-ignore-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new(format!("{prefix}-ignore-menu"))
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Ignore whitespace")
+                 .open_state(&s.diff_ignore_menu, |a: &mut App| &mut a.diff_ignore_menu)
+                 .at(x, y)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:12850:
+         crate::menu::arm_menu_keyed(
+             s,
+             &format!("{prefix}-highlight-menu"),
+-            Menu::new(format!("{prefix}-highlight-menu")).selected_fill(crate::theme::tokens().bg_tree_selected)
++            Menu::new(format!("{prefix}-highlight-menu"))
++                .selected_fill(crate::theme::tokens().bg_tree_selected)
+                 .label("Highlighting")
+                 .open_state(&s.diff_highlight_menu, |a: &mut App| &mut a.diff_highlight_menu)
+                 .at(x, y)
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:14759:
+         let before = app.tw.collapsed.len();
+         toggle_gap_side(&mut app, "left");
+         assert_eq!(app.tw.collapsed.len(), before, "no-op");
+-        assert!(app.status_info.as_ref().is_some_and(|(m, _)| m.contains("Nothing to collapse")), "{:?}", app.status_info);
++        assert!(
++            app.status_info.as_ref().is_some_and(|(m, _)| m.contains("Nothing to collapse")),
++            "{:?}",
++            app.status_info
++        );
+     }
+ 
+     // --- Hotfix-4: the layout read-back lane (load_tw_layout) --------------------------------
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:14996:
+         assert!(decos.get(&format!("{root}/src")).is_none(), "OFF: no descendant propagation");
+         app.settings.vcs.show_dirty_directories = true;
+         let decos_on = tree_decorations(&app);
+-        assert_eq!(decos_on.get(&format!("{root}/src")).map(|d| d.kind), Some(tree::VcsKind::Modified), "ON: folder inherits the file colour");
++        assert_eq!(
++            decos_on.get(&format!("{root}/src")).map(|d| d.kind),
++            Some(tree::VcsKind::Modified),
++            "ON: folder inherits the file colour"
++        );
+         // The git-reported untracked/ignored FOLDER entry (a `dir/` status row, model.ts:71-72)
+         // is its OWN entry, not propagation — unaffected by the gate either way (below, target).
+         // showExcluded=false hides the gitignored dir from the visible rows (g04-18/33).
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:16954:
+         checkout_branch(&mut app, "topic");
+         w12_wait(&mut app);
+         let stores = crate::branches::load_stores(&dir, &root);
+-        assert_eq!(stores.recent_branches, vec!["topic".to_string(), "main".to_string()], "new then previous (branchOps.ts:154-156 order)");
++        assert_eq!(
++            stores.recent_branches,
++            vec!["topic".to_string(), "main".to_string()],
++            "new then previous (branchOps.ts:154-156 order)"
++        );
+         // checkout of the SAME branch keeps the list deduped / re-fronted
+         checkout_branch(&mut app, "main");
+         w12_wait(&mut app);
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:17021:
+         let dir = app.engine.config_dir().to_path_buf();
+         let root = app.root_path.clone();
+         let on_disk = crate::branches::load_stores(&dir, &root).favorite_branches.clone().unwrap_or_default();
+-        assert!(on_disk.contains(&"topic".to_string()) && on_disk.contains(&"main".to_string()), "first edit seeds the shown defaults: {on_disk:?}");
++        assert!(
++            on_disk.contains(&"topic".to_string()) && on_disk.contains(&"main".to_string()),
++            "first edit seeds the shown defaults: {on_disk:?}"
++        );
+         // Fresh process reads the same list back (dispatch re-loads on open).
+         let mut app2 = App::new(dir);
+         app2.root_path = root.clone();
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:17050:
+             cx.with_kit(&s.theme, |cx| {
+                 let k = cx.kit();
+                 let mut layer: Vec<El> = Vec::new();
+-                let base = col().key("popup-host").w(1440.0).h(900.0).child(row().key("popup-bar").child(
+-                    branches_popup(s, &k, row().key("branch-widget").w(80.0).h(30.0), &mut layer),
+-                ));
++                let base =
++                    col().key("popup-host").w(1440.0).h(900.0).child(row().key("popup-bar").child(branches_popup(
++                        s,
++                        &k,
++                        row().key("branch-widget").w(80.0).h(30.0),
++                        &mut layer,
++                    )));
+                 root(base, layer)
+             })
+         }
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:17063:
+         std::mem::forget(tmpd);
+         app.root_path = "C:/fake/shop".into();
+         app.branches = vec![
+-            ide_vcs::Branch { name: "main".into(), remote: false, current: true, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+-            ide_vcs::Branch { name: "feat/ui".into(), remote: false, current: false, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
+-            ide_vcs::Branch { name: "origin/main".into(), remote: true, current: false, upstream: None, ahead: 0, behind: 0, last_commit_ms: 0.0, commit: String::new() },
++            ide_vcs::Branch {
++                name: "main".into(),
++                remote: false,
++                current: true,
++                upstream: None,
++                ahead: 0,
++                behind: 0,
++                last_commit_ms: 0.0,
++                commit: String::new(),
++            },
++            ide_vcs::Branch {
++                name: "feat/ui".into(),
++                remote: false,
++                current: false,
++                upstream: None,
++                ahead: 0,
++                behind: 0,
++                last_commit_ms: 0.0,
++                commit: String::new(),
++            },
++            ide_vcs::Branch {
++                name: "origin/main".into(),
++                remote: true,
++                current: false,
++                upstream: None,
++                ahead: 0,
++                behind: 0,
++                last_commit_ms: 0.0,
++                commit: String::new(),
++            },
+         ];
+         app.branch_recents = vec!["feat/ui".to_string()];
+         app.branch_tags = vec!["v1.0".to_string(), "v2.0".to_string()];
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:17101:
+         assert!(rt.presented("branch-tag-v2.0").is_none(), "Tags collapsed: its rows absent");
+         // gear + fetch present; gear toggling opens the options block (checked rows verbatim)
+         assert!(rt.presented("branch-gear").is_some() && rt.presented("branch-fetch").is_some());
+-        let actions = ["branch-action-vcs.update", "branch-action-vcs.commit", "branch-action-vcs.push", "branch-action-vcs.newBranch", "branch-action-vcs.checkoutRevision"];
++        let actions = [
++            "branch-action-vcs.update",
++            "branch-action-vcs.commit",
++            "branch-action-vcs.push",
++            "branch-action-vcs.newBranch",
++            "branch-action-vcs.checkoutRevision",
++        ];
+         for a in actions {
+             assert!(rt.presented(a).is_some(), "action row {a}");
+         }
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:17388:
+     }
+ }
+ 
+-
+-
+ // ===========================================================================
+ // Metrics-conformance audit (docs/v5-evidence/metrics-audit): the three
+ // trivial-safe one-constant fixes the audit certified, each pinned here on the
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:17397:
+ // ===========================================================================
+ #[cfg(test)]
+ mod tests_metrics_audit {
+-    use super::*;
+     use super::tests::w3_repo;
++    use super::*;
+ 
+     /// Two tabs open in the active pane on a real repo (w3_repo lane).
+     fn tabs_probe(tag: &str) -> rune::Runtime<App> {
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:17992:
+     /// The laid-out fill of one keyed element (`ElementInfo::fill`, the same value the
+     /// `--tree` dump reports as `fill`, so a live dump and this assert agree).
+     fn fill_of(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+-        rt.elements()
+-            .iter()
+-            .find(|e| e.key.as_deref() == Some(key))
+-            .unwrap_or_else(|| panic!("{key} mounted"))
+-            .fill
++        rt.elements().iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("{key} mounted")).fill
+     }
+ 
+     /// F1 — the ACTIVE editor tab rides --bg-tab-selected + --border-tab-selected
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18022:
+             .get(&rt.state.tabs.active_pane)
+             .and_then(|p| p.tabs.first().map(|x| x.id.clone()))
+             .expect("one tab");
+-        assert_eq!(fill_of(&rt, &format!("editor-tab-{id}")), tok.bg_tab_selected,
+-            "active tab fill = --bg-tab-selected (tokens.css:344)");
++        assert_eq!(
++            fill_of(&rt, &format!("editor-tab-{id}")),
++            tok.bg_tab_selected,
++            "active tab fill = --bg-tab-selected (tokens.css:344)"
++        );
+         assert_ne!(tok.bg_tab_selected, tok.bg_tree_selected, "the tab lane is its own token");
+         let els = rt.elements();
+-        let bordered = els
+-            .iter()
+-            .find(|e| e.key.as_deref() == Some(&format!("editor-tab-{id}")))
+-            .unwrap();
+-        assert_eq!(bordered.border_color, Some(tok.border_tab_selected),
+-            "active tab ring = --border-tab-selected (Tabs.module.css:49)");
++        let bordered = els.iter().find(|e| e.key.as_deref() == Some(&format!("editor-tab-{id}"))).unwrap();
++        assert_eq!(
++            bordered.border_color,
++            Some(tok.border_tab_selected),
++            "active tab ring = --border-tab-selected (Tabs.module.css:49)"
++        );
+     }
+ 
+     /// F2 — the OPEN tool window's stripe button paints --bg-stripe-selected
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18043:
+         crate::theme::set_mode(true);
+         let rt = super::tests::stripe_probe(false, None); // "project" is open = the active button
+         let tok = crate::theme::tokens();
+-        assert_eq!(fill_of(&rt, "stripe-button-project"), tok.bg_stripe_selected,
+-            "active stripe = --bg-stripe-selected (tokens.css:338)");
+-        assert_eq!(fill_of(&rt, "stripe-button-commit"), rune::Color::TRANSPARENT,
+-            "a closed window's button stays bare");
++        assert_eq!(
++            fill_of(&rt, "stripe-button-project"),
++            tok.bg_stripe_selected,
++            "active stripe = --bg-stripe-selected (tokens.css:338)"
++        );
++        assert_eq!(
++            fill_of(&rt, "stripe-button-commit"),
++            rune::Color::TRANSPARENT,
++            "a closed window's button stays bare"
++        );
+         assert_ne!(tok.bg_stripe_selected, rune::Color::TRANSPARENT, "token resolved (not renamed)");
+     }
+ 
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18091:
+ 
+     /// Rest (non-animated) fill of a keyed element — the `--tree` dump `fill` lane.
+     fn fill_of(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+-        rt.elements()
+-            .iter()
+-            .find(|e| e.key.as_deref() == Some(key))
+-            .unwrap_or_else(|| panic!("{key} mounted"))
+-            .fill
++        rt.elements().iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("{key} mounted")).fill
+     }
+ 
+     /// Composited fill (`ElementInfo::effective_fill`, inspect.rs:296-384): includes the
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18268:
+         // focus sits inside the list (`.list:focus-within`). The rest fill animates inactive→
+         // active (motion), so probe after settle on the 8-bit painted lane.
+         assert!(rt.state.log_panel.selected.iter().any(|x| x == "c1"), "click selected the head row");
+-        assert_lane_eq8(fill_of(&rt, "log-row-0"), tok.bg_tree_selected, "focused selection rides the ACTIVE blue (:focus-within)");
++        assert_lane_eq8(
++            fill_of(&rt, "log-row-0"),
++            tok.bg_tree_selected,
++            "focused selection rides the ACTIVE blue (:focus-within)",
++        );
+         // And back: blur clears focus-within → the inactive lane returns (handler writes false).
+         rt.update(|a: &mut App, tx: &mut rune::Tx| {
+             a.log_panel.list_focus_within = false; // stands in for the blur transition's write
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18319:
+             cx.with_kit(&s.theme, |cx| {
+                 let k = cx.kit();
+                 let mut layer = Vec::new();
+-                col().key("commit-host").w(900.0).h(600.0).grow(0.0).child(commit::tree_body(s, &k, &mut layer, commit::Mode::Commit))
++                col().key("commit-host").w(900.0).h(600.0).grow(0.0).child(commit::tree_body(
++                    s,
++                    &k,
++                    &mut layer,
++                    commit::Mode::Commit,
++                ))
+             })
+         }
+         let mut rt = rune::Runtime::new(app, view_commit, (900.0, 600.0), rune::Env::new(true, 1.0));
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18487:
+     use super::*;
+ 
+     fn fill_of(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+-        rt.elements()
+-            .iter()
+-            .find(|e| e.key.as_deref() == Some(key))
+-            .unwrap_or_else(|| panic!("{key} mounted"))
+-            .fill
++        rt.elements().iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("{key} mounted")).fill
+     }
+ 
+     fn ef(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18561:
+         rt.pointer_up(px, py);
+         settle(&mut rt);
+         assert!(rt.state.tree_focus_within, "the on_focus_within_change WRITE lane fired");
+-        assert_lane_eq8(fill_of(&rt, "tree-row-1"), tok.bg_tree_selected, "focused selection = ACTIVE blue (:focus-within)");
++        assert_lane_eq8(
++            fill_of(&rt, "tree-row-1"),
++            tok.bg_tree_selected,
++            "focused selection = ACTIVE blue (:focus-within)",
++        );
+         // Blur: the host handler's false-write returns the inactive shade (Tree.module.css:72-74).
+         rt.update(|a: &mut App, _tx: &mut rune::Tx| a.tree_focus_within = false);
+         settle(&mut rt);
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18595:
+         rt.frame(1.0 / 60.0);
+         rt.frame(1.0 / 60.0);
+         let tok = crate::theme::tokens();
+-        assert_eq!(fill_of(&rt, "stash-row-0"), tok.bg_tree_selected_inactive, "unfocused active row = inactive shade (pre-fix: always bg_selected)");
++        assert_eq!(
++            fill_of(&rt, "stash-row-0"),
++            tok.bg_tree_selected_inactive,
++            "unfocused active row = inactive shade (pre-fix: always bg_selected)"
++        );
+         let (r, _) = rt.presented("stash-row-0").expect("stash row mounted");
+         let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+         rt.pointer_down(px, py);
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18627:
+         rt.frame(1.0 / 60.0);
+         rt.frame(1.0 / 60.0);
+         let tok = crate::theme::tokens();
+-        assert_eq!(fill_of(&rt, "remotes-row-origin"), tok.bg_tree_selected_inactive, "unfocused dialog choice = inactive shade");
++        assert_eq!(
++            fill_of(&rt, "remotes-row-origin"),
++            tok.bg_tree_selected_inactive,
++            "unfocused dialog choice = inactive shade"
++        );
+         let (r, _) = rt.presented("remotes-row-origin").expect("remotes row mounted");
+         let (px, py) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+         rt.pointer_down(px, py);
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18635:
+         rt.pointer_up(px, py);
+         settle(&mut rt);
+         assert!(rt.state.dialogs.focus_within, "listbox host WRITE lane fired");
+-        assert_lane_eq8(fill_of(&rt, "remotes-row-origin"), tok.bg_selected, "focused choice = ACTIVE blue (== bg_tree_selected base themes)");
++        assert_lane_eq8(
++            fill_of(&rt, "remotes-row-origin"),
++            tok.bg_selected,
++            "focused choice = ACTIVE blue (== bg_tree_selected base themes)",
++        );
+     }
+ 
+     /// #5 — pointer arming: hovering a menu row writes App.menu_armed and the row paints the
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18717:
+         assert_eq!(fill_of(&rt, "stripe-button-commit"), rune::Color::TRANSPARENT, "closed rest is bare");
+         rt.pointer_move(c[0] + c[2] / 2.0, c[1] + c[3] / 2.0);
+         settle(&mut rt);
+-        assert!(!eq8(ef(&rt, "stripe-button-commit"), rune::Color::TRANSPARENT), "closed button DOES show the hover tint");
++        assert!(
++            !eq8(ef(&rt, "stripe-button-commit"), rune::Color::TRANSPARENT),
++            "closed button DOES show the hover tint"
++        );
+     }
+ 
+     /// #8 — the press-lane split at the palette level + the toggle compensation: kit
+Diff in \\?\C:\Users\heoo0124\AppData\Local\Temp\v5h23\fmt\head\app.rs:18966:
+         let tok = crate::theme::tokens();
+         let rt = ed_unified_probe("ednum");
+         let ink = |rt: &rune::Runtime<App>, key: &str| {
+-            rt.elements()
+-                .into_iter()
+-                .find(|e| e.key.as_deref() == Some(key))
+-                .and_then(|e| e.text_color)
++            rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.text_color)
+         };
+         assert_eq!(ink(&rt, "editor-host-tab-l0-nold"), Some(tok.fg_gutter), "dark --fg-gutter #4b5059");
+         assert_ne!(ink(&rt, "editor-host-tab-l0-nold"), Some(tok.fg_faint), "fg_faint lane retired");

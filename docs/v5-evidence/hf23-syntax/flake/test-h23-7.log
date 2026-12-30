@@ -1,0 +1,105 @@
+﻿cargo :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:1 字符: 178
++ ... ts\gitrune\apps\desktop; cargo test --lib h23_syn_family 2>&1 | Out-F ...
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+error[E0277]: the type `(&str, &str, &str)` cannot be indexed by `usize`
+    --> src\theme.rs:1310:36
+     |
+1310 |                 let want = hex(row[di]).expect("literal");
+     |                                    ^^ `(&str, &str, &str)` cannot be indexed by `usize`
+     |
+     = help: the trait `std::ops::Index<usize>` is not implemented for `(&str, &str, &str)`
+     = help: the following other types implement trait `std::ops::Index<Idx>`:
+               `(T0,)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1)` implements `std::ops::Index<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>>`
+               `(T0, T1)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1, T2)` implements `Index<UInt<UInt<UTerm, B1>, B0>>`
+               `(T0, T1, T2)` implements `std::ops::Index<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>>`
+               `(T0, T1, T2)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1, T2, T3)` implements `Index<UInt<UInt<UTerm, B1>, B0>>`
+               `(T0, T1, T2, T3)` implements `Index<UInt<UInt<UTerm, B1>, B1>>`
+             and 70 others
+     = note: the full name for the type has been written to 'E:\rust-target\debug\build\gitrune-desktop/ec0fc6a27aaf9af
+8\out\gitrune_desktop-ec0fc6a27aaf9af8.long-type-11992193569251135590.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0425]: cannot find function `hex` in this scope
+    --> src\theme.rs:1310:28
+     |
+1310 |                 let want = hex(row[di]).expect("literal");
+     |                            ^^^ not found in this scope
+
+error[E0277]: the type `(&str, &str, &str)` cannot be indexed by `{integer}`
+    --> src\theme.rs:1311:39
+     |
+1311 |                 assert_eq!(lookup(row[0]), want, "{} {} = {}", row[0], if dark { "dark" } else { "light" }, row[
+di]);
+     |                                       ^ `(&str, &str, &str)` cannot be indexed by `{integer}`
+     |
+     = help: the trait `std::ops::Index<{integer}>` is not implemented for `(&str, &str, &str)`
+     = help: the following other types implement trait `std::ops::Index<Idx>`:
+               `(T0,)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1)` implements `std::ops::Index<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>>`
+               `(T0, T1)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1, T2)` implements `Index<UInt<UInt<UTerm, B1>, B0>>`
+               `(T0, T1, T2)` implements `std::ops::Index<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>>`
+               `(T0, T1, T2)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1, T2, T3)` implements `Index<UInt<UInt<UTerm, B1>, B0>>`
+               `(T0, T1, T2, T3)` implements `Index<UInt<UInt<UTerm, B1>, B1>>`
+             and 70 others
+     = note: the full name for the type has been written to 'E:\rust-target\debug\build\gitrune-desktop/ec0fc6a27aaf9af
+8\out\gitrune_desktop-ec0fc6a27aaf9af8.long-type-11992193569251135590.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: the type `(&str, &str, &str)` cannot be indexed by `{integer}`
+    --> src\theme.rs:1311:68
+     |
+1311 |                 assert_eq!(lookup(row[0]), want, "{} {} = {}", row[0], if dark { "dark" } else { "light" }, row[
+di]);
+     |                                                                    ^ `(&str, &str, &str)` cannot be indexed by `
+{integer}`
+     |
+     = help: the trait `std::ops::Index<{integer}>` is not implemented for `(&str, &str, &str)`
+     = help: the following other types implement trait `std::ops::Index<Idx>`:
+               `(T0,)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1)` implements `std::ops::Index<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>>`
+               `(T0, T1)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1, T2)` implements `Index<UInt<UInt<UTerm, B1>, B0>>`
+               `(T0, T1, T2)` implements `std::ops::Index<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>>`
+               `(T0, T1, T2)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1, T2, T3)` implements `Index<UInt<UInt<UTerm, B1>, B0>>`
+               `(T0, T1, T2, T3)` implements `Index<UInt<UInt<UTerm, B1>, B1>>`
+             and 70 others
+     = note: the full name for the type has been written to 'E:\rust-target\debug\build\gitrune-desktop/ec0fc6a27aaf9af
+8\out\gitrune_desktop-ec0fc6a27aaf9af8.long-type-11992193569251135590.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: the type `(&str, &str, &str)` cannot be indexed by `usize`
+    --> src\theme.rs:1311:113
+     |
+1311 |                 assert_eq!(lookup(row[0]), want, "{} {} = {}", row[0], if dark { "dark" } else { "light" }, row[
+di]);
+     |                                                                                                                 
+^^ `(&str, &str, &str)` cannot be indexed by `usize`
+     |
+     = help: the trait `std::ops::Index<usize>` is not implemented for `(&str, &str, &str)`
+     = help: the following other types implement trait `std::ops::Index<Idx>`:
+               `(T0,)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1)` implements `std::ops::Index<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>>`
+               `(T0, T1)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1, T2)` implements `Index<UInt<UInt<UTerm, B1>, B0>>`
+               `(T0, T1, T2)` implements `std::ops::Index<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>>`
+               `(T0, T1, T2)` implements `std::ops::Index<typenum::uint::UTerm>`
+               `(T0, T1, T2, T3)` implements `Index<UInt<UInt<UTerm, B1>, B0>>`
+               `(T0, T1, T2, T3)` implements `Index<UInt<UInt<UTerm, B1>, B1>>`
+             and 70 others
+     = note: the full name for the type has been written to 'E:\rust-target\debug\build\gitrune-desktop/ec0fc6a27aaf9af
+8\out\gitrune_desktop-ec0fc6a27aaf9af8.long-type-11992193569251135590.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+Some errors have detailed explanations: E0277, E0425.
+For more information about an error, try `rustc --explain E0277`.
+error: could not compile `gitrune-desktop` (lib test) due to 5 previous errors

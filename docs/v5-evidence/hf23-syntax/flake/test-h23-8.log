@@ -1,0 +1,18 @@
+﻿cargo :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:1 字符: 178
++ ... E:\AIProjects\gitrune\apps\desktop; cargo test --lib h23 2>&1 | Out-F ...
++                                         ~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 35.57s
+     Running unittests src\lib.rs (E:\rust-target\debug\build\gitrune-desktop/ec0fc6a27aaf9af8\out\gitrune_desktop-ec0f
+c6a27aaf9af8.exe)
+
+running 3 tests
+test theme::tests::h23_syn_family_parses_in_both_palettes ... ok
+test app::tests_h23::h23_syntax_theme_lanes_are_the_syn_tokens ... ok
+test app::tests_h23::h23_editor_text_runs_paint_the_syn_tokens ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 570 filtered out; finished in 1.29s
+

@@ -1,0 +1,8 @@
+[
+ {
+  "t": 2.0,
+  "type": "double-click",
+  "key": "tree-row-2",
+  "wait_s": 1.5
+ }
+]

@@ -1,0 +1,26 @@
+﻿== pre-c1 rc=0 tree=True wall=13.7s
+== pre-c2 rc=0 tree=True wall=12.7s
+== post-c1 rc=0 tree=True wall=25.6s
+== post-c2 rc=0 tree=True wall=19.1s
+{
+ "pre-c1": {
+  "rc": "0",
+  "tree": true,
+  "wall": 13.7
+ },
+ "pre-c2": {
+  "rc": "0",
+  "tree": true,
+  "wall": 12.7
+ },
+ "post-c1": {
+  "rc": "0",
+  "tree": true,
+  "wall": 25.6
+ },
+ "post-c2": {
+  "rc": "0",
+  "tree": true,
+  "wall": 19.1
+ }
+}

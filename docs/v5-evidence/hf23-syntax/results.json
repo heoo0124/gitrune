@@ -1,0 +1,160 @@
+{
+ "hotfix": "2026-12-31-23 syntax theme tokens (EDDIT #1 close)",
+ "repo": "E:/AIProjects/gitrune @ rune-v5 a3030e5",
+ "kit": "fe9b5cfd54",
+ "before_exe": {
+  "path": "%TEMP%/v5h23/before.exe",
+  "bytes": 141574656,
+  "mtime": "2026-12-31 04:50:57"
+ },
+ "after_exe": {
+  "path": "%TEMP%/v5h23/after.exe",
+  "bytes": 141581312,
+  "mtime": "2026-12-31 06:51:09",
+  "GITRUNE_VERSION": "a3030e5+hf23"
+ },
+ "scenarios": {
+  "c1": "es-demo app.py opened via tree double-click, Islands Light (default boot)",
+  "c2": "same, seeded [appearance] theme=dark"
+ },
+ "method": "PNG mode-of-stroke-core per glyph zone (>=60 manhattan vs bg), --bg-editor island + dark current-line band #313335 excluded",
+ "pixel_checks": [
+  {
+   "name": "pre-c1 light keyword(def)",
+   "spec": "#0033b3",
+   "measured": "#522d74",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c1 light function",
+   "spec": "#00627a",
+   "measured": "#064180",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c1 light param(value)",
+   "spec": "#080808",
+   "measured": "#000000",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c1 light number(1+12)",
+   "spec": "#1750eb",
+   "measured": "#6e2d00",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c1 light comment",
+   "spec": "#8c8c8c",
+   "measured": "#6f727a",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c2 dark keyword(def)",
+   "spec": "#cf8e6d",
+   "measured": "#bc9ee1",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c2 dark function",
+   "spec": "#56a8f5",
+   "measured": "#82b1ec",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c2 dark param(value)",
+   "spec": "#bcbec4",
+   "measured": "#dfe1e5",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c2 dark number(1+12)",
+   "spec": "#2aacb8",
+   "measured": "#dd9f6b",
+   "result": "BEFORE"
+  },
+  {
+   "name": "pre-c2 dark comment",
+   "spec": "#7a7e85",
+   "measured": "#878a90",
+   "result": "BEFORE"
+  },
+  {
+   "name": "post-c1 light keyword(def)",
+   "spec": "#0033b3",
+   "measured": "#0033b3",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c1 light function",
+   "spec": "#00627a",
+   "measured": "#00627a",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c1 light param(value)",
+   "spec": "#080808",
+   "measured": "#080808",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c1 light number(1+12)",
+   "spec": "#1750eb",
+   "measured": "#1750eb",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c1 light comment",
+   "spec": "#8c8c8c",
+   "measured": "#8c8c8c",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c2 dark keyword(def)",
+   "spec": "#cf8e6d",
+   "measured": "#cf8e6d",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c2 dark function",
+   "spec": "#56a8f5",
+   "measured": "#56a8f5",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c2 dark param(value)",
+   "spec": "#bcbec4",
+   "measured": "#bcbec4",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c2 dark number(1+12)",
+   "spec": "#2aacb8",
+   "measured": "#2aacb8",
+   "result": "PASS"
+  },
+  {
+   "name": "post-c2 dark comment",
+   "spec": "#7a7e85",
+   "measured": "#7a7e85",
+   "result": "PASS"
+  }
+ ],
+ "summary": {
+  "post_exact": "10/10",
+  "pre_exact": "0/10",
+  "checks": 20,
+  "FAIL_count": 0,
+  "lib_tests": "573 passed / 0 failed (570 baseline + 3; four parallel runs r1-r4)",
+  "check_all_targets": "0 error / 0 warning",
+  "rustfmt_new_churn": "0 (app 57=57 HEAD baseline, theme 0=0)",
+  "ufffd_added_lines": 0
+ },
+ "tests": [
+  "theme::tests::h23_syn_family_parses_in_both_palettes",
+  "app::tests_h23::h23_syntax_theme_lanes_are_the_syn_tokens",
+  "app::tests_h23::h23_editor_text_runs_paint_the_syn_tokens"
+ ],
+ "flake_fix": "parallel-suite poison: tokens() slot vs per-lookup is_dark() re-read raced unguarded product writers (toggle_theme app.rs:4675, gear-theme closure app.rs:8550) -> pinned tokens_for(dark)/build_tokens(dark); lesson: theme-derived asserts need THEME_LOCK AND pinned reads",
+ "pids": "4 driver PIDs own-only, all rc=0; user window pid 10852 untouched"
+}

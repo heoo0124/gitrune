@@ -1,0 +1,145 @@
+﻿/// 鈥?light keyword #522d74 vs spec #0033b3). Tests: token equality across all 17 kit kinds in
+/// both palettes, and the REAL paint lane (per-run `PaintTextRun.color` on a mounted .rs file).
+#[cfg(test)]
+mod tests_h23 {
+    use super::tests::w3_repo;
+    use super::*;
+    use rune_kit::syntax::{Syntax, SyntaxTheme};
+
+    /// Every kit kind is pinned to its reference token, both palettes; the kit default is
+    /// measurably off-lane (the EDDIT #1 delta this closes).
+    #[test]
+    fn h23_syntax_theme_lanes_are_the_syn_tokens() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(false);
+        let t = crate::theme::tokens();
+        let kit = crate::theme::gitrune_theme().kit(&rune_kit::KitEnv::new(false));
+        let st = crate::theme::syntax_theme(&t, &kit);
+        let lanes = [
+            (Syntax::Keyword, t.syn_keyword),
+            (Syntax::String, t.syn_string),
+            (Syntax::Number, t.syn_number),
+            (Syntax::Comment, t.syn_comment),
+            (Syntax::Type, t.syn_type),
+            (Syntax::Function, t.syn_function),
+            (Syntax::Property, t.syn_property),
+            (Syntax::Punctuation, t.syn_punct),
+            (Syntax::Inserted, t.vcs_added),
+            (Syntax::Deleted, t.danger),
+            (Syntax::Parameter, t.syn_variable),
+            (Syntax::Heading, t.syn_markup_heading),
+            (Syntax::Link, t.syn_link),
+            (Syntax::Operator, t.syn_punct),
+            (Syntax::Regex, t.syn_regexp),
+            (Syntax::Attribute, t.syn_attribute),
+            (Syntax::Variable, t.syn_variable),
+        ];
+        assert_eq!(lanes.len(), 17, "every kit kind has a lane (Syntax::COUNT)");
+        for (kind, c) in lanes {
+            assert_eq!(st.color(kind), c, "light lane {kind:?} = its --syn-* token");
+        }
+        // Pinned literals: a failed PARSE would give TRANSPARENT and the lane asserts above
+        // would still pass token-vs-token 鈥?these catch that.
+        assert_eq!(st.color(Syntax::Keyword), hex("#0033b3").unwrap(), "spec light keyword (tokens.css:516)");
+        assert_eq!(st.color(Syntax::Number), hex("#1750eb").unwrap(), "spec light number (:527)");
+        assert_eq!(st.weight(Syntax::Heading), Some(700.0), "heading bold = --fw-code-bold (highlight.ts:85)");
+        let old = SyntaxTheme::from_kit(&kit);
+        let old_hex = old.color(Syntax::Keyword).hex();
+        assert_ne!(old_hex, "#0033b3", "the retired oklch default (EDDIT #1 witness: {old_hex}) was off-lane");
+        assert_ne!(old.color(Syntax::Keyword), t.syn_keyword, "the lane moved OFF the kit derivation");
+        crate::theme::set_mode(true);
+        let d = crate::theme::tokens();
+        let dkit = crate::theme::gitrune_theme().kit(&rune_kit::KitEnv::new(true));
+        let dst = crate::theme::syntax_theme(&d, &dkit);
+        assert_eq!(dst.color(Syntax::Keyword), hex("#cf8e6d").unwrap(), "dark keyword (tokens.css:111)");
+        assert_eq!(dst.color(Syntax::String), hex("#6aab73").unwrap(), "dark string");
+        assert_eq!(dst.color(Syntax::Number), hex("#2aacb8").unwrap(), "dark number");
+        assert_eq!(dst.color(Syntax::Comment), hex("#7a7e85").unwrap(), "dark comment");
+        assert_eq!(dst.color(Syntax::Variable), d.syn_variable, "dark variable lane");
+        assert_eq!(dst.color(Syntax::Deleted), d.danger, "deleted = --danger (highlight.ts:96)");
+        crate::theme::set_mode(true);
+    }
+
+    /// The real paint lane: a mounted .rs document's syntax-coloured text runs carry the token
+    /// ink per kind (`PaintTextRun.color`, rune-runtime snapshot/types.rs:100) 鈥?the same bytes
+    /// the PNG samples show live.
+    #[test]
+    fn h23_editor_text_runs_paint_the_syn_tokens() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (tmp, mut app, repo) = w3_repo("h23syn");
+        std::fs::write(
+            repo.join("src/synth.rs"),
+            "fn synth() {\n    // note\n    let x: u32 = 42;\n    let s = \"hi\";\n    x\n}\n",
+        )
+        .unwrap();
+        let p = format!("{}/src/synth.rs", app.root_path);
+        open_editor(&mut app, &p, false, true);
+        std::mem::forget(tmp);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.settle_all();
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        let snap = rt.frame_snapshot(1.0 / 60.0).snapshot;
+        let runs: Vec<(String, String)> = snap
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                // The editable CodeEditor's text runs key "input" (source.rs:384 k_id; the
+                // read-only CodeView would be "code"); "code-editor" is the shell's wrapper.
+                // `display` is the whole visual line 鈥?the styled slice is display[bytes].
+                rune::PaintCommand::Text(r) if r.key.as_deref() == Some("input") => {
+                    Some((r.display[r.bytes.clone()].to_string(), r.color.hex()))
+                }
+                _ => None,
+            })
+            .collect();
+        if runs.is_empty() {
+            let keys: Vec<String> = snap
+                .commands
+                .iter()
+                .filter_map(|c| match c {
+                    rune::PaintCommand::Text(r) => {
+                        let n = r.display.char_indices().nth(18).map_or(r.display.len(), |(i, _)| i);
+                        Some(format!("{}:{}", r.key.as_deref().unwrap_or("-"), &r.display[..n]))
+                    }
+                    _ => None,
+                })
+                .collect();
+            panic!("no key=code runs; text runs present: {keys:?}");
+        }
+        // Style runs split per span: prefer the run whose text IS the token (the whole-line
+        // plain run starts at the indent and would swallow a `contains` probe).
+        let ink_of = |needle: &str| {
+            runs.iter()
+                .find(|(d, _)| d.trim() == needle)
+                .or_else(|| runs.iter().find(|(d, _)| d.trim_start().starts_with(needle) && d.trim() != d.trim_start()))
+                .map(|(_, c)| c.clone())
+        };
+        assert_eq!(
+            ink_of("fn").as_deref(),
+            Some(tok.syn_keyword.hex().as_str()),
+            "keyword run = --syn-keyword; runs {runs:?}"
+        );
+        assert_eq!(
+            ink_of("// note").as_deref(),
+            Some(tok.syn_comment.hex().as_str()),
+            "comment run = --syn-comment; runs {runs:?}"
+        );
+        assert_eq!(
+            ink_of("42").as_deref(),
+            Some(tok.syn_number.hex().as_str()),
+            "number run = --syn-number; runs {runs:?}"
+        );
+        assert_eq!(
+            ink_of("\"hi\"").as_deref(),
+            Some(tok.syn_string.hex().as_str()),
+            "string run = --syn-string; runs {runs:?}"
+        );
+        let kit = crate::theme::gitrune_theme().kit(&rune_kit::KitEnv::new(true));
+        let old_kw = SyntaxTheme::from_kit(&kit).color(Syntax::Keyword).hex();
+        assert!(runs.iter().all(|(_, c)| *c != old_kw), "no run keeps the retired oklch keyword ink {old_kw}");
+    }
+}

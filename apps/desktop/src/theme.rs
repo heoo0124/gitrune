@@ -166,6 +166,37 @@ pub struct Tokens {
     pub syn_number: Color,
     pub syn_string: Color,
     pub syn_type: Color,
+    // HF23 (EDDIT #1): the FULL `--syn-*` family, every colour token either block declares —
+    // dark :111-166 / light :516-570 (55 declarations per palette: 28 parsed here = the four
+    // hf13-era lanes + these 24, 27 declared-unmapped in the hotfix doc's table: font-style/
+    // language-scoped/`--syn-param` (no kit lane — the reference's custom `parameter` tag
+    // (highlight.ts:11) never fires under the kit's capture table, and its
+    // `variable.parameter` rides `--syn-variable`) / plugin palettes :1004-1213 stay skipped
+    // by design). Consumed by `syntax_theme()` below.
+    pub syn_keyword: Color,
+    pub syn_function: Color,
+    pub syn_function_call: Color,
+    pub syn_comment: Color,
+    pub syn_doc_comment: Color,
+    pub syn_docstring: Color,
+    pub syn_decorator: Color,
+    pub syn_punct: Color,
+    pub syn_variable: Color,
+    pub syn_global: Color,
+    pub syn_namespace: Color,
+    pub syn_param: Color,
+    pub syn_property: Color,
+    pub syn_constant: Color,
+    pub syn_builtin: Color,
+    pub syn_self: Color,
+    pub syn_escape: Color,
+    pub syn_regexp: Color,
+    pub syn_tag: Color,
+    pub syn_attribute: Color,
+    pub syn_link: Color,
+    pub syn_markup_heading: Color,
+    pub syn_markup_code: Color,
+    pub syn_invalid: Color,
     /// `--bg-log-current-branch: color-mix(in srgb, var(--accent) 8%, var(--bg-app))`
     /// (tokens.css:316) — hf17b parses the declaration (color-mix arm): the CSS `in srgb`
     /// byte-space value (#1b212c dark / #eff4fd light), not the old linear-`.mix()` fake.
@@ -509,10 +540,28 @@ fn lookup(name: &str) -> Color {
 /// The cached token bundle for the current mode (both modes cache separately so a theme toggle
 /// repaints from the right palette).
 pub fn tokens() -> Tokens {
+    tokens_for(is_dark())
+}
+
+/// HF23: the token bundle for a PINNED `dark`, never re-reading the global `is_dark()`. `tokens()`
+/// is the current-mode view; tests that assert both palettes call this directly so a palette
+/// flip by an unguarded concurrent reader (the `gear-theme-*` menu closure / `toggle_theme`,
+/// reached from live runtime tests) can't corrupt the slot they read — the parallel-suite h23
+/// flake (a dark bundle cached into / served from the light slot). Each mode still builds its
+/// `OnceLock` exactly once.
+pub fn tokens_for(dark: bool) -> Tokens {
     static DARK_TOKENS: OnceLock<Tokens> = OnceLock::new();
     static LIGHT_TOKENS: OnceLock<Tokens> = OnceLock::new();
-    let slot = if is_dark() { &DARK_TOKENS } else { &LIGHT_TOKENS };
-    *slot.get_or_init(|| Tokens {
+    let slot = if dark { &DARK_TOKENS } else { &LIGHT_TOKENS };
+    *slot.get_or_init(|| build_tokens(dark))
+}
+
+/// The token bundle for a pinned `dark`, resolving every field against that mode's table (not the
+/// live global). A helper so the fields stay at the crate's usual 8-space indent (extracting it
+/// keeps `tokens_for` a two-line wrapper — no churn vs HEAD).
+fn build_tokens(dark: bool) -> Tokens {
+    let lookup = |name: &str| get(colors(dark), name).unwrap_or(Color::TRANSPARENT);
+    Tokens {
         bg_app: lookup("bg-app"),
         bg_elev: lookup("bg-elev"),
         bg_popup: lookup("bg-popup"),
@@ -588,6 +637,30 @@ pub fn tokens() -> Tokens {
         syn_number: lookup("syn-number"),
         syn_string: lookup("syn-string"),
         syn_type: lookup("syn-type"),
+        syn_keyword: lookup("syn-keyword"),
+        syn_function: lookup("syn-function"),
+        syn_function_call: lookup("syn-function-call"),
+        syn_comment: lookup("syn-comment"),
+        syn_doc_comment: lookup("syn-doc-comment"),
+        syn_docstring: lookup("syn-docstring"),
+        syn_decorator: lookup("syn-decorator"),
+        syn_punct: lookup("syn-punct"),
+        syn_variable: lookup("syn-variable"),
+        syn_global: lookup("syn-global"),
+        syn_namespace: lookup("syn-namespace"),
+        syn_param: lookup("syn-param"),
+        syn_property: lookup("syn-property"),
+        syn_constant: lookup("syn-constant"),
+        syn_builtin: lookup("syn-builtin"),
+        syn_self: lookup("syn-self"),
+        syn_escape: lookup("syn-escape"),
+        syn_regexp: lookup("syn-regexp"),
+        syn_tag: lookup("syn-tag"),
+        syn_attribute: lookup("syn-attribute"),
+        syn_link: lookup("syn-link"),
+        syn_markup_heading: lookup("syn-markup-heading"),
+        syn_markup_code: lookup("syn-markup-code"),
+        syn_invalid: lookup("syn-invalid"),
         // tokens.css:316 — parsed by the hf17b color-mix arm: 8% accent over bg-app in CSS
         // `in srgb` BYTE space (#1b212c dark), replacing the linear-`.mix()` fake (#1d2a4b
         // post-17a: parse_hex decodes, so Color::mix no longer matches the declaration —
@@ -599,7 +672,7 @@ pub fn tokens() -> Tokens {
         // tokens.css:313/:666 — rgba(0, 0, 0, .45/.16): STATE #11 polarity, the modal dim is a
         // BLACK scrim. Parsed by the hf17b rgba arm; feeds Palette::scrim below.
         scrim: lookup("bg-scrim"),
-    })
+    }
 }
 
 /// A token as `#rrggbb` (for the settings' accent string comparison).
@@ -684,6 +757,48 @@ pub fn h_field() -> f32 {
 
 fn state_colors(token: Color) -> StateColors {
     StateColors { bg: token.alpha(0.16), fg: token, border: token.alpha(0.6), icon: token }
+}
+
+/// HF23 (EDDIT #1): the kit [`rune_kit::syntax::SyntaxTheme`] the CodeEditor paints its token
+/// lanes with — every one of the kit's 17 [`Syntax`](rune_kit::syntax::Syntax) kinds pinned to
+/// the reference token that feeds it (cm/highlight.ts:32-98 is the tag→`--syn-*` map; the kit's
+/// own capture table `rune-kit-core/src/syntax.rs:239-287` folds the Lezer tags onto its kinds).
+/// `SyntaxTheme::from_kit`'s oklch-derived hues (kit syntax/theme.rs:43-71 — light keyword
+/// #522d74 vs spec #0033b3) are replaced kind-by-kind through the kit's public `with`/
+/// `with_weight` builders; the struct fields are `pub(super)`, so no kit edit was needed.
+///
+/// Merges the kit's coarser table forces (declared in the hotfix doc): its `Number` lane also
+/// carries the reference's atom/constant/boolean/label/namespace/escape tokens, `Keyword` also
+/// carries `t:tag` and `meta`/decorator, `Comment` also carries doc-comments/docstrings
+/// (lossless in light: `--syn-doc-comment` == `--syn-comment`), `Function` also carries call
+/// sites (`--syn-function-call` == `--syn-variable` text), `String` carries markup-code/
+/// docstring shades; the reference's `parameter` tag (highlight.ts:11) has NO kit lane (its
+/// `variable.parameter` rides `--syn-variable`), `--syn-keyword-arg` has none either, and the
+/// rainbow brackets, `--syn-invalid`/`--syn-todo`/`--syn-self`/`--syn-predefined` lanes plus the
+/// `--syn-comment-style` italic / link underline text-effects have NO kit kind to hang on.
+pub fn syntax_theme(t: &Tokens, k: &Kit) -> rune_kit::syntax::SyntaxTheme {
+    use rune_kit::syntax::Syntax as S;
+    rune_kit::syntax::SyntaxTheme::from_kit(k)
+        .with(S::Keyword, t.syn_keyword)
+        .with(S::String, t.syn_string)
+        .with(S::Number, t.syn_number)
+        .with(S::Comment, t.syn_comment)
+        .with(S::Type, t.syn_type)
+        .with(S::Function, t.syn_function)
+        .with(S::Property, t.syn_property)
+        .with(S::Punctuation, t.syn_punct)
+        .with(S::Inserted, t.vcs_added)
+        .with(S::Deleted, t.danger)
+        .with(S::Parameter, t.syn_variable)
+        .with(S::Heading, t.syn_markup_heading)
+        .with(S::Link, t.syn_link)
+        .with(S::Operator, t.syn_punct)
+        .with(S::Regex, t.syn_regexp)
+        .with(S::Attribute, t.syn_attribute)
+        .with(S::Variable, t.syn_variable)
+        // Headings bold: highlight.ts:85 `bold: var(--fw-code-bold, 700)` (tokens.css:15 = 700;
+        // the kit's mono weight keeps advances, so nothing reflows — kit theme.rs doc 25-27).
+        .with_weight(S::Heading, 700.0)
 }
 
 /// GitRune's [`KitTheme`] for the current mode: Islands Dark (the welcome/boot default) or
@@ -1166,5 +1281,73 @@ mod tests {
         assert_eq!(kit.c.scrim, tokens().scrim, "Palette::scrim = --bg-scrim");
         assert_ne!(kit.c.scrim, tokens().bg_popup.alpha(0.6), "the inverted light wash is retired");
         set_mode(true);
+    }
+
+    /// HF23 (EDDIT #1): every parsed `--syn-*` lane is the block's literal, BOTH palettes — the
+    /// four hf13-era graph lanes plus the 24 tokens `syntax_theme` maps (incl. `--syn-param`,
+    /// parsed-but-unmapped). Read through the PINNED per-mode tables (`colors(dark)` +
+    /// `tokens_for`), so no live `is_dark()` read is involved: an unguarded palette flip by a
+    /// concurrent test can no longer poison a bundle or a lookup (the parallel-suite flake).
+    /// A token a rename dropped would be absent/TRANSPARENT and fail the equality.
+    #[test]
+    fn h23_syn_family_parses_in_both_palettes() {
+        let _g = THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // (token, dark tokens.css:111-166, light :516-570)
+        let family = [
+            ("syn-keyword", "#cf8e6d", "#0033b3"),
+            ("syn-string", "#6aab73", "#067d17"),
+            ("syn-type", "#bcbec4", "#000000"),
+            ("syn-function", "#56a8f5", "#00627a"),
+            ("syn-function-call", "#bcbec4", "#080808"),
+            ("syn-comment", "#7a7e85", "#8c8c8c"),
+            ("syn-doc-comment", "#5f826b", "#8c8c8c"),
+            ("syn-docstring", "#5f826b", "#067d17"),
+            ("syn-annotation", "#b3ae60", "#9e880d"),
+            ("syn-decorator", "#b3ae60", "#9e880d"),
+            ("syn-number", "#2aacb8", "#1750eb"),
+            ("syn-punct", "#bcbec4", "#080808"),
+            ("syn-variable", "#bcbec4", "#080808"),
+            ("syn-global", "#bcbec4", "#080808"),
+            ("syn-namespace", "#bcbec4", "#080808"),
+            ("syn-param", "#bcbec4", "#080808"),
+            ("syn-property", "#c77dbb", "#871094"),
+            ("syn-constant", "#c77dbb", "#871094"),
+            ("syn-builtin", "#8888c6", "#000080"),
+            ("syn-self", "#94558d", "#94558d"),
+            ("syn-escape", "#cf8e6d", "#0037a6"),
+            ("syn-regexp", "#42c3d4", "#264eff"),
+            ("syn-tag", "#d5b778", "#0033b3"),
+            ("syn-attribute", "#bcbec4", "#174ad4"),
+            ("syn-link", "#548af7", "#006dcc"),
+            ("syn-markup-heading", "#cf8e6d", "#871094"),
+            ("syn-markup-code", "#6aab73", "#067d17"),
+            ("syn-invalid", "#f75464", "#f50000"),
+        ];
+        assert_eq!(family.len(), 28, "4 hf13-era lanes + 24 parsed this wave");
+        // Pinned lookups: the per-mode tables, never the global is_dark().
+        let dark_tab = colors(true);
+        let light_tab = colors(false);
+        for (name, d, l) in family {
+            assert_eq!(
+                get(dark_tab, name).unwrap_or(Color::TRANSPARENT),
+                rune::hex(d).expect("dark literal"),
+                "dark {name} = {d}"
+            );
+            assert_eq!(
+                get(light_tab, name).unwrap_or(Color::TRANSPARENT),
+                rune::hex(l).expect("light literal"),
+                "light {name} = {l}"
+            );
+        }
+        // The Tokens mirror of the same lanes (what syntax_theme() consumes), both palettes,
+        // via the pinned bundles + the same tables they were built from:
+        let t = tokens_for(true);
+        assert_eq!(t.syn_keyword, get(dark_tab, "syn-keyword").unwrap());
+        assert_eq!(t.syn_invalid, get(dark_tab, "syn-invalid").unwrap());
+        assert_eq!(t.syn_markup_code, get(dark_tab, "syn-markup-code").unwrap());
+        let lt = tokens_for(false);
+        assert_eq!(lt.syn_keyword, get(light_tab, "syn-keyword").unwrap());
+        assert_eq!(lt.syn_invalid, get(light_tab, "syn-invalid").unwrap());
+        assert_eq!(lt.syn_markup_code, get(light_tab, "syn-markup-code").unwrap());
     }
 }

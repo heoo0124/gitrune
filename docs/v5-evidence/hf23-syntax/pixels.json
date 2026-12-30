@@ -1,0 +1,182 @@
+[
+ {
+  "side": "pre",
+  "palette": "light",
+  "lane": "keyword(def)",
+  "spec": "#0033b3",
+  "measured": "#522d74",
+  "note": "n=130 top=[('#522d74', 130), ('#e2e0e6', 19), ('#e9e8eb', 10)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "light",
+  "lane": "function",
+  "spec": "#00627a",
+  "measured": "#064180",
+  "note": "n=223 top=[('#064180', 223), ('#6c707e', 32), ('#8ea8c2', 17)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "light",
+  "lane": "param(value)",
+  "spec": "#080808",
+  "measured": "#000000",
+  "note": "n=158 top=[('#000000', 158), ('#6c707e', 35), ('#e7e7e8', 13)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "light",
+  "lane": "number(1+12)",
+  "spec": "#1750eb",
+  "measured": "#6e2d00",
+  "note": "n=129 top=[('#6e2d00', 129), ('#4d505b', 25), ('#ddd1c9', 15)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "light",
+  "lane": "comment",
+  "spec": "#8c8c8c",
+  "measured": "#6f727a",
+  "note": "n=302 top=[('#6f727a', 302), ('#dadcdd', 22), ('#d0d2d5', 20)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "dark",
+  "lane": "keyword(def)",
+  "spec": "#cf8e6d",
+  "measured": "#bc9ee1",
+  "note": "n=130 top=[('#bc9ee1', 130), ('#4c4857', 19), ('#817197', 9)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "dark",
+  "lane": "function",
+  "spec": "#56a8f5",
+  "measured": "#82b1ec",
+  "note": "n=223 top=[('#82b1ec', 223), ('#8c8f95', 34), ('#617b9f', 17)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "dark",
+  "lane": "param(value)",
+  "spec": "#bcbec4",
+  "measured": "#dfe1e5",
+  "note": "n=164 top=[('#dfe1e5', 164), ('#8c8f95', 39), ('#c5c7cb', 14)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "dark",
+  "lane": "number(1+12)",
+  "spec": "#2aacb8",
+  "measured": "#dd9f6b",
+  "note": "n=129 top=[('#dd9f6b', 129), ('#bcbec2', 25), ('#64503e', 15)]",
+  "exact": false
+ },
+ {
+  "side": "pre",
+  "palette": "dark",
+  "lane": "comment",
+  "spec": "#7a7e85",
+  "measured": "#878a90",
+  "note": "n=304 top=[('#878a90', 304), ('#5d6064', 19), ('#484a4e', 19)]",
+  "exact": false
+ },
+ {
+  "side": "post",
+  "palette": "light",
+  "lane": "keyword(def)",
+  "spec": "#0033b3",
+  "measured": "#0033b3",
+  "note": "n=130 top=[('#0033b3', 130), ('#dce1ea', 19), ('#e7e9ee', 10)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "light",
+  "lane": "function",
+  "spec": "#00627a",
+  "measured": "#00627a",
+  "note": "n=223 top=[('#00627a', 223), ('#080808', 42), ('#88b2bd', 17)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "light",
+  "lane": "param(value)",
+  "spec": "#080808",
+  "measured": "#080808",
+  "note": "n=193 top=[('#080808', 193), ('#494949', 15), ('#e7e7e8', 14)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "light",
+  "lane": "number(1+12)",
+  "spec": "#1750eb",
+  "measured": "#1750eb",
+  "note": "n=129 top=[('#1750eb', 129), ('#080808', 25), ('#c9d5f6', 15)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "light",
+  "lane": "comment",
+  "spec": "#8c8c8c",
+  "measured": "#8c8c8c",
+  "note": "n=302 top=[('#8c8c8c', 302), ('#b8b8b9', 31), ('#dbdcdd', 23)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "dark",
+  "lane": "keyword(def)",
+  "spec": "#cf8e6d",
+  "measured": "#cf8e6d",
+  "note": "n=130 top=[('#cf8e6d', 130), ('#866454', 9), ('#c18669', 8)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "dark",
+  "lane": "function",
+  "spec": "#56a8f5",
+  "measured": "#56a8f5",
+  "note": "n=223 top=[('#56a8f5', 223), ('#bcbec4', 45), ('#45729d', 17)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "dark",
+  "lane": "param(value)",
+  "spec": "#bcbec4",
+  "measured": "#bcbec4",
+  "note": "n=203 top=[('#bcbec4', 203), ('#a4a7ac', 15), ('#85878c', 10)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "dark",
+  "lane": "number(1+12)",
+  "spec": "#2aacb8",
+  "measured": "#2aacb8",
+  "note": "n=129 top=[('#2aacb8', 129), ('#bcbec4', 25), ('#244d52', 15)]",
+  "exact": true
+ },
+ {
+  "side": "post",
+  "palette": "dark",
+  "lane": "comment",
+  "spec": "#7a7e85",
+  "measured": "#7a7e85",
+  "note": "n=309 top=[('#7a7e85', 309), ('#bcbec4', 23), ('#55595e', 19)]",
+  "exact": true
+ }
+]

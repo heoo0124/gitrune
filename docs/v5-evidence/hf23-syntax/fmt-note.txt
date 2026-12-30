@@ -1,0 +1,10 @@
+rustfmt discipline (hf23): temp-copy compare, never in-place.
+  fmt/head = HEAD blobs (a3030e5) of app.rs + theme.rs;  fmt/post = working-tree (hf23 final).
+  cargo fmt prints to stdout only, so head/post are rustfmt OUTPUTS; cmpfmt.js diffs them
+  against the source files.
+  Result recorded in fmt/h23.formatted.txt: app.rs HEAD already carries 57 legacy hunk lines
+  (baseline) -> CUR identical 57 (no NEW drift); theme.rs 0 -> 0 clean.
+  Byte sizes: HEAD src app 921,451 / theme 59,070 -> hf23 src app 910,270 / theme 68,823
+  (rustfmt reflow accounted inside app.rs line-churn; diffstat net +152 app / +186-3 theme).
+U+FFFD on added lines: 0.
+

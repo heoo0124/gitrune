@@ -1,0 +1,29 @@
+﻿cargo :    Compiling gitrune-desktop v0.1.0 (E:\AIProjects\gitrune\apps\desktop)
+所在位置 行:1 字符: 178
++ ... itrune\apps\desktop; cargo test --lib h23 -- --nocapture 2>&1 | Out-F ...
++                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling gi...e\apps\desktop):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 29.93s
+     Running unittests src\lib.rs (E:\rust-target\debug\build\gitrune-desktop/ec0fc6a27aaf9af8\out\gitrune_desktop-ec0f
+c6a27aaf9af8.exe)
+
+running 2 tests
+test app::tests_h23::h23_syntax_theme_lanes_are_the_syn_tokens ... ok
+
+thread 'app::tests_h23::h23_editor_text_runs_paint_the_syn_tokens' (12236) panicked at src\app.rs:19302:9:
+assertion `left == right` failed: comment run = --syn-comment
+  left: Some("#bcbec4ff")
+ right: Some("#7a7e85ff")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test app::tests_h23::h23_editor_text_runs_paint_the_syn_tokens ... FAILED
+
+failures:
+
+failures:
+    app::tests_h23::h23_editor_text_runs_paint_the_syn_tokens
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 570 filtered out; finished in 1.17s
+
+error: test failed, to rerun pass `--lib`
