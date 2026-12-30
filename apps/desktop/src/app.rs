@@ -9079,6 +9079,10 @@ fn stripe_button(s: &App, k: &Kit, tw: &'static model::ToolWindowSpec, named: bo
                 .label(tw.title.to_string())
         }))
         .hover(t.bg_toolbar_hover)
+        // STATE-AUDIT F2: the OPEN window's stripe button paints --bg-stripe-selected
+        // (ToolWindows.module.css:271-274 `.stripeActive`; tokens.css:338/:675) — pre-fix the
+        // button had NO active background at all (active legibility came from the glyph ink).
+        .fill(if pressed { t.bg_stripe_selected } else { rune::Color::TRANSPARENT })
         .on_press(move |a: &mut App, tx: &mut rune::Tx| {
             // Stripe click = plain toggle (g02-65).
             dispatch(a, &format!("toolwindow.{}", tw.id), tx);
@@ -9664,8 +9668,12 @@ fn tab_strip(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
             .pr(2.0)
             .gap(6.0)
             .radius(editor::metrics::TAB_RADIUS)
-            .fill(if is_active { t.bg_tree_selected } else { rune::Color::TRANSPARENT })
-            .border_sides([1.0, 1.0, 1.0, 1.0], if is_active { t.border_strong } else { rune::Color::TRANSPARENT })
+            // STATE-AUDIT F1: the ACTIVE editor tab rides the TAB lane, not the tree lane —
+            // --bg-tab-selected + inset --border-tab-selected (Tabs.module.css:46-49, g05#17;
+            // tokens.css:344/:345 dark, :678/:679 light). Pre-fix: bg-tree-selected +
+            // border-strong (the tree/legacy lane).
+            .fill(if is_active { t.bg_tab_selected } else { rune::Color::TRANSPARENT })
+            .border_sides([1.0, 1.0, 1.0, 1.0], if is_active { t.border_tab_selected } else { rune::Color::TRANSPARENT })
             .hover(t.bg_toolbar_hover)
             .on_press(move |a: &mut App, _tx: &mut rune::Tx| activate_tab_id(a, &tab_id))
             .on_double_press(move |a: &mut App, _tx: &mut rune::Tx| {
@@ -17718,5 +17726,103 @@ mod tests_h15 {
         assert_eq!(bar[3], statusw::BAR_H_COMPACT, "compact bar = calc(24+4)=28 (tokens.css:1458)");
         let (lbl, _) = rt.presented("status-clock-text").expect("clock label mounted");
         assert!(near(1440.0 - (lbl[0] + lbl[2]), 14.0), "same 14px label inset when compact");
+    }
+}
+
+// ===========================================================================
+// State-conformance audit (docs/v5-evidence/state-audit): the three
+// trivial-safe colour-lane fixes, each pinned on the REAL layout engine
+// (Runtime + laid-out ElementInfo fills) — the same lane as tests_metrics_audit.
+// ===========================================================================
+#[cfg(test)]
+mod tests_state_audit {
+    use super::tests::w3_repo;
+    use super::*;
+
+    /// The laid-out fill of one keyed element (`ElementInfo::fill`, the same value the
+    /// `--tree` dump reports as `fill`, so a live dump and this assert agree).
+    fn fill_of(rt: &rune::Runtime<App>, key: &str) -> rune::Color {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("{key} mounted"))
+            .fill
+    }
+
+    /// F1 — the ACTIVE editor tab rides --bg-tab-selected + --border-tab-selected
+    /// (Tabs.module.css:46-49, g05#17). Pre-fix the pill shared the tree lane
+    /// (--bg-tree-selected + border-strong): a different blue in both palettes
+    /// (#233558/#e3ebfe vs #2a4371/#d0dffe) and the wrong ring token.
+    #[test]
+    fn sa_active_editor_tab_uses_the_tab_selected_lane() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let (t, mut app, repo) = w3_repo("satab");
+        let a = format!("{}/src/main.rs", repo.display()).replace('\\', "/");
+        open_editor(&mut app, &a, false, true);
+        std::mem::forget(t);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        let id = rt
+            .state
+            .tabs
+            .panes
+            .get(&rt.state.tabs.active_pane)
+            .and_then(|p| p.tabs.first().map(|x| x.id.clone()))
+            .expect("one tab");
+        assert_eq!(fill_of(&rt, &format!("editor-tab-{id}")), tok.bg_tab_selected,
+            "active tab fill = --bg-tab-selected (tokens.css:344)");
+        assert_ne!(tok.bg_tab_selected, tok.bg_tree_selected, "the tab lane is its own token");
+        let els = rt.elements();
+        let bordered = els
+            .iter()
+            .find(|e| e.key.as_deref() == Some(&format!("editor-tab-{id}")))
+            .unwrap();
+        assert_eq!(bordered.border_color, Some(tok.border_tab_selected),
+            "active tab ring = --border-tab-selected (Tabs.module.css:49)");
+    }
+
+    /// F2 — the OPEN tool window's stripe button paints --bg-stripe-selected
+    /// (ToolWindows.module.css:271-274 `.stripeActive`). Pre-fix: no background at all;
+    /// live dumps (s4/probe) showed fill #00000000 on the active button.
+    #[test]
+    fn sa_stripe_open_button_paints_stripe_selected() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let rt = super::tests::stripe_probe(false, None); // "project" is open = the active button
+        let tok = crate::theme::tokens();
+        assert_eq!(fill_of(&rt, "stripe-button-project"), tok.bg_stripe_selected,
+            "active stripe = --bg-stripe-selected (tokens.css:338)");
+        assert_eq!(fill_of(&rt, "stripe-button-commit"), rune::Color::TRANSPARENT,
+            "a closed window's button stays bare");
+        assert_ne!(tok.bg_stripe_selected, rune::Color::TRANSPARENT, "token resolved (not renamed)");
+    }
+
+    /// F3 — the active GIT/COMMIT content tab gets the same --bg-tab-selected pill
+    /// (Tabs.module.css:46-48 compact variant, GitLog.tsx:173). Measured pre-fix:
+    /// git-tab-log fill #00000000 (ink-only active state).
+    #[test]
+    fn sa_git_tab_active_pill_is_tab_selected() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let (t, mut app, _repo) = w3_repo("sagit");
+        app.commit_panel.git_tab = "log";
+        std::mem::forget(t);
+        fn view_git(s: &App, cx: &mut Cx<App>) -> El {
+            cx.with_kit(&s.theme, |cx| {
+                let k = cx.kit();
+                col().key("git-host").w(900.0).child(commit::git_tabs(s, &k))
+            })
+        }
+        let mut rt = rune::Runtime::new(app, view_git, (900.0, 300.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        assert_eq!(fill_of(&rt, "git-tab-log"), tok.bg_tab_selected, "active git tab pill (F3)");
+        assert_eq!(fill_of(&rt, "git-tab-console"), rune::Color::TRANSPARENT, "inactive stays bare");
+        assert_eq!(crate::theme::hex_of("bg-tab-selected"), "#233558", "Islands Dark token (tokens.css:344)");
+        assert_eq!(crate::theme::hex_of("border-tab-selected"), "#2e4d89", "tokens.css:345");
     }
 }

@@ -93,6 +93,19 @@ pub struct Tokens {
     pub bg_tree_selected: Color,
     /// `--bg-tree-selected-inactive` (#33353b / #e9eaee).
     pub bg_tree_selected_inactive: Color,
+    /// `--bg-tab-selected` (#233558 dark / #e3ebfe light, tokens.css:344/:678) — the ACTIVE
+    /// editor tab pill (Tabs.module.css:46-48; state-audit F1 — was on the tree lane).
+    pub bg_tab_selected: Color,
+    /// `--border-tab-selected` (#2e4d89 / #a7c5ff, tokens.css:345/:679) — the active tab's
+    /// inset 1px ring (Tabs.module.css:49; state-audit F1).
+    pub border_tab_selected: Color,
+    /// `--bg-toolbar-pressed` (#ffffff29 / #00000020, tokens.css:357/:688) — the translucent
+    /// press overlay of toolbar/ghost controls (Button.module.css:69/:95, BarButton :18;
+    /// state-audit F3 — kit `Palette::pressed`).
+    pub bg_toolbar_pressed: Color,
+    /// `--bg-stripe-selected` (#ffffff29 / #00000020, tokens.css:338/:675) — the OPEN tool
+    /// window's stripe button background (ToolWindows.module.css:271-274; state-audit F2).
+    pub bg_stripe_selected: Color,
     /// `--accent-soft` — the drop-target background (ProjectView.module.css .dropTarget).
     pub accent_soft: Color,
     /// `--bg-control` — the badge chip background (ProjectView.module.css .badge; no provider
@@ -320,6 +333,10 @@ pub fn tokens() -> Tokens {
         fg_subtle: lookup("fg-subtle"),
         bg_tree_selected: lookup("bg-tree-selected"),
         bg_tree_selected_inactive: lookup("bg-tree-selected-inactive"),
+        bg_tab_selected: lookup("bg-tab-selected"),
+        border_tab_selected: lookup("border-tab-selected"),
+        bg_toolbar_pressed: lookup("bg-toolbar-pressed"),
+        bg_stripe_selected: lookup("bg-stripe-selected"),
         // `--accent-soft: color-mix(in srgb, var(--accent) 16%, transparent)` (tokens.css:315) —
         // over an opaque surface the mix equals the accent at 16% alpha.
         accent_soft: lookup("accent").alpha(0.16),

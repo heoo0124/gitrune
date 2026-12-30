@@ -754,3 +754,79 @@ helper，真 `mod tests` 在 :3913）。参考分三档：`--h-button` 28（:266
 | HANDOFF-h15.md | 本波活文档 |
 
 - 架构师独立复验（06:5x）：`cargo test --lib -j 2` **533 passed / 0 failed** 原样（2 条 h15_* 真 Runtime：pad 4/4、inset 14.0、compact 不变量、D-1 车道未触）；活窗独立复打（06:41:39 debug exe，%TEMP%\v5h15lead\l15b.py）与 worker 数字逐位吻合：bar [0,866,1440,34]、item [1391.15,873,38.85,20]、label 右缘 inset **14.0**。fmt 零新增 hunk 的 +12 位移同构论证核批；按钮档位不动 kit、裁定纸入证据（推荐方案 B 分档，待用户拍板后另起波次）；四项延期清单理由核批（均为 kit/声明家族，非一眼常量）。
+## 状态交互审计 2026-12-30 · hover/selected/active/focus/disabled 对表（56 项）+ 3 色道修复 + S-1 系统性裁定待批
+
+- 动机：几何审计（hf12）之外的另一半——**交互态颜色**对表。oracle = `src/styles/tokens.css` 状态带
+  （:34-36 hover/selected/selected-strong、:311-317 control-hover/active/scrim/accent-hover、:337-340
+  stripe、:344-348 tabs、:350-352 tree、:355 list、:356-362 toolbar/button-primary、:374-375 focus-ring、
+  :438-440 caption、light 块 :454-456/:664-666/:674-691/:704）+ Tabs/Tree/List/Menu/Button/BarButton/
+  Input/Checkbox/Select/TitleBar/ToolWindows/WindowGroupTabs/Welcome/ProjectView/GitLog/SettingsDialog/
+  DiffEditor/Scrollbar 的 `:hover`/`:active`/`.selected` 规则（逐行 cite 见 `state.json` 与
+  `oracle-cites-raw.txt`）+ g-row 挖掘（`gap-state-rows.txt` 493 行）；测量 = 真窗 move/down/
+  secondary-click/drag_files/ArrowDown 驱动 + `--tree` 的 fill/borderColor/color 字段（#rrggbbaa）+
+  2880×1800 `--snap` PNG 像素**双车道**（dump fill = BASE 填充，hover/press 蒙层在 paint 期合成 →
+  蒙层道量像素、selected/active/chip 道量 dump fill，两车道交叉核对）。
+- 结果 56 检查：**29 逐字吻合**（含 welcome 选中行 `bg_selected.mix(bg_island,30%)` = 参考 color-mix
+  **70/30 精确**（Welcome.module.css:168 / app.rs:5224）、双板 hover 车道全对（light white@3%、dark
+  #ffffff10）、tab/stripe/status/title-bar hover `--bg-toolbar-hover` ✓、filter chips active
+  `--bg-toolbar-selected` ✓、当前分支 chip `--accent-soft` 16% ✓、settings 树选中 + dirty accent ✓、
+  dialog 列表 `--bg-list-selected` ✓、PR/冲突行 ✓、excluded wash ✓、cut opacity 0.45 ✓、气球 hover-PAUSE
+  （单元钉 `w8_fade_countdown_respects_hover_and_focus`）✓、drop 覆盖层 inset 8 / 圆角 10 / 2px / bg 88% ✓、
+  菜单禁用行 a11y `disabled` + 无 hover 路由 ✓、kit 焦点环宽 2px ✓、明暗级联切换两条状态道各自重解析 ✓）·
+  **11 已知申报/范围外**（D-58 应用内卡宿主 / D-79 星标常显 / g02#58 头角动作常渲染 / stripe 徽标为计数文本
+  非 13px 药丸 / kit 字号 lh 20-12 / Segoe-UI 替换 / compact chrome 带 / 插件调色板状态 token 未演练 /
+  无内部树 DnD（功能缺口非色态）/ 单窗 shell → 窗口级 `--bg-tab-selected-inactive`、
+  `--bg-tree-selected-inactive` 不可达，面板级即排名 #7）· **16 排名行 = 本批修 3**（F1 活动编辑器页签改走
+  `--bg-tab-selected` + `--border-tab-selected` 道、F2 打开态 stripe 按钮补 `--bg-stripe-selected` 背景——
+  修复前**完全无底**、F3 git/commit 活动页签同款药丸）+ **7 triage**（菜单 pointer-active 不显选择蓝、
+  log 行两色道互换、无失焦选中态、kit 按压道与 toggle 复用冲突（初选 F3 因 filter-chips 依赖被诚实回退）、
+  提交主钮 rest/hover 双色偏、caption close `:active` 缺、hover 道两处 1-liner）+ **5 minor** + **1 SYSTEMIC**。
+- 三项修复逐站（各 = 色道换轨 + 1 条真 Runtime 填色等式测；均为 **lane** 修复——按 CSS 选对 token，值随
+  S-1 裁定一起定，测试断言 token 等式而非 hex 字面 → 对裁定中性）：
+  - **F1** `app.rs:9675-9676`（注释 9671-9674）活动编辑器页签 fill/border 由 `bg_tree_selected` +
+    `border_strong` → `bg_tab_selected` + `border_tab_selected`（Tabs.module.css:46-49，g05#17；
+    tokens.css:344/:345 dark、:678/:679 light）→ 活窗 v1tab/ptab fill #f2f6ff、border #d4e4ff。
+    测 `sa_active_editor_tab_uses_the_tab_selected_lane`（另以 `assert_ne!` 钉 tab 道 ≠ tree 道）。
+  - **F2** `app.rs:9085`（注释 9082-9084）打开态 stripe 按钮补 `.fill(if pressed { bg_stripe_selected }
+    else TRANSPARENT)`（ToolWindows.module.css:271-274 `.stripeActive`；tokens.css:338/:675）——修复前三镜
+    （s4/t8/probe）fill 全为 `#00000000`，活动可读性只剩字形墨 → v1tab/v2stripe fill **#00000020
+    规格逐字**（暗道 #ffffff29）。测 `sa_stripe_open_button_paints_stripe_selected`（闭合态仍无底 ✓）。
+  - **F3** `commit.rs:3312/3381`（各 +4/−1，**两处**）commit_tabs 与 git_tabs 活动药丸 →
+    `bg_tab_selected`（Tabs.module.css:46-48 compact 共道，GitLog.tsx:173；u6 实测修复前 `git-tab-log`
+    fill `#00000000`，活动页签只剩墨色）→ v3git/pgit #f2f6ff。测 `sa_git_tab_active_pill_is_tab_selected`
+    （含暗色 `#233558`/`#2e4d89` 两 token 钉）。
+- **S-1（排名第 1，需架构师裁定，本批刻意不动）**：`theme.rs:137-149` `parse_hex` 把 `#rrggbb` 存
+  **raw/255**，而 rune `Color` 是 **linear-light**（`Color::srgb` 经 `srgb_decode` 解码，color.rs:329-336；
+  `hex()` 再编码，:506-522）→ 所有不透明 token 统一**亮一个 srgb_encode 阶**。实像素证据：caption-close
+  hover 画 **#e3725d** vs 规格 **#c42b1c**（tokens:438；enc(196/255)=227=#e3 ✓ 即预测位移）；暗板
+  tree-selected dump **#718cb2** = enc(#2a4371)（t8）、浅色 **#e9f0ff** = enc(#d0dffe)、F1 修后 #f2f6ff =
+  enc(#e3ebfe) 同一律；主钮 hover **#8bb7f2** ≈ enc(#3871e1)。**alpha-only 蒙层免疫**（0/255 与 1/255 是
+  不动点）——故 hover 道逐字吻合而选中/活动道偏差。牵一发动全身（~40 站点 + 全部历史色彩基线
+  metrics/hf1-15 重采 + `rgba()`/`color-mix` 解析缺失同根：`--bg-scrim`、`--accent-hover` 从未解析成功，
+  靠 accent_soft（theme.rs:325）/ `bg_log_current_branch`（:351）手算近似）→ **单独成波裁定**，
+  本批不越权修。
+- 门（worker）：**536/536**（`cargo test --lib -j 2`，533 基线 + 3 条 `sa_*` 真 Runtime 填色等式测，
+  raw tail `dumps/test-run2.log` 已入 zip；色彩道对 S-1 裁定中性——断言走 token 等式而非 hex 字面）、
+  `cargo check --all-targets` **0 error / 0 warning**、post-fix debug 镜 mtime **08:45:48**
+  （GITRUNE_VERSION=`06ade2d+state-audit`）、活窗复 dump **v1tab / v2stripe / v3git 全中**；diff =
+  apps/desktop/src/{app.rs **+108/−2**、commit.rs **+7/−2**、theme.rs **+17/0**（4 新 token 字段各带
+  tokens.css 行钉）}；本轮**无 git 写、无 commit**。
+- 顺带更正：默认主题 = **Islands Light**（`settings.rs:1782` 默认 light，与参照 `schema.ts:129` 一致；
+  metrics-audit 表头「Islands Dark」系误标——其自采像素本身即浅色岛屿 #ffffff）——本 ledger 已双板覆盖
+  （light 默认级联 + 播种 `settings.toml theme=dark`），S-1 对两板同律。
+- 诚实缺口（无法无头核验，逐行见 STATE.md）：press 帧（压感蒙层带弹性动画，且 dump 对 `.hover()` 站点不暴露
+  press 字段 → 按 skin.rs `k.on(c.pressed, …)` 源码读 + 申报，#8/#10 的活体 Δ 由此）、focus-visible 环偏移
+  （指针驱动下 `focusVisible` 永不为真；Tab 链本轮未脚本化；kit 环宽 2px ✓ 源码，offset +2 vs −2 为真实
+  分歧，下一波可行化）、多窗失焦页签 shade、滚动条 thumb hover（kit 自绘无元素）、菜单子层 120/200ms
+  交叉高亮计时、拖拽 ghost 样式（shell 无 stripe-ghost 拖层，D-76 邻域）、tooltip `--dur` 淡变、
+  dark-hc/solarized 状态道；气球 hover 暂停仅单元道。
+- 建议后续切片（STATE.md top-3）：① **S-1 色彩管线裁定**（一并解锁 #11 scrim 极性：一个
+  `parse_hex`→`srgb_decode` 决定 + `rgba()`/`color-mix` 解析，随后 hf1-15/metrics 全量重基线与 ~30 处色彩
+  断言重钉——V5 gap 计划里用户可见保真度收益最大的一波，需协同节拍，非顺手改）；② 按钮/按压道捆
+  （#8 道图裁定 + #9 + #10 + #14，道图定了每处 1-2 行）；③ 焦点感知选中 shade（#5 + #6 + #7 + #13，
+  镜像 `window_active` 的 pane-focus 旗 + 两处 1-liner hover 换道）——余下最大的一族视觉偏差。
+- 证据：`docs/v5-evidence/state-audit/`（STATE.md 56 项账本、state.json 3525 元素状态行机器账、
+  oracle-cites-raw.txt、gap-state-rows.txt 493 行、drivers/ 15 支驱动脚本、**dumps.zip** = 47 件原始取证的
+  deflate 打包（29 棵 `--tree` 树 + 11 张 PNG + run/test 日志），7.54MB → 1.63MB，namelist 逐件核验后
+  才删散件；exe 未入档（可重编产物，mtime/字节数在 STATE.md 在案）。
+- 架构师独立复验（09:1x）：`cargo test --lib -j 2` **536 passed / 0 failed** 原样（3 条 sa_* 真 Runtime 车道等式测，token 等式写法对 S-1 裁定中性，设计好评）；diff 复核（app/commit/theme 三文件、四处新 token 全带 tokens.css 行钉、kit Palette.pressed 初选因 log filter-chips 依赖诚实回退——纪律加分）；自建活窗独立复打（08:45:48 debug exe，%TEMP%\vsalead\lsa3.py）：stripe-button-git fill=**#00000020** 规格逐字 / 闭合 stripe 无底；git-tab-log 活动药丸 #f2f6ff（=enc(#e3ebfe)，S-1 裁定前的预期轨道）/ 非活动无底。S-1 修复刻意越权不做、排名 #1 挂裁定——核批；三项修复不依赖 S-1 成立。Islands Light 更正核批（metrics-audit 表头误标在案不改史，本节点勘误）。

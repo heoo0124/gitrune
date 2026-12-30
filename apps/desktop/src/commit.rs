@@ -3305,7 +3305,11 @@ pub fn commit_tabs(s: &App, k: &Kit) -> El {
                 text(cs.clone()).key(format!("commit-tab-{id}-count")).font(k.ty.small).color(t.fg_subtle).label(cs),
             );
         }
-        bar = bar.child(tab.hover(t.bg_toolbar_hover).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+        // STATE-AUDIT F3: the ACTIVE content tab rides the --bg-tab-selected pill lane
+        // (Tabs.module.css:46-48 — the compact variant shares it, GitLog.tsx:173). Pre-fix the
+        // active pill had ink emphasis only, no background (measured u6: git-tab-log fill
+        // #00000000). Same one-constant lane as the editor strip (F1).
+        bar = bar.child(tab.fill(if active { t.bg_tab_selected } else { rune::Color::TRANSPARENT }).hover(t.bg_toolbar_hover).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
             a.commit_panel.tab = id;
             a.commit_panel.rev += 1;
             if id == "stashes" {
@@ -3373,7 +3377,8 @@ pub fn git_tabs(s: &App, k: &Kit) -> El {
                 text(cs.clone()).key(format!("git-tab-{id}-count")).font(k.ty.small).color(t.fg_subtle).label(cs),
             );
         }
-        bar = bar.child(tab.hover(t.bg_toolbar_hover).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
+        // STATE-AUDIT F3 (lane, same as commit_tabs above): active Git tab = --bg-tab-selected.
+        bar = bar.child(tab.fill(if active { t.bg_tab_selected } else { rune::Color::TRANSPARENT }).hover(t.bg_toolbar_hover).on_press(move |a: &mut App, _tx: &mut rune::Tx| {
             a.commit_panel.git_tab = id;
             a.commit_panel.rev += 1;
             // [state] entering the Stash tab refreshes the list (store.ts

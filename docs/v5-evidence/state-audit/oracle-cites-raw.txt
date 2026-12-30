@@ -1,0 +1,139 @@
+# V5 STATE audit — ORACLE cites (raw).
+# Reference = same repo, Tauri/React frontend: src/styles/tokens.css + component CSS modules
+# + src/ui/*.tsx behaviour files + docs/v5-gap-data g02..g21 rows (state-behavior subset).
+# Same source tree the metrics audit used (its header cited src/ui/Feedback.module.css paths).
+# Shell side: apps/desktop/src/theme.rs (token parse), per-surface builders.
+# NOTE: every measured dump/pixel hex must be read against the SYSTEMIC finding: theme.rs
+# parse_hex stores `#rrggbb` as raw/255 while rune Color is linear-light, so Color::hex()
+# (and the GPU) prints/renders enc(token) — see STATE.md defect S-1.
+
+==== tokens.css — state colour variables (Islands Dark base :17-395; Islands Light :450-734) ====
+:34   --bg-hover: #2e2f30;                              (light :454 #ededed)
+:35   --bg-selected: #2a4371;                           (light :455 #d0dffe)
+:36   --bg-selected-strong: #2e4d89;                    (light :456 #bdd3ff)
+:41   --bg-input: #191a1c;
+:62   --accent: #3871e1
+:63   --link: #71a1fe ;  :64 --link-hover: #92b7ff      (light :484 #2e4d89)
+:177  --bg-editor-selection: #214283 ; :178 -inactive: #1d3460 (light :581-582 #c9e3ff/#eee…)
+:293  --traffic-close-pressed: #bf4942
+:311  --bg-control-hover: #33353b
+:312  --bg-active: #40434a                              (badge/stripe focus chip)
+:313  --bg-scrim: rgba(0, 0, 0, 0.45)                   (light :666 rgba(0,0,0,0.16))
+:314  --fg-on-accent: #ffffff
+:315  --accent-soft: color-mix(--accent 16%, transparent)
+:316  --bg-log-current-branch: color-mix(--accent 8%, --bg-app)
+:317  --accent-hover: color-mix(--accent 86%, --fg-strong)
+:337  --bg-stripe-hover: #ffffff17 ;  :674 light #00000012
+:338  --bg-stripe-selected: #ffffff29 ; :675 light #00000020
+:339  --bg-stripe-selected-active: var(--accent) ; :340 fg #ffffff
+:344  --bg-tab-selected: #233558 ;      :678 light #e3ebfe
+:345  --border-tab-selected: #2e4d89 ;  :679 light #a7c5ff
+:346  --bg-tab-selected-inactive: #26282c ; :347 border-inactive #40434a (:680/:681 light)
+:348  --bg-tab-hover: #ffffff17 ;       :682 light #00000012
+:350  --bg-tree-selected: #2a4371 ;     :684 light #d0dffe
+:351  --bg-tree-selected-inactive: #33353b ; :685 light #e9eaee
+:352  --bg-tree-hover: #ffffff10 ;      :686 light #00000008
+:355  --bg-list-selected: var(--bg-tree-selected)
+:356  --bg-toolbar-hover: #ffffff17 ;   :687 light #00000012
+:357  --bg-toolbar-pressed: #ffffff29 ; :688 light #00000020
+:358  --bg-toolbar-selected: #2e4d89 ;  :689 light #d0dffe
+:359  --bg-toolbar-selected-hover: #2f5eb9 ; :690 light #bdd3ff
+:360  --bg-button-primary: var(--accent)
+:361  --bg-button-primary-hover: var(--accent-hover)   (:691 light same)
+:374  --focus-ring: var(--accent)
+:375  --focus-ring-soft: #3d6185                        (light :704 #97c3f3)
+:377  --scrollbar-thumb-hover: #ffffff59                (light :706 #00000080)
+:438  --caption-close-hover: #c42b1c (ALL themes)
+:439  --caption-close-pressed: #b3271a
+:440  --fg-caption-close-hover: #ffffff
+:1033-:1040 (plugin palettes) hover/selected ride --palette-* slots (not shell-relevant)
+
+==== component CSS — state rules (reference src/) ====
+workbench/TitleBar.module.css:60-62   .widget:hover            bg --bg-toolbar-hover
+workbench/TitleBar.module.css:170-172 .menuTitle:hover         bg --bg-toolbar-hover
+workbench/TitleBar.module.css:191-200 .caption:hover toolbar-hover; .captionClose:hover #c42b1c/#fff; :active #b3271a
+workbench/TitleBar.module.css:123-127 .mainMenuButton/.menuTitle/.caption:focus-visible outline 2px --focus-ring offset -2px
+workbench/toolwindows/ToolWindows.module.css:266-283 .stripeButton:hover = --bg-stripe-hover + fg-secondary; .stripeActive(:hover) = --bg-stripe-selected + fg-emphasis; focus-visible offset -2
+workbench/toolwindows/ToolWindows.module.css:409-413 .window:hover/.focus-within → .headerActions opacity 1 (declared lane D-hf)
+workbench/toolwindows/ToolWindows.module.css:422-460 stripe drag: ghost --bg-popup r6 shadow opacity .9; DROP INDICATOR 2px --accent line inset 6 (:444); dragged opacity .4 (:449)
+workbench/toolwindows/ToolWindows.module.css:145-148 .gap:focus-visible::after bg color-mix(--accent 45%)
+workbench/WindowGroupTabs.module.css:24-37 .item:hover --bg-hover; .selected --bg-island + inset 0 -2px --accent; :focus-visible outline 2px --accent offset -2
+workbench/StatusBar.module.css  (no :hover rules; items use ui/BarButton)
+ui/BarButton.module.css:12-21 hover/active = --bg-toolbar-hover + fg-strong / --bg-toolbar-pressed; focus-visible 2px --focus-ring
+ui/Button.module.css:21-27    focus-visible outline 2px --focus-ring offset 1px; :disabled cursor default
+ui/Button.module.css:34-41    .primary bg --bg-button-primary; hover --bg-button-primary-hover (=accent-hover mix)
+ui/Button.module.css:43-50    .secondary hover color-mix(--bg-button 94%, --fg-strong)
+ui/Button.module.css:52-57    :disabled bg TRANSPARENT, color --fg-faint, ring --border
+ui/Button.module.css:64-72    .ghost :active --bg-toolbar-pressed
+ui/Button.module.css:87-106   .iconButton :active --bg-toolbar-pressed; [aria-pressed=true] bg --bg-toolbar-selected, hover --bg-toolbar-selected-hover; :disabled opacity .4
+ui/Input.module.css:29-38     .framed:focus box-shadow inset 1px --focus-ring + outer 1px --focus-ring; :disabled fg-faint ring --border
+ui/Select.module.css:20-29    same focus/disabled lane as Input
+ui/Tree.module.css:68-78      .row:hover --bg-tree-hover; .selected(−) --bg-tree-selected-inactive; .tree:focus/.focus-within .selected --bg-tree-selected
+ui/Tree.module.css:89-90      :focus-visible .lead:not(.selected) inset ring color-mix(--focus-ring 50%)
+ui/Tree.module.css:95-111     .before/.after drop lines: height 2px background --focus-ring
+ui/List.module.css:54-63      .row:hover --bg-tree-hover; .active(:hover) --bg-tree-selected; unfocused .active --bg-tree-selected-inactive
+ui/Menu.module.css:26-35      .item:focus-visible outline none; .active bg --bg-tree-selected; .disabled color --fg-faint
+ui/Tabs.module.css:43-50      .tab:hover --bg-toolbar-hover; .selected(:hover) --bg-tab-selected + inset ring --border-tab-selected
+ui/Tabs.module.css:73-76      .tabButton:focus-visible 2px --focus-ring offset -2px
+ui/Tabs.module.css:238-252    .tab.dragging hover keeps toolbar-hover; drop indicator 2px --accent (:252)
+ui/Checkbox.module.css:44-55  :checked bg --bg-button-primary; :disabled ring --border fg-faint
+ui/Checkbox.module.css:70-72  :focus-visible+box outline 2px --focus-ring offset 1px
+ui/Dialog.module.css:2-11     .backdrop background TRANSPARENT (no dim; dialogs are windows)
+ui/Dialog.module.css:62-63    .resizeGrip opacity .55 → hover 1
+ui/Scrollbar.module.css:20-21 .thumb:hover/[data-dragging] --scrollbar-thumb-hover
+ui/Feedback.module.css        toast/balloon: no hover paint (pause is behaviour, Notifications.tsx:66)
+features/welcome/Welcome.module.css:68-77 .navItem:hover --bg-tree-hover; [aria-current=page] --bg-tree-selected
+features/welcome/Welcome.module.css:102-114 .dropOverlay: inset 8, 2px DASHED --accent, radius 10, bg color-mix(--bg-island 88%, transparent)
+features/welcome/Welcome.module.css:167-170 .project:hover --bg-tree-hover; .projectSelected(:hover) color-mix(--bg-list-selected 70%, --bg-island)
+features/project-tree/ProjectView.module.css:91-95 .dropTarget { box-shadow inset 0 0 0 1px var(--accent); background var(--accent-soft) }
+features/vcs/GitLog.module.css:107-112 .filterButton:hover toolbar-hover; .filterActive:hover --bg-toolbar-selected
+features/vcs/GitLog.module.css:236-248 .row:hover --bg-tree-hover; .selected --bg-tree-selected-INACTIVE; .list:focus-within .selected --bg-tree-selected; .currentBranch --bg-log-current-branch
+features/vcs/GitLog.module.css:212-220 columnHeading.dragSource opacity .6 + 2px inset --accent drop lines
+features/vcs/GitLog.module.css:294-296 .headSubject — font-weight 600 ONLY (NO row background for head)
+features/vcs/DiffEditor.module.css:158-160,201-203,284-285 revert/arrow hover → fg-strong / --bg-hover
+features/vcs/common.module.css:58-59  .fileRow:hover --bg-hover (NOT tree-hover)
+features/vcs/common.module.css:318-323 .manageRow:hover --bg-hover; selected:hover --bg-list-selected
+features/vcs/CommitView.module.css:225-237 .testFile non-hover unselected tint; drop ring inset 1px --accent + 12% accent bg
+features/settings/dialog/SettingsDialog.module.css:48-53 treeitem[aria-selected] --bg-tree-selected (ALWAYS active lane); .dirty --accent
+
+==== behaviour TSX (state model) ====
+ui/Menu.tsx:49-50,150-155,183-196  active = pointer-or-keyboard item (NOT on open); pointerenter sets .active (→ blue), 120/200ms submenu timers
+ui/Tabs.tsx:398-407                roving focus tabIndex 0 = active tab only
+workbench/StatusBar.tsx            items are BarButtons → toolbar-hover lane
+features/notifications/Notifications.tsx:66,97-98 hover pauses the fade countdown (behaviour)
+
+==== shell side (apps/desktop) — state sites (measured) ====
+theme.rs:317-352       token bundle (bg_selected / bg_tree_* / toolbar_*; +F1 bg_tab_selected,
+                       border_tab_selected; bg_toolbar_pressed; bg_stripe_selected parsed)
+theme.rs:456-458       submit_highlight=accent, submit_hover=accent.alpha(.85)  [= k.on no-op, S-6]
+theme.rs:477-478       Palette.hover=bg_tree_hover, pressed=bg_selected         (S-5, kit lane)
+theme.rs:481           scrim = bg_popup.alpha(0.6) → WHITE veil in light        (S-4)
+theme.rs:136-149       parse_hex raw/255 (NO srgb_decode)                      (S-1 SYSTEMIC)
+menu.rs:372-379        tree row fill bg_tree_selected / EXCLUDED wash; hover bg_tree_hover
+menu.rs:1311-1312      new-popup rows tree lane
+logview.rs:558-567     log rows: selected→tree_selected (no inactive lane), is_head→tree_selected-INACTIVE (S-3 wrong lane), hover→toolbar-hover
+logview.rs:423         filter chip set→bg_toolbar_selected ✓
+app.rs:9650-9652 (post-F1) active editor tab → bg_tab_selected + border_tab_selected, hover toolbar-hover
+app.rs:9065+ (post-F2)    stripe active fill → bg_stripe_selected
+commit.rs:3302+/3370+ (post-F3) git/commit tabs active → bg_tab_selected
+app.rs:6341/6355       caption hover toolbar-hover / close hover caption_close_hover; NO .press lane (S-8)
+app.rs:6197-6206       welcome drop overlay: solid 2px accent (dash lost — kit), bg_island .88
+app.rs:10889           status item hover toolbar-hover ✓
+app.rs:5224/5320       welcome project row selected = bg_selected.mix(bg_island,.3) = the 70/30 lane ✓
+dialogs.rs:972/1284    dialog list selection = bg_selected (= --bg-list-selected alias) ✓
+github.rs:3522         PR row selected → bg_tree_selected ✓ lane
+app.rs tests_w8       balloon hover-pause unit test (w8_fade_countdown_respects_hover_and_focus)
+
+==== g-rows mined (state-behavior subset; full 493-row dump: gap-state-rows.txt) ====
+g02#3  caption close hover #c42b1c / pressed #b3271a (tokens :438-439)
+g02#42 gap splitter focus-visible 45% accent
+g02#46 aria-pressed stripe; g02#52 ghost .stripeGhost --bg-popup r6 opacity .9 + 2px accent drop line
+g02#58 corner actions opacity-0 until window hover/focus-within (DECLARED shell-always-on)
+g01#51 drop overlay inset 8 / dashed 2 accent / color-mix(--bg-island 88%)
+g01#8  nav item hover bg-tree-hover, selected bg-tree-selected
+g05#17 tab states: hover toolbar-hover / selected bg-tab-selected + inset border-tab-selected / focus 2px ring -2
+g04 (tree) selected lane + focus vs inactive + drop lines 2px --focus-ring
+g09 log rows: hover tree-hover, selected INACTIVE until focus-within; filterActive hover --bg-toolbar-selected
+g07 (local changes) fileRow hover --bg-hover; drop ring accent
+g19 (notifications) hover pauses fade; no hover paint
+g21 (dialogs) disabled OK = transparent/faint lane
