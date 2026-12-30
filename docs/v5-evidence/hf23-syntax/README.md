@@ -21,7 +21,8 @@
 | `pngs-claim/` | 判据 PNG 四张（pre/post × c1/c2，364/365/362/358KB）+ `pngs-claim.sha256.txt` |
 | `run/` | 四臂 script.json / stderr 原样（`unknown key` 哨兵，0 命中）/ rec-* 隔离目录种子（recent.json + c2 的 settings.toml `theme="dark"`） |
 | `flake/` | **flake 原账全留**：`test-run-final.log` = 首轮并行毒化原样（2 h23 FAILED，light 断言读到 dark 值）+ `test-h23-1..9` / `test-h23-serial` / `test-h23-pinned` 逐轮（含 E0277 编译残骸轮 = 取证非成绩）+ `fmt/` rustfmt temp-copy 三件（见 `fmt-note.txt`） |
-| `_manifest.json` | sha256+bytes 总账：61 件（含本 README，manifest 自身除名）+ exe 镜 + 4 棵 trees + clipped 清单 |
+| `release-sanity/` | **换装后 release sanity（addendum 批 = hf23 since 05:20）**：`results-release-sanity.json` 5 checks / 0 FAIL（R1 关键词道 release 像素 **#0033b3**、R2 number **#1750eb**——PaintTextRun 属 paint 快照不在树，走 PNG 车道；R3 git-tab 药丸 #e3ebfe；R4 new-branch 对话框钮 h=**28.0**（hf18 Large 档）+ R5 卡片挂载臂有效）+ `san-h1.png` 判据 PNG 整档（san-h2/h3 PNG 与三棵原始树转 **sha/digest**（`*.tree.digest.json`，raw sha+bytes 在 digest 头，守 3MB 线口径同 hf19/hf20）+ 三臂 script/stderr + `release-build.log`（cargo --release -j 2 rc=0 / 4m18s）+ `sanity_h23.py`（own PIDs 14400/12396/9392 全自尽，never 20748）+ `_swap-note.txt`（换装账：pid 10852 验明→改名 .0520→07:16:26 新镜 71,759,872 B / --version 0.5.0-alpha1→rel24 fresh rec 起 20748 活 ~12s→taskkill 10852→删 .0520→单窗报告）|
+| `_manifest.json` | sha256+bytes 总账：75 件（含本 README，manifest 自身除名）+ exe 镜 + 4 棵 trees + release-sanity 账 + clipped 清单 |
 
 **未入档**（可重编产物，sha 在 `_manifest.json["exe"]` 与 results.json 在案）：`before.exe` 141,574,656 B（2026-12-31 04:50:57，= hf22 终镜快照）/ `after.exe` 141,581,312 B（06:51:09）；四枚 0-byte `*.out.txt`（git 存不了空件，rc=0 在 live-run.json）；`fmt/head|post/*.rs` rustfmt 产物（源 blob 可由 git `a3030e5` + worktree 复现，ratio 原始输出在 `flake/fmt/*.raw.txt`）。**worker 无 HANDOFF**（交件账即 docadd.txt）。
 

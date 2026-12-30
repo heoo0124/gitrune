@@ -1,0 +1,50 @@
+{
+ "wave": "hf23 post-swap release sanity",
+ "exe": "E:\\rust-target\\release\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-31 07:16:26",
+ "exe_bytes": 71759872,
+ "version": "gitrune-desktop 0.5.0-alpha1",
+ "batch": "hf23 since 05:20 (swap: .0520 renamed+deleted, new canonical 07:16:26, user window pid 10852 killed after 20748 alive ~12s)",
+ "checks": 5,
+ "fail": 0,
+ "rows": [
+  {
+   "id": "R1",
+   "desc": "release keyword lane: mode-of-stroke #0033b3 (light, app.py)",
+   "detail": "got=#0033b3 n=130 top=[('#0033b3', 130), ('#dce1ea', 19), ('#e7e9ee', 10)]",
+   "verdict": "PASS"
+  },
+  {
+   "id": "R2",
+   "desc": "release number lane: mode-of-stroke #1750eb (light)",
+   "detail": "got=#1750eb n=129 top=[('#1750eb', 129), ('#080808', 25), ('#c9d5f6', 15)]",
+   "verdict": "PASS"
+  },
+  {
+   "id": "R3",
+   "desc": "git-tab pill #e3ebfe on release (hf17a lane regression)",
+   "detail": "pills={'git-tab-changes': '#e3ebfeff', 'git-tab-stashes': '#00000000', 'git-tab-log': '#00000000', 'git-tab-console': '#00000000', 'git-tab-worktrees': '#00000000'}",
+   "verdict": "PASS"
+  },
+  {
+   "id": "R4",
+   "desc": "dialog buttons h28 (hf18 Large band) on release",
+   "detail": "rects={'new-branch-cancel': [762.84, 504.0, 71.98, 28.0], 'new-branch-create': [842.81, 504.0, 71.19, 28.0]}",
+   "verdict": "PASS"
+  },
+  {
+   "id": "R5",
+   "desc": "new-branch dialog actually mounted (arm valid)",
+   "detail": "card=[510.0, 352.0, 420.0, 196.0]",
+   "verdict": "PASS"
+  }
+ ],
+ "pids": [
+  14400,
+  12396,
+  9392
+ ],
+ "never_pids": [
+  20748
+ ]
+}

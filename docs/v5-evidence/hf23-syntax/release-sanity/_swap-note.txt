@@ -1,0 +1,20 @@
+release swap ledger (batch = hf23 since 05:20):
+  before: canonical E:\rust-target\release\gitrune-desktop.exe = 05:20:25 / 71,723,008 B
+          (hf22 swap product), user window pid 10852 (verified gitrune-desktop @ that path).
+  rename  canonical -> gitrune-desktop.0520.exe (release dir kept slot-free for cargo).
+  build   cargo build --release -j 2, CARGO_TARGET_DIR=E:\rust-target,
+          GITRUNE_VERSION=0.5.0-alpha1, cwd apps\desktop -> rc=0, 4m18s (release-build.log).
+  after   canonical = 71,759,872 B mtime 2026-12-31 07:16:26;
+          --version -> 'gitrune-desktop 0.5.0-alpha1' rc=0.
+  launch  GITRUNE_RECENTS_DIR=%TEMP%\v5hands\rel24 (mkdir; recent.json copied from rel23 =
+          the gitrune repo entry) -> pid 20748, alive ~12s, title=gitrune.
+  retire  taskkill /PID 10852 /F (SUCCESS), then deleted gitrune-desktop.0520.exe.
+  final   single gitrune-desktop window = pid 20748 on the new canonical.
+
+sanity legs (own PIDs 14400/12396/9392, all killed; never 20748):
+  R1 keyword lane release-pixel #0033b3 PASS | R2 number #1750eb PASS
+  R3 git-tab pill #e3ebfe PASS | R4 new-branch buttons h=28.0 PASS | R5 card mounted PASS
+  SUMMARY checks=5 FAIL=0 (results-release-sanity.json).
+  PaintTextRun colors are paint-snapshot-only (not in --tree) -> keyword token verified on the
+  PNG lane, per the wave's own two-lane finding.
+

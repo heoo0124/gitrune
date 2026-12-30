@@ -292,7 +292,64 @@
   "README.md": {
    "bytes": 4916,
    "sha256": "04d0e5cd85273aef6f2ac681d2c18002322c341c541c5923acdc35b7b4e8c4eb"
+  },
+  "release-sanity/release-build.log": {
+   "bytes": 968,
+   "sha256": "9e47e91fb412c6cead01f9ceefe25cd8733cee79b47105856c6bbee8c6981f08"
+  },
+  "release-sanity/results-release-sanity.json": {
+   "bytes": 1598,
+   "sha256": "081d319b3ba787df74328153cc231424dfe8e508083eec375e55d3c36ccd9f05"
+  },
+  "release-sanity/san-h1.err.txt": {
+   "bytes": 515,
+   "sha256": "14ee833789b085ad51dbf77afadbb73240b00683e7d9fc51c10122bfeb8ed4f5"
+  },
+  "release-sanity/san-h1.png": {
+   "bytes": 361664,
+   "sha256": "b86840324d64873ffc9bef957aedfa6e444b8c6a4ff2027c5e15eceb9c9faf23"
+  },
+  "release-sanity/san-h1.script.json": {
+   "bytes": 93,
+   "sha256": "6828cad0a32d2c450b782f7957bea03ffb60aba151d63e1a095ec2b9f8c19e21"
+  },
+  "release-sanity/san-h1.tree.digest.json": {
+   "bytes": 10281,
+   "sha256": "dd817de92bacfce5dbb862c41b38ce27431b3b82b2c99370ace17840a3884409"
+  },
+  "release-sanity/san-h2.err.txt": {
+   "bytes": 513,
+   "sha256": "01a98d6a8c2647d341468ea93d26d48131267da02810ec0853d2a1d498e3f7d6"
+  },
+  "release-sanity/san-h2.script.json": {
+   "bytes": 172,
+   "sha256": "87dd008119716cefaa5f676498302a50d45bc824eba24c2f708d794c62aeaf3d"
+  },
+  "release-sanity/san-h2.tree.digest.json": {
+   "bytes": 12869,
+   "sha256": "71c323e5b44f9415188a6fcfe5d7c074b9dd6421d151c2858cd7dc60083c4c8c"
+  },
+  "release-sanity/san-h3.err.txt": {
+   "bytes": 513,
+   "sha256": "59ed2021b33a0ebee190295afec7b9a45c3d01bf00804b04d01997b6a00b78e1"
+  },
+  "release-sanity/san-h3.script.json": {
+   "bytes": 91,
+   "sha256": "7752061c8529812e2d1b41cfe1f275b20d985d6478d0924915d7c231371df7f2"
+  },
+  "release-sanity/san-h3.tree.digest.json": {
+   "bytes": 13992,
+   "sha256": "32499323dc7db8f7697cc02964862079af3f4b42cf0c5a7d8d36c1daf09099f0"
+  },
+  "release-sanity/sanity_h23.py": {
+   "bytes": 6720,
+   "sha256": "be4914c900e2b3b7a6012f0ca9b39ec0db0c2bd921b6eab431d0e549d4e6cd55"
+  },
+  "release-sanity/_swap-note.txt": {
+   "bytes": 1356,
+   "sha256": "ab010436f7406e02c939b983e3f0ff0e07772bce1287df17f3e8bcadac7590ea"
   }
  },
- "manifest_note": "_manifest.json itself excluded from files (self-hash meaningless); files = 61 + manifest"
+ "manifest_note": "_manifest.json itself excluded from files (self-hash meaningless); files = 61 + manifest",
+ "addendum": "release-sanity/ added by the post-swap addendum (batch=hf23 since 05:20): swap ledger + 5/0 sanity finals + release-build.log; release exe 71,759,872 B 07:16:26 sha256 c74cb50f81b71dae59bbff5f24fdaa9169a5b43b80fcb3d7de512d0ba5b45111"
 }
