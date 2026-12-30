@@ -1,0 +1,204 @@
+{
+ "_source": "sanity-h2",
+ "_source_bytes": 220255,
+ "_source_sha256": "36A28F6548A451E3643B99445970FB58FD39F0C4A1E171FF4686208160FA9554",
+ "_kept": 15,
+ "_marks": 0,
+ "_elements_total": 179,
+ "viewport": [
+  1440.0,
+  900.0
+ ],
+ "scale": 2.0,
+ "dark_system": true,
+ "title": "es-demo",
+ "pointer": {
+  "at": [
+   17.0,
+   845.0
+  ],
+  "cursor": "default"
+ },
+ "keys": {
+  "stripe-button-project": {
+   "rect": [
+    2.0,
+    45.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    2.0,
+    85.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    2.0,
+    830.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "project-tree": {
+   "rect": [
+    40.0,
+    80.0,
+    240.0,
+    780.0
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-row-0": {
+   "rect": [
+    40.0,
+    80.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#e9eaeeff",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-1": {
+   "rect": [
+    40.0,
+    104.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-2": {
+   "rect": [
+    40.0,
+    128.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-changes": {
+   "rect": [
+    294.0,
+    623.0,
+    85.73,
+    22.0
+   ],
+   "fill": "#e3ebfeff",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-stashes": {
+   "rect": [
+    381.73,
+    623.0,
+    41.71,
+    22.0
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-log": {
+   "rect": [
+    425.45,
+    623.0,
+    34.1,
+    22.0
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-console": {
+   "rect": [
+    461.55,
+    623.0,
+    55.02,
+    22.0
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "git-tab-worktrees": {
+   "rect": [
+    518.56,
+    623.0,
+    65.31,
+    22.0
+   ],
+   "fill": "#00000000",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1408.0,
+    45.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "status-clock": {
+   "rect": [
+    1391.15,
+    873.0,
+    38.85,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "status-clock-text": {
+   "rect": [
+    1395.15,
+    873.0,
+    30.85,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  }
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "exe": "E:\\rust-target\\release\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-31 05:20:25",
+ "exe_bytes": 71723008,
+ "version": "gitrune-desktop 0.5.0-alpha1",
+ "checks": 6,
+ "fail": 0,
+ "rows": [
+  {
+   "id": "S1",
+   "desc": "release light find 'value': plain match lanes #fee6b1 x>=30",
+   "detail": "plain=34 (all marks={'#fee6b1ff': 34, '#fcd47eff': 1, '#c9e3ffff': 1})",
+   "verdict": "PASS"
+  },
+  {
+   "id": "S2",
+   "desc": "release: current-match lane #fcd47e x==1",
+   "detail": "current=1",
+   "verdict": "PASS"
+  },
+  {
+   "id": "S3",
+   "desc": "release: pane-blur stand-in #c9e3ff x==1 coexists in same frame",
+   "detail": "standin=1",
+   "verdict": "PASS"
+  },
+  {
+   "id": "S4",
+   "desc": "release: find input owns focus (blur half of pane gate active)",
+   "detail": "focused=['input']",
+   "verdict": "PASS"
+  },
+  {
+   "id": "S5",
+   "desc": "git view opens: git-tab pill #e3ebfe (hf17a tab-selected regression)",
+   "detail": "pills={'git-tab-changes': '#e3ebfeff', 'git-tab-stashes': '#00000000', 'git-tab-log': '#00000000', 'git-tab-console': '#00000000', 'git-tab-worktrees': '#00000000'}",
+   "verdict": "PASS"
+  },
+  {
+   "id": "S6",
+   "desc": "tree blur lane: tree-row-0 on inactive spec #e9eaee (selected row, blurred host)",
+   "detail": "row0=#e9eaeeff",
+   "verdict": "PASS"
+  }
+ ],
+ "pids": [
+  22112,
+  14400
+ ],
+ "never_pids": [
+  10852
+ ]
+}

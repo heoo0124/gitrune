@@ -96,6 +96,22 @@
    "digest_bytes": 12010,
    "kept": 68,
    "marks": 36
+  },
+  "sanity-h1": {
+   "raw_bytes": 216837,
+   "raw_sha256": "0CACA8058CD7D8E1AD9341CCC609E905D6AEFD7C7AC87685572248A8D1C1D2C9",
+   "digest": "sanity-h1.tree.digest.json",
+   "digest_bytes": 12012,
+   "kept": 68,
+   "marks": 36
+  },
+  "sanity-h2": {
+   "raw_bytes": 220255,
+   "raw_sha256": "36A28F6548A451E3643B99445970FB58FD39F0C4A1E171FF4686208160FA9554",
+   "digest": "sanity-h2.tree.digest.json",
+   "digest_bytes": 3009,
+   "kept": 15,
+   "marks": 0
   }
  },
  "pngs": {
@@ -143,6 +159,15 @@
   "post-b2": {
    "bytes": 365858,
    "sha256": "BF9DA44A6FC8994E7AD40CE5058CB60CB6157DA3E814F542E3BBEAA76E71D95E"
+  },
+  "sanity-h1": {
+   "bytes": 366320,
+   "sha256": "808BBEFF65DE43C03D9743B1B5162F19B845DE732D1C6BCFE8704F294B872706",
+   "archived": true
+  },
+  "sanity-h2": {
+   "bytes": 144805,
+   "sha256": "42E513644C6ABEF5A076318A6BCF50A06CF0AF78BCE4B8488836DAF811046673"
   }
  },
  "png_rule": "pixel-claim arms kept as files: pre-a2/post-a2/pre-a3/post-a3 (pane-inactive A/B pixels) + post-b1 (find lanes); the other 5 only sha-logged.",
@@ -160,7 +185,16 @@
    "mtime": "2026-12-31 04:50:57",
    "sha256_in": "after.sha256",
    "note": "final source incl. rustfmt-parity reformat; ALL post arms re-run on it (driver_post.py -> live-post legs)"
+  },
+  "release-swap": {
+   "path": "E:\\rust-target\\release\\gitrune-desktop.exe",
+   "bytes": 71723008,
+   "mtime": "2026-12-31 05:20:25",
+   "sha256": "0BFAA5953B9EA4AC2FD871E0D712BBBF3EF6A6EB6BBAF237519E333EA71CD094",
+   "version": "gitrune-desktop 0.5.0-alpha1",
+   "note": "batch=hf22 only since 02:27 mirror (6162f59 release); old canonical renamed .0227, swapped window verified alive 12s, then pid 11568 taskkill + .0227 deleted; single window = own rel23 rec launch (pid in sanity runs)"
   }
  },
- "rec_note": "each arm ran with fresh GITRUNE_RECENTS_DIR=%TEMP%\\v5h22\\rec-<stem>\\ (recent.json seeded to es-demo; dark arms +settings.toml theme=dark). rec dirs are run products, not archived — reproducible from driver.py seed()."
+ "rec_note": "each arm ran with fresh GITRUNE_RECENTS_DIR=%TEMP%\\v5h22\\rec-<stem>\\ (recent.json seeded to es-demo; dark arms +settings.toml theme=dark). rec dirs are run products, not archived — reproducible from driver.py seed().",
+ "runs_note": "sanity legs: own pids only, results-release-sanity.json['pids']; user window after swap was the harness-launched rel23 pid, never killed by legs."
 }
