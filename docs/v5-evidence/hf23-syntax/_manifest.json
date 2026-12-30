@@ -290,8 +290,9 @@
    "sha256": "438e951c1ff6b403fe409cda4974a0d71ab409f42d1c3cd18d97ef702fecaa27"
   },
   "README.md": {
-   "bytes": 4916,
-   "sha256": "04d0e5cd85273aef6f2ac681d2c18002322c341c541c5923acdc35b7b4e8c4eb"
+   "bytes": 5899,
+   "sha256": "4748c470273410827a20adab70849280318299201fecb4af5abfea63bc5856b8",
+   "note": "rehashed after addendum row (was stale post-07:2x insert)"
   },
   "release-sanity/release-build.log": {
    "bytes": 968,
