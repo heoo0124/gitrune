@@ -1,0 +1,27 @@
+[
+ {
+  "t": 2.0,
+  "type": "double-click",
+  "key": "tree-row-2",
+  "wait_s": 1.5
+ },
+ {
+  "t": 4.0,
+  "type": "key",
+  "name": "f",
+  "cmd": true,
+  "wait_s": 1.0
+ },
+ {
+  "t": 5.2,
+  "type": "type",
+  "text": "value",
+  "wait_s": 1.2
+ },
+ {
+  "t": 6.6,
+  "type": "key",
+  "name": "Enter",
+  "wait_s": 1.4
+ }
+]

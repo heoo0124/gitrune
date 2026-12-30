@@ -1,0 +1,21 @@
+# hf22 rustfmt parity NOTE (temp-copy protocol — NEVER cargo fmt -- --check <file>, hf17b rule)
+
+Protocol: copy HEAD + working sources into %TEMP%\v5h22\fmt2\, run standalone
+rustfmt --check over the COPIES only, then cmpfmt.js diffs the "Diff in ...:<line>"
+hunk SIGNATURES (whitespace-normalized) work vs HEAD.
+
+Verified at archive time (lead re-ran node cmpfmt.js -> identical):
+  work hunks 57 | head hunks 57 | NEW-in-work 0 | HEAD-only-gone 0  => zero new drift.
+  theme.rs standalone --check: exit 0 (clean).
+  One deliberate parity edit mid-wave: find_paint reformatted to --check-canonical shape.
+  HEAD itself is NOT rustfmt-clean (57 pre-existing app.rs hunks) — untouched baseline.
+
+fmt2\ run products NOT archived; sha256 ledger (size B):
+  app-head.rs         883909  9A8784708EE96AF7B4C5DE46DFC1908F7B0C8B57E071AA7E3CDE71AAAD0D76B3
+  app.rs              902264  248C20B6FE4B79509B9D054221CAD9D3D62D49A3D41B2B4C1B49B09FBD99E15D
+  chk-head.txt         80906  7F405A3A8F794412BFC6BEA515B4341C80290A0B69633FAEB11FCA2B62286B29
+  chk-work.txt         80336  39A8C25CA7A45F12266DA847C21245341A4AF76D62ED881D79370CA7D81C193D
+  cmpfmt.js             1444  42E4C29A7C9022CD2722C4D14B8D7E457C560A667FAEC20748999A151A7D3FB6
+  rustfmt.toml            47  E27D70E4FA1A9FF63A14B5E53A26BC35C5A277A25FC967A4252CB3866A0E1394
+  theme-head.rs        57361  2243C709AD8AC0AF99C49C9A2062DDA7C11B048E143F71B4172DA7EC5E3A7EAB
+  theme.rs             59067  90C24B8D844CF1E12F1F4C2EF2449768AD8DF07B7AFBFDBB70593D830E6A475A

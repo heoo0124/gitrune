@@ -1,0 +1,49 @@
+[
+ {
+  "t": 2.0,
+  "type": "double-click",
+  "key": "tree-row-2",
+  "wait_s": 1.5
+ },
+ {
+  "t": 4.0,
+  "type": "tap",
+  "x": 420.0,
+  "y": 110.0,
+  "wait_s": 0.6
+ },
+ {
+  "t": 4.9,
+  "type": "key",
+  "name": "Home",
+  "shift": true,
+  "wait_s": 0.3
+ },
+ {
+  "t": 5.3,
+  "type": "key",
+  "name": "ArrowDown",
+  "shift": true,
+  "wait_s": 0.3
+ },
+ {
+  "t": 5.7,
+  "type": "key",
+  "name": "ArrowDown",
+  "shift": true,
+  "wait_s": 0.3
+ },
+ {
+  "t": 6.1,
+  "type": "key",
+  "name": "End",
+  "shift": true,
+  "wait_s": 0.6
+ },
+ {
+  "t": 6.9,
+  "type": "tap",
+  "key": "tree-row-0",
+  "wait_s": 1.2
+ }
+]

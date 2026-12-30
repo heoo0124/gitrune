@@ -58,6 +58,7 @@
 15. **异步 UI 回归一律在 release 构建上再跑一遍（hotfix-9 血换，2026-12-29）**：debug 帧成本 ~10× release，会把「后台任务完成 vs 帧/醒屏」的时序缺陷整段掩盖——release 真窗下 Log 页 adopt 拖到 ≤60s 分钟 tick 或下次鼠标输入（即「永远 Loading」），debug 下同一树表现正常。且 rune headless `--script/--at` 走**虚拟时钟**（每循环步进 1/fps）：release 快速帧下 30 虚拟秒只给后台线程 ~0.5s 墙钟——「debug 有行 / release 无行」的机检对照本身可能是墙钟饥饿伪证；时序类断言须配 `--fps 240` / `--realtime`，或直接真窗零输入 + 文件标记（取证套件见 docs/v5-evidence/hf9-release-wake）。
 16. **时区类断言必须钉本地**——日期桶/时分的行为证据要用**本机墙钟对拍**（python now(tz=本地)），不能拿 UTC 钉死的 fixture 自证；纯函数把 offset 做成参数（偏移注入），live 路径只解析一次系统时区（rune::LocalTime），并申报快照-DST 语义（hotfix-10：UTC 桶 + 硬编码 +8 两处各错一半，journey 真仓 19:44→Today 11:44 才暴露）。
 17. **时间/日期渲染统一走 `log::local_offset_secs()` 单源**——散点 `+8*3600` 与「UTC 日界算绝对日期」都是同病：本机恰为 +8 时全绿、换区即错；纯函数一律 `_at(ms, offset)` 注入接缝、旧钉值转显式偏移用例（**不许删**），日历日共用 `local_day_at`，elapsed-duration 道保持无帧算术不动（hotfix-11 清账 menu/notify/stash 三处硬编码 + github/model 两处 UTC 日尾道 + logview 详情钟）。
+18. **脚本 `--script` 的按键名走 script-name 表（`"Enter"`），不是 chord 别名表**：脚本步 `key.name: "Return"` 在 kit 查不到 → `unknown key Return` 整体中止、rc=2 秒退（hf22 实测：tooling/script.rs:379 `named_key_from_str` 只认 dom/script 名；key_table.rs:104 的 `["enter","return"]` 别名归 chord 解析器）。写驱动脚本用 Enter/PageDown 等 DOM 名。
 
 ## 5. `main` vs `rune-v4` 到底差什么（决定 V5 能复用啥）
 - 差异面实测：`git diff --stat main rune-v4` = **70 files, +29490/−81**，其中 **`crates/` 与 `src-tauri/` 零差异**，其余全在 `apps/desktop`（48 文件，V4 的 Rune 壳）+ docs。⇒ **从 main 起不丢 git 引擎**，丢的只是 V4 那套壳代码。

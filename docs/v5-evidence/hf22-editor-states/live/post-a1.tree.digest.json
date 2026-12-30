@@ -1,0 +1,256 @@
+{
+ "_source": "post-a1",
+ "_source_bytes": 159858,
+ "_source_sha256": "4BFC6607260096FA4592092AA8EF2FD9E4A342719236B2E9BB7348CDFC91E9F7",
+ "_kept": 19,
+ "_marks": 0,
+ "_elements_total": 142,
+ "viewport": [
+  1440.0,
+  900.0
+ ],
+ "scale": 2.0,
+ "dark_system": true,
+ "title": "es-demo – app.py",
+ "pointer": {
+  "at": [
+   420.0,
+   110.0
+  ],
+  "cursor": "text"
+ },
+ "keys": {
+  "stripe-button-project": {
+   "rect": [
+    2.0,
+    45.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000020",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    2.0,
+    85.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    2.0,
+    830.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "project-tree": {
+   "rect": [
+    40.0,
+    80.0,
+    240.0,
+    780.0
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-row-0": {
+   "rect": [
+    40.0,
+    80.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-1": {
+   "rect": [
+    40.0,
+    104.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-2": {
+   "rect": [
+    40.0,
+    128.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#e9eaeeff",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tab-strip": {
+   "rect": [
+    286.0,
+    40.0,
+    1114.0,
+    40.0
+   ],
+   "fill": "#00000000",
+   "role": "tablist",
+   "focused": false,
+   "focusable": false
+  },
+  "editor-tab-tab2": {
+   "rect": [
+    290.0,
+    46.0,
+    96.66,
+    28.0
+   ],
+   "fill": "#e3ebfeff",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "editor-tab-label-tab2": {
+   "rect": [
+    320.0,
+    50.0,
+    38.66,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "editor-tab-close-tab2": {
+   "rect": [
+    364.66,
+    50.0,
+    20.0,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "editor-host": {
+   "rect": [
+    286.0,
+    80.0,
+    1114.0,
+    780.0
+   ],
+   "fill": "#00000000",
+   "role": "region",
+   "focused": false,
+   "focusable": false
+  },
+  "code-editor": {
+   "rect": [
+    286.0,
+    80.0,
+    1114.0,
+    780.0
+   ],
+   "fill": "#f7f8f9ff",
+   "role": "textbox",
+   "focused": false,
+   "focusable": false
+  },
+  "code-pane": {
+   "rect": [
+    321.0,
+    80.0,
+    1079.0,
+    1024.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "active-line": {
+   "rect": [
+    321.0,
+    142.0,
+    1079.0,
+    18.0
+   ],
+   "fill": "#0000000a",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "input": {
+   "rect": [
+    331.0,
+    88.0,
+    1059.0,
+    1008.0
+   ],
+   "fill": "#00000000",
+   "role": "textbox",
+   "focused": true,
+   "focusable": true,
+   "selection": [
+    32,
+    102
+   ]
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1408.0,
+    45.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "status-clock": {
+   "rect": [
+    1391.15,
+    873.0,
+    38.85,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "status-clock-text": {
+   "rect": [
+    1395.15,
+    873.0,
+    30.85,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  }
+ }
+}

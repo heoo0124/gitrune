@@ -1,0 +1,120 @@
+{
+ "checks": 19,
+ "fail": 0,
+ "rows": [
+  {
+   "id": "A1a",
+   "desc": "post a1 focused: no stand-in mark (live quad owns)",
+   "detail": "marks=0",
+   "verdict": "PASS"
+  },
+  {
+   "id": "A1b",
+   "desc": "post a1 focused: live ACTIVE quad pixel #a6d2ff (regression guard)",
+   "detail": "mode=#a6d2ff",
+   "verdict": "PASS"
+  },
+  {
+   "id": "A1c",
+   "desc": "pre a1 focused: same active pixel (both sides equal)",
+   "detail": "mode=#a6d2ff",
+   "verdict": "PASS"
+  },
+  {
+   "id": "A2a",
+   "desc": "post a2 blur-tree: EXACTLY ONE stand-in mark, fill=light inactive token",
+   "detail": "marks=[('#c9e3ffff', [331.0, 106.0, 207.39, 54.0])]",
+   "verdict": "PASS"
+  },
+  {
+   "id": "A2b",
+   "desc": "post a2 focused-after-blur: tree host owns focus",
+   "detail": "focused=['project-tree']",
+   "verdict": "PASS"
+  },
+  {
+   "id": "A2c",
+   "desc": "post a2 pixel dimmed zone mode = #c9e3ff (--bg-editor-selection-inactive light)",
+   "detail": "mode=#c9e3ff",
+   "verdict": "PASS"
+  },
+  {
+   "id": "A2d",
+   "desc": "pre a2 same arm: NO dim quad (bare canvas #f7f8f9) => feature delta",
+   "detail": "mode=#f7f8f9 marks=0",
+   "verdict": "PASS"
+  },
+  {
+   "id": "A3a",
+   "desc": "post a3 blur-tree dark: EXACTLY ONE stand-in mark, fill=dark inactive token",
+   "detail": "marks=[('#1d3460ff', [331.0, 106.0, 207.39, 54.0])]",
+   "verdict": "PASS"
+  },
+  {
+   "id": "A3b",
+   "desc": "post a3 dark pixel mode = #1d3460 (--bg-editor-selection-inactive dark); pre bare #212326",
+   "detail": "post=#1d3460 pre=#212326",
+   "verdict": "PASS"
+  },
+  {
+   "id": "B1a",
+   "desc": "post b1 light find 'value': plain match quads = #fee6b1 x>=1",
+   "detail": "fills={'#fee6b1ff': 34, '#fcd47eff': 1, '#c9e3ffff': 1}",
+   "verdict": "PASS"
+  },
+  {
+   "id": "B1b",
+   "desc": "post b1 light: current-match quad = #fcd47e x==1 (step-1 lane)",
+   "detail": "current=1",
+   "verdict": "PASS"
+  },
+  {
+   "id": "B1c",
+   "desc": "pre b1 same arm: ZERO search-match marks (the EDDIT #10 gap)",
+   "detail": "fills={}",
+   "verdict": "PASS"
+  },
+  {
+   "id": "B2a",
+   "desc": "post b2 dark find 'value': plain match quads = #ba9752 x>=1",
+   "detail": "fills={'#ba9752ff': 34, '#f2c55cff': 1, '#1d3460ff': 1}",
+   "verdict": "PASS"
+  },
+  {
+   "id": "B2b",
+   "desc": "post b2 dark: current-match quad = #f2c55c x==1",
+   "detail": "current=1",
+   "verdict": "PASS"
+  },
+  {
+   "id": "B2c",
+   "desc": "pre b2 same arm: ZERO search-match marks",
+   "detail": "fills={}",
+   "verdict": "PASS"
+  },
+  {
+   "id": "B-l",
+   "desc": "light find frame: plain+current+inactive-stand-in tri-lane coexist",
+   "detail": "plain=34 current=1 standin=1",
+   "verdict": "PASS"
+  },
+  {
+   "id": "B-d",
+   "desc": "dark find frame: plain+current+inactive-stand-in tri-lane coexist",
+   "detail": "plain=34 current=1 standin=1",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G1",
+   "desc": "all 10 arms produced tree.json + PNG (rc0 legs)",
+   "detail": "complete=10/10",
+   "verdict": "PASS"
+  },
+  {
+   "id": "G2",
+   "desc": "no arm stderr contains 'unknown key' (b-driver argv fix verified)",
+   "detail": "offenders=[]",
+   "verdict": "PASS"
+  }
+ ]
+}

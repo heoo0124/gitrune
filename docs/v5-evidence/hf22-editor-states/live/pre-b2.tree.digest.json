@@ -1,0 +1,412 @@
+{
+ "_source": "pre-b2",
+ "_source_bytes": 186566,
+ "_source_sha256": "3618E4DB5B1ADABA6582C347026B50C49265312AD670BE30ED9828B4FA21210B",
+ "_kept": 32,
+ "_marks": 0,
+ "_elements_total": 164,
+ "viewport": [
+  1440.0,
+  900.0
+ ],
+ "scale": 2.0,
+ "dark_system": true,
+ "title": "es-demo – app.py",
+ "pointer": {
+  "at": [
+   160.0,
+   140.0
+  ],
+  "cursor": "default"
+ },
+ "keys": {
+  "stripe-button-project": {
+   "rect": [
+    2.0,
+    45.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#ffffff29",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-commit": {
+   "rect": [
+    2.0,
+    85.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "stripe-button-git": {
+   "rect": [
+    2.0,
+    830.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "project-tree": {
+   "rect": [
+    40.0,
+    80.0,
+    240.0,
+    780.0
+   ],
+   "fill": "#00000000",
+   "role": "tree",
+   "focused": false,
+   "focusable": true
+  },
+  "tree-row-0": {
+   "rect": [
+    40.0,
+    80.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-1": {
+   "rect": [
+    40.0,
+    104.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tree-row-2": {
+   "rect": [
+    40.0,
+    128.0,
+    240.0,
+    24.0
+   ],
+   "fill": "#33353bff",
+   "role": "treeitem",
+   "focused": false,
+   "focusable": false
+  },
+  "tab-strip": {
+   "rect": [
+    286.0,
+    40.0,
+    1114.0,
+    40.0
+   ],
+   "fill": "#00000000",
+   "role": "tablist",
+   "focused": false,
+   "focusable": false
+  },
+  "editor-tab-tab2": {
+   "rect": [
+    290.0,
+    46.0,
+    96.66,
+    28.0
+   ],
+   "fill": "#233558ff",
+   "role": "tab",
+   "focused": false,
+   "focusable": false
+  },
+  "editor-tab-label-tab2": {
+   "rect": [
+    320.0,
+    50.0,
+    38.66,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  },
+  "editor-tab-close-tab2": {
+   "rect": [
+    364.66,
+    50.0,
+    20.0,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "editor-host": {
+   "rect": [
+    286.0,
+    80.0,
+    1114.0,
+    780.0
+   ],
+   "fill": "#00000000",
+   "role": "region",
+   "focused": false,
+   "focusable": false
+  },
+  "find-bar": {
+   "rect": [
+    286.0,
+    80.0,
+    1114.0,
+    40.0
+   ],
+   "fill": "#212326ff",
+   "role": "search",
+   "focused": false,
+   "focusable": false
+  },
+  "find-row": {
+   "rect": [
+    294.0,
+    86.0,
+    1098.0,
+    28.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "find-expand": {
+   "rect": [
+    294.0,
+    89.0,
+    22.0,
+    22.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "find-input": {
+   "rect": [
+    322.0,
+    86.0,
+    340.0,
+    28.0
+   ],
+   "fill": "#00000000",
+   "role": "textbox",
+   "focused": false,
+   "focusable": false
+  },
+  "input": {
+   "rect": [
+    330.0,
+    92.0,
+    324.0,
+    16.0
+   ],
+   "fill": "#00000000",
+   "role": "textbox",
+   "focused": true,
+   "focusable": true,
+   "selection": [
+    5,
+    5
+   ]
+  },
+  "find-case": {
+   "rect": [
+    668.0,
+    88.0,
+    24.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "find-word": {
+   "rect": [
+    698.0,
+    88.0,
+    24.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "find-regex": {
+   "rect": [
+    728.0,
+    88.0,
+    24.0,
+    24.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "find-count": {
+   "rect": [
+    758.0,
+    90.0,
+    56.0,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "status",
+   "focused": false,
+   "focusable": false
+  },
+  "find-prev": {
+   "rect": [
+    820.0,
+    89.0,
+    22.0,
+    22.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "find-next": {
+   "rect": [
+    848.0,
+    89.0,
+    22.0,
+    22.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "find-close": {
+   "rect": [
+    876.0,
+    89.0,
+    22.0,
+    22.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "find-row-spacer": {
+   "rect": [
+    904.0,
+    100.0,
+    488.0,
+    0.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "code-editor": {
+   "rect": [
+    286.0,
+    120.0,
+    1114.0,
+    740.0
+   ],
+   "fill": "#212326ff",
+   "role": "textbox",
+   "focused": false,
+   "focusable": false
+  },
+  "code-pane": {
+   "rect": [
+    321.0,
+    120.0,
+    1079.0,
+    1024.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "active-line": {
+   "rect": [
+    321.0,
+    146.0,
+    1079.0,
+    18.0
+   ],
+   "fill": "#ffffff12",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "input#2": {
+   "rect": [
+    331.0,
+    128.0,
+    1059.0,
+    1008.0
+   ],
+   "fill": "#00000000",
+   "role": "textbox",
+   "focused": false,
+   "focusable": true
+  },
+  "stripe-button-notifications": {
+   "rect": [
+    1408.0,
+    45.0,
+    30.0,
+    30.0
+   ],
+   "fill": "#00000000",
+   "role": "button",
+   "focused": false,
+   "focusable": false
+  },
+  "status-clock": {
+   "rect": [
+    1391.15,
+    873.0,
+    38.85,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "group",
+   "focused": false,
+   "focusable": false
+  },
+  "status-clock-text": {
+   "rect": [
+    1395.15,
+    873.0,
+    30.85,
+    20.0
+   ],
+   "fill": "#00000000",
+   "role": "text",
+   "focused": false,
+   "focusable": false
+  }
+ }
+}

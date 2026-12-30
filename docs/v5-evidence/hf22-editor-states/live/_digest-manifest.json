@@ -1,0 +1,166 @@
+{
+ "digest_rule": "every raw --tree dump -> status-keyed compact digest (kept = ALL role=mark quads — hf22's stand-in and find-match lanes carry NO ax key, so they are kept unconditionally as mark#N — plus editor/tree/find/tab hosts with fill+key+role+focused+rect+value+selection and the focused host). raw sha256+bytes recorded here; raw dumps stay in %TEMP%\\v5h22\\ (rebuildable run products, forbidden in docs/v5-evidence per README; ALL trees digested to hold the <3MB dir line, hf17a/hf19 口径).",
+ "kept_keys_patterns": [
+  "^tree-row-\\d+$",
+  "^project-tree$",
+  "^editor-host.*",
+  "^code-editor$",
+  "^code-pane$",
+  "^find-.*",
+  "^input.*",
+  "^active-line$",
+  "^tab-strip$",
+  "^editor-tab-.*",
+  "^git-tab-.*",
+  "^stripe-button-.*",
+  "^commit-tab-.*",
+  "^status-clock.*"
+ ],
+ "trees": {
+  "pre-a1": {
+   "raw_bytes": 159858,
+   "raw_sha256": "F4E8C51129C8553D85F28A33615DE1D98C3AE769C9EA2B1D87B32EA2974CB5B3",
+   "digest": "pre-a1.tree.digest.json",
+   "digest_bytes": 3753,
+   "kept": 19,
+   "marks": 0
+  },
+  "pre-a2": {
+   "raw_bytes": 159893,
+   "raw_sha256": "2AE82AC957826BF009CD798797B5E9B118EDF190EF0504265C3A8D6553543BBA",
+   "digest": "pre-a2.tree.digest.json",
+   "digest_bytes": 3715,
+   "kept": 19,
+   "marks": 0
+  },
+  "pre-a3": {
+   "raw_bytes": 159893,
+   "raw_sha256": "C40418F4CAE4E270705CF2B89E3C2E78B9E9FCA0DFCD85E4FDF3DD799DBD4C29",
+   "digest": "pre-a3.tree.digest.json",
+   "digest_bytes": 3715,
+   "kept": 19,
+   "marks": 0
+  },
+  "pre-b1": {
+   "raw_bytes": 186566,
+   "raw_sha256": "7CF10EE2586632DADC4E5B570E7931671E18F0FF0B8A948C44B7148261C3FFCE",
+   "digest": "pre-b1.tree.digest.json",
+   "digest_bytes": 5967,
+   "kept": 32,
+   "marks": 0
+  },
+  "pre-b2": {
+   "raw_bytes": 186566,
+   "raw_sha256": "3618E4DB5B1ADABA6582C347026B50C49265312AD670BE30ED9828B4FA21210B",
+   "digest": "pre-b2.tree.digest.json",
+   "digest_bytes": 5967,
+   "kept": 32,
+   "marks": 0
+  },
+  "post-a1": {
+   "raw_bytes": 159858,
+   "raw_sha256": "4BFC6607260096FA4592092AA8EF2FD9E4A342719236B2E9BB7348CDFC91E9F7",
+   "digest": "post-a1.tree.digest.json",
+   "digest_bytes": 3754,
+   "kept": 19,
+   "marks": 0
+  },
+  "post-a2": {
+   "raw_bytes": 160867,
+   "raw_sha256": "BC8345667FF70D76CE4600E64D9A14259E50E4CF1F4AB799165C7979CED074E3",
+   "digest": "post-a2.tree.digest.json",
+   "digest_bytes": 3883,
+   "kept": 20,
+   "marks": 1
+  },
+  "post-a3": {
+   "raw_bytes": 160867,
+   "raw_sha256": "0744098B5382AD0D788E713D2B042FF7BCC29A6C7FADF3F3C03B2E2B436CAD8E",
+   "digest": "post-a3.tree.digest.json",
+   "digest_bytes": 3883,
+   "kept": 20,
+   "marks": 1
+  },
+  "post-b1": {
+   "raw_bytes": 216835,
+   "raw_sha256": "F6106A1D36B2B82143305487A86F01B5A4AEF452C3E8129B4B2697C8D045242F",
+   "digest": "post-b1.tree.digest.json",
+   "digest_bytes": 12010,
+   "kept": 68,
+   "marks": 36
+  },
+  "post-b2": {
+   "raw_bytes": 216835,
+   "raw_sha256": "41C7BF77DBFFF66959E23FE0BE675C1F6B7F4A3A2DDEB6A88B63BD83585206CE",
+   "digest": "post-b2.tree.digest.json",
+   "digest_bytes": 12010,
+   "kept": 68,
+   "marks": 36
+  }
+ },
+ "pngs": {
+  "pre-a1": {
+   "bytes": 367765,
+   "sha256": "4E2F776BA6F7433302FBC3DEE0DD5DA02094AEBDCFCE60E3719C92CB869E3FB1"
+  },
+  "pre-a2": {
+   "bytes": 368131,
+   "sha256": "1EF276CC435723AA1C92F966668DA91EF953B888E0535C3BD96A7CCC2389AFF9",
+   "archived": true
+  },
+  "pre-a3": {
+   "bytes": 368154,
+   "sha256": "00DDCE49D66CA0123F4DA8C6C8574C04C9019E64D6414D79BAAEAF10906E6CA6",
+   "archived": true
+  },
+  "pre-b1": {
+   "bytes": 357425,
+   "sha256": "7B0CB7B2F9F5F74CCCCFA4DA41489B8450A18CECDF184FEFAB991A980FFE778D"
+  },
+  "pre-b2": {
+   "bytes": 357867,
+   "sha256": "560940444F49BFF3A7560F3B2C0601B94FCECB4390F856AA5D65A3C82362BCA4"
+  },
+  "post-a1": {
+   "bytes": 367592,
+   "sha256": "A25DC326FDF63CCB75E2CCE78FCC6FB08DDDD2450B8BE497D06352E0EACB9C84"
+  },
+  "post-a2": {
+   "bytes": 368515,
+   "sha256": "17B3A1B0D20C123C16A21FA6756B79DC612DCAD4F6BE8FD19C3674971F0FFE14",
+   "archived": true
+  },
+  "post-a3": {
+   "bytes": 368968,
+   "sha256": "E71044F6DD83CD0C58E663CF19A099A188CCF4986B6294617FA0490104F2C8F0",
+   "archived": true
+  },
+  "post-b1": {
+   "bytes": 366564,
+   "sha256": "F6C957D61F97A99E7B244F4BB254D7DD38198F8B117AEB5B3F12BA390011443A",
+   "archived": true
+  },
+  "post-b2": {
+   "bytes": 365858,
+   "sha256": "BF9DA44A6FC8994E7AD40CE5058CB60CB6157DA3E814F542E3BBEAA76E71D95E"
+  }
+ },
+ "png_rule": "pixel-claim arms kept as files: pre-a2/post-a2/pre-a3/post-a3 (pane-inactive A/B pixels) + post-b1 (find lanes); the other 5 only sha-logged.",
+ "exe": {
+  "before.exe": {
+   "path": "%TEMP%\\v5h22\\before.exe",
+   "bytes": 141552128,
+   "mtime": "2026-12-31 02:00:21",
+   "sha256_in": "before.sha256 (UTF-16LE raw bytes, NOT transcoded, hf15/19 口径)",
+   "note": "copy of canonical debug exe at hf21 F-A/F-B/F-C post = EDDIT 02:00:21 mirror"
+  },
+  "after-debug.exe": {
+   "path": "E:\\rust-target\\debug\\gitrune-desktop.exe",
+   "bytes": 141574656,
+   "mtime": "2026-12-31 04:50:57",
+   "sha256_in": "after.sha256",
+   "note": "final source incl. rustfmt-parity reformat; ALL post arms re-run on it (driver_post.py -> live-post legs)"
+  }
+ },
+ "rec_note": "each arm ran with fresh GITRUNE_RECENTS_DIR=%TEMP%\\v5h22\\rec-<stem>\\ (recent.json seeded to es-demo; dark arms +settings.toml theme=dark). rec dirs are run products, not archived — reproducible from driver.py seed()."
+}

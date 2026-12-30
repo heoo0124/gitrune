@@ -304,6 +304,17 @@ pub struct App {
     /// mirrors `.tree:focus-within` (Tree.module.css:76-78); selected rows ride the ACTIVE blue
     /// only while it holds (inactive shade otherwise, same lane as hf16 #6's commit list).
     pub tree_focus_within: bool,
+    /// Hotfix-22 #13 (EDDIT row #13): per-pane focus-within bookkeeping for the editor host
+    /// (hf19 pattern, mirrored per pane id so a split keeps its own lane). The reference dims
+    /// the selection to the inactive shade whenever the EDITOR VIEW lacks focus
+    /// (`&:not(.cm-focused)`, cm/theme.ts:179-182) even while the window is focused; the kit
+    /// only ANDs WINDOW focus into `SelectionStyle::pick`, so the mirror drives the paint
+    /// stand-in (`editor_view_paint`) instead of the style pair.
+    pub editor_focus_within: BTreeMap<String, bool>,
+    /// Hotfix-22 #13: the CodeEditor's own focus mirror (`on_focus_change`) — the exact
+    /// analogue of the reference's `.cm-focused` class (find-bar focus also dims the quad
+    /// there: the find field lives OUTSIDE the cm root).
+    pub editor_view_focused: bool,
     /// Hotfix-19 #5 (STATE row #5): the menu surface + item index the POINTER armed last
     /// (context-menu roving highlight). The shared rewriter (`menu.rs::arm_menu`) rebuilds
     /// rows with `.selected(armed)` and pins `Menu::selected_fill` to the selection blue.
@@ -672,6 +683,8 @@ impl App {
             tree_menu: MenuState::new(),
             tree_menu_row: usize::MAX,
             tree_focus_within: false,
+            editor_focus_within: BTreeMap::new(),
+            editor_view_focused: false,
             menu_armed: None,
             tree_options_menu: MenuState::new(),
             tree_title_menu: MenuState::new(),
@@ -9942,8 +9955,23 @@ fn editor_host(s: &App, k: &Kit) -> El {
     let Some(path) = active_path(s).map(str::to_string) else { return col().key("editor-host-none") };
     let Some(meta) = s.docs.get(&path) else { return col().key("editor-host-none") };
     let name = model::basename(&path);
-    let mut host =
-        col().key("editor-host").role("region").label(format!("Editor {name}")).grow(1.0).min_h(0.0).w_full();
+    // HF22 #13: the pane this host belongs to (the shell renders the ACTIVE pane's island).
+    let pane = s.tabs.active_pane.clone();
+    // The pane host: key keeps the hf15/hf16 "editor-host" route (suffix-free for pane1) and
+    // carries the focus-within writer for THIS pane (hf19 pattern; a split gives each pane its
+    // own host key so the lanes stay independent — the reference gates per cm view).
+    let host_key = if pane == "pane1" { "editor-host".to_string() } else { format!("editor-host-{pane}") };
+    let fw_pane = pane.clone();
+    let mut host = col()
+        .key(host_key)
+        .role("region")
+        .label(format!("Editor {name}"))
+        .grow(1.0)
+        .min_h(0.0)
+        .w_full()
+        .on_focus_within_change(move |a: &mut App, within: bool, _tx: &mut rune::Tx| {
+            a.editor_focus_within.insert(fw_pane.clone(), within);
+        });
     // W10 (g14 [banner]): the conflict-banner contribution ABOVE the document banner
     // (conflictBanner.ts:13-28: shown when effectiveKind(file)==="conflicted", action
     // "Resolve conflicts..." -> openMergeEditor).
@@ -9981,12 +10009,23 @@ fn editor_host(s: &App, k: &Kit) -> El {
     let lang = meta.language.clone();
     let tabs = (meta.tab_size, meta.indent_with_tabs);
     // EDSTATE F-A: caret + selection lanes from tokens.css (see `editor_lanes`).
-    let (caret_lane, sel_lane) = editor_lanes(&t);
+    // HF22 #13: the pane focus mirror (per-pane id — hf19 lane, split-safe) collapses the
+    // style pair to the inactive shade; the view mirror drives the blurred stand-in quad.
+    let pane_focused = s.editor_focus_within.get(&pane).copied().unwrap_or(false);
+    let (caret_lane, sel_lane) = editor_lanes(&t, pane_focused);
+    let sel_quad = (meta.caret_anchor, meta.caret_focus);
+    // HF22 #10: the find bar's live match ranges, painted IN the field (find_lanes = the same
+    // editor::find_all the counter/steps run; current = the stepped selection).
+    let find_paint =
+        if s.find.open { find_match_paint(&t, &find_lanes(&meta.text, &s.find.opts, sel_quad)) } else { Vec::new() };
+    let stand_in = editor_stand_in(&t, s.editor_view_focused, sel_quad);
     let editor_el = CodeEditor::new(&meta.buffer)
         .key("code-editor")
         .label(format!("Code editor {name}"))
         .caret_color(caret_lane)
         .selection_style(sel_lane)
+        .text_highlights(find_paint.into_iter().chain(stand_in))
+        .on_focus_change(|a: &mut App, focused: bool, _tx: &mut rune::Tx| a.editor_view_focused = focused)
         .line_numbers(true)
         // Whole-line selection by dragging the gutter (cm/gutterDrag.ts behaviour; the kit
         // exposes it as gutter_line_selection).
@@ -13115,11 +13154,79 @@ fn word_bg(t: &theme::Tokens, kind: diff::LineKind) -> rune::Color {
 /// window-inactive selection pair (`--bg-editor-selection[-inactive]`, cm/theme.ts:132-134,
 /// :179-182; global.css:164). The kit default `k.selection()` (accent @ 30%) and the
 /// text-ink caret stood in for all three (measured light band #bbcae7 = enc(accent) @ 30%).
-/// The pane-focused half of the reference lane (`:not(.cm-focused)`) needs the hf19
-/// focus-within policy wave — declared in the ledger, not here.
-pub(crate) fn editor_lanes(t: &theme::Tokens) -> (rune::Color, rune::SelectionStyle) {
+///
+/// HF22 (#13): `pane_focused` is the editor pane's focus-within mirror (hf19 pattern).
+/// The reference dims on BOTH losses — window blur (`pick(false)`, native) AND the editor
+/// view losing focus (`&:not(.cm-focused)`, cm/theme.ts:179-182). While the pane is unfocused
+/// the ACTIVE half must not be reachable, so the pair collapses to the inactive shade on both
+/// arms (the kit `pick` ANDs window focus itself: selection_style.rs:47-49 + the
+/// snapshot-text lane's `pick(window_focused)`).
+pub(crate) fn editor_lanes(t: &theme::Tokens, pane_focused: bool) -> (rune::Color, rune::SelectionStyle) {
     let sel = rune::SelectionStyle::new(t.bg_editor_selection).inactive(t.bg_editor_selection_inactive, None);
-    (t.caret, sel)
+    if pane_focused {
+        (t.caret, sel)
+    } else {
+        (
+            t.caret,
+            rune::SelectionStyle::new(t.bg_editor_selection_inactive).inactive(t.bg_editor_selection_inactive, None),
+        )
+    }
+}
+
+/// HF22 (#13): the selection quad the field keeps showing while the editor VIEW lacks focus.
+/// The kit paints a live selection ONLY while its input node is focused (node-gate
+/// `e.focused || menu-held`, rune-runtime input/focus/query.rs:580-589 — probe_h22: tapping a
+/// button removes the paint entirely, and SelectionStyle cannot dim what is no longer drawn).
+/// The honest lane for the reference's blurred-editor state is therefore a PAINT STAND-IN: the
+/// mirrored `caret_anchor..caret_focus` range attached through the CodeEditor's
+/// `text_highlights` in `--bg-editor-selection-inactive` — the exact gate is the VIEW's own
+/// focus (`.cm-focused`, cm/theme.ts:179-182): the find bar sits OUTSIDE the reference cm
+/// root (FindBar.tsx renders it above the view), so panel focus dims the quad too, and a
+/// window blur while the view holds focus stays the kit's native pick(false) lane (the live
+/// quad keeps painting — standing a duplicate on top would double it, hence the gate).
+pub(crate) fn editor_stand_in(t: &theme::Tokens, view_focused: bool, sel: (usize, usize)) -> Vec<rune::TextHighlight> {
+    let (a, b) = (sel.0.min(sel.1), sel.0.max(sel.1));
+    if view_focused || a == b {
+        return Vec::new();
+    }
+    vec![rune::TextHighlight::new(a..b, t.bg_editor_selection_inactive).radius(2.0).pad(0.0).vpad(0.0)]
+}
+
+/// HF22 (#10): the find model's match ranges with the CURRENT step marked — every
+/// `find_all` hit, plus the flag `current_match` derives from the caret's selection
+/// (FindBar.tsx:502-510, cm/find.ts:246-272; find_apply steps the buffer selection onto it).
+/// The painting layer (app.rs `find_match_paint`) maps these to `TextHighlight`s; invalid
+/// regex / empty query yield none (the counter already says `Bad regex`/``).
+pub(crate) fn find_lanes(text: &str, opts: &editor::FindOptions, sel: (usize, usize)) -> Vec<(editor::Match, bool)> {
+    if opts.search.is_empty() {
+        return Vec::new();
+    }
+    let matches = editor::find_all(text, opts);
+    let cur = editor::current_match(&matches, sel);
+    matches.into_iter().enumerate().map(|(i, m)| (m, Some(i) == cur)).collect()
+}
+
+/// HF22 (#10): the find lanes painted IN the field (EDDIT row #10: the bar counted but the
+/// text stayed bare). Reference lanes (tokens.css:378-380/:707-709 dark/light;
+/// cm/theme.ts findStyles :12-35): every match gets `--bg-search-match` under
+/// `--fg-search-match` ink (borderRadius 2px, :22); the current step adds
+/// `--bg-search-match-current` plus a 1px outline ring mixed 60% from the current shade
+/// toward `--fg-strong` (:34 `color-mix(in srgb, var(--editor-search-current) 60%,
+/// var(--fg-strong))`). Byte-space mixes ride hf17b `theme::mix_srgb` (S1-PLAN §4.3).
+pub(crate) fn find_match_paint(t: &theme::Tokens, lanes: &[(editor::Match, bool)]) -> Vec<rune::TextHighlight> {
+    lanes
+        .iter()
+        .map(|(m, cur)| {
+            let hl = if *cur {
+                rune::TextHighlight::new(m.start..m.end, t.bg_search_match_current)
+                    .color(t.fg_search_match)
+                    .ring(theme::mix_srgb(t.bg_search_match_current, t.fg_strong, 0.4), 1.0)
+            } else {
+                rune::TextHighlight::new(m.start..m.end, t.bg_search_match).color(t.fg_search_match)
+            };
+            hl.radius(2.0).pad(0.0).vpad(0.0)
+        })
+        .collect()
 }
 
 /// Pane keys (DiffEditor.tsx:843-875): F7/Shift+F7 step, Up/Down move the caret line the counter
@@ -18775,7 +18882,7 @@ mod tests_h20 {
 // ===========================================================================
 #[cfg(test)]
 mod tests_eddit {
-    use super::tests::{w6_display, w6_repo};
+    use super::tests::{main_rs, w3_repo, w6_display, w6_repo};
     use super::*;
 
     /// A real Runtime on w6's a.txt diff in UNIFIED mode (rows + both number labels mount).
@@ -18805,7 +18912,7 @@ mod tests_eddit {
         let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         crate::theme::set_mode(true);
         let tok = crate::theme::tokens();
-        let (caret, sel) = editor_lanes(&tok);
+        let (caret, sel) = editor_lanes(&tok, true);
         assert_eq!(caret, tok.caret, "caret lane = --caret (cm/theme.ts:40-41)");
         assert_eq!(sel.pick(true).0, tok.bg_editor_selection, "active = --bg-editor-selection (cm/theme.ts:179-182)");
         assert_eq!(sel.pick(false).0, tok.bg_editor_selection_inactive, "inactive = --bg-editor-selection-inactive");
@@ -18815,7 +18922,13 @@ mod tests_eddit {
         assert_ne!(tok.bg_editor_selection, tok.link.alpha(0.3), "off the k.selection() fake");
         crate::theme::set_mode(false);
         let ltok = crate::theme::tokens();
-        let (lcaret, lsel) = editor_lanes(&ltok);
+        let (lcaret, lsel) = editor_lanes(&ltok, true);
+        // HF22 #13: with the PANE unfocused the active half collapses to the inactive
+        // shade on both arms (pick can never return the bright lane while the view lacks focus).
+        let (pcaret, psel) = editor_lanes(&ltok, false);
+        assert_eq!(pcaret, lcaret, "caret lane untouched by pane focus");
+        assert_eq!(psel.pick(true).0, ltok.bg_editor_selection_inactive, "pane-unfocused active arm = inactive shade");
+        assert_eq!(psel.pick(false).0, ltok.bg_editor_selection_inactive, "pane-unfocused inactive arm stays inactive");
         assert_eq!(lcaret, ltok.caret, "light caret lane = --caret #000000");
         assert_eq!(lsel.pick(true).0, ltok.bg_editor_selection, "light active lane");
         assert_eq!(lsel.pick(false).0, ltok.bg_editor_selection_inactive, "light inactive lane");
@@ -18871,6 +18984,201 @@ mod tests_eddit {
             .and_then(|e| e.text_color);
         assert_eq!(got, Some(ltok.fg_gutter), "light --fg-gutter #aeb3c2");
         drop(rt2);
+        crate::theme::set_mode(true);
+    }
+    /// HF22 test helper: the frame snapshot's role-tagged fills — live selection quads
+    /// (role "selection") and caller/text highlights (role "highlight").
+    fn h22_paint_roles(rt: &mut rune::Runtime<App>) -> (Vec<String>, Vec<String>) {
+        let snap = rt.frame_snapshot(1.0 / 60.0).snapshot;
+        let mut sel: Vec<String> = Vec::new();
+        let mut hl: Vec<String> = Vec::new();
+        for cmd in &snap.commands {
+            if let rune::PaintCommand::Fill { color, role: r, .. } = cmd {
+                match *r {
+                    "selection" => sel.push(color.hex()),
+                    "highlight" => hl.push(color.hex()),
+                    _ => {}
+                }
+            }
+        }
+        (sel, hl)
+    }
+
+    /// #13: the editor selection VIEW/pane-inactive lane on a real Runtime. Focus the editor
+    /// (live quad = --bg-editor-selection, the F-A lane), then move focus into a tree row: the
+    /// kit retires the live quad entirely (node-gate e.focused || menu-held,
+    /// rune-runtime input/focus/query.rs:580-589), so the shell paints the mirrored range as an
+    /// INACTIVE-shade stand-in — the reference's `:not(.cm-focused)` look (cm/theme.ts:179-182).
+    /// The hf19 focus-within mirror flips with the same pointer moves.
+    #[test]
+    fn h22_editor_selection_pane_inactive_stand_in() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (tmp, mut app, _repo) = w3_repo("h22sel");
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        std::mem::forget(tmp);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        // Tap into the editor text: pane focus-within AND the view focus mirror land.
+        let (r, _) = rt.presented("code-editor").expect("editor mounted");
+        let (px, py) = (r[0] + r[2] * 0.4, r[1] + r[3] * 0.3);
+        rt.pointer_down(px, py);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(px, py);
+        rt.settle_all();
+        assert!(rt.state.editor_focus_within.get("pane1").copied().unwrap_or(false), "host WRITE lane fired");
+        assert!(rt.state.editor_view_focused, "the CodeEditor focus mirror fired");
+        // Select a range through the buffer (a second tap would collapse it).
+        rt.update(|a: &mut App, _tx: &mut rune::Tx| {
+            let m = a.docs.get_mut(&p).unwrap();
+            m.buffer.set_selection(0, 8);
+            m.caret_anchor = 0;
+            m.caret_focus = 8;
+        });
+        rt.settle_all();
+        let (sel, hl) = h22_paint_roles(&mut rt);
+        assert_eq!(sel, vec![tok.bg_editor_selection.hex()], "focused editor paints the ACTIVE quad");
+        assert!(!hl.contains(&tok.bg_editor_selection_inactive.hex()), "no stand-in while focused");
+        // Blur the editor by CLICKING a tree row: the row's press handler focuses the tree
+        // host (menu.rs:446, the hf19 lane), so the editor input really loses focus and BOTH
+        // mirrors clear (the live quad goes with the focus — the stand-in must paint the
+        // mirrored range in the inactive shade instead).
+        let (row, _) = rt.presented("tree-row-1").expect("tree row mounted");
+        let (rx, ry) = (row[0] + row[2] / 2.0, row[1] + row[3] / 2.0);
+        rt.pointer_down(rx, ry);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(rx, ry);
+        rt.settle_all();
+        assert!(rt.state.tree_focus_within, "focus genuinely moved into the tree host");
+        assert!(!rt.state.editor_focus_within.get("pane1").copied().unwrap_or(true), "pane lane cleared");
+        assert!(!rt.state.editor_view_focused, "view focus mirror cleared");
+        let (sel2, hl2) = h22_paint_roles(&mut rt);
+        assert!(sel2.is_empty(), "the kit retires the live selection quad on blur");
+        assert_eq!(
+            hl2.iter().filter(|h| **h == tok.bg_editor_selection_inactive.hex()).count(),
+            1,
+            "exactly ONE inactive-shade stand-in quad for the mirrored range"
+        );
+        // Tap back into the editor (collapses the caret), re-select: the live ACTIVE quad
+        // returns and the stand-in steps aside.
+        rt.pointer_down(px, py);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(px, py);
+        rt.settle_all();
+        rt.update(|a: &mut App, _tx: &mut rune::Tx| {
+            let m = a.docs.get_mut(&p).unwrap();
+            m.buffer.set_selection(0, 8);
+            m.caret_anchor = 0;
+            m.caret_focus = 8;
+        });
+        rt.settle_all();
+        let (sel3, hl3) = h22_paint_roles(&mut rt);
+        assert_eq!(sel3, vec![tok.bg_editor_selection.hex()], "tap back = active lane live quad");
+        assert!(!hl3.contains(&tok.bg_editor_selection_inactive.hex()), "stand-in gone while focused");
+    }
+
+    /// #13 unit half: the stand-in gate (lane + range + the focused/collapsed/clear cases),
+    /// both palettes.
+    #[test]
+    fn h22_stand_in_lane_is_the_inactive_selection_token() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let t = crate::theme::tokens();
+        let q = (3usize, 9usize);
+        let si = editor_stand_in(&t, false, q);
+        assert_eq!(si.len(), 1, "blurred view paints one stand-in quad");
+        assert_eq!(si[0].range(), 3..9, "the quad mirrors the caret range");
+        assert_eq!(si[0].bg, t.bg_editor_selection_inactive, "lane = --bg-editor-selection-inactive");
+        assert!(editor_stand_in(&t, true, q).is_empty(), "focused view = the live quad owns it");
+        assert!(editor_stand_in(&t, false, (5, 5)).is_empty(), "a collapsed caret paints nothing");
+        crate::theme::set_mode(false);
+        let lt = crate::theme::tokens();
+        assert_eq!(editor_stand_in(&lt, false, q)[0].bg, lt.bg_editor_selection_inactive, "light lane");
+        crate::theme::set_mode(true);
+    }
+
+    /// #10: find matches painted IN the field, real Runtime. Open a file, run the query "e",
+    /// step once: every match gets --bg-search-match under --fg-search-match ink and the
+    /// CURRENT step gets --bg-search-match-current with the ring (cm/theme.ts findStyles
+    /// :12-35; tokens.css:378-380/:707-709). Closing the bar removes the painting.
+    #[test]
+    fn h22_find_matches_painted_with_current_lane() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (tmp, mut app, repo) = w3_repo("h22find");
+        std::fs::write(repo.join("find.txt"), "one two three\n").unwrap();
+        let p = format!("{}/find.txt", app.root_path.replace('\\', "/"));
+        open_editor(&mut app, &p, false, true);
+        open_find(&mut app, false);
+        // (open_find seeds from the selection/last search — type the query, then run it.)
+        app.find_input = TextEdit::new("e");
+        find_apply(&mut app, true, 1);
+        let m = app.docs.get(&p).unwrap();
+        assert_eq!((m.caret_anchor, m.caret_focus), (2, 3), "stepped onto the first match");
+        std::mem::forget(tmp);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let tok = crate::theme::tokens();
+        let (_sel, hl) = h22_paint_roles(&mut rt);
+        let plain = hl.iter().filter(|h| **h == tok.bg_search_match.hex()).count();
+        let cur = hl.iter().filter(|h| **h == tok.bg_search_match_current.hex()).count();
+        let dim = hl.iter().filter(|h| **h == tok.bg_editor_selection_inactive.hex()).count();
+        assert_eq!(plain, 2, "the two non-current matches paint --bg-search-match");
+        assert_eq!(cur, 1, "the stepped match paints the CURRENT lane");
+        assert_eq!(dim, 1, "the stepped 2..3 range also dims through the #13 stand-in (view unfocused)");
+        // The step-1 ring: 1px outline = color-mix(--bg-search-match-current 60%, --fg-strong)
+        // (cm/theme.ts:34), byte-space through the hf17b mix lane.
+        let ring = theme::mix_srgb(tok.bg_search_match_current, tok.fg_strong, 0.4);
+        let snap = rt.frame_snapshot(0.0).snapshot;
+        let ringed = snap
+            .commands
+            .iter()
+            .any(|c| matches!(c, rune::PaintCommand::Border { color, .. } if color.hex() == ring.hex()));
+        assert!(ringed, "current-match ring = color-mix(current 60%, fg-strong) = {}", ring.hex());
+        // Closing the bar removes the match painting (the dimmed stand-in stays with the caret).
+        rt.update(|a: &mut App, _tx: &mut rune::Tx| close_find(a));
+        rt.settle_all();
+        let (_, hl2) = h22_paint_roles(&mut rt);
+        let is_match = |h: &String| *h == tok.bg_search_match.hex() || *h == tok.bg_search_match_current.hex();
+        let find2 = hl2.iter().filter(|h| is_match(h)).count();
+        assert_eq!(find2, 0, "a closed find bar paints no match quads");
+    }
+
+    /// #10 unit half: the lane model (ranges + which is current) and the token mapping, both
+    /// palettes, including the empty/bad-regex guards.
+    #[test]
+    fn h22_find_lanes_and_paint_tokens() {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        let t = crate::theme::tokens();
+        let opts = editor::FindOptions { search: "e".into(), ..Default::default() };
+        let text = "one two three\n";
+        let lanes = find_lanes(text, &opts, (2, 3));
+        assert_eq!(lanes.len(), 3, "three matches");
+        assert_eq!(lanes.iter().filter(|l| l.1).count(), 1, "exactly one current");
+        assert!(lanes[0].1, "the 2..3 selection marks the FIRST match current");
+        assert_eq!(lanes[1].0.start, 11, "the plain matches keep their ranges");
+        let paint = find_match_paint(&t, &lanes);
+        assert_eq!(paint.len(), 3);
+        assert_eq!(paint[1].bg, t.bg_search_match, "match bg = --bg-search-match");
+        assert_eq!(paint[1].fg, Some(t.fg_search_match), "match ink = --fg-search-match");
+        assert_eq!(paint[0].bg, t.bg_search_match_current, "current bg = --bg-search-match-current");
+        assert!(paint[0].ring.is_some(), "the current lane carries the ring");
+        assert!(paint[1].ring.is_none() && paint[2].ring.is_none(), "plain matches carry no ring");
+        assert!(find_lanes(text, &editor::FindOptions::default(), (0, 0)).is_empty(), "empty query");
+        let bad = editor::FindOptions { search: "(".into(), regexp: true, ..Default::default() };
+        assert!(find_lanes(text, &bad, (0, 0)).is_empty(), "bad regex paints nothing");
+        crate::theme::set_mode(false);
+        let lt = crate::theme::tokens();
+        let lp = find_match_paint(&lt, &find_lanes(text, &opts, (2, 3)));
+        assert_eq!(lp[1].bg, lt.bg_search_match, "light match lane #fee6b1");
+        assert_eq!(lp[0].bg, lt.bg_search_match_current, "light current lane #fcd47e");
         crate::theme::set_mode(true);
     }
 }

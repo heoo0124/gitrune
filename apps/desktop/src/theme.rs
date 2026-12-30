@@ -80,6 +80,11 @@ pub struct Tokens {
     pub bg_search_match: Color,
     /// `--fg-search-match` (#191a1c)
     pub fg_search_match: Color,
+    /// `--bg-search-match-current` (#f2c55c dark / #fcd47e light, tokens.css:379/:708) — the
+    /// find step-1 (current) match lane (cm/theme.ts:14 `--editor-search-current`, :31-35
+    /// `.cm-openidea-findMatch-current`). HF22 EDDIT #10: the field feeds the shell's
+    /// find-match painting; the outline ring is `color-mix(current 60%, fg-strong)` (:34).
+    pub bg_search_match_current: Color,
     /// `--success` (#6db083)
     pub success: Color,
     /// `--warning` (#d59637)
@@ -536,6 +541,7 @@ pub fn tokens() -> Tokens {
         danger: lookup("danger"),
         fg_button_primary: lookup("fg-button-primary"),
         bg_search_match: lookup("bg-search-match"),
+        bg_search_match_current: lookup("bg-search-match-current"),
         fg_search_match: lookup("fg-search-match"),
         success: lookup("success"),
         warning: lookup("warning"),
@@ -836,6 +842,7 @@ mod tests {
         eq(t.fg_muted, 0x8c, 0x8f, 0x95, 1.0);
         eq(t.bg_selected, 0x2a, 0x43, 0x71, 1.0);
         eq(t.bg_search_match, 0xba, 0x97, 0x52, 1.0);
+        eq(t.bg_search_match_current, 0xf2, 0xc5, 0x5c, 1.0);
         eq(t.border_button, 0x40, 0x43, 0x4a, 1.0);
         // --bg-tree-hover: #ffffff10 → white at 16/255 alpha.
         eq(t.bg_tree_hover, 0xff, 0xff, 0xff, 16.0 / 255.0);

@@ -1,0 +1,22 @@
+{
+ "pre-b1": {
+  "rc": "0",
+  "tree": true,
+  "wall": 11.9
+ },
+ "pre-b2": {
+  "rc": "0",
+  "tree": true,
+  "wall": 11.9
+ },
+ "post-b1": {
+  "rc": "0",
+  "tree": true,
+  "wall": 11.9
+ },
+ "post-b2": {
+  "rc": "0",
+  "tree": true,
+  "wall": 13.1
+ }
+}

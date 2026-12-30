@@ -1250,3 +1250,122 @@ lesson 的复刻，已在 runs.json 留档）。
 - 门：566/566（+3 tests_eddit token 等式）、check 0e/0w、post 02:00:21；W6 时代"diff alpha 近似 NOTE"随本批升级为逐字节定案（28% 混合 == cm.ts fine）。
 - 证据：docs/v5-evidence/edstate-audit/（EDDIT.md/eddit.json/oracle/drivers/dumps.zip）。
 - 架构师独立复验：`cargo test --lib -j 2` **566 passed / 0 failed** 原样（3 条 tests_eddit 真 Runtime token 等式）；活窗 diff 视图独立 A/B（before 00:24:35 vs post 02:00:21，%TEMP%\veditlead\lv.py）：行号墨 #9fa2a8→**#aeb3c2** 逐字命中 F-C；caret/选区墨系 PNG 车道（单元等式 + worker 像素臂覆盖，申报从实）。根 workspace `cargo test --lib` 的 ide-fonts::lists_installed_families 环境性预失败（机器字体表增长，与 diff 无关）如实记录。#1 语法族挂 feature 波不硬修、#13 焦点波并入后续——排名表核批。
+
+## Hotfix 2026-12-31-22 · 编辑器失焦选区道 + 查找场内高亮
+
+**范围** `docs/v5-evidence/edstate-audit/EDDIT.md` 两条 shell 侧后续行：#13（editor selection
+PANE-inactive 道）与 #10（find matches 场内绘制），基线 hf21 F-A（`SelectionStyle` 的
+window-inactive 半）。HEAD `6162f59` · `rune-v5` · 基线 566 lib tests · 本次 +4 → **570/0**。
+
+### #13 · 失焦选区道（hf19 式焦点记账）
+
+参考（重读 F-A 引用确认门位）：`src/editor/core/cm/theme.ts:179-182` —
+`.cm-selectionBackground { background: var(--editor-selection-inactive) }` 而
+`&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground { background:
+var(--editor-selection) }`：只要 **EDITOR 视图**（`.cm-focused` 在 cm root 上）失焦，即使窗口
+有焦点也走 inactive 色。F-A 只接了 window-inactive 半（`SelectionStyle::pick(window_active)`）。
+
+**Kit 事实（rune `fe9b5cfd54`，先探针后实现）**：
+- `rune-el/src/el/selection_style.rs:11-49`：`SelectionStyle{active,inactive}`，`pick(bool)` pub。
+- 绘制侧 AND 的是**窗口**焦点：`rune-runtime-paint/.../snapshot/text/field.rs:737`（可选中文本）
+  与 `content/text/field.rs:110` 均 `pick(window_focused)`；input 字段线 `:514-515` 是
+  `pick(window_focused && e.focused)`。CodeEditor 的 `code` 走可选中文本线
+  （`code_editor/source.rs:306-314` 转发 `selection_style`）。
+- **决定性约束**（probe_h22 run5-8）：live selection 仅在 input 节点 `e.focused ||
+  menu-held` 时进入绘制（`rune-runtime input/focus/query.rs:580-589`）。点走焦点后 quad 整块
+  消失 — `SelectionStyle` 无法把"不再绘制的 quad"调暗。kit 没有 pane-focus×window 双通道。
+
+**机制（closest honest lane，非 kit 改动）**：
+1. `theme.rs` 不动选择 token；`app.rs editor_lanes(t, pane_focused)`：pane 失焦时把 active 臂
+   也折叠成 `--bg-editor-selection-inactive`（`pick` 的 window-AND 仍由 kit 完成）。
+2. **stand-in quad**：`App.editor_view_focused`（`CodeEditor::on_focus_change` 镜像，等价
+   `.cm-focused` 类）为 false 且有选区时，把镜像 `caret_anchor..caret_focus` 经
+   `CodeEditor::text_highlights`（surface.rs:494-506 → `El::text_highlights`
+   spans.rs:475）以 `--bg-editor-selection-inactive` 补画 — 与 CM 失焦视觉逐字节同色
+   （`role:"highlight"` fill，probe3 验证 `#ba9752ff` 同 token 字节）。焦点回editor：live
+   quad 回来（active 半重新可达），stand-in 让位（互斥门）。
+3. **hf19 记账**：`App.editor_focus_within: BTreeMap<String,bool>` 按 pane id 存在
+   `editor_host` 宿主列上（`on_focus_within_change`，menu.rs:303 同款）；pane1 保持
+   `editor-host` 键，分屏 pane 用 `editor-host-<pane>`。shell 每帧只渲染 active pane 的
+   island（app.rs `editor_island` 一处），split 模型就绪后每 pane 的旗标天然独立。
+4. 测试：`h22_editor_selection_pane_inactive_stand_in`（真 Runtime：tap 进 editor = live active
+   quad；点 tree 行移焦 → live quad 消失 + **恰好一条** inactive stand-in quad；tap 回
+   editor → active quad 复位、stand-in 撤）+ `h22_stand_in_lane_is_the_inactive_selection_token`
+   （lane/区间/折叠/双调色板）+ F-A 测试补 pane-collapse 臂断言。
+
+### #10 · 查找场内高亮
+
+参考：`tokens.css:378-380/:707-709`（dark `#ba9752/#f2c55c/#191a1c`，light
+`#fee6b1/#fcd47e/#000000`）；`cm/theme.ts:12-35` findStyles — `.cm-openidea-findMatch`
+bg=`--editor-search`（=`--bg-search-match`）ink=`--fg-search-match` radius 2px；current 臂
+bg=`--bg-search-match-current` + `outline: 1px solid color-mix(in srgb, current 60%,
+var(--fg-strong))`。EDDIT 判词：bar 组件精确但场内从不绘制（`find_apply` 只 step 选区）。
+
+**机制**：
+1. `theme.rs` 新增 `bg_search_match_current`（tokens:379/:708 双臂 parse，octet-pin 测试
+   `#f2c55c` 加进 `islands_dark` 块）。
+2. `app.rs find_lanes(text, opts, sel)` = `editor::find_all` 的全部 match 区间 +
+   `editor::current_match` 命中的 step-1 标记（与计数器/步进同源）。
+3. `find_match_paint`：普通 match → `TextHighlight::new(range, --bg-search-match)
+   .color(--fg-search-match)`；current → `--bg-search-match-current` +
+   `.ring(mix_srgb(current, fg_strong, 0.4), 1.0)`（`color-mix(in srgb …60%…)` 按 hf17b
+   字节空间线；ring 在 kit snapshot 层落为 `PaintCommand::Border`，deco.rs:563-577）。
+   radius 2 = 参考 `borderRadius: 2px`；pad/vpad 0 = 贴合字形框（CM 背景盒即文字盒）。
+4. `editor_host` 在 `s.find.open` 时把 lanes 接进 CodeEditor `text_highlights`（与 #13 的
+   stand-in 同一条 `text_highlights` 通道，链式拼接）。
+5. 测试：`h22_find_matches_painted_with_current_lane`（真 Runtime：查 "e"，两条普通
+   `#ba9752` + 一条 current `#f2c55c` highlight fill，Border 环色 = spec mix 字节；关 bar 后
+   match 绘制归零）+ `h22_find_lanes_and_paint_tokens`（模型/双调色板/空查询与坏正则守卫）。
+
+### EDDIT 行状态
+
+- **#13 → CLOSED**（policy wave 的 editor 半落地；机制=kit 约束下的 stand-in，见上）。
+- **#10 → CLOSED**（feature 的 "find-match painting" 子项：场内绘制 + step-1 强道；diff find
+  overlay 与 #12 其它原语仍属 feature wave，本行不覆盖）。
+- 仍留在 ledger 的行（本 hotfix 明确不碰）：**#1** 语法色（rank-1 feature wave：
+  `SyntaxTheme::from_tokens` 15-token 解析）；**#2/#3（连带 #9/#11）** kit 编辑器色 setter
+  bundle（canvas/current-line band/number ink/brace 道 — 上游 ask，shell 无法承载）；
+  **#12** word-highlight/whitespace/indent guides/fold chips（壳侧无原语）；
+  另 **#6** stripe gating（ruling 待定）。
+
+### 残差（诚实申报）
+
+1. stand-in 是 **paint-only**：CM 失焦 quad 底下仍是真 selection（可 Shift+箭头扩选），shell 的
+   失焦 quad 只是镜像补画 — 行为面无差（真 buffer 选区仍在），像素/结构面等价。
+2. 查找面板持有焦点时（pane focus-within=true、view=false），CM 因 find field 在 cm root 之外也
+   走 inactive 道 — shell 现在同 shade 绘制（stand-in 门=view 焦点），**恰好一致**；
+   唯一状态差：`--fg-search-match` 类 ink 变化（pair 的 ink 本就是 None，两边都无 ink 道）。
+3. 窗口失焦且 view 仍持焦时 kit live quad 走 `pick(false)` 原生道，stand-in 不叠加（互斥门
+   `view_focused`）；窗口失焦 + view 失焦时 quad 消失 → stand-in 接棒 inactive — 三态无重影。
+4. find 的 match 区间以 **normalized `\n` text** 计（与 buffer 同基，`Match` 本就是该口径），
+   CRLF 文件经 `meta.text`→buffer 映射后一致；跨软换行的 match 由 kit 按视觉行拆盒绘制
+   （TextHighlight 文档语义）。
+5. 环色 mix 用 `theme::mix_srgb`（CSS 字节空间）复现 `color-mix(in srgb …)`，非
+   `Color::mix`（线性道，hf17b 已证偏移 dE8≥8）。
+6. 分屏：本 shell 每帧仅渲染 active pane island（`editor_island` 单点），pane 键的旗标已按
+   `pane_id` 分桶；真正双 editor 并排渲染不在本行范围（W 波次）。
+
+### 证据表
+
+| 门 | 命令/口径 | 结果 | 工件 |
+| --- | --- | --- | --- |
+| lib 测试 | `cargo test -j 2 --lib`（apps\desktop，CARGO_TARGET_DIR=E:\rust-target，最终源码含 reformat） | **570 passed / 0 failed**（566 基线 +4，64.73s） | `%TEMP%\v5h22\cargo-test-lib-final.txt` |
+| 全目标 check | `cargo check -j 2 --all-targets` | **0 error / 0 warning**（7.89s Finished） | `%TEMP%\v5h22\check-final.log` |
+| rustfmt | temp 副本独立 `--check`（edition 2024 + 仓库 rustfmt.toml max_width=120/Max；NEVER cargo fmt with file args）：work vs HEAD 基线逐 hunk 签名对比 | app.rs 57 hunks == HEAD 57 hunks，**本 hotfix 新增 churn = 0**（find_paint 一处按 rustfmt 规范重排后归零）；theme.rs **exit 0**（work 与 HEAD 皆 clean） | `%TEMP%\v5h22\fmt2\chk-work.txt`、`chk-head.txt`（`cmpfmt.js` 复算） |
+| debug 构建 | `cargo build -j 2` | Finished 32.43s → `E:\rust-target\debug\gitrune-desktop.exe` mtime **2026-12-31 04:50:57**，141,574,656 B，sha256 `F7BF9BC69AE599DAA13F78E31D5A2ACEBD56F7006DCB1E967F076BD371B5B4DF`（before.exe 141,552,128 B @02:00:21 `C9487192…6593`） | `%TEMP%\v5h22\after.sha256` / `before.sha256` |
+| live a 系列（#13） | 同脚本 pre(before.exe)/post(final exe)，1440x900@240fps，es-demo app.py：tap editor→Shift 扩选 3 行→点 tree-row-0 移焦 | post a2 **恰一条** `role=mark #c9e3ffff`（light inactive token），SELZONE 像素 mode **#f7f8f9→#c9e3ff**；post a3 **恰一条 #1d3460ff**，像素 **#212326→#1d3460**；pre a2/a3 零条（quad 消失，无暗道）；a1 聚焦守卫 pre=post **#a6d2ff**（live active quad 原生道未回归） | `%TEMP%\v5h22\pre-a{1,2,3}.* / post-a{1,2,3}.*`，rc 全 0（`live-run.json`） |
+| live b 系列（#10） | ctrl/cmd+F 开 bar→type "value"→Enter 步进（修复：脚本键名 `Return`→`Enter`，见下） | post b1 marks `#fee6b1ff`×34 + current `#fcd47eff`×1 + stand-in `#c9e3ffff`×1 三态共存；post b2 `#ba9752ff`×34 + `#f2c55cff`×1 + `#1d3460ff`×1；**pre b1/b2 全零**（EDDIT #10 判词坐实）；step-1 环色 `PaintCommand::Border` = mix_srgb(#f2c55c,#e8e9ec…) 已在 lib 测试 `h22_find_matches_painted_with_current_lane` 内 snapshot 级钉死 | `%TEMP%\v5h22\pre-b{1,2}.* / post-b{1,2}.*`，rc 全 0（`driver_b2.py`+`driver_post.py`） |
+| 统一判定 | `verdicts.py` 解析 10 arms 的 tree.json+PNG | **19 checks / 0 FAIL** | `%TEMP%\v5h22\results.json` |
+
+### 驱动修复记录（finisher）
+
+- b 系列旧 rc=2@0.2s 的根因**不是 `--at` 拼接**（a 系列同模板 rc=0 即反证）：脚本步
+  `{"type":"key","name":"Return"}` 在 kit 脚本键表查不到 — `tooling/script.rs:379` 走
+  `key_named`→`key_table::named_key_from_str`，只匹配 dom/script 名 `"Enter"`（key_table.rs:104
+  的 `["enter","return"]` 别名表归 chord 解析器），报错即整体中止（arm stderr
+  `unknown key Return`）。修复 = 键名改 `Enter`（`driver_b2.py`），pre/post 一次通过。
+- E0609 残骸（`test-h22-5.log`：`no field tree_selection on App`，app.rs 调试行）已由前序
+  worker 在 19060 一线改为 `editor_focus_within.get("pane1")` 断言 + `h22_paint_roles`
+  snapshot 色读；本轮复核 4 个 h22 测试在最终源码全绿。
+
+- 架构师独立复验（05:1x）：`cargo test --lib -j 2` **570 passed / 0 failed** 原样重跑（4 条 h22_*，含 paint-snapshot 道与 host 写入钉）；我独立复读归档 dump 全部命中：pre 五臂 6 色全 0（缺陷本尊）→ post a2 #c9e3ff×1 / a3 #1d3460×1（pane 失焦替身=inactive 规格道）、a1 聚焦臂零替身（回归守卫）、b1 #fee6b1×34+current #fcd47e×1、b2 #ba9752×34+#f2c55c×1（三道共存=residual-2 行为实测）。机制核批：stand-in 四边形走 text_highlights 而非 SelectionStyle（kit 编辑器不暴露 pane 级样式切换，HANDOFF 探针实据）；find_lanes 纯函数落 app.rs:13195 而非 HANDOFF 所述 editor.rs——实况为准修正记录在案；"Return"/"Enter" 脚本键名表分岔记 v5-lessons 一条为宜。rustfmt 0 新增漂移、双 exe sha 在账。
