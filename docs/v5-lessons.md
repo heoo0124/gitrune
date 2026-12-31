@@ -60,6 +60,8 @@
 17. **时间/日期渲染统一走 `log::local_offset_secs()` 单源**——散点 `+8*3600` 与「UTC 日界算绝对日期」都是同病：本机恰为 +8 时全绿、换区即错；纯函数一律 `_at(ms, offset)` 注入接缝、旧钉值转显式偏移用例（**不许删**），日历日共用 `local_day_at`，elapsed-duration 道保持无帧算术不动（hotfix-11 清账 menu/notify/stash 三处硬编码 + github/model 两处 UTC 日尾道 + logview 详情钟）。
 18. **脚本 `--script` 的按键名走 script-name 表（`"Enter"`），不是 chord 别名表**：脚本步 `key.name: "Return"` 在 kit 查不到 → `unknown key Return` 整体中止、rc=2 秒退（hf22 实测：tooling/script.rs:379 `named_key_from_str` 只认 dom/script 名；key_table.rs:104 的 `["enter","return"]` 别名归 chord 解析器）。写驱动脚本用 Enter/PageDown 等 DOM 名。
 19. **主题/调色板派生的测试断言必须 (a) 持 `THEME_LOCK` 且 (b) 走按模式钉定的读路（`tokens_for` 类）——只有锁挡不住无锁产品写者把值灌进 `OnceLock`（hf23 TOCTOU：`tokens()` slot 选模式后闭包逐条 `lookup()` 再读全局，toggle_theme app.rs:4675 / gear-theme app.rs:8550 在初始化窗口翻板，dark 值永久缓存进 light 槽；修复=按钉住 mode 构束 build_tokens(dark)）。
+20. **事故恢复：索引级破坏 ≠ 内容丢失**：并行 worker 误留 **1652 个 staged 删除**（`git rm --cached` 类误用）而 HEAD==origin 时，`git reset --mixed HEAD` 一步恢复、零丢失（工作树内容从未被动过）；事后逐文件 sha 对 HEAD 校验，1591 个证据文件全量吻合。教训：**任何 git 索引级操作前后必须 `git status --porcelain` 计数留档**（先例 `%TEMP%\v5ci\porcelain-before/after.txt`）。
+21. **死工断言不可照抄**：前工称 cookie「无修补版本」、拟走 `deny.toml` ignore，实查 advisory DB `patched >=0.18.3` ⇒ 直接升级解决。接盘时对遗留结论必须独立复核：cargo-deny 基线 9 错精确复现 → 升级后 4 项全绿（见 e0fc5d0 / 897536d / 911a21f 三提交与 CI run 52924742597 success）。
 
 ## 5. `main` vs `rune-v4` 到底差什么（决定 V5 能复用啥）
 - 差异面实测：`git diff --stat main rune-v4` = **70 files, +29490/−81**，其中 **`crates/` 与 `src-tauri/` 零差异**，其余全在 `apps/desktop`（48 文件，V4 的 Rune 壳）+ docs。⇒ **从 main 起不丢 git 引擎**，丢的只是 V4 那套壳代码。
