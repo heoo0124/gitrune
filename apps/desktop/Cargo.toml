@@ -1,6 +1,8 @@
 [package]
 name = "gitrune-desktop"
-version = "0.1.0"
+# The release line: this version tracks the tag (v0.1.5 here). CI overwrites it from the tag,
+# so a forgotten bump cannot desync a published bundle (GITRUNE_VERSION still wins locally).
+version = "0.1.5"
 edition = "2024"
 license = "Apache-2.0"
 publish = false

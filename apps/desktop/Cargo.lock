@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "gitrune-desktop"
-version = "0.1.0"
+version = "0.1.5"
 dependencies = [
  "dirs",
  "encoding_rs",
@@ -1390,7 +1390,7 @@ dependencies = [
 
 [[package]]
 name = "ide-core"
-version = "0.1.0"
+version = "0.1.5"
 dependencies = [
  "dunce",
  "encoding_rs",
@@ -1406,7 +1406,7 @@ dependencies = [
 
 [[package]]
 name = "ide-github"
-version = "0.1.0"
+version = "0.1.5"
 dependencies = [
  "ide-core",
  "ide-vcs",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "ide-text"
-version = "0.1.0"
+version = "0.1.5"
 dependencies = [
  "ide-core",
  "ropey",
@@ -1430,7 +1430,7 @@ dependencies = [
 
 [[package]]
 name = "ide-vcs"
-version = "0.1.0"
+version = "0.1.5"
 dependencies = [
  "blake3",
  "dunce",
@@ -1451,7 +1451,7 @@ dependencies = [
 
 [[package]]
 name = "ide-vfs"
-version = "0.1.0"
+version = "0.1.5"
 dependencies = [
  "chardetng",
  "dunce",
@@ -1473,7 +1473,7 @@ dependencies = [
 
 [[package]]
 name = "ide-workspace"
-version = "0.1.0"
+version = "0.1.5"
 dependencies = [
  "blake3",
  "dunce",

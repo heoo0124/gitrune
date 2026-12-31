@@ -1,0 +1,256 @@
+name: Release (native)
+
+# OFFICIAL release line since 2026-12-31: the assets on a v* release come from apps/desktop,
+# the native (Rune) shell. The Tauri bundles live on in release.yml, gated to manual runs only.
+#
+# What it does: for a tag, cd apps/desktop && cargo build --release --locked --target <t>, then
+# package <binary> + LICENSE + RUNME.txt into GitRune-<version>-rune-<os>-<arch> and attach it
+# to the release for that tag. No installers yet (see "Later" at the bottom).
+#
+# Toolchain specifics mirror .github/workflows/ci.yml's Rust jobs: dtolnay/rust-toolchain@stable,
+# Swatinem/rust-cache@v2, CARGO_INCREMENTAL=0, and NO extra system packages — ci.yml's apt-get
+# line is for Tauri (webkit2gtk, libxdo). apps/desktop needs none of it: its lockfile has no
+# -sys crates and no pkg-config probe, so Rust links against libc symbols the runner's own
+# glibc already provides. RUNME.txt carries the runtime list for end users instead.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag (v*) to build and publish, or a branch name for a build-only check"
+        required: false
+        default: ""
+      dry_run:
+        description: "Build only — do not create, edit or upload to a release"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  # Each leg uploads its own asset, so a run cancelled halfway can leave one platform's file
+  # behind. A re-pushed tag is a different ref, so it starts a fresh group without queueing.
+  group: release-native-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      ref: ${{ steps.ver.outputs.ref }}
+      tag: ${{ steps.ver.outputs.tag }}
+      dry_run: ${{ steps.ver.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          # github.ref is the full ref (refs/tags/v0.1.5) on a tag push; gh wants the short name.
+          ref='${{ github.event.inputs.tag || github.ref }}'
+          name="${ref#refs/tags/}"
+          dry='${{ github.event.inputs.dry_run }}'
+          if [[ "$name" == v* ]]; then
+            version="${name#v}"
+            tag="$name"
+            [ -n "$dry" ] || dry=false
+          else
+            # Not a tag: there is nothing to publish to, so this can only be a build check.
+            version="$(awk -F'"' '/^version = /{print $2; exit}' apps/desktop/Cargo.toml)"
+            tag=""
+            dry=true
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$dry" >> "$GITHUB_OUTPUT"
+          echo "GitRune $version :: ref=$ref :: tag=$tag :: dry_run=$dry"
+
+  # One writer for the release object, so three platform jobs never PATCH it at once, and so the
+  # published copy always equals .github/release-body.md — the trap in the legacy publish job was
+  # an inline `body:` that overwrote the release on every run. The build jobs below upload with
+  # no body input at all, which is what keeps this job's copy intact.
+  release:
+    name: Release object
+    needs: meta
+    if: needs.meta.outputs.dry_run == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+      - name: Create or update with the approved copy
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id > /dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "GitRune $TAG" \
+              --notes-file .github/release-body.md \
+              --draft=false --latest
+          else
+            gh release create "$TAG" \
+              --title "GitRune $TAG" \
+              --notes-file .github/release-body.md \
+              --target "$sha" --latest
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+            --jq '"release \(.id) :: \(.tag_name) :: draft=\(.draft) :: body_base64=\(.body | @base64)"'
+
+  build:
+    name: ${{ matrix.name }}
+    needs: [meta, release]
+    # release is skipped on a build-only run, and that must not skip the builds.
+    if: |
+      always() && needs.meta.result == 'success'
+      && (needs.release.result == 'success' || needs.release.result == 'skipped')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (x64)
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            slug: windows-x64
+            exe: gitrune-desktop.exe
+            archive: zip
+          - name: macOS (Apple silicon)
+            os: macos-latest
+            target: aarch64-apple-darwin
+            slug: macos-arm64
+            exe: gitrune-desktop
+            archive: tar
+          - name: Linux (x64)
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            slug: linux-x64
+            exe: gitrune-desktop
+            archive: tar
+    env:
+      GITRUNE_VERSION: ${{ needs.meta.outputs.version }}
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      # A runner image may bake RUSTFLAGS in; keep the link line from build.rs (/STACK:16M on
+      # MSVC) the only thing the linker sees.
+      RUSTFLAGS: ""
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop
+          key: native-release-${{ matrix.target }}
+          # Only main and tags save; a branch check-out should not evict the tag cache.
+          save-if: ${{ github.ref_type == 'tag' || github.ref == 'refs/heads/main' }}
+
+      # apps/desktop/Cargo.lock is committed in sync with its Cargo.toml version, so --locked
+      # below works with no network lock write. If a bump forgets the lock, this fails loudly.
+      - name: Check the lock is in sync
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          locked="$(grep -A1 '^name = "gitrune-desktop"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')"
+          if [ "$locked" != "$GITRUNE_VERSION" ]; then
+            echo "::error::Cargo.lock says gitrune-desktop $locked, the ref says $GITRUNE_VERSION. Commit the lock update."
+            exit 1
+          fi
+          echo "Cargo.lock agrees: $locked"
+
+      - name: Build
+        working-directory: apps/desktop
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver='${{ needs.meta.outputs.version }}'
+          base="GitRune-$ver-rune-${{ matrix.slug }}"
+          rm -rf pkg dist-release
+          mkdir -p pkg/"$base" dist-release
+          cp "apps/desktop/target/${{ matrix.target }}/release/${{ matrix.exe }}" pkg/"$base"/
+          cp LICENSE pkg/"$base"/LICENSE
+          cp NOTICE pkg/"$base"/NOTICE
+          {
+            echo "GitRune $ver — native shell (Rune), ${{ matrix.name }}"
+            echo
+            echo "Run the binary directly; this release line ships archives, not installers."
+            echo
+            if [ '${{ matrix.slug }}' = linux-x64 ]; then
+              echo "Linux runtime dependencies (shared libraries the binary loads at start-up,"
+              echo "absent on a minimal or headless host — cargo build needs none of them):"
+              echo "  libGL.so.1                  mesa libgl1 / mesa-libGL"
+              echo "  libxkbcommon.so.0           libxkbcommon0 / libxkbcommon"
+              echo "  libwayland-client.so.0      libwayland-client0 (Wayland sessions)"
+              echo "  libvulkan.so.1             vulkan ICD, e.g. mesa-vulkan-drivers or"
+              echo "                             nvidia-driver (only for the Vulkan back-end;"
+              echo "                             X11 fallback: libX11.so.6, libXcursor, libXrandr)"
+              echo "Fonts come from fontconfig at run time: fonts-liberation / fontconfig."
+              echo "No display server means no window — run it inside an X11 or Wayland session."
+            elif [ '${{ matrix.slug }}' = macos-arm64 ]; then
+              echo "Apple silicon only; the binary is ad-hoc signed, so the first launch is"
+              echo "blocked by Gatekeeper: right-click the app in Finder -> Open, or run"
+              echo "  xattr -d com.apple.quarantine ./gitrune-desktop"
+              echo "after downloading, if you launch it from a terminal."
+            else
+              echo "Windows x64. Unsigned: SmartScreen warns about an unknown publisher on the"
+              echo "first run — choose More info, then Run anyway."
+            fi
+            echo
+            echo "Licence: Apache 2.0 — see LICENSE and NOTICE."
+          } > pkg/"$base"/RUNME.txt
+          if [ '${{ matrix.archive }}' = zip ]; then
+            powershell.exe -NoProfile -Command \
+              "Compress-Archive -Path 'pkg/${base}' -DestinationPath 'dist-release/${base}.zip'"
+            ls -la dist-release/
+          else
+            tar -czf "dist-release/$base.tar.gz" -C pkg "$base"
+          fi
+          sha256sum dist-release/* | tee dist-release/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.slug }}
+          path: dist-release/*
+          if-no-files-found: error
+
+      # The release job owns the release object; this job only attaches its own archive. No
+      # body/body_path here on purpose: softprops PATCHes whatever it is given, and three legs
+      # PATCHing one release is how a body drifts. Same-name uploads are replaced, which is what
+      # a re-issued tag needs.
+      - name: Publish
+        if: needs.meta.outputs.dry_run == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.meta.outputs.tag }}
+          files: dist-release/GitRune-*
+          fail_on_unmatched_files: true
+
+  # Later, not in this round (one step at a time, so the swap is reviewable):
+  #   - installers for the native shell: MSI/NSIS or winget on Windows, .deb/.rpm/.AppImage and
+  #     a real .app bundle (icon, Info.plist, bundle id) on Linux/macOS, codesigning + notarisation;
+  #   - a release-time test gate: cargo test --release --locked for apps/desktop's lib suite;
+  #   - cargo-deny over apps/desktop's own lockfile (ci.yml only checks the root workspace).
+  #   - auto-updater once the native shell has one.

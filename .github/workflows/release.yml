@@ -1,12 +1,22 @@
-name: Release
+name: Release (Tauri — legacy)
 
-# Builds the desktop bundles for a version tag and attaches them to a GitHub release.
+# LEGACY since 2026-12-31: the official bundles for a v* tag now come from the native (Rune)
+# shell — see release-native.yml, which is the workflow bound to `push: tags: [v*]`. This one is
+# manual-only: no tag triggers it any more, so a release can never end up with Tauri assets by
+# accident. It stays in the tree because src-tauri is still the reference product and its
+# bundles are what v0.1.0 through v0.1.4 shipped; run it by hand if a legacy bundle is ever
+# needed again.
+#
+# Deliberately: no `body` / `body_path` input here. softprops/action-gh-release PATCHes the
+# release it uploads to, and the version that re-published v0.1.5 carried an inline `body:`,
+# so every run rewrote the published copy — which is how a release body drifts away from the
+# approved text. Leaving the input out means an existing release keeps its body, and the copy
+# for a *created* release belongs to release-native.yml + .github/release-body.md.
+#
 # Windows and Linux bundles are published unsigned: the app is ad-hoc signed on macOS,
 # so first launch needs the Gatekeeper step documented in README.md.
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -17,9 +27,9 @@ permissions:
   contents: write
 
 concurrency:
-  # A re-pushed tag starts a new run for the same ref. The newest run wins: without
-  # cancel-in-progress the previous one sits in the queue and blocks it.
-  group: release-${{ github.ref }}
+  # Manual runs only, but two dispatches of the same tag should not both upload. The newest
+  # wins: without cancel-in-progress the previous one sits in the queue and blocks it.
+  group: release-legacy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -108,25 +118,13 @@ jobs:
           path: all
           merge-multiple: true
 
+      # No `body:` here on purpose — see the note at the top of the file. `name` is only applied
+      # when this run creates the release; an existing one keeps its title and copy.
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          name: GitRune ${{ github.event.inputs.tag || github.ref_name }}
+          tag_name: ${{ github.event.inputs.tag }}
+          name: GitRune ${{ github.event.inputs.tag }}
           generate_release_notes: true
           draft: false
           files: all/*
-          body: |
-            Desktop bundles for Linux, macOS and Windows.
 
-            **macOS:** the app is ad-hoc signed, so the first launch needs
-            System Settings → Privacy & Security → "Open Anyway", or:
-
-            ```sh
-            xattr -d com.apple.quarantine /Applications/GitRune.app
-            ```
-
-            **Linux:** the `.deb` / `.rpm` packages install the app; the
-            `.AppImage` runs without installing.
-
-            **Windows:** the `-setup.exe` is the installer; the `.msi` works with
-            group policy.
