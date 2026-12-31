@@ -1,0 +1,87 @@
+{
+ "runs": {
+  "pre-w0": {
+   "arm": "pre-w0",
+   "rc": 0,
+   "pid": 14976,
+   "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\trees\\pre-w0.tree.json",
+   "snap": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\pngs\\pre-w0.png"
+  },
+  "pre-w1": {
+   "arm": "pre-w1",
+   "rc": 0,
+   "pid": 22312,
+   "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\trees\\pre-w1.tree.json",
+   "snap": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\pngs\\pre-w1.png"
+  },
+  "pre-p1": {
+   "arm": "pre-p1",
+   "rc": 0,
+   "pid": 18856,
+   "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\trees\\pre-p1.tree.json",
+   "snap": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\pngs\\pre-p1.png"
+  },
+  "post-w0": {
+   "arm": "post-w0",
+   "rc": 0,
+   "pid": 22256,
+   "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\trees\\post-w0.tree.json",
+   "snap": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\pngs\\post-w0.png"
+  },
+  "post-w1": {
+   "arm": "post-w1",
+   "rc": 0,
+   "pid": 18912,
+   "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\trees\\post-w1.tree.json",
+   "snap": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\pngs\\post-w1.png"
+  },
+  "post-p1": {
+   "arm": "post-p1",
+   "rc": 0,
+   "pid": 15048,
+   "tree": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\trees\\post-p1.tree.json",
+   "snap": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5h24\\pngs\\post-p1.png"
+  }
+ },
+ "band": [
+  340,
+  700,
+  1370,
+  820
+ ],
+ "strip": [
+  1380,
+  90,
+  1400,
+  850
+ ],
+ "hashes": {
+  "pre-w0": "d676ae2100c1cf1e",
+  "pre-w1": "d676ae2100c1cf1e",
+  "pre-p1": "d676ae2100c1cf1e",
+  "post-w0": "d676ae2100c1cf1e",
+  "post-w1": "ffbb0fc462701336",
+  "post-p1": "9535de3fec166a80"
+ },
+ "bars": {
+  "post_w1": [
+   [
+    "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar",
+    1.0,
+    [
+     1386.0,
+     82.0,
+     14.0,
+     776.0
+    ]
+   ]
+  ],
+  "pre_w1": []
+ },
+ "strip_ink": {
+  "post_w1": [
+   4352,
+   40
+  ]
+ }
+}

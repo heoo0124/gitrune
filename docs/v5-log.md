@@ -1513,3 +1513,51 @@ action id 间接触发）在初始化窗口里翻调色板，于是 dark 值被�
 - 架构师独立复验（07:1x）：`cargo test --lib -j 2` **573 passed / 0 failed** 亲跑全绿（3 条 h23_*，含 PaintTextRun.color 真 paint 道测——引擎 dump 暴露逐 run 墨色这一发现在账，比 PNG 车道更强）；并行稳定性复核 = 我另跑一轮全量单跑绿 + worker r1~r4 四轮在档。**flake 根因判定核批**：非缺锁（三测本就持 THEME_LOCK），是 tokens() 的结构性 TOCTOU——slot 选模式后闭包再读全局、无锁产品写者（toggle_theme/gear-theme）可把暗值永久缓存进亮 OnceLock；修复=按钉定模式构束（tokens_for/build_tokens），教训入档（主题派生断言需锁 + 钉定读路双保险）。活体像素我独立复读：before 0/10（#522d74 与 EDDIT 本尊同值）、after 10/10 逐字（两板各五 lane）。55=13+8+7+26+1 映射算术与不可映射申报核批。
 
 **换装账（07:1x–07:2x，addendum 批 = hf23 since 05:20）**：canonical 05:20:25 镜（71,723,008 B，用户窗 pid 10852 验明）改名 `gitrune-desktop.0520.exe` → `cargo build --release -j 2`（GITRUNE_VERSION=0.5.0-alpha1）rc=0/4m18s → 新 canonical **71,759,872 B @ 07:16:26**，`--version` = `gitrune-desktop 0.5.0-alpha1` → rel24 fresh recs 起新窗 pid 20748 活 ~12s → taskkill 10852 → 删 .0520 → 单窗在位（20748）。**换装后 release sanity 5/0**：R1 关键词道像素 #0033b3 + R2 number #1750eb（release 镜上 hf23 本尊道；run 墨不在树=PaintTextRun 属 paint 快照，走 PNG 车道）+ R3 git-tab 药丸 #e3ebfe + R4 new-branch 钮 h28（hf18 档回归）+ R5 卡片挂载臂有效；own PIDs 14400/12396/9392 全自尽、never 20748。账在 `docs/v5-evidence/hf23-syntax/release-sanity/`。
+
+## Hotfix 2026-12-31-24 · 编辑器滚动条与滚轮（用户实报）
+
+用户报（2026-12-31 09:37 群）：**「所有文件编辑都没有滚动条的 无法上下滑动」**。判定：**全量属实，且比报告更严重** —— 当前版本编辑器不仅没有滚动条，**滚轮、键盘翻页的视口跟随、拖条全部失效**（用户按方向键/PgDn 时光标在动、画面完全不动，属于"盲打"状态）。
+
+### Phase-0 复现结论（每条 lane：现状判定 × 根因）
+
+| Lane | 现状（before.exe 06:51 调试版 / 用户 07:16 release 同码） | 根因 file:line |
+|---|---|---|
+| 滚动条 | **不存在**。树 dump：`code-editor` 子树 9 个节点，无 `scroll`、无任何 `scroll-bar` | kit 默认 `scroll_bar: EditorScrollBar::None`（rune-kit-core `code_editor/surface.rs:93`，`resolve_bar_style` :219 → None）；**且** shell 链未设 `height`/`max_height` → `wrap_scroll_content`（`code_editor/view.rs:748-760`）`(None,None)` 直接返回 body，**连垂直滚动视口都不建**（比 lead recon 多出的半截根因） |
+| 滚轮 | **死**。live A/B：`--script` wheel −300pt 后远处代码带 PNG 哈希 pre-w0==pre-w1（画面零变化） | 同上：视口不存在 → 滚轮命中最近可滚祖先 = 无（pane 不滚），事件被吞。单测 lane（Runtime::wheel 注入）同判 |
+| 键盘 PgDn/PgUp | **光标动、画面不动**。live：End→焦点到文件尾，带哈希仍不变；单测（修复前）caret focus>40 但 `code-editor/scroll` 键根本不存在 | 视口不存在 → rune-runtime caret-follow（"keep the caret in its scroll viewport"，rune-runtime selection/caret.rs:82）没有可跟随的滚动口；PageDown 本身在 rune-edit caret_motion.rs:577 一直是好的 |
+| 拖条 | 不可能（无条） | 同滚动条根因 |
+| 面板/侧栏（对照） | 正常（`El::scroll(ScrollSpec)` 平台 overlay 条，app.rs:5616 等） | 佐证：用户只见编辑器坏 —— 编辑器是唯一走 kit `internal_scroll` 链且漏配的车道 |
+
+kit 侧无需改动证明：pub builder 全部就绪（`surface.rs:525 pub fn scroll_bar`、`:532 scroll_bar_styled`、`:436/:442 height/max_height`，宏展开到 CodeEditor/CodeView，mod.rs:201 / source.rs:141；pin rev=fe9b5cf cargo checkout 逐行核对）。
+
+### 修复范围（仅 shell，未碰 crates/）
+
+`apps/desktop/src/app.rs`，唯一 CodeEditor 站点 `editor_host`（原 :10022 链）：
+1. `.max_height(EDITOR_SCROLL_CEILING)`（const 1e7，:9958 带注释）—— 把 kit 的内部垂直滚动视口建起来（wheel/caret-follow/条 的公共前提）；上限远大于任何 pane，flex shrink 把视口钉在真实高度（单测 C-1 证 rect 被 host 夹紧、无幽灵长页）。
+2. `.scroll_bar(true)` —— Kit 样式 overlay 条（`ScrollBarStyle::from_kit`，与全应用观感一致；System show-mode：Windows 实滚时显示、停 ~750ms 淡出，live 树证 wheel 后 opacity=1.0、静止臂 opacity=0）。
+顺带获得：横向 scroll-x 视口的水平条（unwrapped 长行时出现；短文档 max_x=0 不出条，live 哈希逐像素一致）。CodeView 无 shell 站点（diff 侧自绘行），无需同修。
+
+### kit-gated 残留
+
+无阻塞残留。行为差异申报两点：① 条为 overlay 式（参照产品同款：滚动/悬停时浮现，静止淡出），不是常驻轨道；② Windows 触控板/鼠标滚轮经 kit `wheel` 道 ease，落点为整线对齐（kit 行为）。轨道空白处 page-jump 在真实 app 内非确定（remount 边界），单测以 thumb 拖拽 lane 证明条可交互，page-jump 留作观察项。
+
+### 用户临时口径（修复前，务必照此答复）
+
+- **滚轮现在就是坏的**（不是手感问题，视口不存在）；**键盘光标能动但画面不会跟着动**（End/PgDn 后你在"盲打"，内容其实改了，只是看不见）；**没有可拖的条**。
+- 今天可用的绕行：Ctrl+F 查找不解决滚动；**小窗口最大化没有用**；唯一办法是把长文件切成小标签分段看 —— 换装修复版后全部消失。
+- 换装后（本修复）：滚轮滚、PgDn/PgUp 翻页画面跟随、右侧出现细 overlay 滚动条（滚动/悬停时可见，可拖 thumb），横向超宽行同样有底条。
+
+### 证据
+
+| 道 | 判据 | 结果 |
+|---|---|---|
+| 单测（真 Runtime） | `mod tests_h24` ×5：C-1 视口存在+夹紧+max_y>1000；C-2 wheel→offset+300 & 条 opacity>0.5（hold 窗口内）；C-3 tap 聚焦+PgDn→caret focus>40 & 视口跟涨>100；C-4 thumb 拖拽 8×18px→offset 300→1104；C-5 短文档 max_y≤1 且 editor 条全 opacity=0（无幽灵条） | RED 5/5（修复前，全在 `code-editor/scroll` 缺失处炸）→ GREEN 5/5 |
+| 套件 | `cargo test --lib` | **578 passed / 0 failed**（573 基线 + 5；两轮 56.02s / 91.94s raw tail） |
+| 门 | `cargo check --all-targets` | 0 error / 0 warning（修掉一个测试内 unused） |
+| 格式 | rustfmt temp-copy diff 行数 | 57 == HEAD 基线 57（我的区域 0 新增，沿用 hf23 fmt-note 口径） |
+| 构建 | debug mtime | after.exe 2026-12-31 11:37:18（141,580,800 B；before 06:51:09 141,581,312 B 未动）；sha 前缀 _manifest.json |
+| Live A/B（`--script/--tree/--snap`，own PIDs） | 11 判据：L0 两臂编辑器均开（pre 子树 9 节点 / post 22）；L1 post 视口节点在；L2 pre 无；L3 post wheel 带哈希变；L4 pre wheel 带哈希不变；L5 post PgDn 带哈希再变；L6 pre PgDn 不变；L7 post 条节点 opacity=1.0 rect[1386,82,14,776] + 边缘 ink 4352px/40col；L8 pre 条节点=0；L9 post 键盘翻页后条仍显；L10 全部 pre 臂条节点恒 0；L11 **post-w0 PNG 与 pre-w0 PNG sha 逐字节相等**（静止态零视觉回归）；L12 pre-w1==pre-p1 sha（现行 release 滚轮+翻页画面全冻） | **11/11 PASS**（checks.json / live-run.json；PNG 六帧+校准两帧在 pngs/，sha 在 pngs-manifest.json） |
+| 范围 | `git diff --stat` | apps/desktop/src/app.rs **1 file +210/−0**；无 crates/ 改动；无 git 写操作；用户 pid 20748 全程未触 |
+| 账 | results.json | **23 checks / 0 FAIL** |
+
+- 架构师独立复验（12:0x）：`cargo test --lib -j 2` **578 passed / 0 failed** 原样重跑（5 条 tests_h24，真 Runtime rt.wheel→scroll_offset/bar 显现/PgDn 跟随/条拖拽/短文档无幽灵条；修复前 RED 5/5 取证在档）。根因复核核批：壳侧链未设 height/max_height → kit `wrap_scroll_content` (None,None) 早退，内部滚动视口**从未建过**（一个缺失同时解释滚轮死/PgDn 盲移/无条三症状），两行修复+上限常数带引；post-idle PNG 与 pre 逐字节相同=静置零回归。我独立活窗臂因 rec 状态键漂移未走通（如实记），单元+worker A/B 带哈希与条节点双臂覆盖。用户临时指引修正：修复前 PgDn 只动光标不滚画面（内容盲改），换装后恢复——这条必须写进群报。

@@ -1,0 +1,146 @@
+{
+ "hotfix": "hf24-editor-scrollbars-wheel",
+ "date": "2026-12-31",
+ "total": 23,
+ "fail": 0,
+ "checks": [
+  {
+   "id": "U-C1-viewport",
+   "lane": "unit-lib",
+   "pass": true,
+   "detail": "h24_editor_owns_internal_scroll_viewport: code-editor/scroll-scroll-area/scroll mounted, clamped to host, max_y>1000, scroll-x lane laid out"
+  },
+  {
+   "id": "U-C2-wheel",
+   "lane": "unit-lib",
+   "pass": true,
+   "detail": "h24_wheel_scrolls_editor_and_reveals_bar: wheel -300 -> offset y +300 (>150), x untouched, scroll-bar opacity >0.5 during hold, track spans vp"
+  },
+  {
+   "id": "U-C3-pgdn",
+   "lane": "unit-lib",
+   "pass": true,
+   "detail": "h24_page_down_scrolls_viewport: tap-focus, PageDown caret focus>40 AND viewport followed y>100 (runtime caret-follow needs only the viewport)"
+  },
+  {
+   "id": "U-C4-drag",
+   "lane": "unit-lib",
+   "pass": true,
+   "detail": "h24_drag_on_bar_moves_viewport: wheel-reveal thumb opacity>0.5, grip+drag 8x18px -> offset +804 (300->1104)"
+  },
+  {
+   "id": "U-C5-short",
+   "lane": "unit-lib",
+   "pass": true,
+   "detail": "h24_short_doc_shows_no_phantom_bar: vp exists, max_y<=1, all editor-lane scroll-bars opacity==0 at rest"
+  },
+  {
+   "id": "U-RED",
+   "lane": "unit-lib",
+   "pass": true,
+   "detail": "pre-fix RED run: 5/5 FAILED at code-editor/scroll absence (raw tail in HANDOFF); fix = 2 builder lines, 5/5 GREEN; full cargo test --lib 578 passed / 0 failed (r1 56.02s, r2 91.94s)"
+  },
+  {
+   "id": "L-L0-editor-opened",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "editor subtree sizes: {'pre-w0': 9, 'pre-w1': 9, 'pre-p1': 9, 'post-w0': 22, 'post-w1': 22, 'post-p1': 22}"
+  },
+  {
+   "id": "L-L1-post-scroll-viewport-exists",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "['rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll']"
+  },
+  {
+   "id": "L-L2-pre-no-scroll-viewport",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "id": "L-L3-post-wheel-scrolled",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "w0=d676ae2100c1cf1e w1=ffbb0fc462701336"
+  },
+  {
+   "id": "L-L4-pre-wheel-inert",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "w0=d676ae2100c1cf1e w1=d676ae2100c1cf1e"
+  },
+  {
+   "id": "L-L5-post-pgdn-scrolls",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "w1=ffbb0fc462701336 p1=9535de3fec166a80"
+  },
+  {
+   "id": "L-L6-pre-pgdn-inert",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "w1=d676ae2100c1cf1e p1=d676ae2100c1cf1e"
+  },
+  {
+   "id": "L-L7-post-bar-in-tree-and-held",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "post bar=[('rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar', 1.0, [1386.0, 82.0, 14.0, 776.0])] (edge ink=4352 cols=40)"
+  },
+  {
+   "id": "L-L8-pre-no-bar-node",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "pre bar nodes: 0"
+  },
+  {
+   "id": "L-L9-post-pgdn-bar-shown",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "post p1 bar=[('rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar', 1.0, [1386.0, 82.0, 14.0, 776.0])]"
+  },
+  {
+   "id": "L-L10-pre-never-any-bar",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "pre-p1 bar nodes: 0"
+  },
+  {
+   "id": "L11-idle-parity",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "pngs/pre-w0.png sha == pngs/post-w0.png sha (79731D9E2D1EB392): fixed build renders the idle editor byte-identically (no at-rest visual change)"
+  },
+  {
+   "id": "L12-pre-full-inert",
+   "lane": "live-ab",
+   "pass": true,
+   "detail": "pngs/pre-w1.png sha == pngs/pre-p1.png sha (0E57F0A7300F1045): wheel AND PageDown leave the current release visually frozen"
+  },
+  {
+   "id": "G-rustfmt",
+   "lane": "gates",
+   "pass": true,
+   "detail": "rustfmt --edition 2024 --check temp-copy: 57 diff lines == HEAD baseline 57 (pre-existing drift, hf23 convention); 0 diffs in my region"
+  },
+  {
+   "id": "G-check-all-targets",
+   "lane": "gates",
+   "pass": true,
+   "detail": "cargo check --all-targets: 0 errors 0 warnings (fixed an unused max_x warning in test)"
+  },
+  {
+   "id": "G-build-debug",
+   "lane": "gates",
+   "pass": true,
+   "detail": "cargo build debug mtime 2026-12-31 11:37:18 (E:\\rust-target\\debug) -> after.exe staged; before.exe 06:51:09 canonical untouched"
+  },
+  {
+   "id": "G-scope",
+   "lane": "gates",
+   "pass": true,
+   "detail": "git diff --stat: apps/desktop/src/app.rs +210/-0 single file; NO crates/ edits; user pid 20748 never touched (all arms own PIDs: calib 9852, calib2 21128, sweep pids in live-run.json)"
+  }
+ ]
+}

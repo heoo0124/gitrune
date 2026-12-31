@@ -9950,6 +9950,13 @@ pub fn activate_tab_id(s: &mut App, tab_id: &str) {
 /// CodeEditor (TextEditorHost.tsx's stand-in: line numbers, active line, bracket match, syntax,
 /// undo). The AX surface is ONE text area subtree (V4 kit-boundary lesson — evidence asserts the
 /// textarea value, not per-line nodes).
+///
+/// HF24: the CodeEditor's internal-scroll ceiling. The kit needs SOME `max_height` to build its
+/// vertical viewport at all (view.rs:760 `(None, None)` = no scroller); this value is far above
+/// any real pane, so flex shrink always pins the viewport to the host height — it only exists to
+/// switch the lane on, and bars/scroll extent follow the REAL height.
+const EDITOR_SCROLL_CEILING: f32 = 1.0e7;
+
 fn editor_host(s: &App, k: &Kit) -> El {
     let t = theme::tokens();
     let Some(path) = active_path(s).map(str::to_string) else { return col().key("editor-host-none") };
@@ -10022,6 +10029,17 @@ fn editor_host(s: &App, k: &Kit) -> El {
     let editor_el = CodeEditor::new(&meta.buffer)
         .key("code-editor")
         .label(format!("Code editor {name}"))
+        // HF24 (user P0 「所有文件编辑都没有滚动条的 无法上下滑动」): the kit only
+        // builds its internal vertical scroll viewport when `height`/`max_height` is
+        // set (code_editor view.rs:748-761 — `(None, None)` returns the body with no
+        // viewport), and the bar lane is OFF by default (surface.rs:93
+        // `EditorScrollBar::None`). Without BOTH the editor never scrolls (no wheel
+        // target, no caret follow, PgDn caret moved invisibly) and never paints a bar.
+        // The ceiling is far above any pane; flex shrink pins the viewport to the real
+        // host height, and `scroll_bar(true)` paints the kit overlay bars
+        // (ScrollBarStyle::from_kit — same look as the panel ScrollSpec lanes).
+        .max_height(EDITOR_SCROLL_CEILING)
+        .scroll_bar(true)
         .caret_color(caret_lane)
         .selection_style(sel_lane)
         // HF23 (EDDIT #1): the token-family lane — the kit's 17 syntax kinds pinned to the
@@ -19332,5 +19350,197 @@ mod tests_h23 {
         let kit = crate::theme::gitrune_theme().kit(&rune_kit::KitEnv::new(true));
         let old_kw = SyntaxTheme::from_kit(&kit).color(Syntax::Keyword).hex();
         assert!(runs.iter().all(|(_, c)| *c != old_kw), "no run keeps the retired oklch keyword ink {old_kw}");
+    }
+}
+
+// ===========================================================================
+// Hotfix-24 (USER-REPORTED P0, group 2026-12-31 09:37 「所有文件编辑都没有滚动
+// 条的 无法上下滑动」): the kit CodeEditor ships `scroll_bar: EditorScrollBar::
+// None` (surface.rs:93) AND the shell chain set neither `height` nor
+// `max_height`, so `wrap_scroll_content` (rune-kit-core view.rs:748-761) took
+// its `(None, None)` early-return — NO internal `scroll` viewport existed at
+// all: wheel dead, caret-follow dead, no bar, PgDn visually inert. The fix is
+// two builder lines on the ONE CodeEditor site (app.rs editor_host):
+// `.max_height(...)` (creates the viewport) + `.scroll_bar(true)` (kit Kit-
+// style overlay bars, ScrollBarStyle::from_kit). Every lane below rides the
+// REAL layout engine (Runtime::new + frames + presented/elements), same
+// discipline as tests_h22/h23.
+// ===========================================================================
+#[cfg(test)]
+mod tests_h24 {
+    use super::tests::{main_rs, w3_repo};
+    use super::*;
+
+    // The kit wraps a bar-attached viewport in "scroll-scroll-area" (scroll_bar
+    // wiring), so the vertical lane resolves under the editor root key as:
+    // code-editor/scroll-scroll-area/scroll.
+    const VP: &str = "code-editor/scroll-scroll-area/scroll";
+
+    /// A ≥200-line document (user repro lane: long file, unwrapped).
+    fn long_doc(n: usize) -> String {
+        (0..n)
+            .map(|i| format!("fn probe_{i:03}() {{ assert_eq!({i}, {i}); }} // marker line {i}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Editor-opened runtime over `w3_repo` with a long doc swapped into the
+    /// active buffer (the same mirror the kit editor builds from every frame).
+    fn h24_rt(tag: &str, lines: Option<usize>) -> (tempfile::TempDir, rune::Runtime<App>, String) {
+        let _g = crate::theme::THEME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        crate::theme::set_mode(true);
+        crate::theme::set_compact(false);
+        let (tmp, mut app, _repo) = w3_repo(tag);
+        let p = main_rs(&app);
+        open_editor(&mut app, &p, false, true);
+        let mut rt = rune::Runtime::new(app, view, (1440.0, 900.0), rune::Env::new(true, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.settle_all();
+        if let Some(n) = lines {
+            let doc = long_doc(n);
+            let key = p.clone();
+            rt.update(move |a: &mut App, _tx: &mut rune::Tx| {
+                a.docs.get_mut(&key).unwrap().buffer.text = doc.clone();
+            });
+            rt.settle_all();
+        }
+        rt.frame(1.0 / 60.0);
+        (tmp, rt, p)
+    }
+
+    /// One element by key, scoped to a path needle (the editor mounts TWO
+    /// kit bars — the vertical lane under `scroll-scroll-area`, the horizontal
+    /// lane under `scroll-x-scroll-area`).
+    fn el_of(rt: &rune::Runtime<App>, key: &str, path_needle: &str) -> Option<rune::ElementInfo> {
+        rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key) && e.path.contains(path_needle))
+    }
+
+    /// C-1: the editor owns a REAL internal scroll viewport with positive
+    /// vertical extent on a 240-line document (pre-fix: `(None,None)` early-
+    /// return in view.rs:760 meant the key does not exist at all).
+    #[test]
+    fn h24_editor_owns_internal_scroll_viewport() {
+        let (_t, rt, _p) = h24_rt("h24vp", Some(240));
+        let (rect, _) = rt.presented(VP).unwrap_or_else(|| panic!("{VP} must be a mounted scroll viewport"));
+        assert!(rect[3] > 100.0, "the viewport fills the editor pane: {rect:?}");
+        // The ceiling must NOT turn the viewport into a 240-line-tall box: flex shrink
+        // pins it to the host (no phantom page-long pane, no window overflow).
+        let (host, _) = rt.presented("code-editor").expect("editor host");
+        assert!(rect[3] <= host[3] + 1.0, "viewport clamps to the host, not content: vp={rect:?} host={host:?}");
+        let (_, max_y) = rt.scroll_max_f64(VP).unwrap_or_else(|| panic!("{VP} reports scroll extent"));
+        assert!(max_y > 1000.0, "240 lines overflow the pane vertically (max_y={max_y})");
+        // The horizontal lane exists on this viewport too (scroll-x inside);
+        // extent depends on the widest line — the h-bar arm covers that lane.
+        let (xrect, _) = rt
+            .presented("code-editor/scroll-scroll-area/scroll/body/scroll-x-scroll-area/scroll-x")
+            .expect("horizontal lane under the vertical viewport");
+        assert!(xrect[3] > 0.0, "scroll-x viewport laid out: {xrect:?}");
+    }
+
+    /// C-2: a wheel notch inside the editor moves the viewport offset AND
+    /// reveals the kit overlay bar (opacity > 0.5 while held up).
+    #[test]
+    fn h24_wheel_scrolls_editor_and_reveals_bar() {
+        let (_t, mut rt, _p) = h24_rt("h24wheel", Some(240));
+        let (r, _) = rt.presented("code-editor").expect("editor mounted");
+        let (px, py) = (r[0] + r[2] * 0.5, r[1] + r[3] * 0.5);
+        let (x0, y0) = rt.scroll_offset_f64(VP).unwrap_or((0.0, 0.0));
+        rt.wheel(px, py, -300.0);
+        // Overlay lane: the bar is up DURING the post-scroll hold — check before
+        // settle_all runs the fade back out (same lane as the kit's own tests).
+        for _ in 0..10 {
+            rt.frame(1.0 / 60.0);
+        }
+        let (x1, y1) = rt.scroll_offset_f64(VP).unwrap_or_else(|| panic!("{VP} mounted after wheel"));
+        assert!((x1 - x0).abs() < 1.0, "a vertical wheel leaves the x offset alone: {x0} -> {x1}");
+        assert!(y1 - y0 > 150.0, "the wheel scrolled the editor down: {y0} -> {y1}");
+        let bar = el_of(&rt, "scroll-bar", "code-editor/scroll-scroll-area/scroll-bar")
+            .expect("the editor paints a kit scroll bar");
+        // Overlay lane: check DURING the post-scroll hold (settle_all runs the
+        // fade-out through — opacity is 0 again once everything is at rest).
+        assert!(bar.opacity > 0.5, "the wheel reveals the overlay bar (opacity {})", bar.opacity);
+        assert!(bar.rect[3] > 50.0, "the revealed track spans the viewport: {:?}", bar.rect);
+    }
+
+    /// C-3: with focus in the editor, PageDown moves the caret AND scrolls the
+    /// viewport (the runtime's caret-follow lane needs a viewport to exist;
+    /// pre-fix the caret moved invisibly — content never did).
+    #[test]
+    fn h24_page_down_scrolls_viewport() {
+        let (_t, mut rt, p) = h24_rt("h24pgdn", Some(240));
+        let (r, _) = rt.presented("code-editor").expect("editor mounted");
+        let (px, py) = (r[0] + r[2] * 0.4, r[1] + r[3] * 0.3);
+        rt.pointer_down(px, py);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(px, py);
+        rt.settle_all();
+        assert!(rt.state.editor_view_focused, "the tap focused the editor");
+        let y0 = rt.scroll_offset_f64(VP).map(|(_, y)| y).unwrap_or(0.0);
+        rt.key(KeyEvent { key: Key::PageDown, mods: rune::Mods::NONE });
+        rt.settle_all();
+        rt.frame(1.0 / 60.0);
+        let y1 = rt.scroll_offset_f64(VP).map(|(_, y)| y).unwrap_or_else(|| panic!("{VP} mounted"));
+        let focus = rt.state.docs.get(&p).map(|m| m.buffer.focus).unwrap_or(usize::MAX);
+        assert!(focus > 40, "PageDown moved the caret off the first lines (focus={focus})");
+        assert!(y1 - y0 > 100.0, "the viewport followed the caret: {y0} -> {y1}");
+    }
+
+    /// C-4: the bar is INTERACTIVE, not decoration: after a wheel reveal
+    /// (overlay hold window), a press below the thumb on the track pages the
+    /// viewport down, and small pointer moves while holding the thumb carry the
+    /// offset (kit lane rhythm: scroll_bar/motion_tests drag steps).
+    #[test]
+    fn h24_drag_on_bar_moves_viewport() {
+        let (_t, mut rt, _p) = h24_rt("h24drag", Some(240));
+        let (r, _) = rt.presented("code-editor").expect("editor mounted");
+        // Reveal the overlay bar (wheel + frames inside the hold window).
+        rt.wheel(r[0] + r[2] * 0.5, r[1] + r[3] * 0.5, -300.0);
+        for _ in 0..8 {
+            rt.frame(1.0 / 60.0);
+        }
+        let before = rt.scroll_offset_f64(VP).map(|(_, y)| y).unwrap_or(0.0);
+        assert!(before > 100.0, "the reveal wheel settled (before={before})");
+        let thumb =
+            el_of(&rt, "thumb", "code-editor/scroll-scroll-area/scroll-bar/thumb").expect("the bar carries a thumb");
+        assert!(thumb.opacity > 0.5, "thumb visible inside the reveal hold (opacity {})", thumb.opacity);
+        let t = thumb.rect;
+        let (gx, gy) = (t[0] + t[2] / 2.0, t[1] + t[3] / 2.0);
+        // Grip the thumb and drag: move-by-move the offset must follow.
+        rt.pointer_move(gx, gy);
+        rt.frame(1.0 / 120.0);
+        rt.pointer_down(gx, gy);
+        for step in 1..=8 {
+            rt.frame(1.0 / 120.0);
+            rt.pointer_move(gx, gy + step as f32 * 18.0);
+        }
+        rt.frame(1.0 / 120.0);
+        let dragged = rt.scroll_offset_f64(VP).unwrap_or((0.0, 0.0)).1;
+        rt.pointer_up(gx, gy + 144.0);
+        for _ in 0..12 {
+            rt.frame(1.0 / 120.0);
+        }
+        assert!(dragged - before > 40.0, "thumb drag carried the offset: {before} -> {dragged}");
+    }
+
+    /// C-5: a SHORT document must not grow a phantom bar — the viewport exists
+    /// (fixed height lane) but reports zero overflow and the bar stays at
+    /// opacity 0 (reference look: overlay bars only when scrolling exists).
+    #[test]
+    fn h24_short_doc_shows_no_phantom_bar() {
+        let (_t, rt, _p) = h24_rt("h24short", None);
+        let (rect, _) = rt.presented(VP).unwrap_or_else(|| panic!("{VP} is the editor's scroll lane"));
+        assert!(rect[3] > 100.0, "the lane fills the pane: {rect:?}");
+        let (_, max_y) = rt.scroll_max_f64(VP).expect("extent reported");
+        assert!(max_y <= 1.0, "one short line cannot overflow: max_y={max_y}");
+        let bars: Vec<(String, f32, [f32; 4])> = rt
+            .elements()
+            .into_iter()
+            .filter(|e| e.key.as_deref() == Some("scroll-bar") && e.path.contains("code-editor"))
+            .map(|e| (e.path.clone(), e.opacity, e.rect))
+            .collect();
+        assert!(
+            bars.iter().all(|(_, o, r)| *o == 0.0 || r[2] <= 0.0 || r[3] <= 0.0),
+            "no visible bar without overflow: {bars:?}"
+        );
     }
 }

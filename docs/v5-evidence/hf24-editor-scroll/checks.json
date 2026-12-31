@@ -1,0 +1,57 @@
+[
+ {
+  "id": "L0-editor-opened",
+  "pass": true,
+  "detail": "editor subtree sizes: {'pre-w0': 9, 'pre-w1': 9, 'pre-p1': 9, 'post-w0': 22, 'post-w1': 22, 'post-p1': 22}"
+ },
+ {
+  "id": "L1-post-scroll-viewport-exists",
+  "pass": true,
+  "detail": "['rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll']"
+ },
+ {
+  "id": "L2-pre-no-scroll-viewport",
+  "pass": true,
+  "detail": "[]"
+ },
+ {
+  "id": "L3-post-wheel-scrolled",
+  "pass": true,
+  "detail": "w0=d676ae2100c1cf1e w1=ffbb0fc462701336"
+ },
+ {
+  "id": "L4-pre-wheel-inert",
+  "pass": true,
+  "detail": "w0=d676ae2100c1cf1e w1=d676ae2100c1cf1e"
+ },
+ {
+  "id": "L5-post-pgdn-scrolls",
+  "pass": true,
+  "detail": "w1=ffbb0fc462701336 p1=9535de3fec166a80"
+ },
+ {
+  "id": "L6-pre-pgdn-inert",
+  "pass": true,
+  "detail": "w1=d676ae2100c1cf1e p1=d676ae2100c1cf1e"
+ },
+ {
+  "id": "L7-post-bar-in-tree-and-held",
+  "pass": true,
+  "detail": "post bar=[('rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar', 1.0, [1386.0, 82.0, 14.0, 776.0])] (edge ink=4352 cols=40)"
+ },
+ {
+  "id": "L8-pre-no-bar-node",
+  "pass": true,
+  "detail": "pre bar nodes: 0"
+ },
+ {
+  "id": "L9-post-pgdn-bar-shown",
+  "pass": true,
+  "detail": "post p1 bar=[('rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar', 1.0, [1386.0, 82.0, 14.0, 776.0])]"
+ },
+ {
+  "id": "L10-pre-never-any-bar",
+  "pass": true,
+  "detail": "pre-p1 bar nodes: 0"
+ }
+]
