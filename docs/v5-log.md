@@ -1561,3 +1561,16 @@ kit 侧无需改动证明：pub builder 全部就绪（`surface.rs:525 pub fn sc
 | 账 | results.json | **23 checks / 0 FAIL** |
 
 - 架构师独立复验（12:0x）：`cargo test --lib -j 2` **578 passed / 0 failed** 原样重跑（5 条 tests_h24，真 Runtime rt.wheel→scroll_offset/bar 显现/PgDn 跟随/条拖拽/短文档无幽灵条；修复前 RED 5/5 取证在档）。根因复核核批：壳侧链未设 height/max_height → kit `wrap_scroll_content` (None,None) 早退，内部滚动视口**从未建过**（一个缺失同时解释滚轮死/PgDn 盲移/无条三症状），两行修复+上限常数带引；post-idle PNG 与 pre 逐字节相同=静置零回归。我独立活窗臂因 rec 状态键漂移未走通（如实记），单元+worker A/B 带哈希与条节点双臂覆盖。用户临时指引修正：修复前 PgDn 只动光标不滚画面（内容盲改），换装后恢复——这条必须写进群报。
+
+## Release 2026-12-31 · V5 转正：0.1.5 原生发布线
+
+用户裁决（2026-12-31 17:1x）= A：**官方发布线切到 apps/desktop 的 Rune 原生壳**，Tauri 降为 legacy。
+
+- 发布产物（新）：`.github/workflows/release-native.yml` —— 触发 `push: tags: [v*]`；矩阵 windows-latest / macos-latest（arm64）/ ubuntu-latest，各自 `cd apps/desktop && cargo build --release --locked --target <t>`，`GITRUNE_VERSION` = tag 去 v；打包 `GitRune-<ver>-rune-<os>-<arch>.zip|tar.gz`（二进制 + LICENSE + NOTICE + RUNME.txt，Linux 段写 wgpu/X11/Wayland/Vulkan/fontconfig 运行期库清单）。本轮**不做安装器**（MSI/.app/.deb/.AppImage 记在文件末尾 Later 段）。工具链镜像 ci.yml 的 Rust 作业（dtolnay/rust-toolchain@stable + Swatinem/rust-cache@v2，workspaces=apps/desktop）；**不需要 apt 系统包**——apps/desktop/Cargo.lock 里没有任何 `-sys`/pkg-config 探测，rune 的 wayland/xkb/dbus/vk-ffi 全是纯 `libc` FFI + dlopen，ci.yml 那行 apt-get 是 Tauri（webkit2gtk/libxdo）专用的。
+- 发布正文防覆盖：正文唯一来源 = `.github/release-body.md`，workflow 从文件读（`--notes-file` / `body_path`）；每个 OS 作业先 `gh release edit/create` 钉死正文，再由 softprops 只传资产。**修掉的坑**：旧 release.yml 的 `publish` 作业内联 `body:`，softprops 每次运行都会 PATCH 覆盖发布正文。
+- Tauri 处置：`release.yml` **摘掉 tag 触发**，只剩 `workflow_dispatch`（改名 "Release (Tauri — legacy)"，头部注释说明 legacy 缘由 + 内联 body 已删），tag 流水线只出原生资产。
+- 身份：apps/desktop/Cargo.toml 0.1.0 → **0.1.5**（独立 workspace 不变），Cargo.lock 已同步（否则 `--locked` 直接失败；CI 不再需要网络写锁，改为一次一致性断言）。
+- README：原生壳升为产品主叙事（Install 表换成三个 rune 资产名 + Linux 运行期依赖说明），`src-tauri` 标 legacy（源码仍在树里，v0.1.0–v0.1.4 是其产物；0.1.5+ 是原生），tagline 行按用户口径不动。
+- v0.1.5 重发（用户批准）：删旧 6 个 Tauri 资产 → tag v0.1.5 重新指向新提交 → 原生流水线挂 3 个新资产。
+- 架构师独立复验：
+
