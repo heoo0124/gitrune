@@ -116,6 +116,14 @@ cargo nextest run --workspace
 - `src/features/vcs` — the Git UI: log, commit, diff, merge, shelf, worktrees
 - `src/features/github` — the pull-request UI
 - `src/workbench`, `src/platform`, `src/ui` — workbench shell, actions/keymap/IPC, design system
+- `apps/desktop` — experimental native shell (see below)
+
+## Native shell (experimental)
+
+`apps/desktop/` is a workbench-parity effort on the same Git engine: a native Rust UI
+(the Rune toolkit) with no webview, kept honest by per-screen evidence against the Tauri
+app in `docs/v5-*.md`. It is its own workspace and nothing from it ships in the release
+bundles.
 
 ## Licence
 
