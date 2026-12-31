@@ -1572,5 +1572,5 @@ kit 侧无需改动证明：pub builder 全部就绪（`surface.rs:525 pub fn sc
 - 身份：apps/desktop/Cargo.toml 0.1.0 → **0.1.5**（独立 workspace 不变），Cargo.lock 已同步（否则 `--locked` 直接失败；CI 不再需要网络写锁，改为一次一致性断言）。
 - README：原生壳升为产品主叙事（Install 表换成三个 rune 资产名 + Linux 运行期依赖说明），`src-tauri` 标 legacy（源码仍在树里，v0.1.0–v0.1.4 是其产物；0.1.5+ 是原生），tagline 行按用户口径不动。
 - v0.1.5 重发（用户批准）：删旧 6 个 Tauri 资产 → tag v0.1.5 重新指向新提交 → 原生流水线挂 3 个新资产。
-- 架构师独立复验：
+- 架构师独立复验（19:2x）：GitHub 端我独立复核通过——latest release = v0.1.5（draft=False，target `a0b9413`，标题 GitRune v0.1.5），资产恰 3 件（linux tar.gz 31.8MB / macos-arm64 tar.gz 27.6MB / windows-x64 zip 26.9MB，state=uploaded），正文与 `.github/release-body.md` 逐字节等值（`Rust core · native UI (rune) · Apache 2.0`，两枚中点、无替换符）；main==origin/main==`a0b9413`、标签 v0.1.5 指向同一提交、工作树 0 行；本机 `--target x86_64-pc-windows-msvc` 的原生 release 产物 `--version` 亲跑 = `gitrune-desktop 0.1.5`。流水线核点：单写者 release job + `--notes-file` 固化正文（softprops 覆盖坑根治）、旧 Tauri 线降级为手动 legacy 通道、Cargo.lock 双偏差预检（否则 --locked 必炸）——三处判断核批。 ubuntu-latest=24.04 与 Linux 二进制 91MB 体积差、gh 旧版 flag 兼容、oxfmt 尾空行红一次即修，均如实记档。挂账：三平台安装包（MSI/dmg/deb 规格化）与 Linux 运行库矩阵留后续单。
 
