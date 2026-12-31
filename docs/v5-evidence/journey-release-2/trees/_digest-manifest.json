@@ -1,0 +1,394 @@
+{
+ "rule": "status-keyed digest (first-occurrence-wins, text/label clipped to 200); raw deleted after digest; _source_sha256/_source_bytes per file; 3 representative full trees kept raw (see keep_raw)",
+ "keep_raw": [
+  "jr2.j1.tree.0.json",
+  "jr2.j1.tree.json",
+  "jr2.j8.tree.2.json"
+ ],
+ "files": {
+  "jr2.j1.tree.0.json": {
+   "sha256": "03226b89302f8c4c92279e5323fbc241d938e7e81186894ea68e3516d757d73e",
+   "bytes": 57945,
+   "digest": "trees/jr2.j1.tree.0.digest.json",
+   "kept_raw": true
+  },
+  "jr2.j1.tree.1.json": {
+   "sha256": "70e72f058536168971ecc1c3a3adef99373f71c69ae88969e03470ac28631779",
+   "bytes": 166238,
+   "digest": "trees/jr2.j1.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j1.tree.json": {
+   "sha256": "bab724c6c3447e1bce64e864cc755d58b22268990e60ed5f309eb4cbe0854646",
+   "bytes": 166238,
+   "digest": "trees/jr2.j1.tree.digest.json",
+   "kept_raw": true
+  },
+  "jr2.j10.tree.0.json": {
+   "sha256": "8678caadcf69e55dc82545ef0fac7038d0ff0377c6f736192416a1505d71b9b5",
+   "bytes": 209351,
+   "digest": "trees/jr2.j10.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j10.tree.1.json": {
+   "sha256": "0bbf6c18addae6b302c0ffaf32483117a5c693666b2873f8f2e982dc81af81cc",
+   "bytes": 209353,
+   "digest": "trees/jr2.j10.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j10.tree.json": {
+   "sha256": "689a2939cb41f3e4b02f13c1c8f82693b806049220ae58e341bb98ab4756d4f4",
+   "bytes": 209353,
+   "digest": "trees/jr2.j10.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j11.tree.0.json": {
+   "sha256": "06513ad736192344542cc03d55c3a56e85872a7be92fa3dbac3af2125ab8fbbc",
+   "bytes": 262130,
+   "digest": "trees/jr2.j11.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j11.tree.1.json": {
+   "sha256": "9fb178ac2ccaa51ff5ed19eec9fa6a43d119561d125650bcf39385f1b8467d1a",
+   "bytes": 262131,
+   "digest": "trees/jr2.j11.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j11.tree.2.json": {
+   "sha256": "33c9ab4dcaa9d36d5e5e085da65f3d326d293d9ac82a376903a1a44e356b3774",
+   "bytes": 262131,
+   "digest": "trees/jr2.j11.tree.2.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j11.tree.json": {
+   "sha256": "cf3e6f87efc0773c0acd040f0b8f14b85288ff5bdf06175963237fa8d87df905",
+   "bytes": 262130,
+   "digest": "trees/jr2.j11.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j2.tree.0.json": {
+   "sha256": "09685698fc5ca36c1d869d833ed4affc95d714a054d2d330923284154f831600",
+   "bytes": 459404,
+   "digest": "trees/jr2.j2.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j2.tree.1.json": {
+   "sha256": "99965817a99030b8d518461104f121666d949799901b8d249411278868138967",
+   "bytes": 459407,
+   "digest": "trees/jr2.j2.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j2.tree.2.json": {
+   "sha256": "d0d382fa8cda28823dab03ddc84d89765640f356575f1a290b865e32ce4152e6",
+   "bytes": 459407,
+   "digest": "trees/jr2.j2.tree.2.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j2.tree.json": {
+   "sha256": "d7d2eafdf775bb2d4af7b8f997cfb50b854e0c0016d4f88adbc072c222da9c4a",
+   "bytes": 477077,
+   "digest": "trees/jr2.j2.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j2b.tree.0.json": {
+   "sha256": "4c5b35a98a6a2f7006520bd056784c18e3b37fee8d626bbe96b0fdc1e60038c8",
+   "bytes": 189672,
+   "digest": "trees/jr2.j2b.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j2b.tree.json": {
+   "sha256": "df25947695a99f5661d8e67e5a6c2c0b44a652917f27530c8851518850630e97",
+   "bytes": 189807,
+   "digest": "trees/jr2.j2b.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j2tz.tree.0.json": {
+   "sha256": "0d326cf28f233ab132e97f70a2fcef2429afe68dbb047a8539ce9f04adb4c1e2",
+   "bytes": 459417,
+   "digest": "trees/jr2.j2tz.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j2tz.tree.json": {
+   "sha256": "7ba581dcaaa86f4d6083c08facc57e9053e33403b53174c0dbd6d04c927ded41",
+   "bytes": 459417,
+   "digest": "trees/jr2.j2tz.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j3.tree.0.json": {
+   "sha256": "1169534eec361b502a5ede199ac4d3a267f82f9f89ccbc44becf0e56ca7e7537",
+   "bytes": 166315,
+   "digest": "trees/jr2.j3.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j3.tree.1.json": {
+   "sha256": "b72ab77f026d3a5a6e1cb39cd7eff442087c1635f477d7aca3f45a888341d018",
+   "bytes": 477419,
+   "digest": "trees/jr2.j3.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j3.tree.json": {
+   "sha256": "08141125b6dc230a78d9f1e6371c84dc4b62094b85d72d394642ca2d410baaf6",
+   "bytes": 477419,
+   "digest": "trees/jr2.j3.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j4.tree.0.json": {
+   "sha256": "d2c47406281e1119e71bdfecde22d59d8c0dd0eafa8c4a1bc6de6b30bfc40443",
+   "bytes": 291977,
+   "digest": "trees/jr2.j4.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j4.tree.1.json": {
+   "sha256": "bbe0267a9e5190e45c57ec08569a8caf4a1e990a89b218c53790ba9c0a455845",
+   "bytes": 291977,
+   "digest": "trees/jr2.j4.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j4.tree.json": {
+   "sha256": "24c2411d000b341f8e43cdb69cee590ea44a8c89e1eacb9a85374bee73401d82",
+   "bytes": 291977,
+   "digest": "trees/jr2.j4.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j4d.tree.0.json": {
+   "sha256": "cf198478c39f607fc1f9b4816e720eb75e84088fb4176a2c8a20f87a6f376da8",
+   "bytes": 195662,
+   "digest": "trees/jr2.j4d.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j4d.tree.json": {
+   "sha256": "59699a479dfd51f342a56f0cf5d9b122db1b808b990439479fa055fd1d0f918e",
+   "bytes": 195663,
+   "digest": "trees/jr2.j4d.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j4p.tree.0.json": {
+   "sha256": "694e807d560c15efb7c0abc7af5974bff48c45fff06ab92f1a70346d05a7a1ba",
+   "bytes": 194023,
+   "digest": "trees/jr2.j4p.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j4p.tree.json": {
+   "sha256": "dcccf4d5b3a70436a10f96c6dc277856cda5a8ca1f34e09d9be41de0a5c35454",
+   "bytes": 194024,
+   "digest": "trees/jr2.j4p.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5.tree.0.json": {
+   "sha256": "adec446054a1e797909913c3fbfe0f935959f233e5ce085a10a9157c1e19e3a3",
+   "bytes": 195668,
+   "digest": "trees/jr2.j5.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5.tree.1.json": {
+   "sha256": "e7f075a6edf28d7c964d1d6cb8beb5f11a18dfca165a47d8bf7ea575d14418c2",
+   "bytes": 195634,
+   "digest": "trees/jr2.j5.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5.tree.2.json": {
+   "sha256": "f0cf3fba4091fb451a248935c3918862c9d21c84e666cb9200a33f61d8b9529e",
+   "bytes": 196210,
+   "digest": "trees/jr2.j5.tree.2.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5.tree.3.json": {
+   "sha256": "e62892aaed505a0101b815db95bc442d52e6fb2c0fc335281358ef74ecbd3fcc",
+   "bytes": 197134,
+   "digest": "trees/jr2.j5.tree.3.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5.tree.json": {
+   "sha256": "14bfde3602cc9882f9a60128ff46bc3c255df6f2bab8fdb5d5b62e17e422519c",
+   "bytes": 195640,
+   "digest": "trees/jr2.j5.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5b.tree.0.json": {
+   "sha256": "06be96e640af4d697b16d00d853f59646fff3eb578b685cd9bc53462b5ace272",
+   "bytes": 195662,
+   "digest": "trees/jr2.j5b.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5b.tree.json": {
+   "sha256": "e5340679dcd568f5d3235421cc160fba21614b7c867e5678cff464b6278dbecc",
+   "bytes": 195663,
+   "digest": "trees/jr2.j5b.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5f.tree.0.json": {
+   "sha256": "95485104ce641b66f7f11cd657682f8b68a29df24339fb21a4d0a9f3828a93f7",
+   "bytes": 222271,
+   "digest": "trees/jr2.j5f.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5f.tree.1.json": {
+   "sha256": "e42be20f208434c617bc18afb3e7a7823f4763e3a2772969fa7fbafd335ef5a9",
+   "bytes": 245157,
+   "digest": "trees/jr2.j5f.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5f.tree.2.json": {
+   "sha256": "66d998f737b3d4b08b04ec68c9e6b746ee88a6c3867e706a166b10b45849a979",
+   "bytes": 245156,
+   "digest": "trees/jr2.j5f.tree.2.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j5f.tree.json": {
+   "sha256": "d21d3d0ed5bcb7578e119eed038948639333d72b9fc13c8b6b7c29af40317b61",
+   "bytes": 245157,
+   "digest": "trees/jr2.j5f.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j6.tree.0.json": {
+   "sha256": "8d42d5d4e317548a174b094fb7cd550f5a6e089708ddb2a7acba5a27cea04e89",
+   "bytes": 193953,
+   "digest": "trees/jr2.j6.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j6.tree.1.json": {
+   "sha256": "fa3d40b21bf6e4c29a2c59fb553535ac3627895bfe8d5f5edf284aadaa667337",
+   "bytes": 193912,
+   "digest": "trees/jr2.j6.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j6.tree.2.json": {
+   "sha256": "0203920492bcc25d8311f5a938deeb7300e8c1e0a8181a64a1f409fb3fb059fd",
+   "bytes": 194507,
+   "digest": "trees/jr2.j6.tree.2.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j6.tree.3.json": {
+   "sha256": "9606b090c94a0e94b3a9745a7c40affacd2693a446b87c721c051064f62e05f0",
+   "bytes": 195461,
+   "digest": "trees/jr2.j6.tree.3.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j6.tree.json": {
+   "sha256": "d001c448d7b7f27a47a73b0427a3e80f7d18d70d6996b8d9339878662dd3d84b",
+   "bytes": 193954,
+   "digest": "trees/jr2.j6.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j6b.tree.0.json": {
+   "sha256": "a85f0610088f4e17f5f4c7a0dca9aa4f81445e3bf1dacb4cfe2fba80c716e53e",
+   "bytes": 195737,
+   "digest": "trees/jr2.j6b.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j6b.tree.1.json": {
+   "sha256": "2d5cf971739c705919ccfad6708aaaaa4fe2a270955f27797aacc84fc2b58278",
+   "bytes": 224454,
+   "digest": "trees/jr2.j6b.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j6b.tree.json": {
+   "sha256": "2f1d742e9e166c12647f04a9677f0b5cadcc24e9314fc60833af7d5108bbd7fb",
+   "bytes": 224454,
+   "digest": "trees/jr2.j6b.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j7.tree.0.json": {
+   "sha256": "acef0cab57da265d0e21c9564e5bef7c770fb647210ef9411ef47cab4fab716d",
+   "bytes": 194306,
+   "digest": "trees/jr2.j7.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j7.tree.1.json": {
+   "sha256": "e6e8dcefb7bd0c36c136d82cf0b337b6afbffaa67f1cd75177b81ac8b46a7815",
+   "bytes": 194657,
+   "digest": "trees/jr2.j7.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j7.tree.2.json": {
+   "sha256": "c34e895a61c8eda7529127dec2f0a90cb299a5405ecb81e68a43b87dad8b6272",
+   "bytes": 194368,
+   "digest": "trees/jr2.j7.tree.2.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j7.tree.json": {
+   "sha256": "1d730848119278e1a843f7df370f21c8cd2fdac177bd5668fb5a7642fada70c0",
+   "bytes": 194368,
+   "digest": "trees/jr2.j7.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j8.tree.0.json": {
+   "sha256": "c7e5185f50abc52abd95302a34f83c69fcd6b0a19a92271f380d7797c5abdc17",
+   "bytes": 194683,
+   "digest": "trees/jr2.j8.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j8.tree.1.json": {
+   "sha256": "836f9f13b5c0d928de4b383a15739eb37b1763ebac52128d57b9efa2325751ab",
+   "bytes": 193111,
+   "digest": "trees/jr2.j8.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j8.tree.2.json": {
+   "sha256": "c8b8494287b7e612c8c8591c7c62e0f37dc06a75944e0f0b013f52f91171fd95",
+   "bytes": 193110,
+   "digest": "trees/jr2.j8.tree.2.digest.json",
+   "kept_raw": true
+  },
+  "jr2.j8.tree.json": {
+   "sha256": "2e8ac116c862f6e443fa4f16412f4d506f2595b661892929260872c4f4b19d1d",
+   "bytes": 193110,
+   "digest": "trees/jr2.j8.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9.tree.0.json": {
+   "sha256": "21864c75be188bd6550bbb21fc0469076775428b1bc2f44718b81ab782a9f8ed",
+   "bytes": 241098,
+   "digest": "trees/jr2.j9.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9.tree.1.json": {
+   "sha256": "a11e38eec6d4eb4a528d3cadd356c9541cdb179e9b19e6b359cf41b5908fbd03",
+   "bytes": 234005,
+   "digest": "trees/jr2.j9.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9.tree.2.json": {
+   "sha256": "00bdeabc0740a75eb29627cfafc78800551d7ca9e197a0fb49bc6dc17e5f76c0",
+   "bytes": 234005,
+   "digest": "trees/jr2.j9.tree.2.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9.tree.3.json": {
+   "sha256": "3af7d7489638c84500f0f2ef7a63273965a271ab629a62e02fb6574c0b59184c",
+   "bytes": 225886,
+   "digest": "trees/jr2.j9.tree.3.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9.tree.json": {
+   "sha256": "d766c9df6e6d9b3edb43ea009d34f34f7b6ee982c047f2c10a3bd4e120554f19",
+   "bytes": 225886,
+   "digest": "trees/jr2.j9.tree.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9d.tree.0.json": {
+   "sha256": "997000ab36b502a933c733c6d7aba6a50fac9391d30cb8e24382ed0f6c222c66",
+   "bytes": 153655,
+   "digest": "trees/jr2.j9d.tree.0.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9d.tree.1.json": {
+   "sha256": "f2d85f72c9da7f236fcb0d39c6c646589f282ef536483250e0c1bd5bd8f52d97",
+   "bytes": 236723,
+   "digest": "trees/jr2.j9d.tree.1.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9d.tree.2.json": {
+   "sha256": "0d38c7cb520f3b5d8ca1abdb6055983816bbde81f1616a39232e346d8d27cb95",
+   "bytes": 227998,
+   "digest": "trees/jr2.j9d.tree.2.digest.json",
+   "kept_raw": false
+  },
+  "jr2.j9d.tree.json": {
+   "sha256": "2536e97fef09efdd7476b6e884d3d2fdc256adfba4dc21625506158bcd38a7ab",
+   "bytes": 227998,
+   "digest": "trees/jr2.j9d.tree.digest.json",
+   "kept_raw": false
+  }
+ }
+}

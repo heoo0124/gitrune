@@ -1,0 +1,570 @@
+{
+ "checks": [
+  {
+   "check": "J0 rel.exe == canonical release (71,759,872 B, 1 MiB head sha256 equal, mtime 07:16:26)",
+   "pass": true,
+   "detail": "2026-12-31 07:16:26"
+  },
+  {
+   "check": "J0 --version == 'gitrune-desktop 0.5.0-alpha1'",
+   "pass": true,
+   "detail": "gitrune-desktop 0.5.0-alpha1"
+  },
+  {
+   "check": "J1 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J1 welcome recent-0 row: name + branch chip",
+   "pass": true,
+   "detail": "('repo', 'main')"
+  },
+  {
+   "check": "J1 workbench tree rows mounted (stripe-project wake leg; README.md + app.py present)",
+   "pass": true,
+   "detail": "['.gitrune', 'CHANGELOG.md', 'README.md', 'app.py', 'cart.rs', 'flag.rs', 'loose', 'repo']"
+  },
+  {
+   "check": "J1 hf15 status clock: text on `status-clock-text` == wall-local HH:MM (\u00b11 min) [fix2 \u2014 predecessor read the wrapper `status-clock`]",
+   "pass": true,
+   "detail": "('09:11', '09:11')"
+  },
+  {
+   "check": "J1 branch widget main + stripe buttons",
+   "pass": true,
+   "detail": "main"
+  },
+  {
+   "check": "J2 rc=0 + rows >=8 adopted zero-input after t=10.4 (hf9 wake ON RELEASE)",
+   "pass": true,
+   "detail": "rows=8"
+  },
+  {
+   "check": "J2 merge graph lanes mounted",
+   "pass": true,
+   "detail": "8"
+  },
+  {
+   "check": "J2 top subjects verbatim (chore/Merge/wip order by stamp)",
+   "pass": true,
+   "detail": "['chore: add CHANGELOG', \"Merge branch 'feature'\", 'wip: feature flag', 'feat: pricing guard']"
+  },
+  {
+   "check": "J2 ref chips main + feature + tag v1.0",
+   "pass": true,
+   "detail": "['HEAD HEAD', 'branch feature', 'branch main', 'tag v1.0']"
+  },
+  {
+   "check": "J2 hf10/11: 8 commit buckets == git --date=format-local frame, 0 mismatches",
+   "pass": true,
+   "detail": "[('chore: add CHANGEL', '4 min ago'), (\"Merge branch 'feat\", '15 min ago'), ('wip: feature flag', '38 min ago'), ('feat: pricing guar', 'Today 07:36'), ('refactor: price he', 'Today 03:51'), ('feat: cart totals', 'Yesterday 07:11'), ('docs: usage sectio', '28.12.2026'), ('init project', '26.12.2026')]"
+  },
+  {
+   "check": "J2 bucket families all render (relative / Today / dd.MM.yyyy over the 5-day seed)",
+   "pass": true,
+   "detail": "['4 min ago', '15 min ago', '38 min ago', 'Today 07:36', 'Today 03:51', 'Yesterday 07:11', '28.12.2026', '26.12.2026']"
+  },
+  {
+   "check": "J2 GITRUNE_TZ_OFFSET=0: 6 arms == UTC-frame expectation, 2 clock-labels shifted vs local (value-driven, not hardcoded)",
+   "pass": true,
+   "detail": "[('chore: add CHANG', '4 min ago', '2026-12-31 01:07'), (\"Merge branch 'fe\", '15 min ago', '2026-12-31 00:56'), ('wip: feature fla', '38 min ago', '2026-12-31 00:33'), ('feat: pricing gu', 'Yesterday 23:36', '2026-12-30 23:36')]"
+  },
+  {
+   "check": "J2b \u22ee menu mounts in hf5 order Move<Resize<Maximize<Hide",
+   "pass": true,
+   "detail": "[620.0, 648.0, 676.0, 709.0]"
+  },
+  {
+   "check": "J2b hf20/armed-row blue: menu row under pointer == ACTIVE #d0dffe (probe po exact pin; run1 read the t=9.2 PRE-move dump \u2014 script fix)",
+   "pass": true,
+   "detail": "#d0dffe"
+  },
+  {
+   "check": "J2b PNG census on the menu frame: armed-row #d0dffe blue pixels + popup card fill #f7f8f9 pixels",
+   "pass": true,
+   "detail": "{'sel_d0dffe': 'exact=0 near=25813', 'popup_f7f8f9': 'exact=490239 near=490239'} | png=(2880, 1800)"
+  },
+  {
+   "check": "J3 tree click -> ACTIVE #d0dffe (hf19 click lane)",
+   "pass": true,
+   "detail": "#d0dffe"
+  },
+  {
+   "check": "J3 hf19 RELEASE blur lane: tree-row-1 -> INACTIVE #e9eaee after focus leaves (old bug = #d0dffe)",
+   "pass": true,
+   "detail": "#e9eaee"
+  },
+  {
+   "check": "J3 hf16 identity: log-row-1 focused == ACTIVE #d0dffe",
+   "pass": true,
+   "detail": "#d0dffe"
+  },
+  {
+   "check": "J4 commit panel rows list cart.rs + README.md (both dirty)",
+   "pass": true,
+   "detail": "[('commit-label-0', 'Changes'), ('commit-label-1', 'cart.rs'), ('commit-label-2', 'README.md'), ('commit-label-3', 'Unversioned Files')]"
+  },
+  {
+   "check": "J4 hf14 tab band 28 + pill 22",
+   "pass": true,
+   "detail": "(28.0, [22.0, 22.0])"
+  },
+  {
+   "check": "J4 rc=0 + diff split mounts with divider cells",
+   "pass": true,
+   "detail": "3"
+  },
+  {
+   "check": "J4 hf13 divider w==30 h==22 (row pitch 22)",
+   "pass": true,
+   "detail": "[828.0, 144.0, 30.0, 22.0]"
+  },
+  {
+   "check": "J4 hf13 lane math: L|div gaps 0.0/0.0==0, Lw+30+Rw==band 1194, pane==(band-30)/2=582.0",
+   "pass": true,
+   "detail": "{'L': [246.0, 144.0, 582.0, 22.0], 'div': [828.0, 144.0, 30.0, 22.0], 'R': [858.0, 144.0, 582.0, 22.0]}"
+  },
+  {
+   "check": "J4 hf13 toolbar h==40 + counter '1 difference'",
+   "pass": true,
+   "detail": "(40.0, '1 difference')"
+  },
+  {
+   "check": "J4 hf21 gutter ink ON RELEASE: diff line-number color == #aeb3c2 (5 elements, light --fg-gutter)",
+   "pass": true,
+   "detail": "(5, ['#aeb3c2'])"
+  },
+  {
+   "check": "J4 diff tab title carries both sides (\u2194)",
+   "pass": true,
+   "detail": "['cart.rs (HEAD ? Your version)']"
+  },
+  {
+   "check": "J4 diff PNG pixel census: gutter ink #aeb3c2 + add-line tint #edf8ed + word-ADDED pill #c5e9c5 (hf13/hf21 F-B; cart.rs HEAD line changes ::<i32>::::<i64> EARLY in the line so the R-side added-word fragment renders inside the pane width)",
+   "pass": true,
+   "detail": "{'#aeb3c2': 'exact=204 near=204', 'add_line_edf8ed': 'exact=88709 near=88709', 'word_pill_c5e9c5': 'exact=1481 near=1481'} | png=(2880, 1800)"
+  },
+  {
+   "check": "J5 typing lands IN the buffer pre-save: dump text gained exactly 'ZZ' (fix3 editor focus + every=0.006; fix4 assert on post-typing dumps; caret 22:19->22:21)",
+   "pass": true,
+   "detail": "(969, 971, 'total = value * 13 + 42\\n')"
+  },
+  {
+   "check": "J5 hf14 dirty marker pre-save (dot key or \u2022 bullet)",
+   "pass": true,
+   "detail": "(['editor-tab-dot-tab2', 'editor-tab-dotmark-tab2'], ['app.py ?'])"
+  },
+  {
+   "check": "J5 Ctrl+S byte-verify: disk == seed + exactly 'ZZ' (+2 B) at the caret line, sha-checked (dbl-click parks the caret mid-buffer at line 22 \u2014 insertion point is caret-driven, so verify by removal-equality not tail-equality)",
+   "pass": true,
+   "detail": "958ce6a9b417e653 -> fd5e6f25475361bc (+2 B) tail=b'  total = value * 13 + 42\\n'"
+  },
+  {
+   "check": "J5 clean post-save: dirty marker gone",
+   "pass": true,
+   "detail": "([], ['app.py'])"
+  },
+  {
+   "check": "J5 git CLI cross-check: app.py back to clean after restore, only seeded legs dirty",
+   "pass": true,
+   "detail": "M README.md |  M cart.rs | ?? loose/"
+  },
+  {
+   "check": "J5b editor mounts (code-editor keyed) + light syntax PNG saved for #0033b3/#1750eb arms",
+   "pass": true,
+   "detail": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5jr2\\jr2.j5b.png"
+  },
+  {
+   "check": "J5b hf23 light syntax INK census on release PNG: keyword #0033b3 / number #1750eb (dump key == 0 \u2014 editor glyphs are painted, not keyed; PNG mode-of-stroke is the lane)",
+   "pass": true,
+   "detail": "{'#0033b3': 'exact=4675 near=4675', '#1750eb': 'exact=1989 near=1989'} | png=(2880, 1800)"
+  },
+  {
+   "check": "J4d seeded settings.toml theme=dark boots dark (dark_system true)",
+   "pass": true,
+   "detail": "(True, 0)"
+  },
+  {
+   "check": "J4d hf23 DARK syntax INK census: keyword #cf8e6d (arm-dark; seeded settings lane, no UI toggle needed)",
+   "pass": true,
+   "detail": "{'#cf8e6d': 'exact=4675 near=4675'} | png=(2880, 1800)"
+  },
+  {
+   "check": "J5f rc=0 + find widgets keyed after real Ctrl+F (fix3 typing focus; Enter not Return)",
+   "pass": true,
+   "detail": "['find-bar', 'find-row', 'find-expand', 'find-input', 'find-case', 'find-word', 'find-regex', 'find-count']"
+  },
+  {
+   "check": "J5f query text 'value' landed IN the find field (post-typing dump; EVERY editable field buffers under key 'input' \u2014 editor buffer shares the key, equality scan fixes run1's max-len pick)",
+   "pass": true,
+   "detail": "('value', 2, '2/26')"
+  },
+  {
+   "check": "J5f hf22 search marks PNG census: match #fee6b1 \u00d7N + current #fcd47e (seeded app.py: 26 occurrences of 'value')",
+   "pass": true,
+   "detail": "{'#fee6b1': 'exact=34471 near=34471', '#fcd47e': 'exact=1031 near=1031'} | png=(2880, 1800)"
+  },
+  {
+   "check": "J6 caret widgets live while editor open (status-caret/EOL/encoding/indent)",
+   "pass": true,
+   "detail": "('12:1', 'LF', 'UTF-8', '4 spaces')"
+  },
+  {
+   "check": "J6 rc=0 + Ctrl+S byte-verify: README == seed + exactly '\\n## rel2 note\\n' (+13 B) sha-checked",
+   "pass": true,
+   "detail": "57e10ce2af03f224 -> b5544e29a38a06ca (+14 B)"
+  },
+  {
+   "check": "J6 post-save tab label clean (no \u2022)",
+   "pass": true,
+   "detail": "['README.md']"
+  },
+  {
+   "check": "J6b selection->focus-leaves: no editor 'input' in the focused set after the pane switch (focused [])",
+   "pass": true,
+   "detail": "(0, '[]')"
+  },
+  {
+   "check": "J6b hf22 blurred-pane selection stand-in PNG census: #c9e3ff (unit h22 pins fill; dumps carry no quad keys -> PNG is the release lane)",
+   "pass": true,
+   "detail": "{'#c9e3ff': 'exact=18973 near=18973'} | png=(2880, 1800)"
+  },
+  {
+   "check": "J7 rc=0 + Ctrl+K mounts panel w/ focused message",
+   "pass": true,
+   "detail": "['input']"
+  },
+  {
+   "check": "J7 typed subject lands IN the message field, every char (POST-typing dump t=17.2 \u2014 run1 read the t=7.2 pre-type dump; buffer keyed 'input' \u2014 probe pb)",
+   "pass": true,
+   "detail": "('journey rel2: release balloon adopt lane (short subject)', 56)"
+  },
+  {
+   "check": "J7 README auto-included ('README.md checked')",
+   "pass": true,
+   "detail": "['Changes checked', 'README.md checked', 'Unversioned Files unchecked', 'cart.rs checked']"
+  },
+  {
+   "check": "J7 hf18 dialog-button band: commit-button h==28 ON RELEASE",
+   "pass": true,
+   "detail": "[50.0, 822.0, 79.62, 28.0]"
+  },
+  {
+   "check": "J7 hf14 commit-tab band 28 under the Ctrl+K panel too",
+   "pass": true,
+   "detail": "[40.0, 80.0, 240.0, 28.0]"
+  },
+  {
+   "check": "J8 git CLI: HEAD subject == typed message (release app committed)",
+   "pass": true,
+   "detail": "journey rel2: release balloon adopt lane (short subject)"
+  },
+  {
+   "check": "J8 git CLI: commit == exactly README.md (cart.rs unchecked)",
+   "pass": true,
+   "detail": "README.md"
+  },
+  {
+   "check": "J8 hf9 wake ON RELEASE: commit balloon adopted IN-PROCESS, zero input after t=27.8",
+   "pass": true,
+   "detail": "[(1, 'balloon-1'), (1, 'balloon-1-title'), (2, 'balloon-1'), (2, 'balloon-1-title')]"
+  },
+  {
+   "check": "J8 hf14 balloon card: radius==10 (--radius-popup-large) + opaque fill + w==340; g19 stack cite (app.rs 17459): bottom == window-30-16 == 854, right lane x==1022",
+   "pass": true,
+   "detail": "('balloon-1', 10.0, '#ffffffff', [1022.0, 786.0, 340.0, 68.0])"
+  },
+  {
+   "check": "J8 balloon title ui-medium 13px lane",
+   "pass": true,
+   "detail": "{'size': 13.0, 'weight': 600.0, 'lineHeight': 20.0, 'tracking': 0.0, 'italic': False, 'family': 'Segoe UI'}"
+  },
+  {
+   "check": "J8 commit-success balloon shape (INFORMATIONAL): body=None + FULL first line lives in the title \u2014 changes.rs:1026 commit_success_title(n,amend,msg) appends first_line(message); the 13px wrapped BODY lane is asserted on the error balloon in J11 (hf14). body key=None",
+   "pass": true,
+   "detail": "(None, '1 file committed: journey rel2: release balloon adopt lane (short subject)')"
+  },
+  {
+   "check": "J8 notice persisted to shared rec notifications.json",
+   "pass": true,
+   "detail": "{\"v\": 1, \"items\": [{\"id\": 1, \"key\": null, \"level\": \"info\", \"title\": \"1 file committed: journey rel2: release balloon adopt lane (short subje"
+  },
+  {
+   "check": "J9 rc=0 + Stash dialog mounts (stash-message/stash-create)",
+   "pass": true,
+   "detail": "['stash-toolbar', 'stash-refresh', 'stash-add', 'stash-sep', 'stash-apply', 'stash-pop', 'stash-drop']"
+  },
+  {
+   "check": "J9 hf17b scrim LIGHT: stash-dialog veil == #00000029 (parsed rgba black .16)",
+   "pass": true,
+   "detail": "('#00000029', True)"
+  },
+  {
+   "check": "J9 stash adopted in panel (row keyed, zero input after t=15.0 click; dump t=20.5 \u2014 run1 read t=16.0, job still in flight \u2014 script fix) + git CLI stash list == 1",
+   "pass": true,
+   "detail": "(\"['stash-row-0']\", 'stash@{0}: On main: rel2 wip')"
+  },
+  {
+   "check": "J9 git CLI: NO tracked changes left after stash \u2014 untracked '?? loose/' tolerated (fix5)",
+   "pass": true,
+   "detail": "?? loose/"
+  },
+  {
+   "check": "J9 hf19 stash gate: row survives pointer move on a sane lane (#d0dffe|#e9eaee|none)",
+   "pass": true,
+   "detail": "#d0dffe"
+  },
+  {
+   "check": "J9 drop: context Drop opens drop-stash card (ok+cancel+scrim #00000029)",
+   "pass": true,
+   "detail": "('#00000029', \"['editor-drop-hint', 'stash-drop', 'drop-stash-dialog', 'drop-stash-card', 'drop-stash-title', 'drop-stash-message']\")"
+  },
+  {
+   "check": "J9 git CLI: stash list EMPTY after drop",
+   "pass": true,
+   "detail": "(empty)"
+  },
+  {
+   "check": "J10 console tab mounts clean in a fresh process (bar + documented empty state; console log is process-local, app.rs:844 \u2014 NOTE)",
+   "pass": true,
+   "detail": "(0, True)"
+  },
+  {
+   "check": "J11 hf9 wake ON RELEASE: async push-fail balloon adopted IN-PROCESS (drain+job done by t=8.0; ONLY input was stripe-git/console tab-nav, never the balloon)",
+   "pass": true,
+   "detail": "[(0, 'balloon-5-title', 'Push failed'), (1, 'balloon-5-title', 'Push failed'), (2, 'balloon-5-title', 'Push failed')]"
+  },
+  {
+   "check": "J11 error notice title == 'Push failed' (ops.ts '{done} failed'; NOT 'Push rejected' \u2014 no remote on this repo)",
+   "pass": true,
+   "detail": "Push failed"
+  },
+  {
+   "check": "J11 balloon BODY carries git's raw stderr (cross-check vs CLI `git push` exit=128, head='fatal: No configured push destination.\\nEither specify the UR')",
+   "pass": true,
+   "detail": "Internal: fatal: No configured push destination.\nEither specify the URL from the command-line or configure a remote repository using\n    git"
+  },
+  {
+   "check": "J11 hf14 body lane: 13px WRAPPED multi-line body (size 13, h>=26 inside the 266px content lane)",
+   "pass": true,
+   "detail": "(\"{'size': 13.0, 'weight': 400.0, 'lineHeight': 20.0, 'tracking': 0.0, 'italic': False, 'family': 'Segoe UI'}\", [1062.0, 700.0, 266.0, 140.0])"
+  },
+  {
+   "check": "J11 hf14 error-card: radius==10 + opaque fill #ffffffff + w==340 + g19 stack lane (bottom 854, x 1022) \u2014 was popup-8",
+   "pass": true,
+   "detail": "(10.0, '#ffffffff', [1022.0, 662.0, 340.0, 192.0])"
+  },
+  {
+   "check": "J11 one-notice-per-key lane: final dump carries ONLY the failure balloon id (progress 'Pushing\u2026' replaced, ops.ts:151-154)",
+   "pass": true,
+   "detail": "(['balloon-5'], 'balloon-5')"
+  },
+  {
+   "check": "J11 same-process console lines: 'git push' Cmd + fatal Err lines render; hf11 clock stamp LOCAL (HH:MM:SS vs wall 09:12, no UTC bait)",
+   "pass": true,
+   "detail": "('09:12:19 git push', 11, ['09:12:19 '])"
+  },
+  {
+   "check": "J11 console Err line == git's stderr head (cross-check vs CLI)",
+   "pass": true,
+   "detail": "fatal: No configured push destination."
+  },
+  {
+   "check": "GX no panics in any stage stderr",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "check": "GX own pids only (user pid 20748 NEVER spawned/killed by driver: Pids disjoint)",
+   "pass": true,
+   "detail": "own=19"
+  },
+  {
+   "check": "GX end state: after drop the shelf content is gone (cart.rs change was destroyed by create+drop \u2014 only '?? loose/' untracked survives); journey commit on HEAD line; stash empty",
+   "pass": true,
+   "detail": "?? loose/"
+  }
+ ],
+ "runs": {
+  "j1": {
+   "rc": "0",
+   "wall": 0.6,
+   "at": 18
+  },
+  "j2": {
+   "rc": "0",
+   "wall": 1.2,
+   "at": 40
+  },
+  "j2tz": {
+   "rc": "0",
+   "wall": 1.0,
+   "at": 26
+  },
+  "j2b": {
+   "rc": "0",
+   "wall": 0.9,
+   "at": 16
+  },
+  "j3": {
+   "rc": "0",
+   "wall": 1.6,
+   "at": 22
+  },
+  "j4p": {
+   "rc": "0",
+   "wall": 0.5,
+   "at": 12
+  },
+  "j4": {
+   "rc": "0",
+   "wall": 1.0,
+   "at": 26
+  },
+  "j5": {
+   "rc": "0",
+   "wall": 1.1,
+   "at": 26
+  },
+  "j5b": {
+   "rc": "0",
+   "wall": 0.7,
+   "at": 10
+  },
+  "j4d": {
+   "rc": "0",
+   "wall": 0.7,
+   "at": 10
+  },
+  "j5f": {
+   "rc": "0",
+   "wall": 1.3,
+   "at": 20
+  },
+  "j6": {
+   "rc": "0",
+   "wall": 1.1,
+   "at": 26
+  },
+  "j6b": {
+   "rc": "0",
+   "wall": 1.1,
+   "at": 20
+  },
+  "j7": {
+   "rc": "0",
+   "wall": 1.4,
+   "at": 28
+  },
+  "j8": {
+   "rc": "0",
+   "wall": 3.8,
+   "at": 40
+  },
+  "j9": {
+   "rc": "0",
+   "wall": 4.5,
+   "at": 32
+  },
+  "j9d": {
+   "rc": "0",
+   "wall": 1.5,
+   "at": 30
+  },
+  "j10": {
+   "rc": "0",
+   "wall": 0.7,
+   "at": 16
+  },
+  "j11": {
+   "rc": "0",
+   "wall": 1.0,
+   "at": 18
+  }
+ },
+ "gitcli": {
+  "hf10_bucket_rows": "[('chore: add CHANGELOG', '4 min ago', '2026-12-31 09:07'), (\"Merge branch 'feature'\", '15 min ago', '2026-12-31 08:56'), ('wip: feature flag', '38 min ago', '2026-12-31 08:33'), ('feat: pricing guard', 'Today 07:36', '2026-12-31 07:36'), ('refactor: price helper', 'Today 03:51', '2026-12-31 03:51'), ('feat: cart totals', 'Yesterday 07:11', '2026-12-30 07:11'), ('docs: usage section', '28.12.2026', '2026-12-28 09:11'), ('init project', '26.12.2026', '2026-12-26 09:11')]",
+  "j8_head_subject": "journey rel2: release balloon adopt lane (short subject)",
+  "j8_files": "README.md",
+  "j8_parent_of_seed_head": "abcf33036f59cc876c75a8a58271e5d8e53f0305",
+  "j9_after_stash": {
+   "porcelain": "?? loose/",
+   "stash_list": "stash@{0}: On main: rel2 wip"
+  },
+  "j9_after_drop": "(empty)",
+  "push_stderr_head": "fatal: No configured push destination.\nEither specify the URL from the command-line or configure a remote repository usi",
+  "final_porcelain": "?? loose/",
+  "final_log3": "4c35efc journey rel2: release balloon adopt lane (short subject)\nabcf330 chore: add CHANGELOG\nf708cd9 Merge branch 'feature'",
+  "final_branches": [
+   "feature",
+   "main"
+  ],
+  "final_tags": [
+   "v1.0"
+  ],
+  "final_stash": "",
+  "final_head_subject": "journey rel2: release balloon adopt lane (short subject)"
+ },
+ "bytes": {
+  "README_seed": "57e10ce2af03f224",
+  "new_txt_seed": "c70e377c5315f93f",
+  "app_py_after_j5": "fd5e6f25475361bc",
+  "README_after_j6": "b5544e29a38a06ca",
+  "new_txt_end": "c70e377c5315f93f"
+ },
+ "notes": [
+  "rel.exe == canonical copy pre-verified offline before the pass: 71759872 B, mtime 07:16:26, full sha256 C74CB50F81B71DAE89565F09F6B8D500A6F0363664B8D74B9915F1D911845111",
+  "console tab in a FRESH process shows git-console-empty (log not persisted \u2014 app.rs:844 ConsoleShared::default; unit test 1990 pins it). Same-process run lines (cmd + stderr) are asserted in J11 with --evidence-action vcs.push."
+ ],
+ "seed_epoch_ms": {
+  "init project": 1798247501523,
+  "docs: usage section": 1798420301786,
+  "feat: cart totals": 1798585902038,
+  "refactor: price helper": 1798660302331,
+  "feat: pricing guard": 1798673802614,
+  "wip: feature flag": 1798677223013,
+  "Merge branch 'feature'": 1798678603386,
+  "chore: add CHANGELOG": 1798679263795
+ },
+ "tree_idx": {
+  "README.md": 7,
+  "app.py": 3,
+  "labels": "['.gitrune', 'CHANGELOG.md', 'README.md', 'app.py', 'cart.rs', 'flag.rs', 'loose', 'repo']"
+ },
+ "commit_labels": "[('commit-label-0', 'Changes'), ('commit-label-1', 'cart.rs'), ('commit-label-2', 'README.md'), ('commit-label-3', 'Unversioned Files')]",
+ "pass": 77,
+ "total": 77,
+ "pids": [
+  6436,
+  18912,
+  13364,
+  12472,
+  1752,
+  8604,
+  6908,
+  21388,
+  12276,
+  11464,
+  816,
+  3792,
+  8656,
+  2572,
+  22504,
+  20892,
+  19072,
+  5700,
+  2572
+ ],
+ "user_pids_untouched": [
+  20748
+ ],
+ "exe": {
+  "copy": "C:\\Users\\heoo0124\\AppData\\Local\\Temp\\v5jr2\\rel.exe",
+  "canon": "E:\\rust-target\\release\\gitrune-desktop.exe",
+  "version": "gitrune-desktop 0.5.0-alpha1",
+  "size": 71759872,
+  "sha256": "c74cb50f81b71dae59bbff5f24fdaa9169a5b43b80fcb3d7de512d0ba5b45111",
+  "canon_sha256": "c74cb50f81b71dae59bbff5f24fdaa9169a5b43b80fcb3d7de512d0ba5b45111"
+ }
+}

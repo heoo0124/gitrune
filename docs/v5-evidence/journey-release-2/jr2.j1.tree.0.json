@@ -1,0 +1,2151 @@
+{
+  "t": 1.0,
+  "anim_t": 0.9999999999999977,
+  "viewport": [
+    1440.0,
+    900.0
+  ],
+  "scale": 2.0,
+  "dark_system": true,
+  "reduced_motion": false,
+  "time_scale": 1.0,
+  "animating": false,
+  "elements": [
+    {
+      "path": "rune-frame",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "rune-frame",
+      "baseline": 40.0
+    },
+    {
+      "path": "rune-frame/kit-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "kit-root",
+      "baseline": 40.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "welcome-root",
+      "baseline": 40.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar",
+      "role": "toolbar",
+      "rect": [
+        0.0,
+        0.0,
+        1440.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f7f8f9ff",
+      "key": "title-bar",
+      "label": "Welcome to GitRune",
+      "borderColor": "#e9eaeeff",
+      "baseline": 40.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/#0",
+      "role": "group",
+      "rect": [
+        10.0,
+        0.0,
+        577.95,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/title-bar-text",
+      "role": "text",
+      "rect": [
+        587.95,
+        10.0,
+        136.11,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-text",
+      "label": "Welcome to GitRune",
+      "text": "Welcome to GitRune",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        136.11,
+        20.0
+      ],
+      "baseline": 25.0,
+      "inkBounds": [
+        587.95,
+        10.0,
+        136.1,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/#2",
+      "role": "group",
+      "rect": [
+        724.05,
+        0.0,
+        577.95,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/title-bar-minimize",
+      "role": "button",
+      "rect": [
+        1302.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-minimize",
+      "label": "Minimize",
+      "help": "Minimize",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/title-bar-minimize/#0",
+      "role": "icon",
+      "rect": [
+        1317.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/title-bar-maximize",
+      "role": "button",
+      "rect": [
+        1348.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-maximize",
+      "label": "Maximize",
+      "help": "Maximize",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/title-bar-maximize/#0",
+      "role": "icon",
+      "rect": [
+        1363.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/title-bar-close",
+      "role": "button",
+      "rect": [
+        1394.0,
+        0.0,
+        46.0,
+        40.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "title-bar-close",
+      "label": "Close",
+      "help": "Close",
+      "baseline": 28.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/title-bar/title-bar-close/#0",
+      "role": "icon",
+      "rect": [
+        1409.0,
+        12.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body",
+      "role": "group",
+      "rect": [
+        0.0,
+        40.0,
+        1440.0,
+        860.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-body",
+      "baseline": 102.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar",
+      "role": "group",
+      "rect": [
+        0.0,
+        40.0,
+        240.0,
+        860.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f7f8f9ff",
+      "key": "welcome-sidebar",
+      "borderColor": "#e9eaeeff",
+      "baseline": 102.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-brand",
+      "role": "group",
+      "rect": [
+        12.0,
+        68.0,
+        216.0,
+        44.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-brand",
+      "baseline": 102.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-brand/welcome-logo",
+      "role": "group",
+      "rect": [
+        18.0,
+        70.0,
+        32.0,
+        32.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-logo"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-brand/welcome-brand-text",
+      "role": "group",
+      "rect": [
+        62.0,
+        68.0,
+        70.25,
+        36.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-brand-text",
+      "baseline": 82.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-brand/welcome-brand-text/welcome-app-name",
+      "role": "text",
+      "rect": [
+        62.0,
+        68.0,
+        70.25,
+        18.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-app-name",
+      "text": "GitRune",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 18.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        45.77,
+        18.0
+      ],
+      "baseline": 82.0,
+      "inkBounds": [
+        62.0,
+        68.0,
+        45.76,
+        18.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-brand/welcome-brand-text/welcome-version",
+      "role": "text",
+      "rect": [
+        62.0,
+        86.0,
+        70.25,
+        18.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-version",
+      "label": "0.5.0-alpha1",
+      "text": "0.5.0-alpha1",
+      "color": "#6c707eff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 18.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        70.25,
+        18.0
+      ],
+      "baseline": 100.0,
+      "inkBounds": [
+        62.0,
+        86.0,
+        70.24,
+        18.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-tagline",
+      "role": "text",
+      "rect": [
+        12.0,
+        112.0,
+        216.0,
+        35.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-tagline",
+      "text": "A Git client with pull requests and an IntelliJ-style workbench",
+      "color": "#6c707eff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 400.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        294.59,
+        15.0
+      ],
+      "baseline": 124.0,
+      "inkBounds": [
+        18.0,
+        112.0,
+        204.0,
+        15.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-nav",
+      "role": "navigation",
+      "rect": [
+        12.0,
+        147.0,
+        216.0,
+        70.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-nav",
+      "label": "Welcome",
+      "baseline": 162.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-nav/welcome-nav-projects",
+      "role": "button",
+      "rect": [
+        12.0,
+        147.0,
+        216.0,
+        34.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#d0dffeff",
+      "key": "welcome-nav-projects",
+      "label": "Projects",
+      "baseline": 162.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-nav/welcome-nav-projects/#0",
+      "role": "text",
+      "rect": [
+        97.35,
+        147.0,
+        45.3,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Projects",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        45.3,
+        20.0
+      ],
+      "baseline": 162.0,
+      "inkBounds": [
+        97.35,
+        147.0,
+        45.29,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-nav/welcome-nav-customize",
+      "role": "button",
+      "rect": [
+        12.0,
+        183.0,
+        216.0,
+        34.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 5.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-nav-customize",
+      "label": "Customize",
+      "baseline": 198.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-nav/welcome-nav-customize/#0",
+      "role": "text",
+      "rect": [
+        90.02,
+        183.0,
+        59.97,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Customize",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        59.97,
+        20.0
+      ],
+      "baseline": 198.0,
+      "inkBounds": [
+        90.02,
+        183.0,
+        59.97,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-sidebar-spacer",
+      "role": "group",
+      "rect": [
+        12.0,
+        217.0,
+        216.0,
+        645.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-sidebar-spacer"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-sidebar-footer",
+      "role": "group",
+      "rect": [
+        12.0,
+        862.0,
+        216.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-sidebar-footer",
+      "baseline": 882.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-sidebar-footer/welcome-gear-menu-trigger",
+      "role": "group",
+      "rect": [
+        16.0,
+        862.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-gear-menu-trigger",
+      "baseline": 882.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-sidebar-footer/welcome-gear-menu-trigger/welcome-gear",
+      "role": "button",
+      "rect": [
+        16.0,
+        862.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-gear",
+      "label": "Manage",
+      "help": "Manage",
+      "expanded": false,
+      "baseline": 882.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-sidebar-footer/welcome-gear-menu-trigger/welcome-gear/icon",
+      "role": "icon",
+      "rect": [
+        20.0,
+        866.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "icon",
+      "color": "#000000ff"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content",
+      "role": "region",
+      "rect": [
+        240.0,
+        40.0,
+        1200.0,
+        860.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "welcome-content",
+      "label": "Projects",
+      "baseline": 78.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects",
+      "role": "group",
+      "rect": [
+        240.0,
+        40.0,
+        1200.0,
+        860.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-projects",
+      "baseline": 78.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header",
+      "role": "group",
+      "rect": [
+        254.0,
+        40.0,
+        1200.0,
+        76.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-header",
+      "borderColor": "#e9eaeeff",
+      "baseline": 78.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header/welcome-search",
+      "role": "textbox",
+      "rect": [
+        260.0,
+        64.0,
+        950.91,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-search",
+      "baseline": 78.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header/welcome-search/value",
+      "role": "group",
+      "rect": [
+        260.0,
+        64.0,
+        942.91,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "value",
+      "baseline": 78.0,
+      "clips": true
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header/welcome-search/value/#0",
+      "role": "group",
+      "rect": [
+        260.0,
+        78.0,
+        2.0,
+        0.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header/welcome-search/value/input",
+      "role": "textbox",
+      "rect": [
+        268.0,
+        70.0,
+        934.91,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "input",
+      "label": "Search projects",
+      "text": "",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.0,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        16.0
+      ],
+      "baseline": 83.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header/welcome-open",
+      "role": "button",
+      "rect": [
+        1222.91,
+        64.0,
+        63.6,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "welcome-open",
+      "label": "Open a folder (Ctrl+K Ctrl+O)",
+      "baseline": 83.0,
+      "shadows": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "blur": 0.0,
+          "spread": 0.5,
+          "color": "#0000001a",
+          "inset": false
+        },
+        {
+          "x": 0.0,
+          "y": 1.0,
+          "blur": 1.5,
+          "spread": 0.0,
+          "color": "#12161f29",
+          "inset": false
+        }
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header/welcome-open/label",
+      "role": "text",
+      "rect": [
+        1236.91,
+        68.0,
+        35.6,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "label",
+      "text": "Open",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        35.6,
+        20.0
+      ],
+      "baseline": 83.0,
+      "inkBounds": [
+        1236.91,
+        68.0,
+        35.6,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header/welcome-clone",
+      "role": "button",
+      "rect": [
+        1298.52,
+        64.0,
+        141.48,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "welcome-clone",
+      "label": "Clone Repository",
+      "baseline": 83.0,
+      "shadows": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "blur": 0.0,
+          "spread": 0.5,
+          "color": "#0000001a",
+          "inset": false
+        },
+        {
+          "x": 0.0,
+          "y": 1.0,
+          "blur": 1.5,
+          "spread": 0.0,
+          "color": "#12161f29",
+          "inset": false
+        }
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header/welcome-clone/label",
+      "role": "text",
+      "rect": [
+        1312.52,
+        68.0,
+        113.48,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "label",
+      "text": "Clone Repository",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        113.48,
+        20.0
+      ],
+      "baseline": 83.0,
+      "inkBounds": [
+        1312.52,
+        68.0,
+        113.48,
+        20.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents",
+      "role": "listbox",
+      "rect": [
+        240.0,
+        116.0,
+        1200.0,
+        784.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "welcome-recents",
+      "label": "Recent projects",
+      "baseline": 153.5,
+      "clips": true
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0",
+      "role": "option",
+      "rect": [
+        264.0,
+        130.0,
+        1160.0,
+        76.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#dee9feff",
+      "key": "recent-0",
+      "label": "repo, ~/AppData/Local/Temp/v5jr2/repo",
+      "help": "~/AppData/Local/Temp/v5jr2/repo",
+      "baseline": 153.5
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-badge-0",
+      "role": "group",
+      "rect": [
+        274.0,
+        139.0,
+        20.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 4.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "recent-badge-0",
+      "baseline": 153.5
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-badge-0/#0",
+      "role": "text",
+      "rect": [
+        280.21,
+        143.0,
+        7.59,
+        12.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "R",
+      "color": "#ffffffff",
+      "textStyle": {
+        "size": 11.0,
+        "weight": 600.0,
+        "lineHeight": 12.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        7.59,
+        12.0
+      ],
+      "baseline": 153.5,
+      "inkBounds": [
+        280.21,
+        143.0,
+        7.58,
+        12.0
+      ]
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-text-0",
+      "role": "group",
+      "rect": [
+        306.0,
+        138.0,
+        1072.0,
+        60.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "recent-text-0",
+      "baseline": 153.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-text-0/recent-name-0",
+      "role": "text",
+      "rect": [
+        306.0,
+        138.0,
+        1072.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "recent-name-0",
+      "text": "repo",
+      "color": "#000000ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        26.58,
+        20.0
+      ],
+      "baseline": 153.0,
+      "inkBounds": [
+        306.0,
+        138.0,
+        26.58,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-text-0/recent-path-0",
+      "role": "text",
+      "rect": [
+        306.0,
+        158.0,
+        1072.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "recent-path-0",
+      "text": "~/AppData/Local/Temp/v5jr2/repo",
+      "color": "#6c707eff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        199.81,
+        20.0
+      ],
+      "baseline": 173.0,
+      "inkBounds": [
+        306.0,
+        158.0,
+        199.81,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-text-0/recent-branch-0",
+      "role": "group",
+      "rect": [
+        306.0,
+        178.0,
+        1072.0,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "recent-branch-0",
+      "baseline": 195.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-text-0/recent-branch-0/#0",
+      "role": "icon",
+      "rect": [
+        306.0,
+        181.0,
+        14.0,
+        14.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "color": "#6c707eff"
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-text-0/recent-branch-0/recent-branch-name-0",
+      "role": "text",
+      "rect": [
+        326.0,
+        178.0,
+        28.32,
+        20.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "recent-branch-name-0",
+      "text": "main",
+      "color": "#6c707eff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 20.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Segoe UI"
+      },
+      "textSize": [
+        28.32,
+        20.0
+      ],
+      "baseline": 193.0,
+      "inkBounds": [
+        326.0,
+        178.0,
+        28.32,
+        20.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-menu-0-trigger",
+      "role": "group",
+      "rect": [
+        1390.0,
+        138.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "recent-menu-0-trigger",
+      "baseline": 158.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-menu-0-trigger/recent-row-0-menu",
+      "role": "button",
+      "rect": [
+        1390.0,
+        138.0,
+        24.0,
+        24.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "recent-row-0-menu",
+      "label": "Project actions",
+      "help": "Project actions",
+      "expanded": false,
+      "baseline": 158.0
+    },
+    {
+      "path": "rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-recents/recent-0/recent-menu-0-trigger/recent-row-0-menu/icon",
+      "role": "icon",
+      "rect": [
+        1394.0,
+        142.0,
+        16.0,
+        16.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "icon",
+      "color": "#000000ff"
+    }
+  ],
+  "warnings": [
+    "overflow: rune-frame/kit-root/welcome-root/welcome-body/welcome-sidebar/welcome-tagline 90.6pt unwrapped text past its box",
+    "overflow: rune-frame/kit-root/welcome-root/welcome-body/welcome-content/welcome-projects/welcome-header 14.0pt past its parent"
+  ],
+  "title": "GitRune",
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      1440.0,
+      900.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1440.0,
+          900.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              1440.0,
+              900.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  0.0,
+                  1440.0,
+                  900.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      0.0,
+                      0.0,
+                      1440.0,
+                      40.0
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          587.9,
+                          10.0,
+                          136.1,
+                          20.0
+                        ],
+                        "key": "title-bar-text",
+                        "name": "Welcome to GitRune",
+                        "role": "label"
+                      },
+                      {
+                        "actions": [
+                          "click"
+                        ],
+                        "bounds": [
+                          1302.0,
+                          0.0,
+                          46.0,
+                          40.0
+                        ],
+                        "key": "title-bar-minimize",
+                        "name": "Minimize",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click"
+                        ],
+                        "bounds": [
+                          1348.0,
+                          0.0,
+                          46.0,
+                          40.0
+                        ],
+                        "key": "title-bar-maximize",
+                        "name": "Maximize",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click"
+                        ],
+                        "bounds": [
+                          1394.0,
+                          0.0,
+                          46.0,
+                          40.0
+                        ],
+                        "key": "title-bar-close",
+                        "name": "Close",
+                        "role": "button"
+                      }
+                    ],
+                    "key": "title-bar",
+                    "name": "Welcome to GitRune",
+                    "role": "toolbar"
+                  },
+                  {
+                    "bounds": [
+                      0.0,
+                      40.0,
+                      1440.0,
+                      860.0
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          0.0,
+                          40.0,
+                          240.0,
+                          860.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              12.0,
+                              68.0,
+                              216.0,
+                              44.0
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  62.0,
+                                  68.0,
+                                  70.3,
+                                  36.0
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      62.0,
+                                      68.0,
+                                      70.3,
+                                      18.0
+                                    ],
+                                    "key": "welcome-app-name",
+                                    "name": "GitRune",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "bounds": [
+                                      62.0,
+                                      86.0,
+                                      70.3,
+                                      18.0
+                                    ],
+                                    "key": "welcome-version",
+                                    "name": "0.5.0-alpha1",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "welcome-brand-text",
+                                "role": "group"
+                              }
+                            ],
+                            "key": "welcome-brand",
+                            "role": "group"
+                          },
+                          {
+                            "bounds": [
+                              12.0,
+                              112.0,
+                              216.0,
+                              35.0
+                            ],
+                            "key": "welcome-tagline",
+                            "name": "A Git client with pull requests and an IntelliJ-style workbench",
+                            "role": "label"
+                          },
+                          {
+                            "bounds": [
+                              12.0,
+                              147.0,
+                              216.0,
+                              70.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "click"
+                                ],
+                                "bounds": [
+                                  12.0,
+                                  147.0,
+                                  216.0,
+                                  34.0
+                                ],
+                                "current": "page",
+                                "key": "welcome-nav-projects",
+                                "name": "Projects",
+                                "role": "button"
+                              },
+                              {
+                                "actions": [
+                                  "click"
+                                ],
+                                "bounds": [
+                                  12.0,
+                                  183.0,
+                                  216.0,
+                                  34.0
+                                ],
+                                "key": "welcome-nav-customize",
+                                "name": "Customize",
+                                "role": "button"
+                              }
+                            ],
+                            "key": "welcome-nav",
+                            "name": "Welcome",
+                            "role": "navigation"
+                          },
+                          {
+                            "bounds": [
+                              12.0,
+                              217.0,
+                              216.0,
+                              645.0
+                            ],
+                            "key": "welcome-sidebar-spacer",
+                            "role": "group"
+                          },
+                          {
+                            "bounds": [
+                              12.0,
+                              862.0,
+                              216.0,
+                              24.0
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  16.0,
+                                  862.0,
+                                  24.0,
+                                  24.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "expand"
+                                    ],
+                                    "bounds": [
+                                      16.0,
+                                      862.0,
+                                      24.0,
+                                      24.0
+                                    ],
+                                    "hasPopup": "menu",
+                                    "key": "welcome-gear",
+                                    "name": "Manage",
+                                    "role": "button",
+                                    "states": [
+                                      "collapsed"
+                                    ]
+                                  }
+                                ],
+                                "key": "welcome-gear-menu-trigger",
+                                "role": "group"
+                              }
+                            ],
+                            "key": "welcome-sidebar-footer",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "welcome-sidebar",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          240.0,
+                          40.0,
+                          1200.0,
+                          860.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              240.0,
+                              40.0,
+                              1200.0,
+                              860.0
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  254.0,
+                                  40.0,
+                                  1200.0,
+                                  76.0
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      260.0,
+                                      64.0,
+                                      950.9,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "bounds": [
+                                          260.0,
+                                          64.0,
+                                          942.9,
+                                          28.0
+                                        ],
+                                        "children": [
+                                          {
+                                            "actions": [
+                                              "click",
+                                              "focus",
+                                              "set-value",
+                                              "replace-selected-text",
+                                              "set-text-selection"
+                                            ],
+                                            "bounds": [
+                                              268.0,
+                                              70.0,
+                                              934.9,
+                                              16.0
+                                            ],
+                                            "key": "input",
+                                            "name": "Search projects",
+                                            "placeholder": "Search projects",
+                                            "role": "text-input",
+                                            "selection": [
+                                              1,
+                                              0,
+                                              1,
+                                              0
+                                            ],
+                                            "value": ""
+                                          }
+                                        ],
+                                        "key": "value",
+                                        "role": "group"
+                                      }
+                                    ],
+                                    "key": "welcome-search",
+                                    "role": "group"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus"
+                                    ],
+                                    "bounds": [
+                                      1222.9,
+                                      64.0,
+                                      63.6,
+                                      28.0
+                                    ],
+                                    "key": "welcome-open",
+                                    "name": "Open a folder (Ctrl+K Ctrl+O)",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus"
+                                    ],
+                                    "bounds": [
+                                      1298.5,
+                                      64.0,
+                                      141.5,
+                                      28.0
+                                    ],
+                                    "key": "welcome-clone",
+                                    "name": "Clone Repository",
+                                    "role": "button"
+                                  }
+                                ],
+                                "key": "welcome-header",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-up",
+                                  "scroll-down",
+                                  "set-scroll-offset"
+                                ],
+                                "activeDescendant": "recent-0",
+                                "bounds": [
+                                  240.0,
+                                  116.0,
+                                  1200.0,
+                                  784.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "context-menu",
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      264.0,
+                                      130.0,
+                                      1160.0,
+                                      76.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          326.0,
+                                          178.0,
+                                          28.3,
+                                          20.0
+                                        ],
+                                        "key": "recent-branch-name-0",
+                                        "name": "main",
+                                        "role": "label"
+                                      },
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "expand",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          1390.0,
+                                          138.0,
+                                          24.0,
+                                          24.0
+                                        ],
+                                        "hasPopup": "menu",
+                                        "key": "recent-row-0-menu",
+                                        "name": "Project actions",
+                                        "role": "button",
+                                        "states": [
+                                          "collapsed"
+                                        ]
+                                      }
+                                    ],
+                                    "key": "recent-0",
+                                    "name": "repo, ~/AppData/Local/Temp/v5jr2/repo",
+                                    "role": "list-box-option",
+                                    "states": [
+                                      "selected"
+                                    ]
+                                  }
+                                ],
+                                "key": "welcome-recents",
+                                "name": "Recent projects",
+                                "role": "list-box",
+                                "scroll": [
+                                  0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "states": [
+                                  "clips"
+                                ]
+                              }
+                            ],
+                            "key": "welcome-projects",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "welcome-content",
+                        "name": "Projects",
+                        "role": "region"
+                      }
+                    ],
+                    "key": "welcome-body",
+                    "role": "group"
+                  }
+                ],
+                "key": "welcome-root",
+                "role": "group"
+              }
+            ],
+            "key": "kit-root",
+            "role": "group"
+          }
+        ],
+        "key": "rune-frame",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "GitRune",
+    "role": "window"
+  }
+}

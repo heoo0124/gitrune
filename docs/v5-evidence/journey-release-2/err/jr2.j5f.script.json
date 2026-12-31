@@ -1,0 +1,1 @@
+[{"t": 2.2, "type": "double-click", "key": "tree-row-3", "wait_s": 3.0}, {"t": 5.6, "type": "key", "name": "f", "wait_s": 1.8, "cmd": true}, {"t": 8.2, "type": "type", "text": "value", "wait_s": 2.4, "every": 0.006}, {"t": 13.0, "type": "key", "name": "Enter", "wait_s": 2.2}]

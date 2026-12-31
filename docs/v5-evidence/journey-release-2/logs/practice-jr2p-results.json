@@ -1,0 +1,320 @@
+{
+ "checks": [
+  {
+   "check": "J0 rel.exe == canonical release (71,759,872 B, 1 MiB head sha256 equal, mtime 07:16:26)",
+   "pass": true,
+   "detail": "2026-12-31 07:16:26"
+  },
+  {
+   "check": "J0 --version == 'gitrune-desktop 0.5.0-alpha1'",
+   "pass": true,
+   "detail": "gitrune-desktop 0.5.0-alpha1"
+  },
+  {
+   "check": "J1 rc=0",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "J1 welcome recent-0 row: name + branch chip",
+   "pass": true,
+   "detail": "('repo', 'main')"
+  },
+  {
+   "check": "J1 workbench tree rows mounted (README.md + app.py present)",
+   "pass": true,
+   "detail": "['.gitrune', 'CHANGELOG.md', 'README.md', 'app.py', 'cart.rs', 'flag.rs', 'loose', 'repo']"
+  },
+  {
+   "check": "J1 hf15 status clock == wall-local HH:MM",
+   "pass": false,
+   "detail": "('',)"
+  },
+  {
+   "check": "J1 branch widget main + stripe buttons",
+   "pass": true,
+   "detail": "main"
+  },
+  {
+   "check": "J2 rc=0 + rows >=8 adopted zero-input after t=10.4 (hf9 wake ON RELEASE)",
+   "pass": true,
+   "detail": "rows=8"
+  },
+  {
+   "check": "J2 merge graph lanes mounted",
+   "pass": true,
+   "detail": "8"
+  },
+  {
+   "check": "J2 top subjects verbatim (chore/Merge/wip order by stamp)",
+   "pass": true,
+   "detail": "['chore: add CHANGELOG', \"Merge branch 'feature'\", 'wip: feature flag', 'feat: pricing guard']"
+  },
+  {
+   "check": "J2 ref chips main + feature + tag v1.0",
+   "pass": true,
+   "detail": "['HEAD HEAD', 'branch feature', 'branch main', 'tag v1.0']"
+  },
+  {
+   "check": "J2 hf10/11: 8 commit buckets == git --date=format-local frame, 0 mismatches",
+   "pass": true,
+   "detail": "[('chore: add CHANGEL', '4 min ago'), (\"Merge branch 'feat\", '15 min ago'), ('wip: feature flag', '38 min ago'), ('feat: pricing guar', 'Today 06:34'), ('refactor: price he', 'Today 02:49'), ('feat: cart totals', 'Yesterday 06:09'), ('docs: usage sectio', '28.12.2026'), ('init project', '26.12.2026')]"
+  },
+  {
+   "check": "J2 bucket families all render (relative / Today / dd.MM.yyyy over the 5-day seed)",
+   "pass": true,
+   "detail": "['4 min ago', '15 min ago', '38 min ago', 'Today 06:34', 'Today 02:49', 'Yesterday 06:09', '28.12.2026', '26.12.2026']"
+  },
+  {
+   "check": "J2 GITRUNE_TZ_OFFSET=0: 6 arms == UTC-frame expectation, 2 clock-labels shifted vs local (value-driven, not hardcoded)",
+   "pass": true,
+   "detail": "[('chore: add CHANG', '4 min ago', '2026-12-31 00:05'), (\"Merge branch 'fe\", '15 min ago', '2026-12-30 23:54'), ('wip: feature fla', '38 min ago', '2026-12-30 23:31'), ('feat: pricing gu', 'Yesterday 22:34', '2026-12-30 22:34')]"
+  },
+  {
+   "check": "J3 tree click -> ACTIVE %s (hf19 click lane)",
+   "pass": true,
+   "detail": "#d0dffe"
+  },
+  {
+   "check": "J3 hf19 RELEASE blur lane: tree-row-1 -> INACTIVE #e9eaee after focus leaves (old bug = #d0dffe)",
+   "pass": true,
+   "detail": "#e9eaee"
+  },
+  {
+   "check": "J3 hf16 identity: log-row-1 focused == ACTIVE #d0dffe",
+   "pass": true,
+   "detail": "#d0dffe"
+  },
+  {
+   "check": "J4 commit panel rows list cart.rs + README.md (both dirty)",
+   "pass": true,
+   "detail": "[('commit-label-0', 'Changes'), ('commit-label-1', 'cart.rs'), ('commit-label-2', 'README.md'), ('commit-label-3', 'Unversioned Files')]"
+  },
+  {
+   "check": "J4 hf14 tab band 28 + pill 22",
+   "pass": true,
+   "detail": "(28.0, [22.0, 22.0])"
+  },
+  {
+   "check": "J4 rc=0 + diff split mounts with divider cells",
+   "pass": true,
+   "detail": "3"
+  },
+  {
+   "check": "J4 hf13 divider w==30 h==22",
+   "pass": true,
+   "detail": "[828.0, 144.0, 30.0, 22.0]"
+  },
+  {
+   "check": "J4 hf13 lane math: L|div gaps 0.0/0.0==0, Lw+30+Rw==band 1194, pane==(band-30)/2=582.0",
+   "pass": true,
+   "detail": "{'L': [246.0, 144.0, 582.0, 22.0], 'div': [828.0, 144.0, 30.0, 22.0], 'R': [858.0, 144.0, 582.0, 22.0]}"
+  },
+  {
+   "check": "J4 hf13 toolbar h==40 + counter '1 difference'",
+   "pass": true,
+   "detail": "(40.0, '1 difference')"
+  },
+  {
+   "check": "J4 hf21 gutter ink ON RELEASE: diff line-number color == #aeb3c2 (5 elements, light --fg-gutter)",
+   "pass": true,
+   "detail": "(5, ['#aeb3c2'])"
+  },
+  {
+   "check": "J4 diff tab title carries both sides (\u2194)",
+   "pass": true,
+   "detail": "['cart.rs (HEAD ? Your version)']"
+  },
+  {
+   "check": "J5 rc=0 + Ctrl+S byte-verify: disk == seed + exactly 'ZZ' (+2 B)",
+   "pass": false,
+   "detail": "958ce6a9b417e653 -> 958ce6a9b417e653 (+0 B) tail=b'  total = value * 13 + 42\\n'"
+  },
+  {
+   "check": "J5 dirty bullet pre-save / clean post-save",
+   "pass": false,
+   "detail": "('[]', '[]')"
+  },
+  {
+   "check": "J5b editor mounts (code-editor keyed) + light syntax PNG saved for #0033b3/#1750eb arms",
+   "pass": false,
+   "detail": "jr2p.j5b.png"
+  },
+  {
+   "check": "J5f rc=0 (key name 'Enter' \u2014 hf22 lesson) + find widgets keyed ([])",
+   "pass": false,
+   "detail": "[]"
+  },
+  {
+   "check": "J5f find PNG saved (#fee6b1/#fcd47e census arm)",
+   "pass": false,
+   "detail": "jr2p.j5f.png"
+  },
+  {
+   "check": "J6b selection->tree-tap: editor pane blurred (focused off-editor after stealing focus)",
+   "pass": false,
+   "detail": "(2, [])"
+  },
+  {
+   "check": "J6b2 blurred-pane selection PNG saved (stand-in quad arm)",
+   "pass": false,
+   "detail": "jr2p.j6b2.png"
+  },
+  {
+   "check": "J6 rc=0 + Ctrl+S: README bytes == seed + exactly '\\n## rel2 note\\n'",
+   "pass": false,
+   "detail": "57e10ce2af03f224 -> 57e10ce2af03f224 (+0 B)"
+  },
+  {
+   "check": "J6 hf14 dirty bullet pre-save (dot key or \u2022) / gone post-save",
+   "pass": false,
+   "detail": "([], '[]')"
+  },
+  {
+   "check": "J6 caret widget while editor open",
+   "pass": false,
+   "detail": "None"
+  },
+  {
+   "check": "J7 rc=0 + Ctrl+K mounts panel w/ focused message",
+   "pass": true,
+   "detail": "['input']"
+  },
+  {
+   "check": "J7 typed long subject lands in field",
+   "pass": false,
+   "detail": ""
+  },
+  {
+   "check": "J7 README auto-included ('README.md checked')",
+   "pass": true,
+   "detail": "['Changes checked', 'README.md checked', 'Unversioned Files unchecked', 'cart.rs checked']"
+  },
+  {
+   "check": "J7 hf18 dialog-button band: commit-button h==28 ON RELEASE",
+   "pass": true,
+   "detail": "[50.0, 822.0, 79.62, 28.0]"
+  },
+  {
+   "check": "J8 git CLI: HEAD subject == typed message (release app committed)",
+   "pass": false,
+   "detail": "journey rel2: the release balloon subject is deliberately long so the notification body wraps onto a se"
+  },
+  {
+   "check": "J8 git CLI: commit == exactly README.md (cart.rs unchecked)",
+   "pass": true,
+   "detail": "README.md"
+  },
+  {
+   "check": "J8 hf9 wake ON RELEASE: balloon adopted IN-PROCESS, zero input after t=20",
+   "pass": false,
+   "detail": "[]"
+  },
+  {
+   "check": "J8 hf14 balloon card radius==10 (toast popup-large lane; was 8)",
+   "pass": false,
+   "detail": "(None, None, '[]')"
+  }
+ ],
+ "runs": {
+  "j1": {
+   "rc": "0",
+   "wall": 0.5,
+   "at": 18
+  },
+  "j2": {
+   "rc": "0",
+   "wall": 1.6,
+   "at": 40
+  },
+  "j2tz": {
+   "rc": "0",
+   "wall": 1.2,
+   "at": 26
+  },
+  "j3": {
+   "rc": "0",
+   "wall": 1.8,
+   "at": 22
+  },
+  "j4p": {
+   "rc": "0",
+   "wall": 0.6,
+   "at": 12
+  },
+  "j4": {
+   "rc": "0",
+   "wall": 2.5,
+   "at": 26
+  },
+  "j5": {
+   "rc": "2",
+   "wall": 3.2,
+   "at": 24
+  },
+  "j5b": {
+   "rc": "2",
+   "wall": 3.3,
+   "at": 7
+  },
+  "j5f": {
+   "rc": "2",
+   "wall": 3.2,
+   "at": 16
+  },
+  "j6b": {
+   "rc": "2",
+   "wall": 3.2,
+   "at": 14
+  },
+  "j6b2": {
+   "rc": "2",
+   "wall": 3.2,
+   "at": 12
+  },
+  "j6": {
+   "rc": "2",
+   "wall": 3.2,
+   "at": 22
+  },
+  "j7": {
+   "rc": "0",
+   "wall": 1.7,
+   "at": 24
+  },
+  "j8": {
+   "rc": "0",
+   "wall": 4.3,
+   "at": 46
+  }
+ },
+ "gitcli": {
+  "hf10_bucket_rows": "[('chore: add CHANGELOG', '4 min ago', '2026-12-31 08:05'), (\"Merge branch 'feature'\", '15 min ago', '2026-12-31 07:54'), ('wip: feature flag', '38 min ago', '2026-12-31 07:31'), ('feat: pricing guard', 'Today 06:34', '2026-12-31 06:34'), ('refactor: price helper', 'Today 02:49', '2026-12-31 02:49'), ('feat: cart totals', 'Yesterday 06:09', '2026-12-30 06:09'), ('docs: usage section', '28.12.2026', '2026-12-28 08:09'), ('init project', '26.12.2026', '2026-12-26 08:09')]",
+  "j8_head_subject": "journey rel2: the release balloon subject is deliberately long so the notification body wraps onto a se",
+  "j8_files": "README.md",
+  "j8_parent_of_seed_head": "789d3942d544553d52068b061081fcee19bf2753"
+ },
+ "bytes": {
+  "README_seed": "57e10ce2af03f224",
+  "new_txt_seed": "c70e377c5315f93f",
+  "app_py_after_j5": "958ce6a9b417e653",
+  "README_after_j6": "57e10ce2af03f224"
+ },
+ "notes": [],
+ "seed_epoch_ms": {
+  "init project": 1798243795960,
+  "docs: usage section": 1798416596225,
+  "feat: cart totals": 1798582196492,
+  "refactor: price helper": 1798656596741,
+  "feat: pricing guard": 1798670097001,
+  "wip: feature flag": 1798673517378,
+  "Merge branch 'feature'": 1798674897633,
+  "chore: add CHANGELOG": 1798675558029
+ },
+ "tree_idx": {
+  "README.md": 7,
+  "app.py": 3,
+  "labels": "['.gitrune', 'CHANGELOG.md', 'README.md', 'app.py', 'cart.rs', 'flag.rs', 'loose', 'repo']"
+ },
+ "commit_labels": "[('commit-label-0', 'Changes'), ('commit-label-1', 'cart.rs'), ('commit-label-2', 'README.md'), ('commit-label-3', 'Unversioned Files')]"
+}

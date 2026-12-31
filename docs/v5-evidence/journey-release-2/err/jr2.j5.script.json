@@ -1,0 +1,1 @@
+[{"t": 2.2, "type": "double-click", "key": "tree-row-3", "wait_s": 3.0}, {"t": 6.0, "type": "tap", "key": "code-editor", "wait_s": 1.6}, {"t": 8.2, "type": "key", "name": "End", "wait_s": 1.8}, {"t": 10.8, "type": "type", "text": "ZZ", "wait_s": 2.6, "every": 0.006}, {"t": 14.2, "type": "key", "name": "s", "wait_s": 4.5, "cmd": true}]

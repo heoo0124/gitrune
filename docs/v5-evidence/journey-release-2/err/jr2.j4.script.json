@@ -1,0 +1,1 @@
+[{"t": 2.8, "type": "tap", "key": "stripe-button-commit", "wait_s": 2.4}, {"t": 6.2, "type": "double-click", "key": "commit-label-1", "wait_s": 3.8}]
