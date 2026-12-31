@@ -97,16 +97,20 @@ jobs:
         run: |
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
-          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id > /dev/null 2>&1; then
+          # Title/copy through `gh release`, the latest/draft switches through the API: those two
+          # flags are the ones whose CLI spelling has moved between gh versions.
+          if id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id 2>/dev/null)"; then
             gh release edit "$TAG" \
               --title "GitRune $TAG" \
-              --notes-file .github/release-body.md \
-              --draft=false --latest
+              --notes-file .github/release-body.md
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" \
+              -F draft=false -F make_latest=true > /dev/null
           else
+            # Created published; a new release is the newest tag, so GitHub marks it latest.
             gh release create "$TAG" \
               --title "GitRune $TAG" \
               --notes-file .github/release-body.md \
-              --target "$sha" --latest
+              --target "$sha"
           fi
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
             --jq '"release \(.id) :: \(.tag_name) :: draft=\(.draft) :: body_base64=\(.body | @base64)"'
