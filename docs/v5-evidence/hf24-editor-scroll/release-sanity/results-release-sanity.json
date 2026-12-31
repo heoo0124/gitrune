@@ -1,0 +1,94 @@
+{
+ "hotfix": "hf24 post-swap release sanity",
+ "wave": "hf24 since 07:16",
+ "date": "2026-12-31 12:30:52",
+ "exe": "E:\\rust-target\\release\\gitrune-desktop.exe",
+ "exe_mtime": "2026-12-31 12:25:49",
+ "exe_bytes": 71759872,
+ "version": "gitrune-desktop 0.5.0-alpha1",
+ "band": [
+  340,
+  700,
+  1370,
+  820
+ ],
+ "checks": 7,
+ "fail": 0,
+ "rows": [
+  {
+   "id": "S0-mirror",
+   "pass": true,
+   "detail": "exe mtime=2026-12-31 12:25:49 bytes=71759872 version='gitrune-desktop 0.5.0-alpha1'"
+  },
+  {
+   "id": "S1-file-opened-viewport-exists",
+   "pass": true,
+   "detail": "editor nodes=22 vp=['rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll']"
+  },
+  {
+   "id": "S2-wheel-band-changes",
+   "pass": true,
+   "detail": "idle=d676ae2100c1cf1e hold=ffbb0fc462701336"
+  },
+  {
+   "id": "S3-bar-opacity-under-hold",
+   "pass": true,
+   "detail": "bar=[('rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar', 1.0, [1386.0, 82.0, 14.0, 776.0])]"
+  },
+  {
+   "id": "S4-bar-invisible-at-rest",
+   "pass": true,
+   "detail": "idle bar=[('rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar', 0.0, [1386.0, 82.0, 14.0, 776.0])] (node mounted, opacity 0 = no phantom visible bar)"
+  },
+  {
+   "id": "S5-pgdn-band-shifts",
+   "pass": true,
+   "detail": "hold=ffbb0fc462701336 pgdn=9535de3fec166a80"
+  },
+  {
+   "id": "S6-git-tab-pill-e3ebfe",
+   "pass": true,
+   "detail": "pills={'git-tab-changes': '#e3ebfeff', 'git-tab-stashes': '#00000000', 'git-tab-log': '#00000000', 'git-tab-console': '#00000000', 'git-tab-worktrees': '#00000000'}"
+  }
+ ],
+ "pids": [
+  3744,
+  16816,
+  10044,
+  14160
+ ],
+ "never_pids": [
+  20748
+ ],
+ "hashes": {
+  "idle": "d676ae2100c1cf1e",
+  "hold": "ffbb0fc462701336",
+  "pgdn": "9535de3fec166a80"
+ },
+ "bars": {
+  "idle": [
+   [
+    "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar",
+    0.0,
+    [
+     1386.0,
+     82.0,
+     14.0,
+     776.0
+    ]
+   ]
+  ],
+  "hold": [
+   [
+    "rune-frame/kit-root/workbench-root/workbench-frame/islands-grid/islands-centre/editor-area/editor-host/code-editor/scroll-scroll-area/scroll-bar",
+    1.0,
+    [
+     1386.0,
+     82.0,
+     14.0,
+     776.0
+    ]
+   ]
+  ]
+ }
+}

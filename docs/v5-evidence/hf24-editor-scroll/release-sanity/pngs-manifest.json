@@ -1,0 +1,22 @@
+{
+    "s0-idle.png": {
+        "bytes": 431398,
+        "sha256": "934B914B21E40CAC",
+        "band_claim": "rest frame (opacity 0 at rest; band hash d676ae21..)"
+    },
+    "s1-hold.png": {
+        "bytes": 454578,
+        "sha256": "8FD309062EF59449",
+        "band_claim": "wheel-hold frame (bar painted, band hash ffbb0fc4..; CLAIM arm vs s0-idle)"
+    },
+    "s2-pgdn.png": {
+        "bytes": 465616,
+        "sha256": "F1872E8D76BA14C4",
+        "band_claim": "PageDown frame (band hash 9535de3f..; CLAIM arm vs s1-hold)"
+    },
+    "g1-git.png": {
+        "bytes": 132579,
+        "sha256": "783DF090CF8DADD0",
+        "band_claim": "light-boot git tab arm (pill #e3ebfeff regression)"
+    }
+}

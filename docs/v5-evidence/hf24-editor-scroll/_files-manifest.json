@@ -4,10 +4,10 @@
   "sha256": "7591aef25ee730581f55d8bd475c8f58574e395127cf2c11c54bd293604be6a4"
  },
  "README.md": {
-  "bytes": 8219,
-  "sha256": "fb6ad690d46943e251d29a7d187b71d2020ca9ffb2360a3a70d0a3c9d163c882"
+  "bytes": 12482,
+  "sha256": "3a889314a828445c450457db04201cca52cca3a4d3de76198448fd3acca9052c"
  },
- "__note__": "per-file sha256+bytes of the COMMITTED BLOB (canonical git content). 23 text artifacts were authored in %TEMP% with CRLF (PowerShell / python text-mode writes); core.autocrlf=true normalized CRLF->LF at check-in, so for those files src_sha256/src_bytes additionally record the original %TEMP% bytes (content identical, only line endings). PNG/txt files with LF already match bit-for-bit. exe mirrors are NOT archived (141MB rebuildables) - sha/mtime ledger in _manifest.json. Excluded: before.exe/after.exe, fmt/*.rs rustfmt products, fixture/many.py (driver self-builds), __pycache__, repo* fixtures.",
+ "__note__": "per-file sha256+bytes of the COMMITTED BLOB (canonical git content). 23 text artifacts were authored in %TEMP% with CRLF (PowerShell / python text-mode writes); core.autocrlf=true normalized CRLF->LF at check-in, so for those files src_sha256/src_bytes additionally record the original %TEMP% bytes (content identical, only line endings). PNG/txt files with LF already match bit-for-bit. exe mirrors are NOT archived (141MB rebuildables) - sha/mtime ledger in _manifest.json. Excluded: before.exe/after.exe, fmt/*.rs rustfmt products, fixture/many.py (driver self-builds), __pycache__, repo* fixtures. release-sanity/ addendum (1b07fa7 batch): 30 files archived from %TEMP%\\v5h24rel + %TEMP%\\v5h24 (driver+build log) — all blobs re-hashed to committed content, 5 CRLF->LF autocrlf entries carry src_* of original TEMP bytes (results + 4 script.json), byte-identical trees/pngs/err/rec need no note; oracle-round reconstruction JSONs authored mid-review were EXCLUDED per zero-fabricated-ledgers ruling (rounds attested in _swap-note.txt + script ORACLE NOTE); repo*/fixture/__pycache__/.git objects not archived (rebuildable).",
  "_manifest.json": {
   "bytes": 393,
   "sha256": "c2caa793414af9dbfc2e5c31872bf3a82c8f7e186eed0b30382371f9eb7385c7",
@@ -71,6 +71,136 @@
  "pngs/pre-w1.png": {
   "bytes": 431450,
   "sha256": "0e57f0a7300f10450fab9576f21fca18cd9818aaf24c6f218452cc192e5b85f8"
+ },
+ "release-sanity/_release-exe.json": {
+  "bytes": 851,
+  "sha256": "ce6993f23f099f8f704b7a69144bf43d430d8fc4f1bf8bd9ea3b55c041814b9c"
+ },
+ "release-sanity/_swap-note.txt": {
+  "bytes": 4149,
+  "sha256": "b25f2d0178ccbc4514e35cc1af4d456365798e768020df74bc6d4389a5076045"
+ },
+ "release-sanity/build-release-swap.log": {
+  "bytes": 872,
+  "sha256": "a6eab61144a615a7dd6bccf4d760d12bda5da607fb9f38cb4d2880de48956e57"
+ },
+ "release-sanity/pngs-manifest.json": {
+  "bytes": 701,
+  "sha256": "4fd34e4888fcc0b2aaba6c9f15a999f1728e16f9c0dd0254531c95a92f285528"
+ },
+ "release-sanity/pngs/g1-git.png": {
+  "bytes": 132579,
+  "sha256": "783df090cf8dadd01857ca6687cc8f9fe1d8fc47bbe6ae3f1e02a53172b0de5b"
+ },
+ "release-sanity/pngs/s0-idle.png": {
+  "bytes": 431398,
+  "sha256": "934b914b21e40cac78b335b9c5833d24ed617bdb12f0cbe3b8589d5483659d40"
+ },
+ "release-sanity/pngs/s1-hold.png": {
+  "bytes": 454578,
+  "sha256": "8fd309062ef5944987c348851ab9ce99ed0f089d7963b7532eeb550ca7c6be21"
+ },
+ "release-sanity/pngs/s2-pgdn.png": {
+  "bytes": 465616,
+  "sha256": "f1872e8d76ba14c4e3ac7a08e436e6f8c6b8b3fa7bc5c11d91524e349675eaf2"
+ },
+ "release-sanity/results-release-sanity.json": {
+  "bytes": 2505,
+  "sha256": "03a985c91ba3bd680d9401bdfc8da8e928e759caa337e8aa2c4b61a70cdc2f31",
+  "src_bytes": 2598,
+  "src_sha256": "be66279335efa1fe8fee14cc669d4c2d9e9a78b9fb72281f57ed5410af7ec1c4"
+ },
+ "release-sanity/run/g1-git.err.txt": {
+  "bytes": 509,
+  "sha256": "3f6bfcbe8c34c675e20c6a76376a41fed89ed2aa1752b019366470449fe7cf9d"
+ },
+ "release-sanity/run/g1-git.script.json": {
+  "bytes": 159,
+  "sha256": "91953036dc3bccdb1a68b4bf1e82d6fab09f784b940736dec17069a1fd890067",
+  "src_bytes": 172,
+  "src_sha256": "87dd008119716cefaa5f676498302a50d45bc824eba24c2f708d794c62aeaf3d"
+ },
+ "release-sanity/run/rec-g1-git/layout.C__Users_heoo0124_AppData_Local_Temp_v5h24rel_repo_2.json": {
+  "bytes": 318,
+  "sha256": "a3eae07c5a17fdac5f39150939eeb4f609336a2ee255b14745067b9c39f3adc0"
+ },
+ "release-sanity/run/rec-g1-git/recent.json": {
+  "bytes": 160,
+  "sha256": "2a92a328dd71ad24706c4ff9f9e5f30582595666437666d705dc34eb738d2b78"
+ },
+ "release-sanity/run/rec-s0-idle/recent.json": {
+  "bytes": 160,
+  "sha256": "c13b6b198e959f38a305d0a2c59924d16200d4d9b15b18ab3fe33e0544a207b2"
+ },
+ "release-sanity/run/rec-s0-idle/settings.toml": {
+  "bytes": 28,
+  "sha256": "51056c5d8b6bf20fd56403171c0d3d8eb2d9ee52326c4d954de3156adcce389c"
+ },
+ "release-sanity/run/rec-s1-hold/recent.json": {
+  "bytes": 160,
+  "sha256": "982528b692ccc23bbd0a77616aaa9d20e15d527ff3e8f4584437b96ef5e086d2"
+ },
+ "release-sanity/run/rec-s1-hold/settings.toml": {
+  "bytes": 28,
+  "sha256": "51056c5d8b6bf20fd56403171c0d3d8eb2d9ee52326c4d954de3156adcce389c"
+ },
+ "release-sanity/run/rec-s2-pgdn/recent.json": {
+  "bytes": 160,
+  "sha256": "c1f056e09b9169cf3fc9ea051063b168117aa6f5ee171dcc9fc24c413173ef9b"
+ },
+ "release-sanity/run/rec-s2-pgdn/settings.toml": {
+  "bytes": 28,
+  "sha256": "51056c5d8b6bf20fd56403171c0d3d8eb2d9ee52326c4d954de3156adcce389c"
+ },
+ "release-sanity/run/s0-idle.err.txt": {
+  "bytes": 510,
+  "sha256": "8d41499b80e0a143cbd72cff5ca9f8a0c0b06774d8d4aaeb21f622dba45f639b"
+ },
+ "release-sanity/run/s0-idle.script.json": {
+  "bytes": 331,
+  "sha256": "1414ca4fdcb27795a7101930d1c9f10431367304ad017f170ac1d801a5bad2aa",
+  "src_bytes": 359,
+  "src_sha256": "026df1b82dba54022ca2139c98d0e3d5e6ae191e3ef2deead9488f3ca0b2c0a3"
+ },
+ "release-sanity/run/s1-hold.err.txt": {
+  "bytes": 511,
+  "sha256": "8330391e8e3409af56e3ebf9e102698665e36646275cdba21d9dce8f69665f30"
+ },
+ "release-sanity/run/s1-hold.script.json": {
+  "bytes": 331,
+  "sha256": "1414ca4fdcb27795a7101930d1c9f10431367304ad017f170ac1d801a5bad2aa",
+  "src_bytes": 359,
+  "src_sha256": "026df1b82dba54022ca2139c98d0e3d5e6ae191e3ef2deead9488f3ca0b2c0a3"
+ },
+ "release-sanity/run/s2-pgdn.err.txt": {
+  "bytes": 511,
+  "sha256": "8def98da8ccf34835d59ab84f2bddf0904921f0ef8e122f5ef77eb92591312a9"
+ },
+ "release-sanity/run/s2-pgdn.script.json": {
+  "bytes": 405,
+  "sha256": "450546b14198d6a3b664f4cbe036b7c520ec0067de04c19dfd744f90579853fa",
+  "src_bytes": 439,
+  "src_sha256": "ec0f76f01bae8572b0b4365761b31367a8f9b7cb14cb635bc3982f7eca0411b6"
+ },
+ "release-sanity/sanity_h24_rel.py": {
+  "bytes": 8695,
+  "sha256": "3a6610eb9326cf3ee667d9895fa330ab7ce33ecd48dac390f4d69dc388e4cd9e"
+ },
+ "release-sanity/trees/g1-git.tree.json": {
+  "bytes": 191302,
+  "sha256": "2e0c6d6344c214286363bf42eb5fc0a98dcc7cd10a330360621ae291fef4cd71"
+ },
+ "release-sanity/trees/s0-idle.tree.json": {
+  "bytes": 196189,
+  "sha256": "55852828309222ced9a2e1b6c6948bb6b97b37aee5c237862e759b55c156cac0"
+ },
+ "release-sanity/trees/s1-hold.tree.json": {
+  "bytes": 197018,
+  "sha256": "b01010d024b3cc2aa7038533b562aa506a6f3a6e6c265e89ec986ac8e1505bff"
+ },
+ "release-sanity/trees/s2-pgdn.tree.json": {
+  "bytes": 197028,
+  "sha256": "ab0157387d8a2f0927499e870e8868be68c5bf1cc918a02594747ef2e2e7b56b"
  },
  "results.json": {
   "bytes": 4744,

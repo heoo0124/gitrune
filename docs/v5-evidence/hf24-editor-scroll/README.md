@@ -71,3 +71,19 @@ results.json = **23 checks / 0 FAIL**；checks.json = live 11 判据原始账。
 1. `cargo build -p gitrune-desktop`（CARGO_TARGET_DIR=E:\rust-target）得 after 镜；before 臂按 `_manifest.json` sha 验镜或 checkout daac03a 重编。
 2. `python driver.py`（路径硬编码 `%TEMP%\v5h24`，fixture/rec 自建重建）→ 重写 checks.json/live-run.json/pngs。
 3. `cargo test --lib -j 2` 应 **578/0**；仅摘 `.max_height`/`.scroll_bar` 两行后 `cargo test --lib h24_` 应 **5 failed**（RED）。
+
+## release-sanity（换装账 + 换装后 release sanity 7/0 —— 本节落地 §诚实申报预告的换装提交）
+
+> 本节即 §诚实申报末条「如需随库留档由 lead 另起一笔换装提交」的落地（hf23 先例 22d9050 同形态）：自本批起 `release-sanity/` 在本目录内；该条中「本目录未含 release-sanity/」的陈述以本节为准。
+
+- **canonical 换装（12:2x）**：旧 canonical = hf23 swap 产品（07:16:26 / 71,759,872 B / sha256 `c74cb50f…`，账在 `../hf23-syntax/_manifest.json` addendum；用户窗 pid 20748）改名 `gitrune-desktop.0716.exe` → `cargo build --release -j 2`（committed tree 776a3f4+fadf05e，CARGO_TARGET_DIR=E:\rust-target，rc=0 / 5m34s，日志 `release-sanity/build-release-swap.log`）→ 新 canonical **71,759,872 B @ 2026-12-31 12:25:49，sha256 `AF88C738013B54FCE5099163F947C88CF0FDC0F6032F7408C5770B444CA8EED7`**（`--version` = `gitrune-desktop 0.5.0-alpha1`；全账 `_release-exe.json`。与旧镜**同尺寸不同内容**——hf24 只动源码、构建输入等量，故辨同像只认 sha 不认尺寸）→ `GITRUNE_RECENTS_DIR=%TEMP%\v5hands\rel25` fresh recs 起新窗 **pid 24552** 活（12:27:13，路径亲验）→ taskkill 20748 → 删 .0716 → **单窗 24552 在位**（归档时 Get-Process 亲验恰一进程）。全程账 `release-sanity/_swap-note.txt`。
+- **换装后 release sanity（12:30:52）S0–S6 = 7 checks / 0 FAIL**（`release-sanity/results-release-sanity.json`，末轮原始落盘 TEMP 原字节；own PIDs 3744/16816/10044/14160 驱动自尽，`never_pids:[20748]`——它已被换装退役，换装后的用户新窗 24552 全程未触）：
+  - S0 镜身份 PASS：mtime 12:25:49 / 71,759,872 B / `gitrune-desktop 0.5.0-alpha1`；
+  - S1 release 镜开 240 行长文件 → `code-editor/scroll-scroll-area/scroll` 视口挂载（editor 节点 22）PASS；
+  - S2 **滚轮带哈希 d676ae21→ffbb0fc4**（远带 [340,700,1370,820]；release 上滚了——用户 P0 主症状在 canonical 上闭）PASS；
+  - S3 **hold 中竖条 opacity=1.0**（rect[1386,82,14,776]）PASS / S4 **静置 opacity=0.0**（节点挂载、无幽灵可见条，= 单测 C-5 / live L9 同判据）PASS；
+  - S5 **PgDn 带哈希再变 ffbb0fc4→9535de3f**（画面跟随光标）PASS；
+  - S6 回归道 **git-tab 药丸 `#e3ebfeff`**（LIGHT 启动，hf17a token 账）在新 canonical 上仍绿 PASS。
+- **oracle-bug 轮留档纪律（hf22 先例 a3030e5 同式）**：三轮脚本、前两轮 FAIL=1 皆**判据 bug 非产品 bug**——round-1 S4 拿「静置应无条节点」当门（overlay 条设计=常驻挂载淡出 opacity 0，观测 nodes=1 自始即规格态）；round-2 S4 写 `(op or 1.0) == 0.0`，Python 把 0.0 经 `or` 折成 1.0，规格正确的静置 0.0 永无过望（FAIL 行观测值即 spec 态 bar tuple 0.0）；round-3 显式读 opacity → 7/0。两轮原始落盘均已被驱动自身 `results-*` 预清理+同名重写连带抹去（round-2 曾 Copy-Item 保全、round-3 起手即删）——**TEMP 里没有原始件就不造重建账**：本批评审后按「零伪造账」铁令（lead 裁定）**剔除**事后重建的 `results-round{1,2}-oraclebug.json` 与 console 转写，轮次事实以 `_swap-note.txt` 逐轮账 + `sanity_h24_rel.py` 内 ORACLE NOTE 块为本档唯一凭据（如实记：与 hf22 留原件的差别钉死在这里）。纪律本体：**非预期 FAIL 先审判据（我到底断言了什么），再疑产品**。
+- **`release-sanity/` 件账：30 件 / ~2.29MB**（TEMP 字节可溯件全数留档）——`sanity_h24_rel.py`（末轮 v3 驱动，含 oracle 注）+ `results-release-sanity.json`（末轮原始落盘，TEMP 原字节）+ `trees/` 4 棵（191–197KB 各在 ≤300KB 线内故整档不转 digest，hf23 同口径）+ `pngs/` 4 臂 claim PNG 全留（对：s0-idle↔s1-hold 滚轮、s1-hold↔s2-pgdn 翻页、g1-git 药丸）+ `pngs-manifest.json`（sha 账已逐件对 TEMP 复验）+ `run/` 4 臂 script/stderr + rec-* 隔离种子 + `_swap-note.txt`（换装+三轮账）+ `_release-exe.json`（canonical 镜账）+ `build-release-swap.log`。fixture/many.py 与 repo* git fixture **未入档**（driver 自建可再生，同本目录 §未入档口径）。
+

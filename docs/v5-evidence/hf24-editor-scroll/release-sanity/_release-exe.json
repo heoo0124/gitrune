@@ -1,0 +1,9 @@
+{
+ "path": "E:\\rust-target\\release\\gitrune-desktop.exe",
+ "mtime": "2026-12-31 12:25:49",
+ "bytes": 71759872,
+ "version": "gitrune-desktop 0.5.0-alpha1",
+ "sha256": "af88c738013b54fce5099163f947c88cf0fdc0f6032f7408c5770b444ca8eed7",
+ "sha512_prefix": "0d3966c554c8d887",
+ "note": "canonical release exe after the hf24 swap: built 12:25:49 from the committed tree (776a3f4 fix + fadf05e) via cargo build --release, rc=0 / 5m34s (build-release-swap.log). Same size as the prior hf23 canonical (07:16:26, sha256 c74cb50f..., ledger in ../..../hf23-syntax/_manifest.json addendum) but different content - that mirror was renamed gitrune-desktop.0716.exe during the swap and deleted once the new window was verified; only this exe + .d remain in the release dir. NOT archived in-tree (rebuildable); sha ledger here, hf23/hf24 _manifest.json pattern."
+}

@@ -1,0 +1,35 @@
+[
+ {
+  "t": 2.0,
+  "type": "double-click",
+  "key": "tree-row-1",
+  "wait_s": 2.0
+ },
+ {
+  "t": 4.5,
+  "type": "key",
+  "name": "End",
+  "wait_s": 0.6
+ },
+ {
+  "t": 5.5,
+  "type": "tap",
+  "x": 700.0,
+  "y": 400.0,
+  "wait_s": 0.8
+ },
+ {
+  "t": 6.5,
+  "type": "wheel",
+  "x": 700.0,
+  "y": 400.0,
+  "dy": -300,
+  "wait_s": 0.6
+ },
+ {
+  "t": 7.5,
+  "type": "key",
+  "name": "PageDown",
+  "wait_s": 0.8
+ }
+]

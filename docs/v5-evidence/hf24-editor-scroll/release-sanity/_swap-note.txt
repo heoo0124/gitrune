@@ -1,0 +1,48 @@
+release swap ledger (batch = hf24 since 07:16, commit 776a3f4 + docs fadf05e):
+  before: canonical E:\rust-target\release\gitrune-desktop.exe = 07:16:26 / 71,759,872 B
+          (hf23 swap product, sha256 c74cb50f81b71dae59bbff5f24fdaa9169a5b43b80fcb3d7de512d0ba5b45111),
+          user window pid 20748 (verified gitrune-desktop @ that path).
+  rename  canonical -> gitrune-desktop.0716.exe (release dir kept slot-free for cargo).
+  build   cargo build --release -j 2, CARGO_TARGET_DIR=E:\rust-target,
+          GITRUNE_VERSION=0.5.0-alpha1 -> rc=0, 5m34s (build-release-swap.log; Tee-Object renders
+          cargo stderr progress lines as PowerShell NativeCommandError records, tail
+          "Finished `release` profile [optimized] target(s) in 5m 34s" = the rc=0 marker).
+  after   canonical = 71,759,872 B mtime 2026-12-31 12:25:49;
+          sha256 AF88C738013B54FCE5099163F947C88CF0FDC0F6032F7408C5770B444CA8EED7 (re-verified at
+          archive time by this commit); --version -> 'gitrune-desktop 0.5.0-alpha1' rc=0.
+  launch  GITRUNE_RECENTS_DIR=%TEMP%\v5hands\rel25 (mkdir; recent.json copied from rel24 =
+          the gitrune repo entry) -> --size 1440x900 --open E:\AIProjects\gitrune -> pid 24552,
+          alive ~14s (12:27:13 start).
+  retire  taskkill /PID 20748 /F (SUCCESS) ONLY after the new window was up, then deleted
+          gitrune-desktop.0716.exe.
+  final   single gitrune-desktop window = pid 24552 on the new canonical 12:25:49.
+
+sanity rounds (own PIDs, all killed; never 20748, and the live user window 24552 was never touched):
+  round-1 (script v1) checks=7 FAIL=1: S4-no-phantom-bar-at-rest "idle bar nodes=1" = MY oracle bug
+          (demanded the bar node be ABSENT at rest; the hf24 overlay bar is spec-mounted and fades to
+          opacity 0.0 - same criterion as unit C-5). pids 21020/12896/15196/17604.
+          v1's raw dump was overwritten by round-2 before preservation - NO reconstruction file is
+          archived for this wave (a post-hoc ledger authored after the runs was reviewed and EXCLUDED
+          per the zero-fabricated-ledgers rule); this line is the round's attestation.
+  (interlude) first v2 attempt crashed on fixture rebuild: FileExistsError [WinError 183] repo copytree
+          (a prior leg briefly locks .git objects - worker driver.py lesson). Fixed with the
+          repo/repo-1/repo-2 fresh-clone fallback now in sanity_h24_rel.py (dirs kept outside the archive).
+  round-2 (script v2) checks=7 FAIL=1: S4-bar-invisible-at-rest = MY oracle bug again: predicate read
+          `(op or 1.0) == 0.0` and Python folds 0.0 through `or` to 1.0, so the spec-correct observed
+          opacity 0.0 could never pass (FAIL row verbatim: bar tuple [..., 0.0, [1386.0, 82.0, 14.0,
+          776.0]] — observed value was already spec state). pids 5292/5840/1892/9692. The worker had
+          preserved that round's dump as results-round2-oraclebug.json in %TEMP%\v5h24rel, but the
+          driver's own pre-run cleanup deletes results-* and the round-3 run wiped that copy; no
+          reconstruction is archived (same rule as round-1), this line + the ORACLE NOTE block in
+          sanity_h24_rel.py carry the attestation.
+  round-3 (final) checks=7 FAIL=0: S0 mirror identity | S1 viewport node live on the release mirror
+          (editor subtree 22 nodes; code-editor/scroll-scroll-area/scroll exists) | S2 wheel far-band
+          hash CHANGES d676ae2100c1cf1e -> ffbb0fc462701336 | S3 bar opacity 1.0 under hold
+          rect[1386,82,14,776] | S4 bar mounted with opacity 0.0 at rest (no phantom bar) |
+          S5 PgDn band shifts -> 9535de3fec166a80 (caret-follow, hf24 core defect gone) |
+          S6 git-tab pill #e3ebfeff on light boot (hf17a/hf22 lane regression guard).
+          pids 3744/16816/10044/14160. results-release-sanity.json = this round's own dump.
+  Same lesson lineage as hf19/hf20/hf22 first-round FAILs: script-side oracle, product correct all along.
+
+note: exe mirrors are NOT archived (rebuildable); sha/mtime ledger here + in results. Trees: all four
+      legs <=300KB -> archived whole (digest rule not triggered, hf24 main README 口径).
