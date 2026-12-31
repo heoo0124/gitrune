@@ -66,14 +66,20 @@ for reads and the `git` executable for every mutation, with `git`'s own credenti
 
 ## Install
 
-Download a bundle from [Releases](https://github.com/heoo0124/gitrune/releases):
+Releases ship the **native shell** binaries (`apps/desktop`) as plain archives — no installer
+yet. Download the one for your platform from
+[Releases](https://github.com/heoo0124/gitrune/releases):
 
 | Platform              | File                                        |
 | --------------------- | ------------------------------------------- |
-| macOS (Apple silicon) | `GitRune_<version>_aarch64.dmg`             |
-| macOS (Intel)         | `GitRune_<version>_x64.dmg`                 |
-| Windows               | `GitRune_<version>_x64-setup.exe` or `.msi` |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`              |
+| Windows (x64)         | `GitRune_<version>-rune-windows-x64.zip`    |
+| macOS (Apple silicon) | `GitRune_<version>-rune-macos-arm64.tar.gz` |
+| Linux (x64)           | `GitRune_<version>-rune-linux-x64.tar.gz`   |
+
+Unpack it and run the `gitrune-desktop` binary inside; the archive also carries `RUNME.txt`
+with the platform notes below. Tauri bundles (`.dmg`, `-setup.exe`, `.msi`, `.deb`, `.rpm`,
+`.AppImage`) are the **legacy** line — they are what v0.1.0 to v0.1.4 shipped, and the naming
+differs (`GitRune_<version>_x64-setup.exe` and friends).
 
 **macOS:** Apple silicon only — Intel Macs can run the arm64 build through
 Rosetta 2. The app is ad-hoc signed rather than notarised — there is no Apple
@@ -87,18 +93,22 @@ xattr -d com.apple.quarantine /Applications/GitRune.app
 **Windows:** SmartScreen warns about an unknown publisher; choose
 _More info_ → _Run anyway_.
 
-**Linux:** the AppImage needs no install:
-
-```sh
-chmod +x GitRune_<version>_amd64.AppImage
-./GitRune_<version>_amd64.AppImage
-```
+**Linux:** needs no install, but it is a bare binary: unpack it and run
+`./gitrune-desktop` from an X11 or Wayland session. If it fails to start on a
+minimal host, a shared library is missing — usually one of `libGL.so.1`
+(`mesa libgl1`), `libxkbcommon.so.0` (`libxkbcommon0`), `libwayland-client.so.0`
+(`libwayland-client0`), or a Vulkan ICD such as `mesa-vulkan-drivers`
+(`libvulkan.so.1`). `RUNME.txt` in the archive lists them.
 
 ## Build
 
 Requires Rust 1.96+, Node 22.18+ and pnpm.
 
 ```sh
+# the native shell (the shipping product)
+cd apps/desktop && cargo run --release
+
+# the legacy Tauri app
 pnpm install
 pnpm tauri dev          # run with worktree isolation
 pnpm build              # typecheck + bundle the frontend
@@ -112,18 +122,22 @@ cargo nextest run --workspace
 - `crates/ide-host` — projects per window, shared by the desktop shell
 - `crates/ide-core` — shared vocabulary: errors, ids, text coordinates, process, settings
 - `crates/ide-workspace` / `crates/ide-vfs` — settings, documents, local history, file watching
-- `src-tauri` — glue only: typed IPC adapters, windows, events
+- `src-tauri` — **legacy** glue (typed IPC adapters, windows, events): what v0.1.0 – v0.1.4 shipped
 - `src/features/vcs` — the Git UI: log, commit, diff, merge, shelf, worktrees
 - `src/features/github` — the pull-request UI
 - `src/workbench`, `src/platform`, `src/ui` — workbench shell, actions/keymap/IPC, design system
-- `apps/desktop` — experimental native shell (see below)
+- `apps/desktop` — the native shell: the product from v0.1.5 onward (see below)
 
-## Native shell (experimental)
+## Native shell
 
-`apps/desktop/` is a workbench-parity effort on the same Git engine: a native Rust UI
-(the Rune toolkit) with no webview, kept honest by per-screen evidence against the Tauri
-app in `docs/v5-*.md`. It is its own workspace and nothing from it ships in the release
-bundles.
+`apps/desktop/` is the release line from v0.1.5: a native Rust UI (the Rune toolkit) with no
+webview, on the same Git engine, kept honest by per-screen evidence against the Tauri app in
+`docs/v5-*.md`. It is its own Cargo workspace (`cargo build --release --locked` inside
+`apps/desktop`), and the release assets are built straight from it (`GITRUNE_VERSION` from the
+tag feeds `--version` and the About panel).
+
+The Tauri app in `src-tauri/` stays the reference its parity evidence was measured against, and
+its source remains in the tree; its bundles are legacy — no tag builds them any more.
 
 ## Licence
 
